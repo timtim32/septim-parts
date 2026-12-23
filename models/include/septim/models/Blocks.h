@@ -334,7 +334,7 @@ struct SourceTexture : Named
     LinkTo<PixelData> pixels;
     std::uint8_t raw = 0;
     std::uint32_t layout = 0, mipmaps = 0, alpha = 0;
-    std::uint8_t fixed = 0, direct = 0;
+    std::uint8_t fixed = 0, direct = 1; // The second only from 10.1.0.106.
 };
 
 struct Mipmap { std::uint32_t width = 0, height = 0, offset = 0; };

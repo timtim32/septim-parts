@@ -236,6 +236,7 @@ private:
         for (; block < kinds_.size(); ++block)
         {
             block_ = block;
+            const std::size_t from = in_.Place(); // With the name or the zero that older blocks begin with.
             if (named_)
             {
                 Text name;
@@ -253,7 +254,6 @@ private:
                 return false;
             if (kinds_[block] == Kind::Unknown)
                 return settings_.guess ? Search(block, guesses) : NotKnown(block, "a kind that is not known");
-            const std::size_t from = in_.Place();
             in_.Floats(kinds_[block] < Kind::bhkCollisionObject);
             Block* made = KINDS[static_cast<std::size_t>(kinds_[block])].read(in_, kinds_[block]);
             if (!in_.Good())
