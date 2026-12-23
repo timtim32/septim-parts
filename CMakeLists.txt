@@ -20,6 +20,7 @@ if(PROJECT_IS_TOP_LEVEL)
 endif()
 
 add_subdirectory(common)
+add_subdirectory(animation)
 add_subdirectory(movie)
 add_subdirectory(trees)
 add_subdirectory(models)

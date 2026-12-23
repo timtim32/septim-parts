@@ -10,10 +10,11 @@ Everything here can be used under the [MIT licence](LICENSE), in Septim or anywh
 | [movie](movie) | Plays the game's movies | Built, not yet used by the game |
 | [trees](trees) | Reads tree files and grows the trees | Built, not yet used by the game |
 | [models](models) | Reads model and animation files | Started: every file of the game can be read |
+| [animation](animation) | Says where every bone is at a moment | Started |
 | [particles](particles) | Runs fire, smoke, sparks and other effects made of many small pictures | Started: the first four effects |
 | common | What more than one part needs, such as the test helper | Started |
 
-More parts may follow: animation and physics.
+More parts may follow: physics.
 
 ## How a part is made
 

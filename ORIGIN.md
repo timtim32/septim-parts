@@ -62,6 +62,19 @@ One row per source file. "Contact" is any earlier contact of the author with the
 | `models/src/WriteBack.h` | timtim32, with Claude (the session of the movie part, in `~/Projects/septim-parts`) | Own, with the frame of the file as in `models/FORMAT.md` | None |
 | `models/tests/TestModels.cpp` | timtim32, with Claude (the session of the movie part, in `~/Projects/septim-parts`) | Own; the layout of the files made by hand as in `models/FORMAT.md` | None |
 | `models/tools/ModelInfo.cpp` | timtim32, with Claude (the session of the movie part, in `~/Projects/septim-parts`) | Own | None |
+| `animation/include/septim/animation/AnimationData.h` | timtim32, with Claude (an agent for `animation`, started from the session of the movie part) | `animation/BEHAVIOUR.md` | None |
+| `animation/include/septim/animation/Animation.h` | timtim32, with Claude (an agent for `animation`, started from the session of the movie part) | `animation/BEHAVIOUR.md` | None |
+| `animation/src/Numbers.h` | timtim32, with Claude (an agent for `animation`, started from the session of the movie part) | Own | None |
+| `animation/src/Turns.h` | timtim32, with Claude (an agent for `animation`, started from the session of the movie part) | `animation/BEHAVIOUR.md`; the published methods it names: J. Blow, "Hacking Quaternions" (2002) | None |
+| `animation/src/Channels.h` | timtim32, with Claude (an agent for `animation`, started from the session of the movie part) | `animation/BEHAVIOUR.md`; public descriptions of B-splines (Cox and de Boor) and of the way of Shoemake (1987) | None |
+| `animation/src/Make.cpp` | timtim32, with Claude (an agent for `animation`, started from the session of the movie part) | `animation/BEHAVIOUR.md`; the published method of Kochanek and Bartels (1984) | None |
+| `animation/src/Animation.cpp` | timtim32, with Claude (an agent for `animation`, started from the session of the movie part) | `animation/BEHAVIOUR.md` | None |
+| `animation/tests/TestCases.cpp` | timtim32, with Claude (an agent for `animation`, started from the session of the movie part) | Own, with the made-up tracks of the describing side in `animation/tests/cases/` | None |
+| `animation/tests/TestValues.cpp` | timtim32, with Claude (an agent for `animation`, started from the session of the movie part) | `animation/BEHAVIOUR.md`, own | None |
+| `animation/tests/TestHostile.cpp` | timtim32, with Claude (an agent for `animation`, started from the session of the movie part) | Own | None |
+| `animation/tools/Json.h` | timtim32, with Claude (an agent for `animation`, started from the session of the movie part) | Own | None |
+| `animation/tools/Measured.h` | timtim32, with Claude (an agent for `animation`, started from the session of the movie part) | Own; the layout of the measurements of the describing side | None |
+| `animation/tools/Compare.cpp` | timtim32, with Claude (an agent for `animation`, started from the session of the movie part) | `animation/BEHAVIOUR.md`, own | None |
 | `particles/include/septim/particles/Description.h` | timtim32, with Claude (an agent for `particles`, started from the session of the movie part) | `particles/BEHAVIOUR.md`, and the measurement format of the describing side | None |
 | `particles/include/septim/particles/Effect.h` | timtim32, with Claude (an agent for `particles`, started from the session of the movie part) | `particles/BEHAVIOUR.md` | None |
 | `particles/include/septim/particles/Timeline.h` | timtim32, with Claude (an agent for `particles`, started from the session of the movie part) | `particles/BEHAVIOUR.md` | None |
@@ -115,4 +128,5 @@ What could only be learned from the source of a replaced library is not passed o
 | `movie/BEHAVIOUR.md` | timtim32, with Claude, 2026-12-23 | Project Septim's program and the movie files of the game |
 | `trees/MEASURED.md`, `trees/measured/` | timtim32, with Claude, 2026-12-23 | The present program as a closed box, with changed copies of tree files |
 | `trees/BEHAVIOUR.md` | timtim32, with Claude, 2026-12-23 | Project Septim's program, and the tree files and records of the game |
+| `animation/BEHAVIOUR.md`, `animation/tests/cases/` | The describing side, 2026-12-23 | The present program from outside, made-up tracks, and the animation and model files of the game; each line there says which |
 | `particles/BEHAVIOUR.md`, `particles/measured/` | timtim32, with Claude, 2026-12-23 | Project Septim's program, the files of the game, and the present particles measured as a closed box |

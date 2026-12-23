@@ -41,11 +41,12 @@ struct Stem
     std::uint32_t parent = NONE; // The number of the branch it grows on, or none for the trunk and what grows on it.
     std::uint32_t level = 0;     // 0 is the trunk, 1 grows on it, 2 on those, and so on.
     std::uint32_t seed = 0;
-    double onParent = 0;  // Where it starts, from 0 at the foot of its parent to 1 at the end.
+    double onParent = 0; // Where it starts, from 0 at the foot of its parent to 1 at the end.
     double length = 0;
-    double direction = 0; // In which it leaves its parent, from -180 to 180 degrees.
-    double wind = 0;      // How strongly it follows the wind by itself.
+    double direction = 0;  // In which it leaves its parent, from -180 to 180 degrees.
+    double wind = 0;       // How strongly it follows the wind by itself.
     double windBefore = 0; // The weight of its parent where it starts.
+    double inside = 1;     // How deep in the crown it starts: 1 where the crown begins at the trunk, 0 at the tips.
     std::uint8_t windGroup = 0;
     std::vector<Ring> rings;
 

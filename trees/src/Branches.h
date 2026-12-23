@@ -11,8 +11,9 @@ struct LeafPlace
 {
     Place centre;
     std::uint32_t branch = 0;
-    double onBranch = 0;      // Where its twig starts, from 0 to 1.
-    std::uint32_t card = 0;   // Twice the kind, and one more when it is mirrored.
+    double onBranch = 0;          // Where its twig starts, from 0 to 1.
+    std::uint32_t card = 0;       // Twice the kind, and one more when it is mirrored.
+    double inside = 0;            // How deep in the crown its twig starts, as for a stem.
     double first = 0, second = 0; // Two random numbers from 0 to 1 that go with it.
 };
 
