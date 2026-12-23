@@ -125,6 +125,15 @@ One row per source file. "Contact" is any earlier contact of the author with the
 | `animation/src/Text.h` | timtim32, with Claude (an agent for `animation`, started from the session of the movie part) | Own | None |
 | `animation/src/Player.cpp` | timtim32, with Claude (an agent for `animation`, started from the session of the movie part) | `animation/BEHAVIOUR.md`, own | None |
 | `animation/tools/ComparePlays.cpp` | timtim32, with Claude (an agent for `animation`, started from the session of the movie part) | `animation/BEHAVIOUR.md`, own | None |
+| `pictures/include/septim/pictures/Format.h` | timtim32, with Claude, session in `~/Projects/septim-parts` | `pictures/BEHAVIOUR.md`; the public names of Vulkan | None |
+| `pictures/include/septim/pictures/Picture.h` | timtim32, with Claude, session in `~/Projects/septim-parts` | `pictures/BEHAVIOUR.md` | None |
+| `pictures/src/Format.cpp` | timtim32, with Claude, session in `~/Projects/septim-parts` | `pictures/BEHAVIOUR.md` | None |
+| `pictures/src/Picture.cpp` | timtim32, with Claude, session in `~/Projects/septim-parts` | `pictures/BEHAVIOUR.md` | None |
+| `pictures/src/Dds.h` | timtim32, with Claude, session in `~/Projects/septim-parts` | `pictures/BEHAVIOUR.md` | None |
+| `pictures/src/Dds.cpp` | timtim32, with Claude, session in `~/Projects/septim-parts` | `pictures/BEHAVIOUR.md`; Microsoft's public pages on `DDS_HEADER`, `DDS_PIXELFORMAT` and `D3DFORMAT` | None |
+| `pictures/tests/Made.h` | timtim32, with Claude, session in `~/Projects/septim-parts` | Own; Microsoft's public pages on `DDS_HEADER`, `DDS_PIXELFORMAT` and `D3DFORMAT` | None |
+| `pictures/tests/TestDds.cpp` | timtim32, with Claude, session in `~/Projects/septim-parts` | Own; what it expects follows from `pictures/BEHAVIOUR.md` | None |
+| `pictures/tools/PictureInfo.cpp` | timtim32, with Claude, session in `~/Projects/septim-parts` | Own; CRC-32 from RFC 1952; the numbers of `D3DFORMAT` | None |
 
 **ByroRedux and the tree files.** `trees/` rests on the notes and the tag table in `crates/spt` of
 [ByroRedux](https://github.com/matiaszanolli/ByroRedux), as they were on 2026-11-18, commit
@@ -162,3 +171,4 @@ What could only be learned from the source of a replaced library is not passed o
 | `animation/BEHAVIOUR.md`, `animation/tests/cases/` | The describing side, 2026-12-23 | The present program from outside, made-up tracks, and the animation and model files of the game; each line there says which |
 | `particles/BEHAVIOUR.md`, `particles/measured/` | timtim32, with Claude, 2026-12-23 | Project Septim's program, the files of the game, and the present particles measured as a closed box |
 | `geometry/BEHAVIOUR.md`, `geometry/tests/cases.json`, `geometry/tests/layouts.csv` | timtim32, with Claude, 2026-12-23 | Project Septim's program and its behaviour, and the model files of the game; the cases are made up |
+| `pictures/BEHAVIOUR.md` | timtim32, with Claude, 2026-12-23: the builder, after a description by the describing side | That description, which rests on Project Septim's program and the picture files of the game |
