@@ -55,11 +55,14 @@ bool System::BirthPlace(Random& random, double part, Vec3& place, Vec3& directio
         direction = source.Direction(flies, part);
         return true;
     }
-    direction = source.Direction(direction, part);
     if (std::holds_alternative<Lines>(shape))
     {
         if (now.lines.empty())
             return false;
+        // Here the direction is that of the system: the turn of the source does nothing. Measured on the fire ball,
+        // whose source leans over.
+        if (about->staysInWorld)
+            direction = Unit(Turned(world, direction));
         const std::size_t which = AnyOf(random, now.lines.size());
         const Line &from = linesBefore[which], &to = now.lines[which];
         const float along = static_cast<float>(a), of = static_cast<float>(part);
@@ -67,6 +70,7 @@ bool System::BirthPlace(Random& random, double part, Vec3& place, Vec3& directio
         place = model.At(part, begin * (1 - along) + end * along);
         return true;
     }
+    direction = source.Direction(direction, part);
     Vec3 point;
     if (const Box* cuboid = std::get_if<Box>(&shape))
         point = {static_cast<float>((a - 0.5) * cuboid->x), static_cast<float>((b - 0.5) * cuboid->y),

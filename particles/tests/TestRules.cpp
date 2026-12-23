@@ -200,6 +200,12 @@ TEST_CASE("sources: on lines, which move along with their nodes")
     REQUIRE(copy->Living(0) >= 9);
     const Particle last = copy->Look(0, copy->Living(0) - 1); // Born near the end, so near where the lines went.
     CHECK(last.place[2] > 440);
+    // The turn of the source does not turn the direction here, that of the system does.
+    const float side[9] = {1, 0, 0, 0, 0, -1, 0, 1, 0}; // What was up points to -y.
+    std::copy(side, side + 9, s.source.place.turned);
+    CHECK(Near(After(s, 0.5)->velocity.z, 100, 1e-3));
+    std::copy(side, side + 9, s.place.turned);
+    CHECK(Near(After(s, 0.5)->velocity.y, -100, 1e-3));
 }
 
 TEST_CASE("sources: a mesh or lines with nothing in them give no particles, and a broken mesh an error")
@@ -239,6 +245,9 @@ TEST_CASE("rules: a drag takes the speed along its axis, the same at every frame
         // Whole up to 20, then less and less up to 60. Measured: 75.4 is left.
         const auto near = After(With(Drag{{0, 0, 1}, 0.02f, 20, 60}), 1, rate);
         CHECK(near && Near(near->velocity.z, 75.4, 0.8));
+        // Halfway more is lost near the node than far from it. Measured: 78.78 at 0.45 s, when it is 39 away.
+        const auto between = After(With(Drag{{0, 0, 1}, 0.02f, 20, 60}), 0.5, rate);
+        CHECK(between && Near(between->velocity.z, 78.78, 0.5));
         const auto sharp = After(With(Drag{{0, 0, 1}, 0.02f, 20, 20}), 1, rate);
         CHECK(sharp && Near(sharp->velocity.z, 87.75, 0.8));
     }
@@ -285,6 +294,30 @@ TEST_CASE("rules: a pull toward a node stays one when it has turbulence")
         }
 }
 
+TEST_CASE("rules: the scale of the system counts, not that of its source or of a pull")
+{
+    for (const bool stays : {true, false})
+    {
+        SystemDescription s = With(Pull{{1, 0, 0}, 0, false}, 100);
+        s.staysInWorld = stays;
+        s.place.scale = 0.5f;
+        s.source.shape = Box{0, 40, 0};
+        s.source.place.scale = 3; // Stretches the box to 120, and nothing else.
+        s.rules[1].start.place.scale = 7;
+        auto copy = CopyOf({s});
+        REQUIRE(copy);
+        Run(*copy, 1.9, 60);
+        const Particle p = copy->Look(0, 0);
+        CHECK(Near(p.halfSide, 5, 1e-3));
+        CHECK(Near(p.velocity.z, 50, 1e-2));
+        CHECK(Near(p.velocity.x, 80 * p.age, 0.1));
+        double widest = 0;
+        for (std::size_t i = 0; i < copy->Living(0); ++i)
+            widest = std::max(widest, std::fabs(copy->Look(0, i).place[1]));
+        CHECK(widest > 45 && widest <= 60);
+    }
+}
+
 TEST_CASE("rules: a push away from a point, a line and a plane")
 {
     const auto speed = [](PushShape shape, PushDecay type)
@@ -328,6 +361,22 @@ TEST_CASE("rules: wind blows in the direction of the world, with the scale of th
         CHECK(Near(p.velocity.y, 2 * (-100 + 50 * p.age), 0.1));
         CHECK(Near(p.velocity.z, 0, 0.1));
     }
+}
+
+TEST_CASE("rules: wind keeps its direction for particles that move with a model that is turned around")
+{
+    SystemDescription s = With(Wind(), 1);
+    s.staysInWorld = false;
+    auto copy = CopyOf({s});
+    REQUIRE(copy);
+    StepInput input = For(1.0 / 60);
+    input.wind = {0, 0.5f, 0};
+    const float around[9] = {0, -1, 0, 1, 0, 0, 0, 0, 1}; // A quarter around z.
+    std::copy(around, around + 9, input.model.turned);
+    for (int i = 0; i < 60; ++i)
+        copy->Step(input);
+    const Particle p = copy->Look(0, 0);
+    CHECK(Near(p.velocity.x, 0, 0.1) && Near(p.velocity.y, 50 * p.age, 0.1));
 }
 
 TEST_CASE("rules: particles bounce off both sides of a rectangle, and beside it they fly on")
@@ -417,6 +466,22 @@ TEST_CASE("rules: a particle takes part of the speed of what carries it, as long
         copy->Step(input);
         CHECK(Near(copy->Look(0, 0).velocity.x, 0, 0.1));
     }
+}
+
+TEST_CASE("rules: particles that move with the model take no speed of the carrier on top of that")
+{
+    SystemDescription s = With(SpeedOfCarrier{1});
+    s.staysInWorld = false;
+    auto copy = CopyOf({s});
+    REQUIRE(copy);
+    StepInput input = For(1.0 / 60);
+    copy->Step(For(0));
+    for (int i = 1; i <= 60; ++i)
+    {
+        input.model.at[0] = 100.0 * i / 60;
+        copy->Step(input);
+    }
+    CHECK(Near(copy->Look(0, 0).place[0], 100, 1e-3));
 }
 
 TEST_CASE("rules: who ends leaves others")

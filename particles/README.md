@@ -8,9 +8,11 @@ needs no graphics card.
 - [QUESTIONS.md](QUESTIONS.md): what is open.
 - `measured/`: the tool of the describing side that holds one measurement against another, with its limits.
 
-**Built so far:** what the candle, the large torch, the large fire with smoke and the metal sparks need. That is a box or
-a cylinder as the source, and the rules end of life, colour, growing and shrinking, turning, pull without turbulence, and
-moving. The other sources and rules follow.
+**Built:** all sources and rules that the game's files use, and those of the format that no file uses but the page describes:
+
+- sources: box, cylinder, ball, mesh, and lines between nodes;
+- rules: end of life, colour, growing and shrinking, turning, pull with turbulence, drag, wind, push, bouncing off
+  rectangles, the carrier's speed, particles that leave others, and moving.
 
 ## Use
 
@@ -37,10 +39,12 @@ if (copy->BoundsOf(0) && InView(*copy->BoundsOf(0)))
   of a pull, a rule on or off. A value that is no number goes back to that of the description.
 - **Births** follow a `Timeline`. Every system starts with the one of its description; `Play` gives it that of a named
   sequence, from a moment in it, and `Stop` none.
+- **A limit of births** a second, `Births::mostASecond`, is off by default. The present program makes at most 15 in a step;
+  900 gives as many as it does at 60 steps a second, at every frame rate. The snow and the blood are fuller without it.
 - **The length of a step** says what happened: 0 is a menu, longer than the life is a gap out of view, and below 0 is a
   clock that went back.
 - **Threads:** `Step(system, input)` may run for different systems at the same time. The result is the same.
-- **Memory** is asked for when a copy is made, 52 bytes for each particle that fits, and never while stepping. `Write`
+- **Memory** is asked for when a copy is made, 53 bytes for each particle that fits, and never while stepping. `Write`
   fills memory of the game's own, so a frame that is being drawn stays as it is.
 
 ## How it works
@@ -48,7 +52,11 @@ if (copy->BoundsOf(0) && InView(*copy->BoundsOf(0)))
 - Each particle draws from random numbers of its own, by the seed and its number. So the same ones are born at every frame
   rate, each at its own moment, also in the middle of a step.
 - A step goes half the way, adds the pulls there, and goes the other half. That is exact for a pull that is the same
-  everywhere. When a pull depends on the place, steps longer than 1/60 s are taken in pieces, at most 240.
+  everywhere. When a force depends on the place, steps longer
+  than 1/60 s are taken in pieces, at most 240.
+- The present program changes the speed first and then moves with it for a whole step. That puts particles half a step ahead,
+  and one under a strong drag stops up to a quarter earlier. The part keeps this for the drag and for what is the same
+  everywhere, at every frame rate.
 - Places are 32-bit numbers from a point near the effect. At the edge of the world a slow flame would otherwise stand
   still.
 - When a system is full, the moments at which places come free are worked out within the step, so that births do not wait
@@ -57,22 +65,29 @@ if (copy->BoundsOf(0) && InView(*copy->BoundsOf(0)))
 
 ## How close it is
 
-The four effects were run 50 times and held against the old particles at 60 steps a second, with
-`compare_particles.py` and its limits. A difference fails when it is above 3% of the effect's own number, size and so on,
-and also above what chance allows.
+Effects were run 50 times and held against the old particles at 60 steps a second, with `compare_particles.py` and its
+limits. A difference fails when it is above 3% of the effect's own number, size and so on, and also above what chance
+allows.
 
-| Effect | At 60, 30 and 144 steps, 8 seeds each | Nearest to a limit |
-|---|---|---|
-| Candle | 24 of 24 pass | life, 0.78 of what is allowed |
-| Large torch | 24 of 24 pass | place, 0.66 |
-| Large fire with smoke | 24 of 24 pass | cover and place, 0.87 |
-| Metal sparks | 24 of 24 pass | size, 0.96 |
+| Effects | Pass at 60, 30 and 144 steps |
+|---|---|
+| Candle, large torch, large fire with smoke, metal sparks, 4 seeds | all |
+| 60 effects without sequences, no limit of births | FX0 of 60 |
+| The same with a limit of 900 a second | FX9 of 60 |
+| 16 effects with sequences and moving nodes, with that limit | TEN of 16 |
 
-The old particles, held against themselves with other seeds, come to 0.73, 0.61, 0.87 and 0.77.
+Why the others differ:
 
-**The sparks lie near a limit for a reason.** The old particles age twice in the step they are born in, so on average
-theirs are 0.008 s older. Sparks shrink in the last 0.4 s, so ours are 2% larger just then. BEHAVIOUR.md asks for this
-difference. With 40 more seeds one failed, by a hair: 3.0% at 1.17 s.
+- **Age.** The old particles age twice in the step they are born in. So theirs are 0.008 s older on average and end up to a
+  step earlier; where births are held back by the 15 in a step, it is twice that. BEHAVIOUR.md asks for the difference. A
+  trial version that ages like the old one brought the statue, the dust clouds, a waterfall and the will-o-the-wisp's blood
+  within the limits, and left only small differences in the other blood and the splash.
+- **Births.** Without a limit the blood, the splash and the snow have more particles, up to four times.
+- **Full systems that pulse.** Two fires and a barrier are always full. The same waves run through them, but a little
+  sooner or later.
+- **Rounds of two steps.** Four copies of one cloud ask for 4 births in each round; the old one gets about 3.4.
+- **Stray particles** when a round starts over, as in the turret. BEHAVIOUR.md says not to copy them.
+- **The larger effects** also differ in single numbers just after a burst begins. Not every one of those is explained.
 
 Speed, on an Apple processor and one thread: a step for 100,000 particles with a pull toward a node takes 3.4 ms in one
 system and 1.5 ms in 1000 systems, and writing them 0.5 ms.

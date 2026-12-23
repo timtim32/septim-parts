@@ -359,6 +359,14 @@ TEST_CASE("particles: a place that comes free within a step is taken from then o
     copy->Step(For(0.5)); // The first ends at 1.01.
     REQUIRE(copy->Living(0) == 1);
     CHECK(Near(copy->Look(0, 0).age, 0.385, 0.0051));
+    // It stays empty for half a step of 1/60 s.
+    s.births.aSecond = {{0, 1000}};
+    auto dense = CopyOf({s});
+    REQUIRE(dense);
+    dense->Step(For(0.9));
+    dense->Step(For(0.5)); // The first ends at 1.001, so the next comes at 1.01.
+    REQUIRE(dense->Living(0) == 1);
+    CHECK(Near(dense->Look(0, 0).age, 0.39, 0.0006));
 }
 
 TEST_CASE("particles: a full system keeps the time of its births at every frame rate")
@@ -441,6 +449,25 @@ TEST_CASE("particles: gaps, menus and a clock that goes back")
     CHECK_EQ(flame->Living(0), 0U); // And births go on from a second earlier, here at the same place in the round.
     Run(*flame, 0.51, 60);
     CHECK_EQ(flame->Living(0), 10U);
+    // Births go on from the earlier moment: of a burst of 20 in a second, those after 0.3 s come again.
+    SystemDescription once = Plain();
+    once.births.once = true;
+    auto back = CopyOf({once});
+    REQUIRE(back);
+    Run(*back, 0.61, 100);
+    back->Step(For(-0.3));
+    CHECK_EQ(back->Living(0), 0U);
+    Run(*back, 1, 100);
+    CHECK_EQ(back->Living(0), 14U);
+    // Longer than the life, but not than the longest that chance may give, is a gap too.
+    SystemDescription varied = Plain();
+    varied.source.numbers.lifeVariation = 2;
+    auto uneven = CopyOf({varied});
+    REQUIRE(uneven);
+    Run(*uneven, 1.5, 60);
+    const std::uint64_t held = Digest(All(*uneven));
+    uneven->Step(For(2.5));
+    CHECK_EQ(Digest(All(*uneven)), held);
     // Births that do not repeat: time goes on.
     auto burst = started(true);
     REQUIRE(burst);

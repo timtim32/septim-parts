@@ -15,3 +15,5 @@ stands behind each question.
 5. **Rounds of a few steps.** `clutter-ms05dreamworldelementa` asks for 4 in each round of 1/30 s; the old particles get
    about 3.4. The part gives 4.
 6. **A rectangle on which particles leave others.** Not built, as no file has it.
+7. **The direction of a source of lines.** The page says that it is that of the emitter. The source of the fire ball leans
+   over by 30 degrees, but its particles fly along the upward axis of the system. The part does as measured.
