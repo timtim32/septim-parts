@@ -548,7 +548,7 @@ TEST_CASE("tree: light with any dimming, and a little different for each leaf")
     CHECK(lighter > 20 && darker > 20);
 }
 
-TEST_CASE("tree: the bare trunk is in full light, and the bark is darkest where the crown begins")
+TEST_CASE("tree: the bare trunk is in full light above its lowest ring, and the bark is darkest where the crown begins")
 {
     TreeFile f = Made();
     f.general.levels[0].childrenTo = 0.9f;
@@ -604,7 +604,7 @@ TEST_CASE("tree: the bare trunk is in full light, and the bark is darkest where 
             const double along = stem->rings[i].along;
             double dark = start * (1 - along);
             if (stem->level == 0)
-                dark = along < 0.3f ? 0 : 1 - std::pow(std::fmin(up(0, along), 1), 2);
+                dark = i == 0 ? 1 : along < 0.3f ? 0 : 1 - std::pow(std::fmin(up(0, along), 1), 2);
             for (std::size_t k = 0; k < across; ++k)
                 good = good && Near(mesh.points[first + i * across + k].shade, 1 - 0.6 * dark, 1e-5);
         }

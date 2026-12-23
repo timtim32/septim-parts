@@ -73,12 +73,15 @@ double Outward(const std::vector<Bulge>& bulges, const Level16000& l, double alo
     return sum;
 }
 
-// How dark the bark is at a place, from 0 to 1. The bare trunk is in full light. It is darkest where the crown begins,
-// and gets lighter toward the top. A branch starts as dark as the place it grows from, and ends in full light.
+// How dark the bark is at a place, from 0 to 1. The bare trunk is in full light, but for its lowest ring. It is darkest
+// where the crown begins, and gets lighter toward the top. A branch starts as dark as the place it grows from, and ends
+// in full light.
 double Dark(const Stem& stem, const BranchLevel& level, double along)
 {
     if (stem.level > 0)
         return stem.darkAtFoot * (1 - along);
+    if (along <= 0)
+        return 1;
     const double from = level.childrenFrom, to = level.childrenTo;
     if (along < from || !(to > from))
         return 0;

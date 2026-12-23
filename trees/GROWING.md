@@ -201,13 +201,13 @@ at the trunk and 0 at the tips.
   middle is 0.34 to 1.11 times `v`, with ours 0.80.
 - **The shade of the bark** is `1 - d * y`, with `d` the dimming of the record and `y` how dark the place is. It has a rule
   of its own, not that of the leaves:
-  - The trunk below the first place where something can grow (6010) has `y = 0`, so the bare trunk is in full light. From
+  - The trunk below the first place where something can grow (6010) has `y = 0`, so the bare trunk is in full light, but
+    for its lowest ring: there `y = 1` in every tree. The next ring is 11 to 69 units higher in the seven trees. From
     there to the last place (6011) `y = 1 - r^2`: darkest where the crown begins, and in full light at the top. [exact]
   - A branch on the trunk starts with the `1 - r^2` of its place, one on another branch with `y * (1 - r)`, where `y` is that
     with which its parent starts. Along a branch `y` goes evenly to 0 at its end. [exact]
   - Held against 13,774 rings of trunk and branches of seven trees, never off by more than the 1/255 in which they were
-    measured, with one exception. In the original the lowest ring of a trunk is as dark as can be, also under a bare
-    trunk, and the next ring, 11 to 69 units higher, is in full light. We give that ring full light too. [own]
+    measured.
 
 ## The bulges at the foot [exact]
 
