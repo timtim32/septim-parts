@@ -1,5 +1,6 @@
-// trunk_info rings|points FILE SEED...    grows the trunk of a tree file and prints its rings or its points as a table
-#include "septim/trees/Trunk.h"
+// trunk_info rings|points|branches FILE SEED...    grows the trunk of a tree file, and prints as a table its rings, its
+// points, or the rings of the branches on it
+#include "septim/trees/Branches.h"
 
 #include <cstdio>
 #include <cstdlib>
@@ -34,14 +35,29 @@ void PrintPoints(const TreeFile& file, const Trunk& trunk)
                     static_cast<unsigned>(mesh.windGroup));
     }
 }
+bool PrintBranches(const TreeFile& file, const Trunk& trunk)
+{
+    std::string error;
+    const std::optional<std::vector<Branch>> branches = GrowBranches(file, trunk, error);
+    if (!branches)
+        std::printf("%s\n", error.c_str());
+    else
+        for (std::size_t i = 0; i < branches->size(); ++i)
+            for (const Ring& r : (*branches)[i].rings)
+                std::printf("%u,%zu,%.9g,%.9g,%.9g,%.9g,%.9g,%.9g,%.9g\n", static_cast<unsigned>(trunk.seed), i,
+                            (*branches)[i].onParent, (*branches)[i].length, r.along, r.centre.x, r.centre.y,
+                            r.centre.z, r.radius);
+    return branches.has_value();
+}
 } // namespace
 
 int main(int argc, char** argv)
 {
     const bool points = argc > 1 && std::strcmp(argv[1], "points") == 0;
-    if (argc < 4 || (!points && std::strcmp(argv[1], "rings") != 0))
+    const bool branches = argc > 1 && std::strcmp(argv[1], "branches") == 0;
+    if (argc < 4 || (!points && !branches && std::strcmp(argv[1], "rings") != 0))
     {
-        std::printf("trunk_info rings|points FILE SEED...    prints the trunk of a tree file as a table\n");
+        std::printf("trunk_info rings|points|branches FILE SEED...    prints the trunk of a tree file\n");
         return 2;
     }
     std::ifstream in(argv[2], std::ios::binary);
@@ -55,6 +71,7 @@ int main(int argc, char** argv)
     }
     std::printf("%s\n", points ? "seed,point,x,y,z,normal x,normal y,normal z,tangent 1 x,tangent 1 y,tangent 1 z,"
                                  "tangent 2 x,tangent 2 y,tangent 2 z,across,along,wind weight,wind group"
+                    : branches ? "seed,branch,on parent,length,along,x,y,z,radius"
                                : "seed,length,width,height,ring,x,y,z,radius");
     for (int i = 3; i < argc; ++i)
     {
@@ -66,7 +83,12 @@ int main(int argc, char** argv)
             std::printf("seed %s: %s\n", argv[i], error.c_str());
             return 1;
         }
-        if (points)
+        if (branches)
+        {
+            if (!PrintBranches(*file, *trunk))
+                return 1;
+        }
+        else if (points)
             PrintPoints(*file, *trunk);
         else
             PrintRings(*trunk);

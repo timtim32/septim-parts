@@ -129,8 +129,8 @@ TEST_CASE("trunk: the bend at the foot changes the two angles it starts with")
             number = random.Next();
         const Ring r = Grown(f, seed).rings.front();
         CHECK(Near(FromUpright(r.forward), std::fabs(10 * (2 * n[8] - 1)), 1e-5));
-        const double around = AngleOf(r.side.y, r.side.x) + PI / 2; // `side` starts on the y axis and stays level.
-        const double wanted = 2 * PI * n[1] + 10 / DEGREES * (2 * n[7] - 1);
+        const double around = AngleOf(r.side.y, r.side.x) - PI / 2; // `side` starts on the y axis and stays level.
+        const double wanted = 2 * PI * (n[1] - 0.5) + 10 / DEGREES * (2 * n[7] - 1);
         CHECK(Near(std::cos(around - wanted), 1, 1e-10));
     }
 }
@@ -274,7 +274,7 @@ TEST_CASE("trunk: the mesh of an upright trunk")
     level.repeatAlongWhole = 0; // Then over the size of the tree, of which the trunk is half.
     f.levels15000[0].shiftAlong = 1;
     const Mesh other = MakeTrunkMesh(f, even);
-    CHECK(Near(other.points[0].along, 8 * (179.5 - even.direction), 1e-3));
+    CHECK(Near(other.points[0].along, 8 * (-0.5 - even.direction), 1e-3));
     CHECK(Near(other.points[0].along - other.points[70].along, 4, 1e-3));
 }
 
@@ -304,11 +304,15 @@ TEST_CASE("trunk: a bulge at the foot")
     CHECK(Near(radius(7), 10 + 10 * height * std::pow(1 - angle / width, 2) * std::pow(1 - 0.1 / length, 3), 1e-3));
     CHECK(Near(radius(1), 10, 1e-3)); // 60 degrees further.
     CHECK(Near(radius(70), 10, 1e-3));
-    l.bulges = 2; // Two that lie almost on top of each other count together.
-    l.bulgeSpread = 0;
+    // The second of two: its first number is 15724, and it stands closer to the first than half a turn.
+    l.bulges = 2;
     l.bulgeWidthVariation = l.bulgeHeightVariation = 0;
+    const double second = angle + 180 * (15724.0 / 32767 + 0.5 * (1 - 15724.0 / 32767));
+    const Vec3 at120 = MakeTrunkMesh(f, Grown(f, 5)).points[2].position;
+    CHECK(Near(std::hypot(double{at120.x}, double{at120.y}), 10 + 10 * std::pow(1 - (second - 120) / 40, 2), 1e-3));
+    // Two that lie on top of each other count together.
+    l.bulgeSpread = 0;
     l.bulgeWidth = 1e9f;
-    CHECK(Near(radius(0), radius(6), 1e-3));
     const Mesh two = MakeTrunkMesh(f, Grown(f, 5));
     CHECK(Near(std::hypot(double{two.points[0].position.x}, double{two.points[0].position.y}), 30, 1e-2));
 }

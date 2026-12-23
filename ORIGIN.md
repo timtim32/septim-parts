@@ -40,9 +40,12 @@ One row per source file. "Contact" is any earlier contact of the author with the
 | `trees/src/Random.h` | timtim32, with Claude (session `tree-reader-9de358`) | Measurements of the describing side, the game's tree files, and public descriptions of the two methods; see `trees/GROWING.md` | None while writing; see "A note" below |
 | `trees/src/Trunk.cpp` | timtim32, with Claude (session `tree-reader-9de358`, then the session of the movie part) | Measurements of the describing side, the game's tree files, and public descriptions of the two methods; see `trees/GROWING.md` | None while writing; see "A note" below |
 | `trees/tools/TrunkInfo.cpp` | timtim32, with Claude (session `tree-reader-9de358`) | Own | None while writing; see "A note" below |
+| `trees/include/septim/trees/Branches.h` | timtim32, with Claude (the session of the movie part, in `~/Projects/septim-parts`) | Measurements of the describing side; see `trees/GROWING.md` | None |
+| `trees/src/Branches.cpp` | timtim32, with Claude (the session of the movie part, in `~/Projects/septim-parts`) | Measurements of the describing side; see `trees/GROWING.md` | None |
 | `trees/src/Stem.h` | timtim32, with Claude (the session of the movie part, in `~/Projects/septim-parts`) | Measurements of the describing side, and the trunk code before it; see `trees/GROWING.md` | None |
 | `trees/src/Stem.cpp` | timtim32, with Claude (the session of the movie part, in `~/Projects/septim-parts`) | Measurements of the describing side, and the trunk code before it; see `trees/GROWING.md` | None |
 | `trees/src/TrunkMesh.cpp` | timtim32, with Claude (the session of the movie part, in `~/Projects/septim-parts`) | Measurements of the describing side, and public descriptions of the `rand()` of Microsoft's C library; see `trees/GROWING.md` | None |
+| `trees/tests/TestBranches.cpp` | timtim32, with Claude (the session of the movie part, in `~/Projects/septim-parts`) | Own | None |
 | `trees/tests/TestTrunk.cpp` | timtim32, with Claude (the session of the movie part, in `~/Projects/septim-parts`) | Own, with `trees/measured/random-by-seed.csv` | None |
 
 **ByroRedux and the tree files.** `trees/` rests on the notes and the tag table in `crates/spt` of

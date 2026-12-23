@@ -94,7 +94,7 @@ Mesh Make(const TreeFile& file, const Trunk& trunk)
     // The picture turns to the one side for an even seed and to the other for an odd one.
     const double twist = trunk.seed % 2 == 0 ? picture.twist : -double{picture.twist};
     const double repeat = level.repeatAlong * (level.repeatAlongWhole ? 1 : trunk.length / trunk.size);
-    const double shift = picture.shiftAlong ? level.repeatAlong * (179.5 - trunk.direction) : 0;
+    const double shift = picture.shiftAlong ? level.repeatAlong * (-0.5 - trunk.direction) : 0;
 
     std::vector<SinCos> around(sides);
     for (std::size_t j = 0; j < sides; ++j)

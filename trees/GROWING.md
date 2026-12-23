@@ -34,6 +34,19 @@ Tangents, picture places, wind weights and wind groups are the same to the last 
 0.1 near the top, where a ring is no wider than the rounding. The triangles are the same, apart from some without an
 area where the present program joins its strips.
 
+**The first level of branches,** for the four species with the first seed of their record: 203 branches with 1129
+rings.
+
+| Species | Branches | Middle case | 99 of 100 rings | Largest distance | Radius |
+|---|---|---|---|---|---|
+| Pine | 110 | 0.0002 | 0.002 | 0.1 | 0.0001 |
+| Oak | 50 | 0.001 | 0.003 | 0.004 | 0.0001 |
+| Bush | 40 | 0.0001 | 0.0005 | 0.0006 | 0.0001 |
+| Dead tree | 3 | 0.04 | 0.06 | 0.06 | 0.0001 |
+
+The number of branches and their order are the same too. The 0.1 is one branch of the pine, see "Open". Without it the
+pine is within 0.002.
+
 ## The random numbers [exact]
 
 - The "minimal standard" generator of Park and Miller, `x = x * 16807 mod (2^31 - 1)`, shuffled through a table of 128
@@ -60,7 +73,7 @@ The trunk takes `high` of a curve that a branch reads by its place on its parent
 | Number | For | How | |
 |---|---|---|---|
 | 1 | length | size times (6004 varies) | [exact] |
-| 2 | direction | a whole turn times the number | [exact] |
+| 2 | direction | from -180 to 180 degrees | [exact] |
 | 3 | start angle | 6007 varies, in degrees; -90 is upright | [exact] |
 | 4 | strength of straightening | 6001 varies; one number for the whole trunk | [exact] |
 | 5 | radius at the foot | size times (6005 varies) | [exact] |
@@ -94,12 +107,33 @@ The trunk takes `high` of a curve that a branch reads by its place on its parent
 - **Tangents:** the way around the ring, and straight back along the trunk. Bulges do not change them. [exact]
 - **Picture across:** 6013 times around each ring. It turns by 15003 on the way to the top, to the one side for an
   even seed and to the other for an odd one. [exact]
-- **Picture along:** 6014 times over the whole trunk, downwards. When 15002 is 1 it starts at 6014 times (179.5 less
-  the trunk's direction in degrees, number 2). [exact]
+- **Picture along:** 6014 times over the whole trunk, downwards. When 15002 is 1 it starts at 6014 times (-0.5 less the
+  trunk's direction in degrees, number 2). [exact]
 - When 6016 is 0, 6014 counts for the size of the tree instead of the length of the trunk. [fits], seen in one trunk
   only.
 - **Wind weight:** 6002 (varied by number 6) times 6003 at that place times the place itself, 0 to 1. The **wind
   group** is the seed modulo 4. [exact]
+
+## The first level of branches
+
+- **How many:** 6012 of the trunk, times the length of the trunk as a part of the tree's size, rounded down. [exact]
+- **Order and seeds:** each branch has a row of random numbers of its own. The seed of branch `k`, from 0, is that of
+  the tree plus `3 * (k + 1)`. So a branch does not depend on those before it. What the two seeds in between are for
+  is open. [exact]
+- **Place:** the first number of the row, from 0 to 1. For the first branch alone it is 0.85 plus 0.1 times that
+  number, so there is always one near the top. It counts between 6010 and 6011 of the trunk, as a part of the trunk's
+  length. [exact]
+- Then come the same numbers as for a trunk, from its number 1 on, with the same use, and the rings are made in the
+  same way. [exact]
+- **Curves:** where the trunk takes `high`, a branch reads the curve at its place between 6010 and 6011: 0 is the
+  lowest branch that is possible, 1 the highest. [exact] for the length, the radius, the start angle and the strength,
+  all without a variation: none of the four files has one there that counts.
+- **Radius:** never more than 0.85 of the trunk's radius at that place, on a straight line between two rings and
+  without bulges. 6006 of the branch comes on top. [exact]
+- **Start:** on the trunk's line, straight between two rings. The branch takes over the three directions of the lower
+  ring. They turn around the forward one by the direction (number 2), then the bend at the foot is added as an
+  ordinary bend, and then the branch leans over by the start angle, around its second side axis. [exact]
+- The trunk follows the same rule when it starts out lying down, and 6007 of -90 sets it upright.
 
 ## The bulges at the foot [exact]
 
@@ -117,7 +151,10 @@ library: `x = x * 214013 + 2531011`, and bits 16 to 30 are the number, divided b
 ## Open
 
 1. Number 7, and 14 and 15 at each ring. Two curves have a variation without a place yet, 6003 and 6017, so those are
-   probably theirs. The variation of 6017 is not 0 in the trunk of 6 files.
+   probably theirs. The variation of 6017 is not 0 in the trunk of 6 files and in the first branches of 6.
 2. 6015, which is 0 in 3 blocks, and whether 6016 works as written above.
-3. The branches and the leaves, and how the branch dimming darkens the trunk.
-4. The coarser levels of the mesh.
+3. A branch at the very end of its range: one that started at 0.999992 of it is 0.1 of 128 units longer than ours. A
+   curve may be read a little differently there. This is one branch in a hundred thousand.
+4. For the branches: the mesh, the picture places, the wind weight and the wind group. Only their rings were measured.
+5. How the branch dimming darkens the points.
+6. The next levels of branches, the leaves, and the coarser levels of the mesh.

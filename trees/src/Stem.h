@@ -29,7 +29,7 @@ inline Place operator*(const Place& a, double by) { return {a.x * by, a.y * by, 
 // The direction in which it grows, with the two that go with it.
 struct Heading
 {
-    Place forward{0, 0, 1}, front{-1, 0, 0}, side{0, -1, 0};
+    Place forward{0, 0, 1}, front{1, 0, 0}, side{0, 1, 0};
 
     void Turn(const Place& axis, double angle);
     // Toward upright, or away from it when `strength` is below 0. It can go past upright, and then swings back.
@@ -57,7 +57,7 @@ inline double Value(const Curve& curve, const CurveTable& table, double x)
 struct StemStart
 {
     double length = 0;     // As a part of the tree's size, like the radius.
-    double direction = 0;  // A whole turn is 1.
+    double direction = 0;  // From -0.5 to 0.5; a whole turn is 1.
     double startAngle = 0; // In degrees.
     double strength = 0;   // Of straightening.
     double radius = 0;
@@ -73,7 +73,7 @@ template <class ValueOf> StemStart DrawStart(const LevelCurves& c, Random& rando
     const BranchLevel& l = c.level;
     StemStart s;
     s.length = varied(l.length, c.length);
-    s.direction = random.Next();
+    s.direction = random.Next() - 0.5;
     s.startAngle = varied(l.startAngle, c.startAngle);
     s.strength = varied(l.straightenStrength, c.strength);
     s.radius = varied(l.radius, c.radius);

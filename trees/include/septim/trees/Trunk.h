@@ -35,7 +35,7 @@ struct Trunk
     double length = 0;
     double width = 0;     // Of the first ring, without bulges. The game makes the collision from this and the height.
     double height = 0;    // Up to where the first branch can start.
-    double direction = 0; // In which it leans at first, in degrees.
+    double direction = 0; // In which it leans at first, from -180 to 180 degrees.
     double wind = 0;      // How strongly it follows the wind.
     std::vector<Ring> rings;
 };
