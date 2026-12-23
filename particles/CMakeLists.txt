@@ -7,6 +7,11 @@ if(NOT MSVC)
     target_compile_options(septim_particles PRIVATE -ffp-contract=off)
 endif()
 
+if(PROJECT_IS_TOP_LEVEL)
+    add_executable(particle_measure tools/ParticleMeasure.cpp)
+    target_link_libraries(particle_measure PRIVATE septim_particles)
+endif()
+
 if(SEPTIM_PARTS_TESTS)
     find_package(Threads REQUIRED)
     add_executable(particles_tests tests/CountMemory.cpp tests/TestParticles.cpp tests/TestTimeline.cpp)

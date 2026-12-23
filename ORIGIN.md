@@ -68,6 +68,9 @@ One row per source file. "Contact" is any earlier contact of the author with the
 | `particles/tests/Made.h` | timtim32, with Claude (an agent for `particles`, started from the session of the movie part) | Own | None |
 | `particles/tests/TestParticles.cpp` | timtim32, with Claude (an agent for `particles`, started from the session of the movie part) | Own; the numbers it expects follow from `particles/BEHAVIOUR.md` | None |
 | `particles/tests/TestTimeline.cpp` | timtim32, with Claude (an agent for `particles`, started from the session of the movie part) | Own; the numbers it expects follow from `particles/BEHAVIOUR.md` | None |
+| `particles/tools/EffectFile.h` | timtim32, with Claude (an agent for `particles`, started from the session of the movie part) | The measurement format of the describing side | None |
+| `particles/tools/Json.h` | timtim32, with Claude (an agent for `particles`, started from the session of the movie part) | Own | None |
+| `particles/tools/ParticleMeasure.cpp` | timtim32, with Claude (an agent for `particles`, started from the session of the movie part) | The measurement format of the describing side | None |
 | `particles/measured/compare_particles.py` | timtim32, with Claude (the describing side) | From the describing side, with its measurements | Written by the describing side, not by a builder |
 
 **ByroRedux and the tree files.** `trees/` rests on the notes and the tag table in `crates/spt` of
