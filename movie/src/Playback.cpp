@@ -245,6 +245,8 @@ void Playback::ReadPlayed()
         movedAt_ = clock_.Now();
         stuck_ = false;
     }
+    else if (played_ == taken_ && !refused_)
+        movedAt_ = clock_.Now(); // it ran dry because reading is behind, and that is no fault of the output
     while (!skips_.empty() && skips_.front().at <= played_)
     {
         skipped_ += skips_.front().frames;
@@ -357,6 +359,7 @@ void Playback::WriteSound()
         const SampleQueue::Span s = samples_.Oldest();
         const std::size_t n = std::min(sound_->Take(s.samples, s.frames), s.frames);
         samples_.RemoveOldest(n);
+        refused_ = n == 0 && played_ == taken_;
         taken_ += static_cast<std::int64_t>(n);
         if (n < s.frames)
             break;

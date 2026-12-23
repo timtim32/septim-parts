@@ -126,9 +126,10 @@ private:
         std::int64_t frames;
     };
     std::deque<Skip> skips_;
-    Time movedAt_{};     // on the clock: when the output last played something
-    Time idle_{};        // while paused: how long that was ago
-    bool stuck_ = false; // the output stands still, and the timer goes on from stuckFrom_
+    Time movedAt_{};       // on the clock: when the output last played something, or had nothing to play
+    bool refused_ = false; // the output has nothing left to play, and still does not take what it is offered
+    Time idle_{};          // while paused: how long that was ago
+    bool stuck_ = false;   // the output stands still, and the timer goes on from stuckFrom_
     Time stuckFrom_{};
     Time reached_{}; // the movie time never goes back
 

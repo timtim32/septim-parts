@@ -279,6 +279,27 @@ TEST_CASE("playback: everything stalls and the device runs dry")
     CHECK(r.playback->GetNumbers().dropped <= 3);
 }
 
+TEST_CASE("playback: reading that stalls for long is no fault of the sound output")
+{
+    Rig r({120, FramesOf(120)});
+    REQUIRE(r.playback);
+    r.Run(1s);
+    r.working = false;
+    for (int i = 0; i < 4000; ++i) // the device had 93 ms, and then nobody gave it more
+    {
+        r.Run(1ms);
+        r.playback->GetNumbers(); // the game keeps asking, so the movie sees the time pass
+    }
+    r.working = true;
+    CHECK(Near(r.RunToEnd(6s), 120 * kPeriodMs + 3907, 5)); // it goes on where it was
+    CHECK_EQ(r.shown.size(), std::size_t{120});
+    CHECK_EQ(r.playback->GetNumbers().dropped, 0);
+    CHECK_EQ(r.playback->Problem(), std::string());
+    std::vector<std::int16_t> heard = r.sound.Heard();
+    heard.resize(static_cast<std::size_t>(FramesOf(120)));
+    CHECK(WithoutGap(heard, 1'000'000));
+}
+
 TEST_CASE("playback: a stall over the end still shows the last picture")
 {
     Rig r({60, FramesOf(60)}, false, kRate * 3);

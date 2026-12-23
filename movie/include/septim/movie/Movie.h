@@ -55,7 +55,7 @@ public:
 
     // Frames heard since Open. This is the movie's clock, so it counts only frames that were taken, not the silence of
     // a device that ran dry, and it reaches the number taken once all are played. When it stands still for a second
-    // while the movie plays, the movie goes on by timer until it moves again.
+    // with samples to play, or takes none, the movie goes on by timer until it moves again.
     virtual std::int64_t Played() = 0;
 
     // Stopped at first. Stop keeps what is not played yet, and Start goes on from there. A device that ran dry goes on
