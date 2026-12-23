@@ -42,8 +42,7 @@ DrawPicture(show.picture); // the game's distant picture
   levels: a level is the first `count` leaves of it.
 - **Places in a leaf texture** count from its left and its top. The bark picture goes down as the trunk goes up.
 - **Wind:** `windWeight` says how much of its group's turn a point follows. The weights run on from the trunk through
-  the
-  branches to the leaves.
+  the branches to the leaves.
 - **Collision:** an upright shape of `trunkHeight` and half of `trunkWidth`, and the shapes in `crown`.
 - The same file, seed and settings give the same bits on every computer. Growing keeps no state, so several trees can
   grow at once. One takes 5 to 10 milliseconds.
