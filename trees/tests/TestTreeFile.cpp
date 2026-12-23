@@ -116,7 +116,7 @@ Bytes Make(const Parts& p = {})
     m.Tag(10000).Int(10002, 2);
     for (int i = 0; i < 16; ++i)
         m.Float(static_cast<float>(i));
-    m.Int(10003, 0).Int(10004, 10004).Tag(10001);
+    m.Int(10003, 0).Int(10004, 0).Tag(10001);
     if (p.collision)
     {
         m.Tag(12000).Floats(12003, 70, 5);
@@ -143,8 +143,8 @@ Bytes Make(const Parts& p = {})
             m.Floats(tag, static_cast<float>(tag));
     }
     m.Tag(16001).Int(16013, 16013).Floats(16014, 16014);
-    m.Tag(18000).Floats(18002, 82, 3).Floats(18003, 83, 3).Floats(18004, 84, 3).Int(18005, 18005).Tag(18001);
-    m.Tag(19000).Int(19002, 19002).Tag(19001);
+    m.Tag(18000).Floats(18002, 82, 3).Floats(18003, 83, 3).Floats(18004, 84, 3).Text(18005, "Shadow").Tag(18001);
+    m.Tag(19000).Text(19002, "~CF5").Tag(19001);
     m.Tag(20000).Text(20002, "Leaves").Byte(20003, 203).Byte(20004, 204).Floats(20005, 60, 8).Tag(20001);
     if (p.ending)
         m.Floats(21000, 21000).Floats(21001, 21001).Byte(22000, 220);
@@ -209,8 +209,8 @@ TEST_CASE("trees file: general section and branch levels")
     CHECK_EQ(g.sizeVariation, 10.f);
     REQUIRE(g.levels.size() == 2);
     const BranchLevel& b = g.levels[1];
-    const Curve* curves[] = {&b.bend, &b.straightenStrength, &b.wind, &b.windAlong,
-                             &b.length,  &b.radius,  &b.radiusAlong, &b.startAngle};
+    const Curve* curves[] = {&b.bend,   &b.straightenStrength, &b.wind,      &b.windAlong, &b.length,
+                             &b.radius, &b.radiusAlong,        &b.startAngle};
     for (int i = 0; i < 8; ++i)
         CHECK_EQ(curves[i]->low, static_cast<float>(6001 + i));
     CHECK_EQ(b.straighten.low, 6017.f);
@@ -285,7 +285,7 @@ TEST_CASE("trees file: the sections in the middle")
     CHECK_EQ(n.raw9002, 9002u);
     CHECK_EQ(n.branchLevels, 9007u);
     CHECK_EQ(n.leafLevels, 9011u);
-    const float floats[] = {n.fade,        n.raw9004,     n.coarseBranches, n.leafGrowth,
+    const float floats[] = {n.fade,        n.raw9004,      n.coarseBranches, n.leafGrowth,
                             n.fewerLeaves, n.fineBranches, n.raw9013,        n.raw9014};
     const float wanted[] = {9003, 9004, 9008, 9009, 9010, 9012, 9013, 9014};
     for (int i = 0; i < 8; ++i)
@@ -294,7 +294,7 @@ TEST_CASE("trees file: the sections in the middle")
     REQUIRE(f->texturePlaces.leaves.size() == 2);
     CHECK_EQ(f->texturePlaces.leaves[1].uv[7], 15.f);
     CHECK(f->texturePlaces.fronds.empty());
-    CHECK_EQ(f->texturePlaces.raw10004, 10004u);
+    CHECK(f->texturePlaces.raw10004.empty() && !f->texturePlaces.raw10005 && !f->texturePlaces.raw10006);
 }
 
 TEST_CASE("trees file: collision shapes may be missing, and there may be several balls")
@@ -340,8 +340,9 @@ TEST_CASE("trees file: fronds and the last sections")
     CHECK_EQ(f->levels15000[1].twist, 15003.f);
     const Level16000& s = f->levels16000[1];
     CHECK_EQ(s.bulges, 1u);
-    const float floats[] = {s.ringPower, s.bulgeSpread, s.bulgeWidth, s.bulgeWidthVariation, s.bulgeRoundness,
-                            s.bulgeHeight, s.bulgeHeightVariation, s.bulgeLength, s.bulgeLengthVariation, s.bulgeSlope};
+    const float floats[] = {
+        s.ringPower,   s.bulgeSpread,          s.bulgeWidth,  s.bulgeWidthVariation,  s.bulgeRoundness,
+        s.bulgeHeight, s.bulgeHeightVariation, s.bulgeLength, s.bulgeLengthVariation, s.bulgeSlope};
     const float tags[] = {16002, 16004, 16005, 16006, 16007, 16008, 16009, 16010, 16011, 16012};
     for (int i = 0; i < 10; ++i)
         CHECK_EQ(floats[i], tags[i]);
@@ -350,8 +351,8 @@ TEST_CASE("trees file: fronds and the last sections")
     CHECK_EQ(f->section18000.raw18002.x, 82.f);
     CHECK_EQ(f->section18000.raw18003.y, 84.f);
     CHECK_EQ(f->section18000.raw18004.z, 86.f);
-    CHECK_EQ(f->section18000.raw18005, 18005u);
-    CHECK_EQ(f->section19000.raw19002, 19002u);
+    CHECK_EQ(f->section18000.raw18005, "Shadow");
+    CHECK_EQ(f->section19000.crownText, "~CF5");
     CHECK_EQ(f->section20000.leafTexture, std::string("Leaves"));
     CHECK_EQ(static_cast<int>(f->section20000.raw20003), 203);
     CHECK_EQ(static_cast<int>(f->section20000.raw20004), 204);
@@ -417,8 +418,9 @@ TEST_CASE("trees curve: a wrong text is refused, with its place")
         "BezierSpline 0 1 0\n{\n0\n}",
         "BezierSpline 0 1 0\n{\n2\n0 0 1 0 0\n}",
         "BezierSpline 0 1 0\n{\n1\n0 0 1 0\n}",
-        "BezierSpline 0 1 0\n{\n1\n0 0 1 0 0\n",
-        "BezierSpline 0 1 0\n{\n1\n0 0 1 0 0\n} more",
+        "BezierSpline 0,5 1 0\n{\n1\n0 0 1 0 0\n}",
+        "BezierSpline 0 1 0\n{\n-1\n0 0 1 0 0\n}",
+        "BezierSpline 0 1 0\n{\n1e30\n0 0 1 0 0\n}",
         "BezierSpline 0 1 0\n{\n1.5\n0 0 1 0 0\n}",
         "BezierSpline nan 1 0\n{\n1\n0 0 1 0 0\n}",
         "BezierSpline 1e39 1 0\n{\n1\n0 0 1 0 0\n}",
@@ -457,18 +459,18 @@ TEST_CASE("trees damage: counts that are not true")
     CHECK(Has(e, "only 2 found"));
     CHECK_EQ(e.offset, Find(bytes, 1015));
     p.levelCount = 1;
-    CHECK(Has(Refused(Make(p)), "found 1016"));
+    CHECK(Has(Refused(Make(p)), "not known here: 1016"));
     p = {};
     p.leafCount = 0xffffffff;
     CHECK(Has(Refused(Make(p)), "4294967295 expected"));
     p = {};
     p.frondCount = 0;
-    CHECK(Has(Refused(Make(p)), "found 14000"));
+    CHECK(Has(Refused(Make(p)), "not known here: 14000"));
     p = {};
     p.perLevel = 1;
     CHECK(Has(Refused(Make(p)), "2 branch levels"));
-    p.perLevel = 3;
-    CHECK(Has(Refused(Make(p)), "found 15002"));
+    p.perLevel = 3; // The third begins the levels anew, and then one is missing.
+    CHECK(Has(Refused(Make(p)), "2 branch levels"));
 
     // Lengths and numbers of corners far past the end of the file.
     for (std::uint32_t tag : {2000u, 6004u, 10002u})
@@ -486,7 +488,7 @@ TEST_CASE("trees damage: wrong tags, values and ends")
 {
     Bytes bytes = Make();
     const std::size_t at = Find(bytes, 9004);
-    bytes[at] ^= 1;
+    bytes[at + 1] ^= 1; // The next tag, 9005, would be known.
     CHECK_EQ(Refused(bytes).offset, at);
 
     for (float bad : {std::numeric_limits<float>::quiet_NaN(), std::numeric_limits<float>::infinity()})
@@ -500,23 +502,157 @@ TEST_CASE("trees damage: wrong tags, values and ends")
         CHECK(Has(e, "size is not a number"));
     }
 
+    // Another text at the beginning.
     bytes = Make();
-    bytes.push_back(0);
-    const ReadError e = Refused(bytes);
-    CHECK_EQ(e.offset, bytes.size() - 1);
-    CHECK(Has(e, "1 more bytes"));
+    bytes[Find(bytes, 1000) + 8 + 10] = '3';
+    CHECK(Has(Refused(bytes), "another version"));
+}
+
+TEST_CASE("trees mods: sections and values in any order, and the last of two counts")
+{
+    const Bytes made = Make();
+    const auto part = [&made](std::uint32_t begin, std::uint32_t end)
+    {
+        const std::size_t from = Find(made, begin), to = Find(made, end) + 4;
+        return Bytes(made.begin() + static_cast<std::ptrdiff_t>(from), made.begin() + static_cast<std::ptrdiff_t>(to));
+    };
+    Bytes other = Maker().Text(1000, "__IdvSpt_02_").bytes;
+    const auto add = [&other](const Bytes& b) { other.insert(other.end(), b.begin(), b.end()); };
+    // A section 1002 and 9000 with their values the other way round, before the true ones: those count.
+    add(part(1011, 1012));
+    add(part(1004, 1005));
+    add(part(1002, 1003));
+    add(Maker().Tag(1001).bytes);
+    add(Maker()
+            .Tag(9000)
+            .Tag(9005)
+            .Int(9011, 1)
+            .Floats(9014, 1)
+            .Tag(9006)
+            .Floats(9009, 1)
+            .Int(9002, 1)
+            .Tag(9001)
+            .bytes);
+    add(part(19000, 19001));
+    add(Maker().Floats(21001, 21001).Byte(22000, 220).bytes);
+    add(part(16000, 16001));
+    add(part(15000, 15001));
+    add(part(20000, 20001));
+    add(part(9000, 9001));
+    for (const std::uint32_t begin : {8000u, 10000u, 11000u, 12000u, 13000u, 18000u})
+        add(part(begin, begin + 1));
+    add(Maker().Int(16013, 1).Int(16013, 16013).Floats(21000, 21000).Floats(16014, 16014).bytes);
+    ReadError error;
+    const std::optional<TreeFile> f = ReadExact(other, other.size(), error);
+    CHECK_EQ(error.message, std::string());
+    REQUIRE(f);
+    detail::BackWriter writer;
+    detail::Fields(writer, *f);
+    CHECK(writer.bytes == made);
+}
+
+TEST_CASE("trees mods: what is missing after the first part has the values of the game")
+{
+    const Bytes made = Make();
+    const std::size_t first = Find(made, 1001) + 4;
+    const std::optional<TreeFile> f = Read(Bytes(made.begin(), made.begin() + static_cast<std::ptrdiff_t>(first)));
+    REQUIRE(f);
+    CHECK(f->section9000.branchLevels == 6 && f->section9000.leafLevels == 4);
+    CHECK(f->section9000.fade == 0.07f && f->section9000.leafGrowth == 0.5f && f->section9000.fineBranches == 1);
+    CHECK(f->section9000.coarseBranches == 0.5f && f->section9000.fewerLeaves == 0.3f);
+    CHECK_EQ(f->section11000.windLevel, 1u);
+    CHECK(f->texturePlaces.leaves.empty() && !f->collision && !f->ending);
+    REQUIRE(f->levels15000.size() == 2 && f->levels16000.size() == 2);
+    const Level16000& l = f->levels16000[1];
+    CHECK(l.ringPower == 1 && l.bulges == 0 && l.bulgeSpread == 1 && l.bulgeWidth == 30 && l.bulgeSlope == 1);
+    CHECK_EQ(f->bulgeSeed, 444u);
+
+    // After any section, and before one that nobody knows.
+    for (const std::uint32_t end :
+         {8001u, 9001u, 11001u, 10001u, 12001u, 13001u, 15001u, 16001u, 18001u, 19001u, 20001u})
+    {
+        Bytes bytes(made.begin(), made.begin() + static_cast<std::ptrdiff_t>(Find(made, end) + 4));
+        CHECK(Read(bytes));
+        const Bytes more = Maker().Int(17000, 5).Tag(9000).bytes;
+        bytes.insert(bytes.end(), more.begin(), more.end());
+        const std::optional<TreeFile> g = Read(bytes);
+        REQUIRE(g);
+        CHECK_EQ(g->section9000.leafLevels, end == 8001 ? 4u : 9011u);
+    }
+    Bytes bytes = made;
+    bytes.insert(bytes.end(), 7, std::uint8_t{0});
+    CHECK(Read(bytes));
+
+    // In the first part everything must be there.
+    for (const std::uint32_t tag : {2006u, 3007u, 4005u, 6004u, 6012u})
+    {
+        bytes = made;
+        const std::size_t at = Find(bytes, tag);
+        const std::size_t size = tag == 4005 ? 16 : tag == 6004 ? 8 + bytes[at + 4] : 8;
+        bytes.erase(bytes.begin() + static_cast<std::ptrdiff_t>(at),
+                    bytes.begin() + static_cast<std::ptrdiff_t>(at + size));
+        CHECK(Has(Refused(bytes), "is missing"));
+    }
+}
+
+TEST_CASE("trees mods: tags that the game's files do not have")
+{
+    const Bytes made = Make();
+    const auto with = [&made](std::uint32_t before, const Bytes& more)
+    {
+        Bytes bytes = made;
+        bytes.insert(bytes.begin() + static_cast<std::ptrdiff_t>(Find(made, before)), more.begin(), more.end());
+        return Read(bytes);
+    };
+    const std::optional<TreeFile> box = with(12003, Maker().Floats(12004, 1, 6).bytes);
+    REQUIRE(box && box->collision && box->collision->boxes.size() == 1);
+    CHECK(box->collision->boxes[0].position.y == 2 && box->collision->boxes[0].size.z == 6);
+    CHECK((box->collision->order ==
+           std::vector<CollisionShapes::Kind>{CollisionShapes::BOX, CollisionShapes::CYLINDER, CollisionShapes::BALL}));
+
+    const std::optional<TreeFile> other = with(2005, Maker().Int(2004, 7).bytes);
+    REQUIRE(other);
+    CHECK(other->general.raw2004 && *other->general.raw2004 == 7);
+    const std::optional<TreeFile> places = with(10003, Maker().Text(10005, "a").Byte(10006, 6).Byte(10007, 7).bytes);
+    REQUIRE(places);
+    CHECK(places->texturePlaces.raw10005 == std::string("a") && places->texturePlaces.raw10007 == std::uint8_t{7});
+
+    // In 19000 a tag that nobody knows is passed over, and of two texts the last one counts.
+    const std::optional<TreeFile> text = with(19002, Maker().Text(19002, "one").Tag(19003).bytes);
+    REQUIRE(text);
+    CHECK_EQ(text->section19000.crownText, "~CF5");
+    CHECK(!with(9009, Maker().Int(9015, 0).bytes)); // Not elsewhere.
+}
+
+TEST_CASE("trees mods: curves with other spaces, and with anything after their points")
+{
+    for (const char* text :
+         {"BezierSpline 1 2 3\r\n{\r\n\r\n\t1\r\n\t0 5 1 0 0\r\n\r\n}\r\n", "BezierSpline 1 2 3 { 1 0 5 1 0 0 }",
+          "BezierSpline 1 2 3 {1 0 5 1 0 0", "BezierSpline 1 2 3\n{\n1\n0 5 1 0 0\n} made by hand, 7 8 9"})
+    {
+        const std::optional<Curve> c = ReadCurve(text);
+        REQUIRE(c && c->points.size() == 1);
+        CHECK(c->low == 1 && c->high == 2 && c->variation == 3 && c->points[0].y == 5);
+    }
 }
 
 TEST_CASE("trees damage: cut off at every byte")
 {
     const Bytes bytes = Make();
-    // The last three values may be missing, so a cut right before them leaves a good file.
-    const std::size_t good = Find(bytes, 21000);
+    // Between the sections after the first part a file may end, also in the tag of the next one.
+    std::vector<std::size_t> good;
+    for (const std::uint32_t end :
+         {1001u, 8001u, 9001u, 11001u, 10001u, 12001u, 13001u, 15001u, 16001u, 18001u, 19001u, 20001u})
+        good.push_back(Find(bytes, end) + 4);
+    for (const std::uint32_t value : {16014u, 21001u, 22000u})
+        good.push_back(Find(bytes, value));
+    good.push_back(Find(bytes, 18000));
     for (std::size_t size = 0; size < bytes.size(); ++size)
     {
         ReadError error;
         const std::optional<TreeFile> f = ReadExact(bytes, size, error);
-        CHECK_EQ(f.has_value(), size == good);
+        const auto near = [size](std::size_t end) { return size >= end && size < end + 4; };
+        CHECK_EQ(f.has_value(), std::any_of(good.begin(), good.end(), near));
         if (!f)
             CHECK(!error.message.empty() && error.offset <= size);
     }

@@ -58,10 +58,18 @@ public:
             Fields(*this, item);
     }
 
-    template <class S> void Values(std::uint32_t tag, const char* name, const std::vector<S>& list)
+    // One kind after the other, as in the game's files.
+    template <class S, class K>
+    void Values(std::uint32_t tag, const char* name, const std::vector<S>& list, const std::vector<K>&, K)
     {
         for (const S& item : list)
             Value(tag, name, item);
+    }
+
+    template <class M> void Maybe(std::uint32_t tag, const char* name, const std::optional<M>& member)
+    {
+        if (member)
+            Value(tag, name, *member);
     }
 
 private:
@@ -107,6 +115,12 @@ private:
         Write(v.position);
         Write(v.radius);
         Write(v.height);
+    }
+
+    void Write(const Box& v)
+    {
+        Write(v.position);
+        Write(v.size);
     }
 
     void Write(const std::vector<TextureCorners>& v)
