@@ -191,7 +191,7 @@ TEST_CASE("cases: the made-up tracks as the present program plays them")
         ++cases;
 
         AnimationData data;
-        data.tracks.push_back(ReadTrack(field));
+        data.tracks.push_back({ReadTrack(field), {}, 0});
         std::string error;
         const std::optional<Animation> animation = Animation::Make(data, error);
         REQUIRE(animation.has_value());

@@ -4,6 +4,7 @@
 #include "Json.h"
 #include "Measured.h"
 #include "septim/animation/Animation.h"
+#include "septim/animation/Clock.h"
 
 #include <algorithm>
 #include <array>
@@ -55,6 +56,7 @@ struct Known
     std::string track;
     std::string placeKind, turnKind, sizeKind, valueKind;
     double sizeLimit = 0, valueLimit = 0, turnLimit = 0;
+    std::optional<Controller> controller; // For what runs by itself.
 };
 
 std::string KindOf(const json::Value& line, const char* name)
@@ -125,7 +127,7 @@ bool ReadKeys(const std::filesystem::path& path, std::map<std::string, Known>& t
             return false;
         }
         AnimationData data;
-        data.tracks.push_back(measured::ReadTrack(line));
+        data.tracks.push_back({measured::ReadTrack(line), {}, 0});
         std::string error;
         std::optional<Animation> made = Animation::Make(data, error);
         if (!made)
@@ -150,6 +152,16 @@ bool ReadKeys(const std::filesystem::path& path, std::map<std::string, Known>& t
             known.turnLimit = 1;
         else if (known.turnKind == "linear" && LargestStep(*line.Find("turn")->Find("keys")) > 90)
             known.turnLimit = 0.2;
+        if (line.Find("controller"))
+        {
+            Controller controller;
+            controller.begin = line.Find("begin time")->Float();
+            controller.end = line.Find("end time")->Float();
+            controller.speed = line.Find("frequency")->Float();
+            controller.phase = line.Find("phase")->Float();
+            controller.atEnd = line.Find("cycle")->text == "loop" ? AtEnd::StartAgain : AtEnd::Stay;
+            known.controller = controller;
+        }
         const json::Value* sequence = line.Find("sequence");
         const std::string which =
             sequence ? std::to_string(static_cast<int>(sequence->number)) : line.Find("controller")->text;
@@ -208,6 +220,9 @@ bool CompareRow(const std::map<std::string, Known>& tracks, const std::vector<st
     }
     const std::string file = field[0].substr(field[0].find_last_of('\\') + 1);
     const std::string at = file + " " + field[1] + " " + field[3] + " at " + field[5];
+    if (known.controller)
+        table["time of a controller"].Add(
+            std::fabs(TimeOf(*known.controller, std::strtof(field[4].c_str(), nullptr)) - time), 0.00002, at);
     const auto said = [&](bool ours, bool theirs) { table["what is said"].Add(ours == theirs ? 0 : 1, 0, at); };
 
     if (known.track.find("Path") != std::string::npos || known.track.find("Transform") != std::string::npos)

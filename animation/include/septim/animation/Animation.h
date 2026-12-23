@@ -32,6 +32,8 @@ struct YesNoMemory
 
 namespace detail
 {
+struct SplineWeights;
+
 enum class Form : std::uint8_t
 {
     Nothing,
@@ -67,6 +69,7 @@ struct TrackPlace
 {
     Sort sort = Sort::Number;
     std::uint8_t followAxis = 0;
+    bool missesNothing = false;
     std::uint32_t firstChannel = 0;
 };
 } // namespace detail
@@ -79,6 +82,26 @@ public:
     static std::optional<Animation> Make(const AnimationData& data, std::string& error) noexcept;
 
     std::size_t TrackCount() const noexcept { return m_tracks.size(); }
+    const Target& TargetOf(std::size_t track) const noexcept { return m_targets[track]; }
+    std::uint8_t PriorityOf(std::size_t track) const noexcept { return m_priorities[track]; }
+    bool MovesBone(std::size_t track) const noexcept; // Whether PoseAt answers for it.
+
+    const std::string& Name() const noexcept { return m_name; }
+    double Begin() const noexcept { return m_begin; }
+    double End() const noexcept { return m_end; }
+    double Speed() const noexcept { return m_speed; }
+    bool Loops() const noexcept { return m_loops; }
+
+    // In order of time. A key of several lines is as many keys here, and each lies between begin and end.
+    const std::vector<TextKey>& TextKeys() const noexcept { return m_textKeys; }
+    // The first key with this text, without regard to capitals; `from` is where to start looking.
+    std::optional<std::size_t> FindText(const char* text, std::size_t from = 0) const noexcept;
+    // The keys that begin with `m:`, the moments a foot comes down.
+    const std::vector<std::uint32_t>& Marks() const noexcept { return m_marks; }
+
+    std::optional<std::size_t> RootTrack() const noexcept { return m_rootTrack; }
+    // How far the root goes from begin to end. Divided by the length that is how fast someone walks.
+    Vec3 RootWay() const noexcept;
 
     // The value of a track at a moment, in seconds. Before its first key a track holds the first value and after its
     // last the last one. Nothing comes back when the track says nothing, is of another sort, or does not exist.
@@ -95,11 +118,24 @@ public:
 
 private:
     friend class Builder;
+    friend class Player;
+
+    // PoseAt for who asks many tracks at one moment, and keeps the weights in between.
+    Pose PoseWith(std::size_t track, double time, detail::SplineWeights& weights) const noexcept;
 
     std::vector<detail::TrackPlace> m_tracks;
     std::vector<detail::ChannelPlace> m_channels;
     std::vector<float> m_numbers;
     std::vector<std::int16_t> m_packed;
+
+    std::vector<Target> m_targets;
+    std::vector<std::uint8_t> m_priorities;
+    std::string m_name;
+    double m_begin = 0, m_end = 0, m_speed = 1;
+    bool m_loops = false;
+    std::vector<TextKey> m_textKeys;
+    std::vector<std::uint32_t> m_marks;
+    std::optional<std::size_t> m_rootTrack;
 };
 } // namespace septim::animation
 
