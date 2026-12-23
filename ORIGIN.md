@@ -24,6 +24,7 @@ One row per source file. "Contact" is any earlier contact of the author with the
 | `trees/src/Random.h` | timtim32, with Claude (session `tree-reader-9de358`) | Measurements of the describing side, the game's tree files, and public descriptions of the two methods; see `trees/GROWING.md` | None while writing; a note afterwards, see below |
 | `trees/src/Trunk.cpp` | timtim32, with Claude (session `tree-reader-9de358`) | Measurements of the describing side, the game's tree files, and public descriptions of the two methods; see `trees/GROWING.md` | None while writing; a note afterwards, see below |
 | `trees/tools/TrunkInfo.cpp` | timtim32, with Claude (session `tree-reader-9de358`) | Own | None while writing; a note afterwards, see below |
+| `trees/tests/TestTrunk.cpp` | timtim32, with Claude (session `tree-reader-9de358`) | Own; `trees/measured/random-by-seed.csv` | The note named below, read before; nothing in it is used |
 
 **ByroRedux and the tree files.** `trees/` rests on the notes and the tag table in `crates/spt` of
 [ByroRedux](https://github.com/matiaszanolli/ByroRedux), as they were on 2026-11-18, commit
