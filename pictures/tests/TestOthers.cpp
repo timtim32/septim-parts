@@ -15,6 +15,12 @@ void PutShort(Bytes& to, std::size_t at, std::uint32_t number)
     to[at] = static_cast<std::uint8_t>(number);
     to[at + 1] = static_cast<std::uint8_t>(number >> 8);
 }
+// Not `insert`: GCC 12 warns there of something that does not happen.
+void Append(Bytes& to, const Bytes& more)
+{
+    for (const std::uint8_t b : more)
+        to.push_back(b);
+}
 Bytes Bmp(std::uint32_t width, std::uint32_t height, std::uint32_t bits, const Bytes& palette, const Bytes& rows)
 {
     Bytes b(54);
@@ -26,8 +32,8 @@ Bytes Bmp(std::uint32_t width, std::uint32_t height, std::uint32_t bits, const B
     Put(b, 22, height);
     PutShort(b, 26, 1);
     PutShort(b, 28, bits);
-    b.insert(b.end(), palette.begin(), palette.end());
-    b.insert(b.end(), rows.begin(), rows.end());
+    Append(b, palette);
+    Append(b, rows);
     return b;
 }
 Bytes Tga(std::uint32_t kind, std::uint32_t width, std::uint32_t height, std::uint32_t bits, std::uint32_t order,
@@ -47,9 +53,9 @@ Bytes Tga(std::uint32_t kind, std::uint32_t width, std::uint32_t height, std::ui
     PutShort(b, 14, height);
     b[16] = static_cast<std::uint8_t>(bits);
     b[17] = static_cast<std::uint8_t>(order);
-    b.insert(b.end(), {'a', 'b', 'c'});
-    b.insert(b.end(), palette.begin(), palette.end());
-    b.insert(b.end(), points.begin(), points.end());
+    Append(b, {'a', 'b', 'c'});
+    Append(b, palette);
+    Append(b, points);
     return b;
 }
 // The first level, blue first, or nothing.
