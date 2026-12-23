@@ -210,9 +210,14 @@ inline bool ShapeOf(const Value& v, Source& source, std::string& error)
     else if (shape == "lines")
     {
         Lines lines;
-        for (const Value& l : v["lines"].list)
+        // Pairs of points, or the same numbers in one row.
+        const std::vector<Value>& all = v["lines"].list;
+        for (const Value& l : all)
             if (l.list.size() == 2)
                 lines.start.push_back({VecOf(l.list[0]), VecOf(l.list[1])});
+        for (std::size_t i = 0; i + 6 <= all.size() && all[i].kind == Value::Kind::Number; i += 6)
+            lines.start.push_back({{all[i].Float(), all[i + 1].Float(), all[i + 2].Float()},
+                                   {all[i + 3].Float(), all[i + 4].Float(), all[i + 5].Float()}});
         source.shape = std::move(lines);
     }
     else if (shape == "mesh")

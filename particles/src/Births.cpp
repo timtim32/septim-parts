@@ -114,20 +114,17 @@ bool System::BirthOnMesh(const Mesh& mesh, Random& random, Vec3& place, Vec3& di
             corners[k] = part->triangles[3 * which + k];
         stands = Cross(part->points[corners[1]] - part->points[corners[0]],
                        part->points[corners[2]] - part->points[corners[0]]);
-        float a = static_cast<float>(random.Next()), b = static_cast<float>(random.Next());
+        const float a = static_cast<float>(random.Next()), b = static_cast<float>(random.Next());
         const std::size_t edge = AnyOf(random, 3);
         weights[0] = weights[1] = weights[2] = 0;
         switch (mesh.bornOn)
         {
         case BornOn::Faces:
-            if (a + b > 1) // The other half of the parallelogram, folded back.
-            {
-                a = 1 - a;
-                b = 1 - b;
-            }
+            // How far toward the second corner is even, and the other two share the rest. So it is denser near the
+            // second corner. Measured, and seen where a mesh is two large triangles.
             weights[1] = a;
-            weights[2] = b;
-            weights[0] = 1 - a - b;
+            weights[0] = (1 - a) * b;
+            weights[2] = (1 - a) * (1 - b);
             break;
         case BornOn::Edges:
             weights[edge] = 1 - a;

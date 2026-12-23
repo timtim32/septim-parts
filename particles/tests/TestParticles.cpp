@@ -331,8 +331,16 @@ TEST_CASE("particles: a full system waits until one ends, however many are asked
         Run(*copy, 0.2, 60);
         CHECK_EQ(copy->Living(0), 10U);
         CHECK(copy->Look(0, 9).age < 0.2);
-        Run(*copy, 60, 10);
-        CHECK_EQ(copy->Living(0), 10U);
+        // And so on. Between a life and the next a place is empty for a moment.
+        int most = 0, full = 0;
+        for (int i = 0; i < 600; ++i)
+        {
+            copy->Step(For(0.1));
+            most = std::max(most, static_cast<int>(copy->Living(0)));
+            full += copy->Living(0) == 10 ? 1 : 0;
+        }
+        CHECK_EQ(most, 10);
+        CHECK(full > 500);
     }
 }
 
@@ -355,22 +363,25 @@ TEST_CASE("particles: a place that comes free within a step is taken from then o
 
 TEST_CASE("particles: a full system keeps the time of its births at every frame rate")
 {
-    // Room for 10 with a life of 0.5 and 30 births a second: 10 of 15 fit.
-    for (const int rate : {10, 30, 60, 144})
+    // Room for 10 with a life of half a second and 29 births a second: 10 of 14.5 fit. A place is empty from the end of
+    // a life to the first birth half a step of 1/60 s later or more, so for 0.0172 s. The frame rates are odd ones, so
+    // that the looks do not fall on the same moments of every round.
+    for (const double rate : {10.3, 29.7, 60.1, 143.3})
     {
         SystemDescription s = Plain();
         s.room = 10;
-        s.births.aSecond = {{0, 30}};
+        s.births.aSecond = {{0, 29}};
         s.source.numbers.life = 0.5f;
         auto copy = CopyOf({s});
         REQUIRE(copy);
         double sum = 0;
-        for (int i = 0; i < 40 * rate; ++i)
+        const int steps = static_cast<int>(60 * rate);
+        for (int i = 0; i < steps; ++i)
         {
-            copy->Step(For(1.0 / rate));
-            sum += i >= 2 * rate ? static_cast<double>(copy->Living(0)) : 0;
+            copy->Step(For(1 / rate));
+            sum += static_cast<double>(copy->Living(0));
         }
-        CHECK(Near(sum / (38 * rate), 9.5, 0.3)); // Each place is empty for 1/30 s after a life of half a second.
+        CHECK(Near(sum / steps, 9.6, 0.15));
     }
 }
 

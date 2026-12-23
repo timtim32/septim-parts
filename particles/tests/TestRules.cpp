@@ -135,6 +135,11 @@ TEST_CASE("sources: on a mesh every triangle has the same chance, and its normal
                 CHECK(corner);
         }
         CHECK(Near(static_cast<double>(small) / static_cast<double>(all.size()), 0.5, 0.04));
+        // On a face half of the way toward the second corner in the middle, not a third. Measured.
+        if (on == BornOn::Faces)
+            CHECK(Near(MeanOf(all, [](const Particle& p)
+                              { return p.place[0] < 50 ? p.place[0] / 10 : (p.place[0] - 100) / 40; }),
+                       0.5, 0.03));
     }
 }
 
