@@ -48,8 +48,8 @@ channels.
 - A picture that is late because the next one is already due is dropped, never the first one. `[own]`
 - After a stall of one second the picture is within 100 ms of the sound again, without playing faster. `[own]`
 - A looping movie goes on from its last to its first picture without a gap; its sound does the same. `[code]`
-- A file that breaks off ends at its last good picture, as if the movie were that long, and says so in the log. A looping
-  one then starts again. `[own]`
+- A file that breaks off ends at its last good picture, as if the movie were that long, and says so in the log. A
+  looping one then starts again. `[own]`
 - The end of a movie is its last picture shown for its full time, and its sound played out. `[own]`
 
 ## Place on the screen
@@ -63,8 +63,8 @@ The part gives the rectangle for a movie size, a window size and one of the two 
 
 ## Around a movie, done by the game
 
-Good to know, not part of the work: the game mutes its own sound and music during a movie, reads the skip keys, holds a
-background movie while another plays on top of it, and tells co-op guests about a script's movie before it starts.
+Good to know, not part of the work: the game mutes its own sound and music during a movie, reads the skip keys, holds
+a background movie while another plays on top of it, and tells co-op guests about a script's movie before it starts.
 
 ## Limits
 
@@ -74,8 +74,28 @@ background movie while another plays on top of it, and tells co-op guests about 
 - Decoding uses FFmpeg's public interface, version 5 and later, as a separate library.
 - C++17, no other dependencies, builds with MSVC, GCC and Clang.
 
+## Details
+
+- **Colours:** a file that does not name its colour matrix is BT.601 with limited range (16 to 235). A file that names
+  one gets that. `[code]`
+- **Transparency** is not used: every picture is opaque. `[own]`
+- **Opening** may decode the first picture before it returns, so "opened" also means "there is a picture". A file
+  without one good picture cannot be opened. `[own]`
+- **A sound output that stops for good:** when it holds samples and has played none of them for one second, or takes none
+  that are offered, while the movie is not paused, the clock goes on by timer from where it was. An output that ran dry
+  because reading the file was slow does not count: the movie goes on where it was. `[own]`
+- **When that output moves again,** the sound of the time that passed is left out, so sound and picture belong together. What
+  the output had already taken is heard first. `[own]`
+- **A loop whose sound and pictures differ in length:** up to 50 ms nobody hears or sees it. With a larger difference
+  the pictures decide, and the sound is cut or filled with silence. `[own]`
+- **Decoding that is too slow all the time:** at least two pictures a second are shown. `[own]`
+- **An error in the middle of a file** ends it there, like a file that breaks off. An error in the sound gives silence
+  for that moment. `[own]`
+- **Four pictures** means those that the part itself keeps. What FFmpeg keeps inside does not count. `[own]`
+- **More than two channels:** the first two are played. `[own]`
+
 ## Tests the part brings along
 
 On a fake source and a fake clock, so they run without the game and without waiting: normal play, no sound, a stall of
-one second, pause and resume, loop with and without sound, end, close at every stage, a source that breaks off halfway,
-a sound output that takes nothing for a while, and the rectangles for wide, narrow and equal shapes.
+one second, pause and resume, loop with and without sound, end, close at every stage, a source that breaks off
+halfway, a sound output that takes nothing for a while, and the rectangles for wide, narrow and equal shapes.
