@@ -9,9 +9,10 @@ Everything here can be used under the [MIT licence](LICENSE), in Septim or anywh
 |---|---|---|
 | [movie](movie) | Plays the game's movies | Built, not yet used by the game |
 | [trees](trees) | Reads tree files and grows the trees | Built, not yet used by the game |
+| [particles](particles) | Runs fire, smoke, sparks and other effects made of many small pictures | Started: the first four effects |
 | common | What more than one part needs, such as the test helper | Started |
 
-More parts may follow: particles, physics, animation and models.
+More parts may follow: physics, animation and models.
 
 ## How a part is made
 
