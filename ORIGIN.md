@@ -52,6 +52,7 @@ One row per source file. "Contact" is any earlier contact of the author with the
 | `trees/src/Stem.cpp` | timtim32, with Claude (the session of the movie part, in `~/Projects/septim-parts`) | Measurements of the describing side, and the trunk code before it; see `trees/GROWING.md` | None |
 | `trees/tests/TestBranches.cpp` | timtim32, with Claude (the session of the movie part, in `~/Projects/septim-parts`) | Own | None |
 | `trees/tests/TestTrunk.cpp` | timtim32, with Claude (the session of the movie part, in `~/Projects/septim-parts`) | Own, with `trees/measured/random-by-seed.csv` | None |
+| `particles/measured/compare_particles.py` | timtim32, with Claude (the describing side) | From the describing side, with its measurements | Written by the describing side, not by a builder |
 
 **ByroRedux and the tree files.** `trees/` rests on the notes and the tag table in `crates/spt` of
 [ByroRedux](https://github.com/matiaszanolli/ByroRedux), as they were on 2026-11-18, commit
@@ -78,3 +79,4 @@ What could only be learned from the source of a replaced library is not passed o
 | `movie/BEHAVIOUR.md` | timtim32, with Claude, 2026-12-23 | Project Septim's program and the movie files of the game |
 | `trees/MEASURED.md`, `trees/measured/` | timtim32, with Claude, 2026-12-23 | The present program as a closed box, with changed copies of tree files |
 | `trees/BEHAVIOUR.md` | timtim32, with Claude, 2026-12-23 | Project Septim's program, and the tree files and records of the game |
+| `particles/BEHAVIOUR.md`, `particles/measured/` | timtim32, with Claude, 2026-12-23 | Project Septim's program, the files of the game, and the present particles measured as a closed box |
