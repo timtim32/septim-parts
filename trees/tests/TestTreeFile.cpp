@@ -239,7 +239,7 @@ TEST_CASE("trees file: leaves")
     REQUIRE(f);
     const Leaves& l = f->leaves;
     CHECK_EQ(l.blossomsFrom, 3000.f);
-    CHECK_EQ(l.raw3001, 3001u);
+    CHECK_EQ(l.lightFrom, 3001u);
     CHECK_EQ(l.blossomChance, 3002.f);
     CHECK_EQ(static_cast<int>(l.raw3003), 3);
     CHECK_EQ(l.raw3004, 3004.f);
