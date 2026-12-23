@@ -89,8 +89,8 @@ Why the others differ:
 - **Stray particles** when a round starts over, as in the turret. BEHAVIOUR.md says not to copy them.
 - **The larger effects** also differ in single numbers just after a burst begins. Not every one of those is explained.
 
-Speed of the first version, on an Apple processor and one thread: a step for 100,000 particles with a pull toward a node takes 3.4 ms in one
-system and 1.5 ms in 1000 systems, and writing them 0.5 ms.
+Speed on one thread of an Apple M5 Pro, while other work was running: a step for 100,000 particles with a pull toward a node
+takes 3.5 ms in one system and 2.3 ms in 1000 systems, and writing them 0.8 to 0.9 ms.
 
 ## Try files
 
