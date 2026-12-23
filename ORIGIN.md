@@ -24,6 +24,9 @@ One row per source file. "Contact" is any earlier contact of the author with the
 | `movie/include/septim/movie/OpenFile.h` | timtim32, with Claude, session in `~/Projects/septim-parts` | `movie/BEHAVIOUR.md` | None |
 | `movie/src/FfmpegSource.cpp` | timtim32, with Claude, session in `~/Projects/septim-parts` | `movie/BEHAVIOUR.md`, FFmpeg's public headers and API documentation, the nine movies of the game to try it on | None |
 | `movie/tests/TestDecoder.cpp` | timtim32, with Claude, session in `~/Projects/septim-parts` | Own, files made with the `ffmpeg` program | None |
+| `movie/src/Colours.h` | timtim32, with Claude, session in `~/Projects/septim-parts` | `movie/BEHAVIOUR.md`; the numbers of BT.601 | None |
+| `movie/src/Colours.cpp` | timtim32, with Claude, session in `~/Projects/septim-parts` | Own; the formula of BT.601 | None |
+| `movie/tests/TestColours.cpp` | timtim32, with Claude, session in `~/Projects/septim-parts` | Own; the formula and the colour bars of BT.601 | None |
 | `movie/tools/PlayFiles.cpp` | timtim32, with Claude, session in `~/Projects/septim-parts` | Own, FFmpeg's public headers | None |
 | `trees/include/septim/trees/TreeFile.h` | timtim32, with Claude (session `tree-reader-9de358`, then the session of the movie part) | The game's tree files, and ByroRedux `crates/spt` (MIT) at `9bbc76bc`, see below | None in this session |
 | `trees/src/Fields.h` | timtim32, with Claude (session `tree-reader-9de358`, then the session of the movie part) | The game's tree files, and ByroRedux `crates/spt` (MIT) at `9bbc76bc`, see below | None in this session |

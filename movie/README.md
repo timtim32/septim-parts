@@ -72,5 +72,6 @@ decoded, shown and dropped, and any error.
 
 [Playback](src/Playback.h) holds the rules of time. It has no thread, so its tests are the game and the decoding thread
 by turns, with a made-up source, sound output and clock, and never wait. [Movie](src/Movie.cpp) gives it its one thread.
-[FfmpegSource](src/FfmpegSource.cpp) is the only file that knows FFmpeg. In memory are four pictures and at most one
+[FfmpegSource](src/FfmpegSource.cpp) is the only file that knows FFmpeg. [Colours](src/Colours.cpp) turns the usual kind of
+picture (4:2:0) into BGRA with smooth colours; the other kinds go through FFmpeg. In memory are four pictures and at most one
 second of decoded sound.
