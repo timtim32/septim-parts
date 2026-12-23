@@ -72,11 +72,39 @@ TEST_CASE("timeline: a candle gives one particle in each round of 0.3 seconds")
     CHECK(std::fabs(t->Wrap(1024.25) - std::fmod(1024.25, 0.3)) < 1e-9);
 }
 
-TEST_CASE("timeline: numbers that miss a whole one by a hair count as whole")
+TEST_CASE("timeline: the number in a round is always rounded down")
 {
-    // 29.99999 in a round, as in the game's files.
-    CHECK_EQ(Made(Fixed(29.999998f, 3.3333332538604736))->BornInRound(), 100);
-    CHECK_EQ(Made(Fixed(20, 0.9998))->BornInRound(), 19);
+    // 8.9999998 and 29.9999995, as in the game's files.
+    CHECK_EQ(Made(Fixed(2.6999998092651367f, 3.3333332538604736))->BornInRound(), 8);
+    Births b = Fixed(224.99998474121094f, 1);
+    b.birthSwitch = {{0, 1}, {0.13333334028720856, 0}};
+    CHECK_EQ(Made(b)->BornInRound(), 29);
+    CHECK_EQ(Made(Fixed(20, 1))->BornInRound(), 20);
+    CHECK_EQ(Made(Fixed(640, 0.10000000149011612))->BornInRound(), 64);
+}
+
+TEST_CASE("timeline: as many as are asked for, or no more than a limit")
+{
+    Births b = Fixed(1e7f, 1);
+    CHECK_EQ(Made(b)->BornInRound(), 1e7);
+    b.mostASecond = 900;
+    CHECK_EQ(Made(b)->BornInRound(), 900);
+    b.aSecond = {{0, 1e30f}};
+    CHECK_EQ(Made(b)->BornInRound(), 900);
+    // From 0 to 1800: along the line up to the middle, then 900.
+    b.aSecond = {{0, 0}, {1, 1800}};
+    CHECK_EQ(Made(b)->BornInRound(), 675);
+    CHECK_EQ(Made(b)->BornUntil(0.5), 225);
+    CHECK(std::fabs(Made(b)->MomentOf(225 + 90) - 0.6) < 1e-9);
+    // From far below 0 to far above: what lies between counts.
+    b.aSecond = {{0, -9e8f}, {1, 9e8f}};
+    CHECK_EQ(Made(b)->BornInRound(), 449); // The rise takes a hair of the half second.
+    b.mostASecond = std::numeric_limits<float>::quiet_NaN();
+    std::string error;
+    CHECK(!Timeline::Make(b, error) && !error.empty());
+    b = Fixed(20, 1);
+    b.mostASecond = -5; // No limit.
+    CHECK_EQ(Made(b)->BornInRound(), 20);
 }
 
 TEST_CASE("timeline: only what the switch lets through is born")

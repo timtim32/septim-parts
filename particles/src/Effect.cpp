@@ -5,8 +5,11 @@
 #include <algorithm>
 #include <cmath>
 #include <cstddef>
+#include <cstdint>
 #include <limits>
 #include <utility>
+#include <variant>
+#include <vector>
 
 namespace septim::particles
 {
@@ -40,7 +43,71 @@ struct Problem
     }
     const char* operator()(const Pull& p) const
     {
-        return Usable(p.axis) && Usable(p.decay) ? nullptr : "a pull is not a number";
+        return Usable(p.axis) && Usable(p.decay) && Usable(p.turbulence) && Usable(p.turbulenceScale)
+                   ? nullptr
+                   : "a pull is not a number";
+    }
+    const char* operator()(const Drag& d) const
+    {
+        // Range and falloff may be endless.
+        return Usable(d.axis) && Usable(d.part) && !std::isnan(d.range) && !std::isnan(d.falloff)
+                   ? nullptr
+                   : "a drag is not a number";
+    }
+    const char* operator()(const Wind&) const { return nullptr; }
+    const char* operator()(const Push& p) const
+    {
+        return Usable(p.axis) && Usable(p.decay) ? nullptr : "a push is not a number";
+    }
+    const char* operator()(const Bounce& b) const
+    {
+        return Usable(b.alongWidth) && Usable(b.alongHeight) && Usable(b.width) && Usable(b.height) && Usable(b.bounce)
+                   ? nullptr
+                   : "a rectangle is not a number";
+    }
+    const char* operator()(const SpeedOfCarrier& c) const
+    {
+        return Usable(c.part) ? nullptr : "the part of the carrier's speed is not a number";
+    }
+    const char* operator()(const LeaveOthers& l) const
+    {
+        if (l.generations > 200)
+            return "too many generations";
+        return Usable(l.part) && Usable(l.speedChaos) && Usable(l.directionChaos) && Usable(l.life) &&
+                       Usable(l.lifeVariation)
+                   ? nullptr
+                   : "what a particle leaves is not a number";
+    }
+    const char* operator()(const Ball& b) const
+    {
+        return Usable(b.radius) ? nullptr : "the ball of the source is not a number";
+    }
+    const char* operator()(const Mesh& m) const
+    {
+        if (!Usable(m.axis))
+            return "the axis of the mesh is not a number";
+        for (const MeshPart& p : m.parts)
+        {
+            if (!Usable(p.place))
+                return "the place of a mesh is not a number";
+            if (!p.normals.empty() && p.normals.size() != p.points.size())
+                return "a mesh has not as many normals as points";
+            for (const std::vector<Vec3>* all : {&p.points, &p.normals})
+                for (const Vec3& v : *all)
+                    if (!Usable(v))
+                        return "a point of a mesh is not a number";
+            for (const std::uint32_t t : p.triangles)
+                if (t >= p.points.size())
+                    return "a triangle of a mesh has a point that is not there";
+        }
+        return nullptr;
+    }
+    const char* operator()(const Lines& l) const
+    {
+        for (const Line& line : l.start)
+            if (!Usable(line.from) || !Usable(line.to))
+                return "a line of the source is not a number";
+        return nullptr;
     }
     const char* operator()(const Box& b) const
     {
@@ -70,6 +137,24 @@ const char* ProblemOf(const SystemDescription& s)
             return problem;
     }
     return nullptr;
+}
+// Meshes made of strips hold triangles that name a point twice and have no surface. When chance falls on one of those,
+// the next real one is taken. Measured. Here they are replaced beforehand.
+void Mend(MeshPart& part)
+{
+    std::vector<std::uint32_t>& t = part.triangles;
+    t.resize(t.size() / 3 * 3);
+    std::size_t next = t.size();
+    // Twice around, because the first real one follows on the last.
+    for (std::size_t k = 2 * t.size(); k > 0; k -= 3)
+    {
+        const std::size_t i = (k - 3) % t.size();
+        if (t[i] != t[i + 1] && t[i + 1] != t[i + 2] && t[i] != t[i + 2])
+            next = i;
+        else if (next < t.size())
+            std::copy(t.begin() + static_cast<std::ptrdiff_t>(next), t.begin() + static_cast<std::ptrdiff_t>(next) + 3,
+                      t.begin() + static_cast<std::ptrdiff_t>(i));
+    }
 }
 } // namespace
 
@@ -106,6 +191,10 @@ std::shared_ptr<const Effect> Effect::Make(Description description, std::string&
             effect->timelines.push_back(std::move(births));
         }
         effect->data = std::move(description);
+        for (SystemDescription& s : effect->data.systems)
+            if (Mesh* mesh = std::get_if<Mesh>(&s.source.shape))
+                for (MeshPart& p : mesh->parts)
+                    Mend(p);
         return effect;
     }
     catch (...)

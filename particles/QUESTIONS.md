@@ -3,18 +3,17 @@
 For the describing side, which answers by making [BEHAVIOUR.md](BEHAVIOUR.md) clearer. What the part does until then
 stands behind each question.
 
-1. **A burst that fills in 0.2 s.** "Birth" and "What we do otherwise" seem to say two things about rates of 100,000 and
-   more: fill up at once, or fill in 0.2 s at every frame rate. The part fills at once.
-2. **Scaling one copy.** The game scales speed, speed variation, size and life of one copy. Are the variations of size
-   and life really left alone? The part leaves them, so a life that is halved keeps its whole variation.
-3. **A reset while a burst is still running.** Births that repeat begin again and a burst that has finished stays silent.
-   A burst that is halfway begins again in the part.
-4. **The clock goes back.** The part takes a step below 0 as that: a reset. Does the game notice it by itself and could
-   it ask for a reset instead?
-5. **How long is a life, when a gap is longer?** The part takes the longest that the source can give at that moment. A step
-   of up to a quarter of a second is never a gap, so that a slow computer does not hold short flames still.
-6. **Which scale counts?** When the system, its source and the node of a pull have different scales, the part uses that of
-   the system for the size, the speed at birth, the pull and its decay, and that of the source only for the place in its
-   shape.
-7. **A turning or growing rule that is switched off while particles live.** The part stops the turning where it is, and
-   shows the full size.
+1. **On a face.** The page says evenly, but the old particles lie nearer to the second corner of the triangle: how far
+   toward it is even from 0 to 1, and the other two corners share the rest. The cases with a mesh show it, and
+   `effects-seflamesofagnonmloopsm`, whose mesh is two large triangles: the flames are on average at (19, -49); evenly
+   they would be at (5, -55). The part does as measured. Should the page say so?
+2. **Rounded down, always?** `effects-bloodspray` has a system with 224.99998 births a second for 0.13333334 s, so
+   29.9999995. The old particles have 29.94 alive on average, so nearly always 30. The switch goes off long before the
+   round ends there, unlike in the effects that round down. The part gives 29.
+3. **Several meshes in one source.** The part gives every triangle of all of them the same chance.
+4. **The carrier's speed for particles that move with the model.** The part gives them nothing extra.
+5. **Rounds of a few steps.** `clutter-ms05dreamworldelementa` asks for 4 in each round of 1/30 s; the old particles get
+   about 3.4. The part gives 4.
+6. **A rectangle on which particles leave others.** Not built, as no file has it.
+7. **The direction of a source of lines.** The page says that it is that of the emitter. The source of the fire ball leans
+   over by 30 degrees, but its particles fly along the upward axis of the system. The part does as measured.

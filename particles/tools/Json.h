@@ -37,6 +37,7 @@ struct Value
         return nothing;
     }
     float Float() const { return static_cast<float>(number); }
+    int Int() const { return number > -2e9 && number < 2e9 ? static_cast<int>(number) : 0; }
 };
 
 class Reader
