@@ -50,7 +50,7 @@
     X(NiControllerManager, ControllerManager) X(NiControllerSequence, Sequence) \
     X(NiStringPalette, TextPalette) X(NiDefaultAVObjectPalette, ObjectPalette) \
     X(NiMultiTargetTransformController, TargetsController) X(NiTransformController, SingleController) \
-    X(NiKeyframeController, SingleController) X(BSKeyframeController, TwoDataController) \
+    X(NiKeyframeController, SingleController) \
     X(NiAlphaController, SingleController) \
     X(NiVisController, SingleController) X(NiLightDimmerController, SingleController) \
     X(NiMaterialColorController, ColorController) X(NiLightColorController, ColorController) \

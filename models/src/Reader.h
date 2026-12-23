@@ -58,24 +58,16 @@ public:
 
     void Flag(std::uint8_t& value)
     {
-        if (version <= Version(4, 1, 0, 1))
-        {
-            // Any number but zero is a yes: five files of the game have something there that looks like an address.
-            std::uint32_t number = 0;
-            (*this)(number);
-            value = number != 0;
-        }
-        else
-            (*this)(value);
+        (*this)(value);
         if (strict_ && value > 1)
             Fail("a yes or no that is neither");
     }
 
     void String(Text& text)
     {
-        std::uint32_t size = 0;
+        std::int32_t size = 0;
         (*this)(size);
-        Characters(text, size);
+        Characters(text, size > 0 ? static_cast<std::uint32_t>(size) : 0); // Below 0 is no text. [code]
     }
 
     void Characters(Text& text, std::uint32_t size)
@@ -206,19 +198,20 @@ public:
         at_ = begin_ + place;
     }
 
-    // Links must lead to one of so many blocks.
-    void Blocks(std::uint32_t count) { blocks_ = count; }
+    // Links must lead to one of so many blocks, and to a kind that belongs there. kinds is null when they are not known
+    // before the blocks are read.
+    void Blocks(std::uint32_t count, const Kind* kinds)
+    {
+        blocks_ = count;
+        kinds_ = kinds;
+    }
 
-    // After a guess about the place: what is read must also be likely, not only possible. kinds can be null.
+    // After a guess about the place: what is read must also be likely, not only possible.
     struct Judgement
     {
         std::uint64_t seen, odd;
     };
-    void Strict(bool strict, const Kind* kinds)
-    {
-        strict_ = strict;
-        kinds_ = kinds;
-    }
+    void Strict(bool strict) { strict_ = strict; }
     // Whether the floats of what comes now say something. Those of collision blocks do not: they hold leftovers.
     void Floats(bool likely) { floats_ = likely; }
     Judgement Judged() const { return {seen_, odd_}; }
@@ -274,7 +267,7 @@ private:
             return;
         if (static_cast<std::uint32_t>(link.block) >= blocks_) // Numbers below -1 are large ones here.
             Fail("a link to a block that does not exist");
-        else if (strict_ && kinds_ && kinds_[link.block] != Kind::Unknown &&
+        else if (kinds_ && kinds_[link.block] != Kind::Unknown &&
                  !Holds<typename LinkedType<T>::Type>(kinds_[link.block]))
             Fail("a link to a block that does not belong there");
     }
