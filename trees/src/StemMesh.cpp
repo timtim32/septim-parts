@@ -73,6 +73,22 @@ double Outward(const std::vector<Bulge>& bulges, const Level16000& l, double alo
     return sum;
 }
 
+// How dark the bark is at a place, from 0 to 1. The bare trunk is in full light, but for its lowest ring. It is darkest
+// where the crown begins, and gets lighter toward the top. A branch starts as dark as the place it grows from, and ends
+// in full light.
+double Dark(const Stem& stem, const BranchLevel& level, double along)
+{
+    if (stem.level > 0)
+        return stem.darkAtFoot * (1 - along);
+    if (along <= 0)
+        return 1;
+    const double from = level.childrenFrom, to = level.childrenTo;
+    if (along < from || !(to > from))
+        return 0;
+    const double up = std::fmin((along - from) / (to - from), 1);
+    return 1 - up * up;
+}
+
 Vec3 ToVec3(const Place& p) { return {static_cast<float>(p.x), static_cast<float>(p.y), static_cast<float>(p.z)}; }
 
 } // namespace
@@ -121,7 +137,7 @@ void StemMeshes::Add(const Stem& stem, Mesh& mesh) const
     {
         const Ring& r = stem.rings[i];
         const std::size_t below = i == 0 ? 0 : i - 1, above = i + 1 == rings ? i : i + 1;
-        const double wind = m_wind.At(stem, r.along);
+        const double wind = m_wind.At(stem, r.along), dark = Dark(stem, level, r.along);
         // The last point is the first one again, with another place in the picture.
         for (std::size_t j = 0; j < across; ++j)
         {
@@ -140,7 +156,7 @@ void StemMeshes::Add(const Stem& stem, Mesh& mesh) const
             p.along = static_cast<float>(shift - repeat * r.along);
             p.windWeight = static_cast<float>(wind);
             p.windGroup = stem.windGroup;
-            p.shade = static_cast<float>(stem.inside * (1 - r.along)); // Not the shade yet, but how deep it lies.
+            p.shade = static_cast<float>(dark); // Not the shade yet: that takes the dimming as well.
             mesh.points.push_back(p);
         }
     }

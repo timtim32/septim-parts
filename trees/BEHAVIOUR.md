@@ -48,6 +48,12 @@ and a wind group. `[code]` for what each point holds, `[own]` for the triangle l
 
 A normal that cannot be computed points straight up. `[code]`
 
+**How light the bark is.** The bare trunk, below the place where the crown begins, is in full light. That is what a player
+sees most, at eye height. Only its lowest ring is as dark as the dimming allows, so the bark darkens just above the
+ground. Where the crown begins the bark is darkest, about as dark as the dimming allows,
+and toward the top it gets lighter, up to full light. A branch is as dark at its start as the trunk is there, and in full
+light at its end. `[seen]`
+
 ### Leaves
 
 Flat cards that turn toward the camera in the shader. Levels of detail of their own, each with its own set of leaves

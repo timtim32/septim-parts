@@ -548,23 +548,87 @@ TEST_CASE("tree: light with any dimming, and a little different for each leaf")
     CHECK(lighter > 20 && darker > 20);
 }
 
-TEST_CASE("tree: branches are darkest at the foot and in full light at the tips")
+TEST_CASE("tree: the bare trunk is in full light above its lowest ring, and the bark is darkest where the crown begins")
 {
-    const Tree t = Grown(Made(), 5, {0.5f, 0.8f});
-    float least = 1, most = 0;
-    for (const MeshPoint& p : t.branchLevels[0].points)
+    TreeFile f = Made();
+    f.general.levels[0].childrenTo = 0.9f;
+    f.general.levels[1].childrenFrom = 0.2f;
+    f.general.levels[1].childrenTo = 0.8f;
+    f.section9000.fineBranches = 1; // All branches are drawn.
+    std::string error;
+    const std::optional<Trunk> trunk = GrowTrunk(f, 5, error);
+    REQUIRE(trunk);
+    const Growth g = Skeleton(f, 5);
+    std::vector<const Stem*> stems{&trunk->stem};
+    for (const Stem& s : g.branches)
+        stems.push_back(&s);
+    const auto up = [&f](std::size_t level, double along)
     {
-        least = std::fmin(least, p.shade);
-        most = std::fmax(most, p.shade);
-        if (p.position.z < 1)
-            CHECK_EQ(p.shade, 0.5f);
+        const BranchLevel& l = f.general.levels[level];
+        return (along - l.childrenFrom) / (double{l.childrenTo} - l.childrenFrom);
+    };
+    const Mesh mesh = Grown(f, 5, {0.6f, 0.8f}).branchLevels[0];
+    std::array<int, 3> seen{};
+    bool good = true;
+    for (const Stem* stem : stems)
+    {
+        double start = 0;
+        if (stem->level > 0)
+        {
+            const Stem* on = stem->level == 1 ? stem : &g.branches[stem->parent];
+            start = 1 - std::pow(up(0, on->onParent), 2);
+            if (on != stem)
+                start *= 1 - up(1, stem->onParent);
+        }
+        // Where this one is in the mesh: a row of points around each ring.
+        const std::size_t across = 6;
+        std::size_t first = 0;
+        const auto isAt = [&](std::size_t point, const Ring& r)
+        {
+            Place sum;
+            for (std::size_t k = 0; k < across - 1; ++k)
+            {
+                const Vec3& p = mesh.points[point + k].position;
+                sum = sum + Place{p.x, p.y, p.z};
+            }
+            const Place away = sum * 0.2 - r.centre;
+            return Dot(away, away) < 1e-4;
+        };
+        while (first + stem->rings.size() * across <= mesh.points.size() &&
+               !(isAt(first, stem->rings.front()) && isAt(first + across, stem->rings[1])))
+            first += across;
+        REQUIRE(first + stem->rings.size() * across <= mesh.points.size());
+        ++seen[stem->level];
+        for (std::size_t i = 0; i < stem->rings.size(); ++i)
+        {
+            const double along = stem->rings[i].along;
+            double dark = start * (1 - along);
+            if (stem->level == 0)
+                dark = i == 0 ? 1 : along < 0.3f ? 0 : 1 - std::pow(std::fmin(up(0, along), 1), 2);
+            for (std::size_t k = 0; k < across; ++k)
+                good = good && Near(mesh.points[first + i * across + k].shade, 1 - 0.6 * dark, 1e-5);
+        }
     }
-    CHECK_EQ(least, 0.5f);
-    CHECK_EQ(most, 1.f);
-    const Tree without = Grown(Made(), 5);
-    for (const MeshPoint& p : without.branchLevels[0].points)
-        least = std::fmin(p.shade, 1.f);
-    CHECK_EQ(least, 1.f);
+    CHECK(good);
+    CHECK(seen[0] == 1 && seen[1] > 10 && seen[2] > 50);
+
+    // In a bush, which branches from the ground on, the foot is the darkest place.
+    f.general.levels[0].childrenFrom = 0;
+    const Tree bush = Grown(f, 5, {0.6f, 0.8f});
+    for (const MeshPoint& p : bush.branchLevels[0].points)
+        if (std::fabs(p.position.z) < 1e-3f && std::hypot(p.position.x, p.position.y) < 30)
+            CHECK(Near(p.shade, 0.4, 1e-5));
+
+    // Without a dimming nothing is dark. A crown that ends below where it begins is none.
+    f.general.levels[0].childrenFrom = 0.9f;
+    f.general.levels[0].childrenTo = 0.2f;
+    for (const float dimming : {-1.f, 0.f, 1.f})
+    {
+        const Tree t = Grown(f, 5, {dimming, 0.8f});
+        for (const MeshPoint& p : t.branchLevels[0].points)
+            good = good && p.shade >= 0 && p.shade <= 1 && (dimming > 0 || p.shade == 1);
+    }
+    CHECK(good);
 }
 
 TEST_CASE("tree: the same bits everywhere")

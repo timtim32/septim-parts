@@ -65,8 +65,6 @@ double LeafShade(double inside, double dimming)
     const double out = 1 - Part(inside);
     return 1 - dimming * (1 - out * out * out);
 }
-// The same for a branch, where it goes evenly.
-double BranchShade(double inside, double dimming) { return 1 - dimming * Part(inside); }
 
 // Turns the picture on a card left to right.
 void TurnPicture(TextureCorners& picture)
@@ -136,7 +134,7 @@ void MakeBranches(const TreeFile& file, const Trunk& trunk, const Growth& growth
             }
         }
         for (MeshPoint& p : mesh.points)
-            p.shade = static_cast<float>(BranchShade(p.shade, dimming));
+            p.shade = static_cast<float>(1 - dimming * Part(p.shade));
     }
 }
 
