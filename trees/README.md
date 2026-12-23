@@ -45,7 +45,7 @@ DrawPicture(show.picture); // the game's distant picture
   the branches to the leaves.
 - **Collision:** an upright shape of `trunkHeight` and half of `trunkWidth`, and the shapes in `crown`.
 - The same file, seed and settings give the same bits on every computer. Growing keeps no state, so several trees can
-  grow at once. One takes 5 to 10 milliseconds.
+  grow at once. One takes 2 to 3 milliseconds.
 - A file that asks for too much gives an error: more than 100,000 points, 20,000 leaves or 16 branch levels.
 
 ## Try files

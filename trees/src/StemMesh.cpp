@@ -94,8 +94,7 @@ void StemMeshes::Add(const Stem& stem, Mesh& mesh) const
         shape = m_file.levels16000.front();
         bulges = MakeBulges(shape, m_file.bulgeSeed);
     }
-    const Level15000 picture =
-        stem.level < m_file.levels15000.size() ? m_file.levels15000[stem.level] : Level15000{};
+    const Level15000 picture = stem.level < m_file.levels15000.size() ? m_file.levels15000[stem.level] : Level15000{};
 
     // The picture turns to the one side for an even seed and to the other for an odd one.
     const double twist = stem.seed % 2 == 0 ? picture.twist : -double{picture.twist};
@@ -141,6 +140,7 @@ void StemMeshes::Add(const Stem& stem, Mesh& mesh) const
             p.along = static_cast<float>(shift - repeat * r.along);
             p.windWeight = static_cast<float>(wind);
             p.windGroup = stem.windGroup;
+            p.shade = static_cast<float>(stem.inside * (1 - r.along)); // Not the shade yet, but how deep it lies.
             mesh.points.push_back(p);
         }
     }
