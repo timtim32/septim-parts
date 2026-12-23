@@ -16,3 +16,4 @@ The descriptions are written by people and sessions that do know the present pro
 | Page | Written by | Based on |
 |---|---|---|
 | `movie/BEHAVIOUR.md` | timtim32, with Claude, 2026-12-23 | Project Septim's program and the movie files of the game |
+| `trees/BEHAVIOUR.md` | timtim32, with Claude, 2026-12-23 | Project Septim's program, and the tree files and records of the game |
