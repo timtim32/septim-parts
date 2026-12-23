@@ -20,6 +20,10 @@ One row per source file. "Contact" is any earlier contact of the author with the
 | `movie/tests/Fakes.h` | timtim32, with Claude, session in `~/Projects/septim-parts` | Own | None |
 | `movie/tests/TestPlayback.cpp` | timtim32, with Claude, session in `~/Projects/septim-parts` | `movie/BEHAVIOUR.md` | None |
 | `movie/tests/TestMovie.cpp` | timtim32, with Claude, session in `~/Projects/septim-parts` | `movie/BEHAVIOUR.md` | None |
+| `movie/include/septim/movie/OpenFile.h` | timtim32, with Claude, session in `~/Projects/septim-parts` | `movie/BEHAVIOUR.md` | None |
+| `movie/src/FfmpegSource.cpp` | timtim32, with Claude, session in `~/Projects/septim-parts` | `movie/BEHAVIOUR.md`, FFmpeg's public headers and API documentation, the nine movies of the game to try it on | None |
+| `movie/tests/TestDecoder.cpp` | timtim32, with Claude, session in `~/Projects/septim-parts` | Own, files made with the `ffmpeg` program | None |
+| `movie/tools/PlayFiles.cpp` | timtim32, with Claude, session in `~/Projects/septim-parts` | Own, FFmpeg's public headers | None |
 
 ## The describing side
 
