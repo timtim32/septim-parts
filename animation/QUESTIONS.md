@@ -13,3 +13,6 @@ code makes meanwhile, marked `[own]`.
 5. **A curve that stands upright.** Every level direction is as good then; the part takes y. `[own]`
 6. **A turn by three angles with no keys on any axis:** the part says nothing about the turn, rather than a turn of 0.
    `[own]`
+7. **`NiBoolTimelineInterpolator` when it is behind.** It gave no once because that came and went, while yes held at that
+   moment. If at the next question no holds again, was the yes in between told or not? The part tells it, as nothing should be
+   missed. `[own]`

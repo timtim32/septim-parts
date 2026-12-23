@@ -198,6 +198,18 @@ TEST_CASE("values: a bent curve is covered at even speed")
     CHECK(most < least * 1.05);
 }
 
+TEST_CASE("values: the length along a curve is worked out precisely")
+{
+    PathTrack path;
+    path.curve.kind = KeyKind::Slopes; // x is 100 u to the third power, so a share of the length is that share of 100.
+    path.curve.keys = {At(0.0f, Vec3{0, 0, 0}), At(1.0f, Vec3{100, 0, 0})};
+    path.curve.keys[1].arriving = {300, 0, 0};
+    path.share = Straight(0, 1);
+    const Animation a = MakeOne(path);
+    for (int i = 0; i <= 100; ++i)
+        CHECK(Near(a.PoseAt(0, i / 100.0).place, {static_cast<float>(i), 0, 0}, 0.01));
+}
+
 TEST_CASE("values: a share beyond 1 or below 0 starts the curve again")
 {
     PathTrack path = Corner(0);
@@ -206,6 +218,7 @@ TEST_CASE("values: a share beyond 1 or below 0 starts the curve again")
     CHECK(Near(a.PoseAt(0, 0.125).place, {0.5f, 0, 0}));
     CHECK(Near(a.PoseAt(0, 2.125).place, {0.5f, 0, 0}));
     CHECK(Near(a.PoseAt(0, 2).place, {1, 3, 0}));
+    CHECK(Near(a.PoseAt(0, 3).place, {1, 3, 0}));
 }
 
 TEST_CASE("values: a thing turns with its curve, along the axis it asks for")
@@ -220,6 +233,10 @@ TEST_CASE("values: a thing turns with its curve, along the axis it asks for")
     CHECK(Near(Turned(y, {1, 0, 0}), {1, 0, 0}));
     CHECK(Near(Turned(y, {0, 1, 0}), ahead));
     CHECK(Near(Turned(y, {0, 0, 1}), third));
+    // At first it goes along x, and level is y.
+    const Turn atFirst = MakeOne(Corner(1)).PoseAt(0, 0.5).turn;
+    CHECK(Near(Turned(atFirst, {1, 0, 0}), {0, -1, 0}));
+    CHECK(Near(Turned(atFirst, {0, 1, 0}), {1, 0, 0}));
     const Turn z = MakeOne(Corner(2)).PoseAt(0, 3).turn;
     CHECK(Near(Turned(z, {1, 0, 0}), {0, 0, -1}));
     CHECK(Near(Turned(z, {0, 1, 0}), level));
@@ -262,6 +279,63 @@ TEST_CASE("values: nothing between two questions is missed, once each")
     CHECK(a.YesNoSeen(0, memory, 0.6f) == true);
 }
 
+TEST_CASE("values: an answer that holds just after a question is not missed either")
+{
+    YesNoTrack track;
+    track.keys = {{0, true}, {1, false}, {2, true}, {3, false}, {4, false}};
+    const Animation a = MakeOne(track);
+    YesNoMemory memory;
+    CHECK(a.YesNoSeen(0, memory, 0.5) == true);
+    CHECK(a.YesNoSeen(0, memory, 2.5) == false); // It is true now, but no came and went.
+    CHECK(a.YesNoSeen(0, memory, 3.5) == true);  // It is no now, but the yes of 2.5 was not told yet.
+    CHECK(a.YesNoSeen(0, memory, 3.6) == false);
+    CHECK(a.YesNoSeen(0, memory, 3.6) == false); // The same moment again.
+    // Over the end, with the other answer only after the begin.
+    CHECK(a.YesNoSeen(0, memory, 1.5) == true);
+    CHECK(a.YesNoSeen(0, memory, 1.6) == false);
+}
+
+TEST_CASE("values: splines of different lengths in one track")
+{
+    PoseTrack pose;
+    for (int i = 0; i < 9; ++i)
+    {
+        const float v = static_cast<float>(i * i);
+        if (i < 5)
+            pose.place.points.push_back({v, -v, 1});
+        pose.size.points.push_back(v);
+    }
+    pose.place.end = 2;
+    pose.size.end = 2;
+    Channel<float> alone = pose.size;
+    CHECK(Near(MakeOne(pose).PoseAt(0, 0.7).size, MakeOne(alone).NumberAt(0, 0.7).value_or(-1)));
+    pose.size.points.resize(5);
+    pose.size.end = 1;
+    alone = pose.size;
+    CHECK(Near(MakeOne(pose).PoseAt(0, 0.7).size, MakeOne(alone).NumberAt(0, 0.7).value_or(-1)));
+}
+
+TEST_CASE("values: two equal turns after each other are nearly the same as two that hardly differ")
+{
+    Channel<Turn> turn;
+    turn.keys = {At(0.0f, Turn{1, 0, 0, 0}), At(1.0f, Turn{1, 0, 0, 0}), At(2.0f, Turn{0.8f, 0, 0.6f, 0})};
+    for (const KeyKind kind : {KeyKind::Slopes, KeyKind::Tcb})
+    {
+        turn.kind = kind;
+        PoseTrack equal, close;
+        equal.turn = turn;
+        Channel<Turn> other = turn;
+        other.keys[1].value = {1, 0, 0.00001f, 0};
+        close.turn = other;
+        for (const double time : {0.4, 1.3, 1.8})
+        {
+            const Turn a = MakeOne(equal).PoseAt(0, time).turn, b = MakeOne(close).PoseAt(0, time).turn;
+            CHECK(Near(a.w, b.w, 0.0001));
+            CHECK(Near(a.y, b.y, 0.0001));
+        }
+    }
+}
+
 TEST_CASE("values: many tracks in one animation do not disturb each other")
 {
     AnimationData data;
@@ -291,6 +365,7 @@ TEST_CASE("values: many tracks in one animation do not disturb each other")
         CHECK(Near(got.size, 1.5));
         CHECK(Near(got.turn.z, 1));
     }
+    CHECK(!a->PoseAt(1, 0.5).hasPlace);
     CHECK(Near(a->NumberAt(1, 0.3).value_or(0), 3));
     CHECK(Near(a->PoseAt(2, 1).place, {1, 0, 0}));
     CHECK(Near(a->NumberAt(3, 0.5).value_or(0), 5.5));

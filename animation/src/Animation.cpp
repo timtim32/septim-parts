@@ -213,19 +213,22 @@ std::optional<bool> Animation::YesNoSeen(std::size_t track, YesNoMemory& memory,
     {
         const float* times = m_numbers.data() + channel.first;
         const float* values = times + channel.count;
-        // Whether a key with the other answer comes after one moment, up to and with another.
-        const auto occurs = [&](double after, double upTo)
+        // Whether the other answer holds anywhere between two moments. The first key to look at is the one that holds
+        // right after the first moment.
+        const auto occurs = [&](double after, double before)
         {
-            const float* key = std::lower_bound(times, times + channel.count, after);
-            if (key != times + channel.count && *key == after)
-                ++key;
-            for (; key != times + channel.count && *key <= upTo; ++key)
+            if (!(after < before))
+                return false;
+            const float* end = times + channel.count;
+            const float* key = std::upper_bound(times, end, after);
+            if (key != times)
+                --key;
+            do
             {
                 if ((values[key - times] != 0) != answer)
                     return true;
-                if (*key == upTo)
-                    break; // Of two keys at one moment the second counts only after it.
-            }
+                ++key;
+            } while (key != end && *key < before);
             return false;
         };
         constexpr double EVER = std::numeric_limits<double>::infinity();

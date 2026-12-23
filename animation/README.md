@@ -53,7 +53,8 @@ if (pose.hasPlace)
   double, so nothing in between can overflow, and answers are kept within the range of a float.
 - A turn goes at nearly even speed, in the way of J. Blow. That is cheaper than truly even speed, and what the present
   program does.
-- A curve is cut into 16 steps for each of its pieces, to know the length up to there. Within a step the speed is taken to go in a straight line.
+- A curve is cut into 16 steps for each of its pieces, to know the length up to there. Within a step the speed is taken
+  to go in a straight line.
 
 ## How close it is
 

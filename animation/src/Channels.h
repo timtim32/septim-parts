@@ -134,7 +134,7 @@ inline std::array<double, 3> PieceAt(const ChannelPlace& curve, const Memory& me
     std::array<double, 3> value{};
     for (std::size_t part = 0; part < 3; ++part)
     {
-        slope[part] = curve.form == Form::Step ? 0 : static_cast<double>(key[3 + part]) - key[part];
+        slope[part] = static_cast<double>(key[3 + part]) - key[part]; // Steps too: a curve has none.
         value[part] = key[part] + slope[part] * u;
     }
     return value;
