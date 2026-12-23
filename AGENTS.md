@@ -12,8 +12,8 @@ For everyone who writes here, person or coding agent.
 
 ## What we aim for
 
-A part keeps the feel of the game. What the player sees must look better than in
-2006, and never worse; it need not be the same picture.
+A part keeps the feel of the game. What the player sees looks as good as in 2006 or better, and never worse; it need not be
+the same picture. This freedom is there to make a part simpler to build: choose the simple way when it looks as good.
 What the game's play depends on stays exact, and the part's `BEHAVIOUR.md` says what that is.
 
 ## What you may use
