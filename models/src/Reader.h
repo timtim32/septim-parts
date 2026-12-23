@@ -11,6 +11,7 @@
 #include <limits>
 #include <new>
 #include <type_traits>
+#include <vector>
 
 namespace septim::models
 {
@@ -196,15 +197,25 @@ public:
             end_ = fullEnd_;
         reason_ = nullptr;
         at_ = begin_ + place;
+        while (!later_.empty() && later_.back().place >= place)
+            later_.pop_back(); // They were read by mistake.
     }
 
     // Links must lead to one of so many blocks, and to a kind that belongs there. kinds is null when they are not known
-    // before the blocks are read.
+    // before the blocks are read: then the links are kept in Later, for whoever knows the kinds afterwards.
     void Blocks(std::uint32_t count, const Kind* kinds)
     {
         blocks_ = count;
         kinds_ = kinds;
     }
+    struct LaterLink
+    {
+        std::size_t place; // About where it stands: at the link, or at the list it is in.
+        std::int32_t block;
+        bool (*holds)(Kind);
+    };
+    const std::vector<LaterLink>& Later() const { return later_; }
+    static constexpr const char* WRONG_KIND = "a link to a block that does not belong there";
 
     // After a guess about the place: what is read must also be likely, not only possible.
     struct Judgement
@@ -267,9 +278,10 @@ private:
             return;
         if (static_cast<std::uint32_t>(link.block) >= blocks_) // Numbers below -1 are large ones here.
             Fail("a link to a block that does not exist");
-        else if (kinds_ && kinds_[link.block] != Kind::Unknown &&
-                 !Holds<typename LinkedType<T>::Type>(kinds_[link.block]))
-            Fail("a link to a block that does not belong there");
+        else if (!kinds_)
+            later_.push_back({Place(), link.block, &Holds<typename LinkedType<T>::Type>});
+        else if (kinds_[link.block] != Kind::Unknown && !Holds<typename LinkedType<T>::Type>(kinds_[link.block]))
+            Fail(WRONG_KIND);
     }
 
     // Bytes read from a wrong place give floats that are almost, but not quite, zero, or are far too large. Real files
@@ -318,6 +330,7 @@ private:
     std::uint32_t blocks_ = 0;
     bool strict_ = false, floats_ = true;
     const Kind* kinds_ = nullptr;
+    std::vector<LaterLink> later_;
     std::uint64_t seen_ = 0, odd_ = 0;
     Memory& memory_;
 };

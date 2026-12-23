@@ -94,7 +94,7 @@ public:
 
     bool Read(std::string& error)
     {
-        if (Header() && ReadBlocks(0, 0) && NoLoops())
+        if (Header() && ReadBlocks(0, 0) && LaterLinks() && NoLoops())
         {
             Complete();
             if (in_.Good())
@@ -402,6 +402,25 @@ private:
             g(tree->shape);
         else if (const auto* collider = As<Collider>(block))
             g(collider->next);
+    }
+
+    // The links that were read before the kinds were known.
+    bool LaterLinks()
+    {
+        for (const Reader::LaterLink& link : in_.Later())
+        {
+            const Kind kind = kinds_[static_cast<std::size_t>(link.block)];
+            if (kind == Kind::Unknown || link.holds(kind))
+                continue;
+            // After the blocks come the roots: then it is about no block.
+            block_ = 0;
+            while (block_ < kinds_.size() && blocks_[block_]->from + blocks_[block_]->size <= link.place)
+                ++block_;
+            reason_ = Reader::WRONG_KIND;
+            place_ = link.place;
+            return false;
+        }
+        return true;
     }
 
     // So that nobody who goes through the model has to be afraid of going round for ever.

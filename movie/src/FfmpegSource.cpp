@@ -1,6 +1,8 @@
 // Reads and decodes a file with FFmpeg's public interface, version 5 and later.
 #include "septim/movie/OpenFile.h"
 
+#include "Colours.h"
+
 #ifdef _MSC_VER
 #pragma warning(push)
 #pragma warning(disable : 4244) // in FFmpeg's own headers
@@ -184,7 +186,8 @@ private:
     Time period_{};
     Time previous_{};
 
-    Ptr<SwsContext> scaler_;
+    Colours colours_;
+    Ptr<SwsContext> scaler_; // For what colours_ does not know.
     int scalerSpace_ = -1;
     int scalerRange_ = -1;
 
@@ -454,18 +457,44 @@ Read FfmpegSource::BreakOff(const std::string& why)
     return Read::Broken;
 }
 
+// FFmpeg has the numbers for each named matrix, times 65536 and for a range of 16 to 235. Without a word about it in the
+// file it gives BT.601 (BEHAVIOUR.md, Details).
+ColourMatrix MatrixOf(int space, bool fullRange)
+{
+    const int* const n = sws_getCoefficients(space); // Red from Cr, blue from Cb, green from Cb and from Cr.
+    const double part = (fullRange ? 224.0 / 255 : 1.0) / 65536;
+    ColourMatrix matrix;
+    matrix.black = fullRange ? 0 : 16;
+    matrix.scale = fullRange ? 1 : 255.0 / 219;
+    matrix.redFromRed = n[0] * part;
+    matrix.blueFromBlue = n[1] * part;
+    matrix.greenFromBlue = -n[2] * part;
+    matrix.greenFromRed = -n[3] * part;
+    return matrix;
+}
+
 void FfmpegSource::CopyPicture(std::uint8_t* pixels, int rowBytes)
 {
     const AVFrame& f = *picture_;
     if (!f.data[0])
         return;
     const auto format = static_cast<AVPixelFormat>(f.format);
+    const int range = f.color_range == AVCOL_RANGE_JPEG || format == AV_PIX_FMT_YUVJ420P ? 1 : 0;
+    // The usual kind goes our own way: FFmpeg's fast way doubles the colours, which gives dark specks on red edges, and its
+    // exact way takes 4 to 6 ms for a picture of 1280x720.
+    if (f.width == facts_.width && f.height == facts_.height &&
+        (format == AV_PIX_FMT_YUV420P || format == AV_PIX_FMT_YUVA420P || format == AV_PIX_FMT_YUVJ420P))
+    {
+        const Planes planes{f.width,       f.height,      f.data[0],    f.data[1],
+                            f.data[2],     f.linesize[0], f.linesize[1], f.linesize[2]};
+        colours_.Convert(planes, MatrixOf(f.colorspace, range != 0), pixels, rowBytes);
+        return;
+    }
     SwsContext* const before = scaler_.get();
     scaler_.reset(sws_getCachedContext(scaler_.release(), f.width, f.height, format, facts_.width, facts_.height,
                                        AV_PIX_FMT_BGRA, SWS_BILINEAR, nullptr, nullptr, nullptr));
     if (!scaler_)
         return;
-    const int range = f.color_range == AVCOL_RANGE_JPEG ? 1 : 0;
     if (scaler_.get() != before || scalerSpace_ != f.colorspace || scalerRange_ != range)
     {
         // Without a word about it in the file this gives BT.601 (BEHAVIOUR.md, Details).

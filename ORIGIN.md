@@ -24,6 +24,9 @@ One row per source file. "Contact" is any earlier contact of the author with the
 | `movie/include/septim/movie/OpenFile.h` | timtim32, with Claude, session in `~/Projects/septim-parts` | `movie/BEHAVIOUR.md` | None |
 | `movie/src/FfmpegSource.cpp` | timtim32, with Claude, session in `~/Projects/septim-parts` | `movie/BEHAVIOUR.md`, FFmpeg's public headers and API documentation, the nine movies of the game to try it on | None |
 | `movie/tests/TestDecoder.cpp` | timtim32, with Claude, session in `~/Projects/septim-parts` | Own, files made with the `ffmpeg` program | None |
+| `movie/src/Colours.h` | timtim32, with Claude, session in `~/Projects/septim-parts` | `movie/BEHAVIOUR.md`; the numbers of BT.601 | None |
+| `movie/src/Colours.cpp` | timtim32, with Claude, session in `~/Projects/septim-parts` | Own; the formula of BT.601 | None |
+| `movie/tests/TestColours.cpp` | timtim32, with Claude, session in `~/Projects/septim-parts` | Own; the formula and the colour bars of BT.601 | None |
 | `movie/tools/PlayFiles.cpp` | timtim32, with Claude, session in `~/Projects/septim-parts` | Own, FFmpeg's public headers | None |
 | `trees/include/septim/trees/TreeFile.h` | timtim32, with Claude (session `tree-reader-9de358`, then the session of the movie part) | The game's tree files, and ByroRedux `crates/spt` (MIT) at `9bbc76bc`, see below | None in this session |
 | `trees/src/Fields.h` | timtim32, with Claude (session `tree-reader-9de358`, then the session of the movie part) | The game's tree files, and ByroRedux `crates/spt` (MIT) at `9bbc76bc`, see below | None in this session |
@@ -70,6 +73,7 @@ One row per source file. "Contact" is any earlier contact of the author with the
 | `animation/src/Make.cpp` | timtim32, with Claude (an agent for `animation`, started from the session of the movie part) | `animation/BEHAVIOUR.md`; the published method of Kochanek and Bartels (1984) | None |
 | `animation/src/Animation.cpp` | timtim32, with Claude (an agent for `animation`, started from the session of the movie part) | `animation/BEHAVIOUR.md` | None |
 | `animation/tests/TestCases.cpp` | timtim32, with Claude (an agent for `animation`, started from the session of the movie part) | Own, with the made-up tracks of the describing side in `animation/tests/cases/` | None |
+| `animation/tests/TestPlayer.cpp` | timtim32, with Claude (an agent for `animation`, started from the session of the movie part) | `animation/BEHAVIOUR.md`, own | None |
 | `animation/tests/TestValues.cpp` | timtim32, with Claude (an agent for `animation`, started from the session of the movie part) | `animation/BEHAVIOUR.md`, own | None |
 | `animation/tests/TestHostile.cpp` | timtim32, with Claude (an agent for `animation`, started from the session of the movie part) | Own | None |
 | `animation/tools/Json.h` | timtim32, with Claude (an agent for `animation`, started from the session of the movie part) | Own | None |
@@ -102,6 +106,25 @@ One row per source file. "Contact" is any earlier contact of the author with the
 | `particles/tools/Measure.h` | timtim32, with Claude (an agent for `particles`, started from the session of the movie part) | The measurement format of the describing side | None |
 | `particles/tools/ParticleMeasure.cpp` | timtim32, with Claude (an agent for `particles`, started from the session of the movie part) | The measurement format of the describing side | None |
 | `particles/measured/compare_particles.py` | timtim32, with Claude (the describing side) | From the describing side, with its measurements | Written by the describing side, not by a builder |
+| `common/tests/Json.h` | timtim32, with Claude (an agent for `particles`, started from the session of the movie part) | Own; the same as `particles/tools/Json.h` | Not a replacement |
+| `geometry/include/septim/geometry/Layout.h` | timtim32, with Claude, session in `~/Projects/septim-parts` | `geometry/BEHAVIOUR.md` | None |
+| `geometry/include/septim/geometry/Rows.h` | timtim32, with Claude, session in `~/Projects/septim-parts` | `geometry/BEHAVIOUR.md` | None |
+| `geometry/include/septim/geometry/Pieces.h` | timtim32, with Claude, session in `~/Projects/septim-parts` | `geometry/BEHAVIOUR.md`, own | None |
+| `geometry/src/Layout.cpp` | timtim32, with Claude, session in `~/Projects/septim-parts` | `geometry/BEHAVIOUR.md` and its table of layouts | None |
+| `geometry/src/Rows.cpp` | timtim32, with Claude, session in `~/Projects/septim-parts` | `geometry/BEHAVIOUR.md` | None |
+| `geometry/src/Pieces.cpp` | timtim32, with Claude, session in `~/Projects/septim-parts` | Own; the smallest piece that fits is a well-known method | None |
+| `geometry/tests/TestCases.cpp` | timtim32, with Claude, session in `~/Projects/septim-parts` | `geometry/BEHAVIOUR.md` and its cases | None |
+| `geometry/tests/TestPieces.cpp` | timtim32, with Claude, session in `~/Projects/septim-parts` | Own | None |
+| `geometry/tests/TestRows.cpp` | timtim32, with Claude, session in `~/Projects/septim-parts` | Own; the numbers it expects follow from `geometry/BEHAVIOUR.md` | None |
+| `geometry/tests/make_cases.py` | timtim32, with Claude (the describing side) | `geometry/BEHAVIOUR.md` and made-up numbers | Written by the describing side, not by a builder |
+| `animation/include/septim/animation/Clock.h` | timtim32, with Claude (an agent for `animation`, started from the session of the movie part) | `animation/BEHAVIOUR.md` | None |
+| `animation/include/septim/animation/Binding.h` | timtim32, with Claude (an agent for `animation`, started from the session of the movie part) | `animation/BEHAVIOUR.md` | None |
+| `animation/include/septim/animation/Player.h` | timtim32, with Claude (an agent for `animation`, started from the session of the movie part) | `animation/BEHAVIOUR.md` | None |
+| `animation/src/Clock.cpp` | timtim32, with Claude (an agent for `animation`, started from the session of the movie part) | `animation/BEHAVIOUR.md` | None |
+| `animation/src/Binding.cpp` | timtim32, with Claude (an agent for `animation`, started from the session of the movie part) | `animation/BEHAVIOUR.md` | None |
+| `animation/src/Text.h` | timtim32, with Claude (an agent for `animation`, started from the session of the movie part) | Own | None |
+| `animation/src/Player.cpp` | timtim32, with Claude (an agent for `animation`, started from the session of the movie part) | `animation/BEHAVIOUR.md`, own | None |
+| `animation/tools/ComparePlays.cpp` | timtim32, with Claude (an agent for `animation`, started from the session of the movie part) | `animation/BEHAVIOUR.md`, own | None |
 
 **ByroRedux and the tree files.** `trees/` rests on the notes and the tag table in `crates/spt` of
 [ByroRedux](https://github.com/matiaszanolli/ByroRedux), as they were on 2026-11-18, commit
@@ -138,3 +161,4 @@ What could only be learned from the source of a replaced library is not passed o
 | `models/BEHAVIOUR.md` | timtim32, with Claude, 2026-12-23 | Project Septim's program as a closed box and its behaviour, and the model files of the game |
 | `animation/BEHAVIOUR.md`, `animation/tests/cases/` | The describing side, 2026-12-23 | The present program from outside, made-up tracks, and the animation and model files of the game; each line there says which |
 | `particles/BEHAVIOUR.md`, `particles/measured/` | timtim32, with Claude, 2026-12-23 | Project Septim's program, the files of the game, and the present particles measured as a closed box |
+| `geometry/BEHAVIOUR.md`, `geometry/tests/cases.json`, `geometry/tests/layouts.csv` | timtim32, with Claude, 2026-12-23 | Project Septim's program and its behaviour, and the model files of the game; the cases are made up |

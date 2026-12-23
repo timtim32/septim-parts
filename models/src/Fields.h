@@ -618,6 +618,7 @@ template <class F> void Fields(F& f, TransformData& b)
         f.Type(b.rotationType);
     if (b.rotationType == KeyType::Xyz)
     {
+        f.Refuse(b.rotationCount != 1, "turns about three axes that do not stand there once");
         if (UpTo(f, 10, 1, 0, 0))
             f(b.raw);
         for (Keys<1>& keys : b.angles)
