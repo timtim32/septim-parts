@@ -1,8 +1,6 @@
-#include "Exact.h"
 #include "System.h"
 #include "septim/particles/Effect.h"
 
-#include <cmath>
 #include <utility>
 
 namespace septim::particles
@@ -67,22 +65,7 @@ std::optional<Bounds> Copy::BoundsOf(std::size_t system) const { return systems[
 
 void Copy::Write(std::size_t system, Drawn* out, const double (&origin)[3]) const noexcept
 {
-    const detail::System& s = systems[system];
-    for (std::size_t i = 0; i < s.living; ++i)
-    {
-        double place[3];
-        s.At(i, place);
-        const Colour colour = s.ColourOf(i);
-        Drawn& d = out[i];
-        for (int k = 0; k < 3; ++k)
-            d.place[k] = static_cast<float>(place[k] - origin[k]);
-        d.halfSide = s.HalfSide(i);
-        d.angle = static_cast<float>(s.angle[i] - 2 * detail::PI * std::floor(s.angle[i] / (2 * detail::PI) + 0.5));
-        d.colour[0] = colour.r;
-        d.colour[1] = colour.g;
-        d.colour[2] = colour.b;
-        d.colour[3] = colour.a;
-    }
+    systems[system].Write(out, origin);
 }
 
 void Copy::Write(std::size_t system, Drawn* out) const noexcept

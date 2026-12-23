@@ -92,9 +92,18 @@ Why the others differ:
 Speed on one thread of an Apple M5 Pro, while other work was running: a step for 100,000 particles with a pull toward a node
 takes 3.5 ms in one system and 2.3 ms in 1000 systems, and writing them 0.8 to 0.9 ms.
 
+Most effects are small: a candle has 4 to 5 particles. There the time goes into what a system does around its particles.
+131 candles take 13 µs for a step and 4 µs for writing; 19 µs and 4 µs when other work has put them out of the nearest
+memory. A rule `LeaveOthers` with 0 generations does nothing, but makes every particle move by itself: leave it out.
+
 ## Try files
 
     particle_measure EFFECT.json OUT.json --rate 60 --runs 50 --seconds 4 --seed 1
     python3 -I particles/measured/compare_particles.py OLD.json OUT.json --limits particles/measured/limits.json
 
 The first runs an effect in the JSON of the describing side many times and writes what the particles did.
+
+    particle_time 131 EFFECT.json ...
+
+This says how long so many copies take in a picture, and gives a sum over everything they draw. After a change that should
+only make it faster, the sums have to be the same.
