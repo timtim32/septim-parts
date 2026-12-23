@@ -24,14 +24,14 @@ template <class T, class Wanted> constexpr bool Is = std::is_same_v<std::remove_
 
 template <class V, class T> std::enable_if_t<Is<T, BranchLevel>> Fields(V& v, T& s)
 {
-    v.Value(6000, "raw6000", s.raw6000);
+    v.Value(6000, "bend", s.bend);
     v.Value(6001, "raw6001", s.raw6001);
     v.Value(6002, "raw6002", s.raw6002);
     v.Value(6003, "raw6003", s.raw6003);
     v.Value(6004, "length", s.length);
     v.Value(6005, "radius", s.radius);
-    v.Value(6006, "raw6006", s.raw6006);
-    v.Value(6007, "raw6007", s.raw6007);
+    v.Value(6006, "radiusAlong", s.radiusAlong);
+    v.Value(6007, "startAngle", s.startAngle);
     v.Value(6008, "sides", s.sides);
     v.Value(6009, "segments", s.segments);
     v.Value(6010, "raw6010", s.raw6010);
@@ -41,7 +41,7 @@ template <class V, class T> std::enable_if_t<Is<T, BranchLevel>> Fields(V& v, T&
     v.Value(6014, "raw6014", s.raw6014);
     v.Value(6015, "raw6015", s.raw6015);
     v.Value(6016, "raw6016", s.raw6016);
-    v.Value(6017, "raw6017", s.raw6017);
+    v.Value(6017, "straighten", s.straighten);
 }
 
 template <class V, class T> std::enable_if_t<Is<T, General>> Fields(V& v, T& s)

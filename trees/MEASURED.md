@@ -41,9 +41,10 @@ The files have 2 levels for branches (134 files), 3 (3 files) or 4 (2 files), an
 | 6004 | Length |
 | 6005 | Radius at the foot |
 | 6006 | How the radius runs along the length |
-| 6008, 6010 | The number of points around and along a branch, and with it the triangles |
-| 6009 | The number of children |
-| 6011, 6012 | Between which parts of a branch its children stand |
+| 6008 | The number of points around a branch |
+| 6009 | The number of rings along a branch |
+| 6010, 6011 | From where to where along a branch its children stand, 0 to 1. In the trunk, 6010 also sets the height of the trunk that the game uses for collision |
+| 6012 | The number of children |
 | 6013 to 6016 | How the bark picture repeats and turns, across and along |
 | 15002, 15003 | The same for the picture, along and across |
 | 16002 to 16013 | Small changes in the shape: mostly the foot of the trunk, with its bulges |
