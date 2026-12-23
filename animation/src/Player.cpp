@@ -563,8 +563,9 @@ void Player::Advance(Slot& slot, double clock, double passed) noexcept
     };
     const bool fromOffset = p.fromOffset && !p.standsAt;
     const bool goesOn = slot.runs && !fromOffset && !p.afresh;
-    if (const double time = (clock + p.offset) * a.Speed(); fromOffset && std::isfinite(time))
-        slot.time = time;
+    const double byClock = (clock + p.offset) * a.Speed();
+    if (fromOffset && std::isfinite(byClock))
+        slot.time = byClock;
     else if (p.afresh)
     {
         runFrom(p.standsAt.value_or(a.Begin()));
@@ -574,8 +575,8 @@ void Player::Advance(Slot& slot, double clock, double passed) noexcept
         runFrom(*p.standsAt);
     else if (!slot.runs)
         runFrom(p.time.value_or(a.Begin()));
-    else if (const double time = (clock + p.offset) * a.Speed(); std::isfinite(time))
-        slot.time = time;
+    else if (std::isfinite(byClock))
+        slot.time = byClock;
 
     if (goesOn)
         LookBack(slot, passed);
