@@ -44,8 +44,8 @@ bool PrintBranches(const TreeFile& file, const Trunk& trunk)
     else
         for (std::size_t i = 0; i < branches->size(); ++i)
             for (const Ring& r : (*branches)[i].rings)
-                std::printf("%u,%zu,%.9g,%.9g,%.9g,%.9g,%.9g,%.9g,%.9g\n", static_cast<unsigned>(trunk.seed), i,
-                            (*branches)[i].onParent, (*branches)[i].length, r.along, r.centre.x, r.centre.y,
+                std::printf("%u,%zu,%u,%.9g,%.9g,%.9g,%.9g,%.9g,%.9g,%.9g\n", static_cast<unsigned>(trunk.seed), i,
+                            static_cast<unsigned>((*branches)[i].level), (*branches)[i].onParent, (*branches)[i].length, r.along, r.centre.x, r.centre.y,
                             r.centre.z, r.radius);
     return branches.has_value();
 }
@@ -71,7 +71,7 @@ int main(int argc, char** argv)
     }
     std::printf("%s\n", points ? "seed,point,x,y,z,normal x,normal y,normal z,tangent 1 x,tangent 1 y,tangent 1 z,"
                                  "tangent 2 x,tangent 2 y,tangent 2 z,across,along,wind weight,wind group"
-                    : branches ? "seed,branch,on parent,length,along,x,y,z,radius"
+                    : branches ? "seed,branch,level,on parent,length,along,x,y,z,radius"
                                : "seed,length,width,height,ring,x,y,z,radius");
     for (int i = 3; i < argc; ++i)
     {
