@@ -150,16 +150,16 @@ A value that is 0 in every file is called uint32, but could be a float.
 | 5006 | byte | 1 |  |
 | 6000 | curve | low 0 to 0, high 1 to 100, variation 0 to 90 | Guess: the variation is an angle. |
 | 6001 | curve | low 0 to 90, high 0 to 90, variation 0 to 1 | `straightenStrength`, see [GROWING.md](GROWING.md) |
-| 6002 | curve | low 0 to 3.5, high 0 to 3.5, variation 0 to 0.15 |  |
-| 6003 | curve | low 0 to 0, high 1 to 1, variation 0 to 0.06 |  |
+| 6002 | curve | low 0 to 3.5, high 0 to 3.5, variation 0 to 0.15 | `wind`, see [GROWING.md](GROWING.md) |
+| 6003 | curve | low 0 to 0, high 1 to 1, variation 0 to 0.06 | `windAlong`, see [GROWING.md](GROWING.md) |
 | 6006 | curve | low 0 to 0, high 1 to 1, variation 0 to 0.01 |  |
 | 6007 | curve | low -90 to 90, high -90 to 225, variation 0 to 15 | Guess: an angle in degrees. Block 0 has -90 everywhere, the last block 90. |
-| 6010 | float | 0 to 0.9 | Not above 6011, but for one block. Guess: where along the branch the children start. |
-| 6011 | float | 0 to 1 | Guess: where along the branch the children end. |
-| 6013 | float | 0.1 to 8 | Guess: how often the bark picture repeats. |
-| 6014 | float | 0.1 to 40 | Guess: how often the bark picture repeats. |
+| 6010 | float | 0 to 0.9 | `childrenFrom`, see [GROWING.md](GROWING.md) |
+| 6011 | float | 0 to 1 | `childrenTo`, see [GROWING.md](GROWING.md) |
+| 6013 | float | 0.1 to 8 | `repeatAcross`, see [GROWING.md](GROWING.md) |
+| 6014 | float | 0.1 to 40 | `repeatAlong`, see [GROWING.md](GROWING.md) |
 | 6015 | byte | 0, 1 | 0 in 3 blocks only. |
-| 6016 | byte | 0, 1 | Always 0 in the last block. |
+| 6016 | byte | 0, 1 | `repeatAlongWhole`, see [GROWING.md](GROWING.md) |
 | 6017 | curve | low 0 to 0, high 1 to 1, variation 0 to 0.4 |  |
 | 8002 | uint32 | 0 |  |
 | 8003 | 13 floats | 5 different sets | See "Three surfaces" below. |
@@ -199,20 +199,20 @@ A value that is 0 in every file is called uint32, but could be a float.
 | 14006 | float | 0, 45, 90 | Guess: an angle in degrees. |
 | 14007 | uint32 | 1, 3 | 1 or 3, together with 13006 = 2 or 6. |
 | 14008 | uint32 | 1 |  |
-| 15002 | byte | 0, 1 | Always 0 in the last block. |
-| 15003 | float | 0 to 6 |  |
+| 15002 | byte | 0, 1 | `shiftAlong`, see [GROWING.md](GROWING.md) |
+| 15003 | float | 0 to 6 | `twist`, see [GROWING.md](GROWING.md) |
 | 16002 | float | 0 to 4 | `ringPower`, see [GROWING.md](GROWING.md) |
-| 16003 | uint32 | 0 to 38 | A number, not zero in 73 files and then only in block 0. |
-| 16004 | float | 0.7 to 4 |  |
-| 16005 | float | 20 to 60 | Guess: an angle in degrees. |
-| 16006 | float | 0, 2, 5, 10, 20 | Guess: an angle in degrees. |
-| 16007 | float | 0.15 to 3 |  |
-| 16008 | float | 0.3 to 3.5 |  |
-| 16009 | float | 0, 0.1, 0.2, 0.25, 0.5 |  |
-| 16010 | float | 0.03 to 8 |  |
-| 16011 | float | 0 to 9 |  |
-| 16012 | float | 1 to 15 |  |
-| 16013 | uint32 | 444 to 32510 | Guess: a second seed. 444 in 87 files, and never above 32767. |
+| 16003 | uint32 | 0 to 38 | `bulges`, see [GROWING.md](GROWING.md) |
+| 16004 | float | 0.7 to 4 | `bulgeSpread`, see [GROWING.md](GROWING.md) |
+| 16005 | float | 20 to 60 | `bulgeWidth`, see [GROWING.md](GROWING.md) |
+| 16006 | float | 0, 2, 5, 10, 20 | `bulgeWidthVariation`, see [GROWING.md](GROWING.md) |
+| 16007 | float | 0.15 to 3 | `bulgeRoundness`, see [GROWING.md](GROWING.md) |
+| 16008 | float | 0.3 to 3.5 | `bulgeHeight`, see [GROWING.md](GROWING.md) |
+| 16009 | float | 0, 0.1, 0.2, 0.25, 0.5 | `bulgeHeightVariation`, see [GROWING.md](GROWING.md) |
+| 16010 | float | 0.03 to 8 | `bulgeLength`, see [GROWING.md](GROWING.md) |
+| 16011 | float | 0 to 9 | `bulgeLengthVariation`, see [GROWING.md](GROWING.md) |
+| 16012 | float | 1 to 15 | `bulgeSlope`, see [GROWING.md](GROWING.md) |
+| 16013 | uint32 | 444 to 32510 | `bulgeSeed`, see [GROWING.md](GROWING.md) |
 | 16014 | float | 0.05 to 0.5 |  |
 | 18002 | 3 floats | 0 0 0 |  |
 | 18003 | 3 floats | 0 0 0 |  |

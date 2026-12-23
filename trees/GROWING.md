@@ -17,8 +17,8 @@ Tags are the numbers in [FORMAT.md](FORMAT.md). Random numbers are counted from 
 |---|---|---|---|
 | Pine `treescotchpineforest`, 6 seeds | 0.002 | 0.001 | 0.0001 |
 | Bush `shrubboxwood`, 5 seeds | 0.0001 | 0.0001 | 0.0001 |
-| Oak `treeenglishoakforestsu`, 5 seeds, above its bulges | 0.003 | 0.001 | 0.0001 |
-| Dead tree `dtree01`, 1 seed, above its bulges | 0.03 | | 0.0001 |
+| Oak `treeenglishoakforestsu`, 5 seeds | 0.003 | 0.001 | 0.0001 |
+| Dead tree `dtree01`, 1 seed | 0.05 | | 0.0001 |
 | A bare pine trunk, 200 seeds, with the variations of its file | 0.02 | 0.0004 | 0.0001 |
 | The same, one value varying at a time, 200 seeds each | 0.04, see below | 0.0003 | 0.0001 |
 | The same with other values of 6001, 90 trunks | 0.05 | 0.001 | 0.0001 |
@@ -28,8 +28,11 @@ only the start angle varies and 1.8 when only 6001 does. Those trunks stand almo
 direction in which they lean is made from rounding, and the present program rounds to about seven digits where we keep
 sixteen. A trunk that bends as in the files does not have this.
 
-The oak and the dead tree have bulges at the foot. Those are not built yet, so there the radius is 19 to 26 units too
-small, and the centre of a ring 3 units off.
+**The mesh.** Every point of the finest level was compared, for 26 bare trunks with other bulges and the 17 trunks of
+the four species: 7602 points. Positions are off by 0.0005 in the middle case and 0.05 at most (the dead tree).
+Tangents, picture places, wind weights and wind groups are the same to the last digit; normals to 0.0001, and up to
+0.1 near the top, where a ring is no wider than the rounding. The triangles are the same, apart from some without an
+area where the present program joins its strips.
 
 ## The random numbers [exact]
 
@@ -61,7 +64,8 @@ The trunk takes `high` of a curve that a branch reads by its place on its parent
 | 3 | start angle | 6007 varies, in degrees; -90 is upright | [exact] |
 | 4 | strength of straightening | 6001 varies; one number for the whole trunk | [exact] |
 | 5 | radius at the foot | size times (6005 varies) | [exact] |
-| 6, 7 | **open** | drawn, no effect on the path or the radius | |
+| 6 | how strongly it follows the wind | 6002 varies | [exact] |
+| 7 | **open** | drawn, no effect found | |
 | 8, 9 | the bend at the foot | added to the direction and to the start angle, as large as the bend there | [exact] |
 | 10 | radius of the first ring | see below | [exact] |
 | 11, 12, then 5 further each time | bend at each next ring | two turns; 11 and 12 themselves are drawn and do nothing | [exact] |
@@ -78,14 +82,42 @@ The trunk takes `high` of a curve that a branch reads by its place on its parent
 - **Bend,** at each ring but the first: around the trunk's own two side axes, one after the other. The most is the
   variation of 6000, in degrees, times the height of its curve there. The axes turn along with every turn of the
   trunk, so nothing twists by itself. [exact]
-- The first point of a ring lies opposite to the second side axis. [exact]
 - **The trunk's height for collision** is its length times 6010. [fits] The width is that of the first ring, without
   its bulges. [exact]
 
+## The mesh around the trunk
+
+- **Points:** 6008 around each ring, and the first one again at the end. A ring stands at right angles to the
+  direction the trunk takes *from there*, bend and all. The top ring bends too. [exact]
+- **Normal:** the cross product of two lines: between the two neighbours in the ring, and between the points above and
+  below (at the foot and the top the point itself and its one neighbour). [exact]
+- **Tangents:** the way around the ring, and straight back along the trunk. Bulges do not change them. [exact]
+- **Picture across:** 6013 times around each ring. It turns by 15003 on the way to the top, to the one side for an
+  even seed and to the other for an odd one. [exact]
+- **Picture along:** 6014 times over the whole trunk, downwards. When 15002 is 1 it starts at 6014 times (179.5 less
+  the trunk's direction in degrees, number 2). [exact]
+- When 6016 is 0, 6014 counts for the size of the tree instead of the length of the trunk. [fits], seen in one trunk
+  only.
+- **Wind weight:** 6002 (varied by number 6) times 6003 at that place times the place itself, 0 to 1. The **wind
+  group** is the seed modulo 4. [exact]
+
+## The bulges at the foot [exact]
+
+They are the same for every seed of the tree. Their numbers come from 16013, through the `rand()` of Microsoft's C
+library: `x = x * 214013 + 2531011`, and bits 16 to 30 are the number, divided by 32767.
+
+- The first number, times 360, is where the first bulge stands, counted from the first point of a ring.
+- Then four numbers for each of the 16003 bulges: place `p`, width, length, height.
+- Bulge `i` of `n`, from 0, stands `360 / n * i * (p + 16004 * (1 - p))` degrees further than the first.
+- Its width to one side is 16005 varied by 16006, in degrees. Its length is 16010 varied by 16011, as a part of the
+  trunk. Its height is 16008 varied by 16009, as a part of the radius.
+- To the side it falls off as `(1 - angle / width)` to the power of 16007, upwards as `(1 - place / length)` to the
+  power of 16012. The heights of bulges that overlap are added up.
+
 ## Open
 
-1. The numbers 6 and 7, and 14 and 15 at each ring. Four curves have a variation without a place yet: 6002, 6003 and
-   6017, and one of them is probably drawn per ring.
-2. What the variation of 6017 does. It is not 0 in the trunk of 6 files.
-3. The bulges at the foot (16003 to 16012), and the points around a ring.
-4. All branches and leaves.
+1. Number 7, and 14 and 15 at each ring. Two curves have a variation without a place yet, 6003 and 6017, so those are
+   probably theirs. The variation of 6017 is not 0 in the trunk of 6 files.
+2. 6015, which is 0 in 3 blocks, and whether 6016 works as written above.
+3. The branches and the leaves, and how the branch dimming darkens the trunk.
+4. The coarser levels of the mesh.

@@ -5,10 +5,11 @@
 #include "Random.h"
 #include "septim/trees/Trunk.h"
 
+#include <algorithm>
 #include <cmath>
-#include <cstdio>
 #include <fstream>
 #include <limits>
+#include <sstream>
 
 using namespace septim::trees;
 using namespace septim::trees::detail;
@@ -87,16 +88,18 @@ TEST_CASE("trunk: 200 seeds give the measured numbers")
     int rows = 0, good = 0;
     while (std::getline(in, line))
     {
-        unsigned seed = 0;
+        std::replace(line.begin(), line.end(), ',', ' ');
+        std::istringstream values(line);
+        std::uint32_t seed = 0;
         double size = 0, length = 0, width = 0, direction = 0;
-        if (std::sscanf(line.c_str(), "%u,%lf,%lf,%lf,%lf", &seed, &size, &length, &width, &direction) != 5)
+        if (!(values >> seed >> size >> length >> width >> direction))
             continue;
         ++rows;
         const Trunk a = Grown(varying, seed), b = Grown(sized, seed);
         const Place& side = a.rings.front().side;
         good += Near((b.length - 400) / 200, size, 2e-6) && Near((a.length - 250) / 500, length, 1e-6) &&
                 Near((a.width - 10) / 20, width, 1e-6) &&
-                Near((AngleOf(-side.y, -side.x) + PI) / (2 * PI), direction, 1e-6);
+                Near((AngleOf(side.y, side.x) + PI) / (2 * PI), direction, 1e-6);
     }
     CHECK_EQ(rows, 200);
     CHECK_EQ(good, 200);
@@ -124,9 +127,9 @@ TEST_CASE("trunk: the bend at the foot changes the two angles it starts with")
         double n[9];
         for (double& number : n)
             number = random.Next();
-        const TrunkRing r = Grown(f, seed).rings.front();
-        CHECK(Near(FromUpright(r.along), std::fabs(10 * (2 * n[8] - 1)), 1e-5));
-        const double around = AngleOf(r.side.y, r.side.x) - PI / 2; // `side` starts on the y axis and stays level.
+        const Ring r = Grown(f, seed).rings.front();
+        CHECK(Near(FromUpright(r.forward), std::fabs(10 * (2 * n[8] - 1)), 1e-5));
+        const double around = AngleOf(r.side.y, r.side.x) + PI / 2; // `side` starts on the y axis and stays level.
         const double wanted = 2 * PI * n[1] + 10 / DEGREES * (2 * n[7] - 1);
         CHECK(Near(std::cos(around - wanted), 1, 1e-10));
     }
@@ -145,9 +148,9 @@ TEST_CASE("trunk: turning up, and less when it hangs")
         level.straighten = Flat(1);
         level.straightenStrength = Flat(0.5f);
         const double left = lean - std::fmin(lean, 180 - lean) * (1 - lean / 180);
-        CHECK(Near(FromUpright(Grown(f, 3).rings.front().along), left, 1e-4));
+        CHECK(Near(FromUpright(Grown(f, 3).rings.front().forward), left, 1e-4));
         level.straighten = Flat(0.5f); // Neither up nor down.
-        CHECK(Near(FromUpright(Grown(f, 3).rings.front().along), lean, 1e-4));
+        CHECK(Near(FromUpright(Grown(f, 3).rings.front().forward), lean, 1e-4));
     }
 }
 
@@ -167,7 +170,7 @@ TEST_CASE("trunk: the strength varies once for the whole trunk")
     for (std::size_t i = 0; i + 1 < t.rings.size(); ++i)
     {
         lean -= strength * lean * (1 - lean / 180);
-        CHECK(Near(FromUpright(t.rings[i].along), lean, 1e-4));
+        CHECK(Near(FromUpright(t.rings[i].forward), lean, 1e-4));
     }
 }
 
@@ -186,15 +189,15 @@ TEST_CASE("trunk: the same bits everywhere, with everything varying")
     f.levels16000[0].ringPower = 1.6f;
     const Trunk t = Grown(f, 4242);
     REQUIRE(t.rings.size() == 11);
-    const TrunkRing& last = t.rings.back();
+    const Ring& last = t.rings.back();
     // What our code gave when it fitted all measurements; one random number more or less changes them.
     CHECK_EQ(t.length, 0x1.d4c9a59cfe1dp+8);
     CHECK_EQ(t.width, 0x1.7062df0dc5293p+4);
-    CHECK_EQ(last.centre.x, -0x1.7a298fa4c7f83p+5);
-    CHECK_EQ(last.centre.y, 0x1.3a3199458fe62p+6);
+    CHECK_EQ(last.centre.x, -0x1.7a298fa4c7f82p+5);
+    CHECK_EQ(last.centre.y, 0x1.3a3199458fe6p+6);
     CHECK_EQ(last.centre.z, 0x1.bf7a398bc689cp+8);
     CHECK_EQ(last.radius, -0x1.31d0a041cccbcp-7);
-    CHECK_EQ(last.side.x, -0x1.9e9e112784063p-1);
+    CHECK_EQ(last.side.x, 0x1.934837d257462p-1);
 }
 
 TEST_CASE("trunk: a trunk that cannot be made is refused")
@@ -219,6 +222,114 @@ TEST_CASE("trunk: a trunk that cannot be made is refused")
     f = Upright();
     f.levels16000.clear(); // Then the rings are evenly spaced.
     CHECK_EQ(Grown(f, 1).rings.size(), std::size_t{11});
+}
+
+TEST_CASE("trunk: the mesh of an upright trunk")
+{
+    TreeFile f = Upright();
+    BranchLevel& level = f.general.levels[0];
+    level.wind = Flat(0.4f);
+    level.windAlong = Line(0, 1);
+    level.repeatAcross = 3;
+    level.repeatAlong = 8;
+    level.repeatAlongWhole = 1;
+    level.childrenFrom = 0.25f;
+    f.levels15000.resize(1);
+    f.levels15000[0].twist = 2;
+    const Trunk even = Grown(f, 6), odd = Grown(f, 7);
+    CHECK(Near(even.height, 125, 1e-4));
+    const Mesh mesh = MakeTrunkMesh(f, even);
+    REQUIRE(mesh.points.size() == 11 * 7);
+    REQUIRE(mesh.triangles.size() == 10 * 6 * 6);
+    CHECK_EQ(mesh.windGroup, 2u);
+    CHECK_EQ(MakeTrunkMesh(f, odd).windGroup, 3u);
+    bool good = true;
+    for (std::size_t i = 0; i < mesh.points.size(); ++i)
+    {
+        const MeshPoint& p = mesh.points[i];
+        const double up = static_cast<double>(i / 7) / 10;
+        good = good && Near(std::hypot(p.position.x, p.position.y), 10, 1e-3) && Near(p.position.z, 500 * up, 1e-3);
+        good = good && Near(p.normal.x * 10, p.position.x, 1e-3) && Near(p.normal.y * 10, p.position.y, 1e-3);
+        good = good && Near(p.across, 0.5 * static_cast<double>(i % 7) + 2 * up, 1e-5) && Near(p.along, -8 * up, 1e-5);
+        good = good && Near(p.windWeight, 0.4 * up * (up < 1 ? up * 499 / 500 : 1), 1e-5);
+        good = good && Near(p.secondTangent.z, -1, 1e-6);
+    }
+    CHECK(good);
+    // The first point of a ring lies toward `side`, and the last one is the same point again.
+    const Place& side = even.rings[0].side;
+    CHECK(Near(mesh.points[0].position.x, side.x * 10, 1e-3) && Near(mesh.points[0].position.y, side.y * 10, 1e-3));
+    CHECK_EQ(mesh.points[0].position.x, mesh.points[6].position.x);
+    CHECK(Near(MakeTrunkMesh(f, odd).points[70].across, -2, 1e-5));
+    // Seen from outside, the corners of each triangle go around the same way.
+    for (std::size_t i = 0; i < mesh.triangles.size(); i += 3)
+    {
+        const Vec3 &a = mesh.points[mesh.triangles[i]].position, &b = mesh.points[mesh.triangles[i + 1]].position,
+                   &c = mesh.points[mesh.triangles[i + 2]].position, &n = mesh.points[mesh.triangles[i]].normal;
+        const double x = (b.y - a.y) * (c.z - a.z) - (b.z - a.z) * (c.y - a.y),
+                     y = (b.z - a.z) * (c.x - a.x) - (b.x - a.x) * (c.z - a.z);
+        good = good && x * n.x + y * n.y > 0;
+    }
+    CHECK(good);
+
+    level.repeatAlongWhole = 0; // Then over the size of the tree, of which the trunk is half.
+    f.levels15000[0].shiftAlong = 1;
+    const Mesh other = MakeTrunkMesh(f, even);
+    CHECK(Near(other.points[0].along, 8 * (179.5 - even.direction), 1e-3));
+    CHECK(Near(other.points[0].along - other.points[70].along, 4, 1e-3));
+}
+
+TEST_CASE("trunk: a bulge at the foot")
+{
+    TreeFile f = Upright();
+    f.bulgeSeed = 1; // The rand() of the C library then gives 41, 18467, 6334, 26500 and 19169, as is well known.
+    Level16000& l = f.levels16000[0];
+    l.bulges = 1;
+    l.bulgeSpread = 0.5f;
+    l.bulgeWidth = 40;
+    l.bulgeWidthVariation = 10;
+    l.bulgeRoundness = 2;
+    l.bulgeHeight = 1;
+    l.bulgeHeightVariation = 0.25f;
+    l.bulgeLength = 0.3f;
+    l.bulgeLengthVariation = 0.1f;
+    l.bulgeSlope = 3;
+    const auto around = [](double number) { return 2 * number / 32767 - 1; };
+    const double angle = 360 * 41.0 / 32767, width = 40 + 10 * around(6334), length = 0.3 + 0.1 * around(26500),
+                 height = 1 + 0.25 * around(19169);
+    const Mesh mesh = MakeTrunkMesh(f, Grown(f, 5));
+    REQUIRE(mesh.points.size() == 77);
+    const auto radius = [&](std::size_t i)
+    { return std::hypot(double{mesh.points[i].position.x}, double{mesh.points[i].position.y}); };
+    CHECK(Near(radius(0), 10 + 10 * height * std::pow(1 - angle / width, 2), 1e-3));
+    CHECK(Near(radius(7), 10 + 10 * height * std::pow(1 - angle / width, 2) * std::pow(1 - 0.1 / length, 3), 1e-3));
+    CHECK(Near(radius(1), 10, 1e-3)); // 60 degrees further.
+    CHECK(Near(radius(70), 10, 1e-3));
+    l.bulges = 2; // Two that lie almost on top of each other count together.
+    l.bulgeSpread = 0;
+    l.bulgeWidthVariation = l.bulgeHeightVariation = 0;
+    l.bulgeWidth = 1e9f;
+    CHECK(Near(radius(0), radius(6), 1e-3));
+    const Mesh two = MakeTrunkMesh(f, Grown(f, 5));
+    CHECK(Near(std::hypot(double{two.points[0].position.x}, double{two.points[0].position.y}), 30, 1e-2));
+}
+
+TEST_CASE("trunk: a mesh that cannot be made is empty, and strange values do no harm")
+{
+    TreeFile f = Upright();
+    CHECK(MakeTrunkMesh(f, Trunk{}).points.empty());
+    const Trunk trunk = Grown(f, 5);
+    CHECK(MakeTrunkMesh(TreeFile{}, trunk).points.empty());
+    f.general.levels[0].sides = 0;
+    CHECK(MakeTrunkMesh(f, trunk).points.empty());
+    f.general.levels[0].sides = 4000000000u;
+    CHECK(MakeTrunkMesh(f, trunk).points.empty());
+    f = Upright();
+    Level16000& l = f.levels16000[0];
+    l.bulges = 4000000000u;
+    l.bulgeWidth = l.bulgeRoundness = l.bulgeHeight = -std::numeric_limits<float>::max();
+    l.bulgeLength = l.bulgeSlope = std::numeric_limits<float>::max();
+    l.bulgeWidthVariation = std::numeric_limits<float>::max();
+    CHECK_EQ(MakeTrunkMesh(f, trunk).points.size(), std::size_t{77});
 }
 
 TEST_CASE("trunk: a curve between its points")

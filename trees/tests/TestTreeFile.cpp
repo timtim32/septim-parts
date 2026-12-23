@@ -209,7 +209,7 @@ TEST_CASE("trees file: general section and branch levels")
     CHECK_EQ(g.sizeVariation, 10.f);
     REQUIRE(g.levels.size() == 2);
     const BranchLevel& b = g.levels[1];
-    const Curve* curves[] = {&b.bend, &b.straightenStrength, &b.raw6002, &b.raw6003,
+    const Curve* curves[] = {&b.bend, &b.straightenStrength, &b.wind, &b.windAlong,
                              &b.length,  &b.radius,  &b.radiusAlong, &b.startAngle};
     for (int i = 0; i < 8; ++i)
         CHECK_EQ(curves[i]->low, static_cast<float>(6001 + i));
@@ -224,13 +224,13 @@ TEST_CASE("trees file: general section and branch levels")
     CHECK_EQ(b.length.points[1].weight, 0.75f);
     CHECK_EQ(b.sides, 9u);
     CHECK_EQ(b.segments, 10u);
-    CHECK_EQ(b.raw6010, 6010.f);
-    CHECK_EQ(b.raw6011, 6011.f);
+    CHECK_EQ(b.childrenFrom, 6010.f);
+    CHECK_EQ(b.childrenTo, 6011.f);
     CHECK_EQ(b.children, 6012.f);
-    CHECK_EQ(b.raw6013, 6013.f);
-    CHECK_EQ(b.raw6014, 6014.f);
+    CHECK_EQ(b.repeatAcross, 6013.f);
+    CHECK_EQ(b.repeatAlong, 6014.f);
     CHECK_EQ(static_cast<int>(b.raw6015), 1);
-    CHECK_EQ(static_cast<int>(b.raw6016), 0);
+    CHECK_EQ(static_cast<int>(b.repeatAlongWhole), 0);
 }
 
 TEST_CASE("trees file: leaves")
@@ -335,16 +335,16 @@ TEST_CASE("trees file: fronds and the last sections")
     CHECK_EQ(r.kinds[0].raw14005, 14005.f);
     CHECK_EQ(r.kinds[0].raw14006, 14006.f);
     REQUIRE(f->levels15000.size() == 2 && f->levels16000.size() == 2);
-    CHECK_EQ(static_cast<int>(f->levels15000[1].raw15002), 1);
-    CHECK_EQ(f->levels15000[1].raw15003, 15003.f);
+    CHECK_EQ(static_cast<int>(f->levels15000[1].shiftAlong), 1);
+    CHECK_EQ(f->levels15000[1].twist, 15003.f);
     const Level16000& s = f->levels16000[1];
-    CHECK_EQ(s.raw16003, 1u);
-    const float floats[] = {s.ringPower, s.raw16004, s.raw16005, s.raw16006, s.raw16007,
-                            s.raw16008, s.raw16009, s.raw16010, s.raw16011, s.raw16012};
+    CHECK_EQ(s.bulges, 1u);
+    const float floats[] = {s.ringPower, s.bulgeSpread, s.bulgeWidth, s.bulgeWidthVariation, s.bulgeRoundness,
+                            s.bulgeHeight, s.bulgeHeightVariation, s.bulgeLength, s.bulgeLengthVariation, s.bulgeSlope};
     const float tags[] = {16002, 16004, 16005, 16006, 16007, 16008, 16009, 16010, 16011, 16012};
     for (int i = 0; i < 10; ++i)
         CHECK_EQ(floats[i], tags[i]);
-    CHECK_EQ(f->raw16013, 16013u);
+    CHECK_EQ(f->bulgeSeed, 16013u);
     CHECK_EQ(f->raw16014, 16014.f);
     CHECK_EQ(f->section18000.raw18002.x, 82.f);
     CHECK_EQ(f->section18000.raw18003.y, 84.f);

@@ -1,5 +1,6 @@
 # septim_trees: reads the game's tree files and grows trees from them.
-add_library(septim_trees STATIC src/CurveTable.cpp src/Exact.cpp src/Random.cpp src/TreeFile.cpp src/Trunk.cpp)
+add_library(septim_trees STATIC src/CurveTable.cpp src/Exact.cpp src/Random.cpp src/Stem.cpp
+            src/TreeFile.cpp src/Trunk.cpp src/TrunkMesh.cpp)
 target_include_directories(septim_trees PUBLIC include)
 # Without this a compiler may join a * b + c into one step where the processor can, and a tree would differ in its last
 # digits from one computer to another.
