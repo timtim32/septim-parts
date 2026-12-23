@@ -24,6 +24,7 @@ struct Controller
     AtEnd atEnd = AtEnd::StartAgain;
     bool backwards = false;
 };
+// Exactly at the end of a loop it is the begin.
 double TimeOf(const Controller& controller, double clock) noexcept;
 } // namespace septim::animation
 

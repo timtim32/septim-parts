@@ -291,8 +291,8 @@ Result PlayOnce(const json::Value& play, const std::map<std::string, std::shared
         std::vector<double> n((std::istream_iterator<double>(in)), std::istream_iterator<double>());
         n.resize(6);
         const auto id = [&n](std::size_t i) { return static_cast<Id>(n[i]); };
-        // The present program begins every fading out at 1, also for one that was not fully in yet. The part goes on from
-        // where it is. To compare the rest, put it at 1 here too.
+        // The present program begins every fading out at 1, also for one that was not fully in yet. The part goes on
+        // from where it is. To compare the rest, put it at 1 here too.
         const auto fadeFromOne = [&](Id which)
         {
             Playing playing = player.Get(which).value_or(Playing());
@@ -438,8 +438,8 @@ int Run(const std::string& folder)
         return 1;
 
     bool good = true;
-    std::printf("Against the recordings. `root` is with the rules of the present program, `end` how much further the part\n"
-                "itself comes.\n%-50s %9s %9s %9s %9s %9s %8s  %s\n",
+    std::printf("Against the recordings. `root` is with the rules of the present program, `end` how much further the\n"
+                "part itself comes.\n%-50s %9s %9s %9s %9s %9s %8s  %s\n",
                 "", "place", "degrees", "size", "own time", "root", "end", "largest turn");
     for (const json::Value& play : plays.list)
     {
@@ -485,8 +485,8 @@ int Run(const std::string& folder)
                     off.turn, off.size, own, off.root, end, off.where.c_str());
     }
 
-    std::printf("\nWith so many steps a second against 960.\n%-50s %5s %9s %9s %9s %9s  %s\n", "", "", "place", "degrees",
-                "size", "root", "text keys");
+    std::printf("\nWith so many steps a second against 960.\n%-50s %5s %9s %9s %9s %9s  %s\n", "", "", "place",
+                "degrees", "size", "root", "text keys");
     for (const json::Value& play : plays.list)
     {
         const Result fine = PlayOnce(play, known, skeleton, 960);

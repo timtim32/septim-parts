@@ -16,3 +16,15 @@ code makes meanwhile, marked `[own]`.
 7. **A yes that was held back.** `NiBoolTimelineInterpolator` answers no once, because a no came and went, while it is
    yes at that moment. If it is no again at the next question, is the yes told or lost? The part tells it, because
    nothing should be missed. `[own]`
+8. **Capitals in the names of bones.** The part finds a bone without regard to them, as with text keys. `[own]`
+9. **The bone of the root.** The pose never says a place or a turn for it, because the caller gets both as the root's
+   way. Is there an animation whose root has a fixed turn that should be seen? The part gives it nowhere. `[own]`
+10. **A second root,** as a horse has: for the part it is a bone like all others. Should its way count too? `[own]`
+11. **Marks that match only in part.** `CanMatch` asks that every mark of the old animation occurs in the new one. After
+    the first step the marks are counted, not compared again, so two animations whose marks come in another order would
+    drift apart in their feet. Does that occur? `[own]`
+12. **A key exactly at the moment of a step** belongs to that step, also for models other than persons and creatures,
+    where chapter 8 gives it to the next one. That way one rule serves both, and a key at the end of a clamped
+    animation is told too. Does anything in the game depend on it? `[own]`
+13. **A controller that loops, exactly at its end.** The test set has it at its begin there (8 times in `rare-path` and
+    `flame`), while an animation is at its end. The part does both as measured. Chapter 5 says it is the same loop.

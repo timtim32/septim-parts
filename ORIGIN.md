@@ -70,6 +70,7 @@ One row per source file. "Contact" is any earlier contact of the author with the
 | `animation/src/Make.cpp` | timtim32, with Claude (an agent for `animation`, started from the session of the movie part) | `animation/BEHAVIOUR.md`; the published method of Kochanek and Bartels (1984) | None |
 | `animation/src/Animation.cpp` | timtim32, with Claude (an agent for `animation`, started from the session of the movie part) | `animation/BEHAVIOUR.md` | None |
 | `animation/tests/TestCases.cpp` | timtim32, with Claude (an agent for `animation`, started from the session of the movie part) | Own, with the made-up tracks of the describing side in `animation/tests/cases/` | None |
+| `animation/tests/TestPlayer.cpp` | timtim32, with Claude (an agent for `animation`, started from the session of the movie part) | `animation/BEHAVIOUR.md`, own | None |
 | `animation/tests/TestValues.cpp` | timtim32, with Claude (an agent for `animation`, started from the session of the movie part) | `animation/BEHAVIOUR.md`, own | None |
 | `animation/tests/TestHostile.cpp` | timtim32, with Claude (an agent for `animation`, started from the session of the movie part) | Own | None |
 | `animation/tools/Json.h` | timtim32, with Claude (an agent for `animation`, started from the session of the movie part) | Own | None |

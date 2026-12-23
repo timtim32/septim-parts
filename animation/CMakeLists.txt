@@ -11,8 +11,10 @@ if(PROJECT_IS_TOP_LEVEL)
 endif()
 
 if(SEPTIM_PARTS_TESTS)
-    add_executable(animation_tests tests/TestCases.cpp tests/TestHostile.cpp tests/TestValues.cpp)
-    target_link_libraries(animation_tests PRIVATE septim_animation septim_test)
+    find_package(Threads REQUIRED)
+    add_executable(animation_tests tests/TestCases.cpp tests/TestHostile.cpp tests/TestPlayer.cpp
+                   tests/TestValues.cpp)
+    target_link_libraries(animation_tests PRIVATE septim_animation septim_test Threads::Threads)
     target_compile_definitions(animation_tests PRIVATE SEPTIM_ANIMATION_CASES="${CMAKE_CURRENT_SOURCE_DIR}/tests/cases")
     add_test(NAME animation COMMAND animation_tests)
 endif()

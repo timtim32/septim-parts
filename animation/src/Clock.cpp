@@ -28,8 +28,10 @@ double Within(double begin, double end, AtEnd atEnd, double time) noexcept
 
 double TimeOf(const Controller& controller, double clock) noexcept
 {
-    const double time = Within(controller.begin, controller.end, controller.atEnd,
-                               clock * controller.speed + controller.phase);
+    double time = Within(controller.begin, controller.end, controller.atEnd, clock * controller.speed + controller.phase);
+    // Not as for an animation: here the end is the begin already. [measured]
+    if (controller.atEnd == AtEnd::StartAgain && time == controller.end)
+        time = controller.begin;
     return controller.backwards ? controller.end - (time - controller.begin) : time;
 }
 } // namespace septim::animation

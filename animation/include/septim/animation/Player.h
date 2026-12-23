@@ -129,8 +129,8 @@ public:
     // How much an animation counts for a bone, from 0 to 1.
     double ShareOf(Id id, std::size_t bone) const noexcept;
 
-    // The numbers of the text keys that were passed in the last step, in the order they were passed. `keys` has room for
-    // `most`. Gives how many there were.
+    // The numbers of the text keys that were passed in the last step, in the order they were passed. `keys` has room
+    // for `most`. Gives how many there were.
     std::size_t Passed(Id id, std::uint32_t* keys, std::size_t most) const noexcept;
 
     std::optional<Playing> Get(Id id) const noexcept;

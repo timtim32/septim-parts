@@ -58,8 +58,10 @@ double TimeAtMarks(const Animation& a, double marks)
     const double length = a.End() - a.Begin();
     const double whole = std::floor(marks);
     const double round = std::floor(whole / static_cast<double>(count));
-    const double left = std::max(whole - round * static_cast<double>(count), 0.0);
-    const std::size_t mark = std::min(static_cast<std::size_t>(left), count - 1);
+    // Kept within the marks before it becomes a whole number: far from 0 the rounding is larger than a round.
+    const double left = std::min(std::max(whole - round * static_cast<double>(count), 0.0),
+                                 static_cast<double>(count - 1));
+    const std::size_t mark = static_cast<std::size_t>(left);
     const double from = MarkTime(a, mark);
     const double to = mark + 1 < count ? MarkTime(a, mark + 1) : MarkTime(a, 0) + length;
     return a.Begin() + round * length + from + (to - from) * (marks - whole);
@@ -137,8 +139,8 @@ struct Player::Way
 
 namespace
 {
-// Chapter 6.2: the highest priority counts first, and what it leaves goes to the next one. When the parts so far have no
-// share at all, because they are only about to begin, the ones below them count as if they were alone.
+// Chapter 6.2: the highest priority counts first, and what it leaves goes to the next one. When the parts so far have
+// no share at all, because they are only about to begin, the ones below them count as if they were alone.
 template <typename Part> void ShareOut(Part* parts, std::size_t count)
 {
     int below = 256; // The parts of this priority and above have been looked at.
@@ -403,6 +405,13 @@ bool Player::ChangeFromPose(Id to, const Pose* now, std::size_t bones, const Sta
     {
         // First, because it is the only thing that can fail.
         std::vector<Pose> frozen(now, now + bones);
+        for (Pose& pose : frozen)
+        {
+            pose.hasPlace = pose.hasPlace && std::isfinite(pose.place.x) && std::isfinite(pose.place.y) &&
+                            std::isfinite(pose.place.z);
+            pose.hasSize = pose.hasSize && std::isfinite(pose.size);
+            pose.turn = ToTurn(Normalized(ToQuat(pose.turn)));
+        }
         Begin(slot->playing, State::ChangingTo, settings.length, 0);
         slot->frozen = std::move(frozen);
     }
@@ -482,10 +491,12 @@ void Player::Advance(Slot& slot, double clock, double passed) noexcept
     {
         // The latest moment before now at which it was at the time that was set.
         double back = OwnTime(a, slot.time) - *p.time;
-        if (GoesRound(a))
-            slot.timeBefore = slot.time - (back < 0 ? back + (a.End() - a.Begin()) : back);
-        else
-            slot.timeBefore = *p.time;
+        if (GoesRound(a) && back < 0)
+            back += a.End() - a.Begin();
+        // Nearly a whole round is no way at all, in the rounding of what was saved.
+        if (GoesRound(a) && a.End() - a.Begin() - back < 0.001)
+            back = 0;
+        slot.timeBefore = GoesRound(a) ? slot.time - back : *p.time;
     }
     slot.wasSet = false;
     slot.runs = true;
@@ -493,8 +504,8 @@ void Player::Advance(Slot& slot, double clock, double passed) noexcept
     p.time = OwnTime(a, slot.time);
 }
 
-// After both have advanced: at the first step the new one is put where the old one is, and from then on the old one goes
-// where the new one is.
+// After both have advanced: at the first step the new one is put where the old one is, and from then on the old one
+// goes where the new one is.
 void Player::Follow(Slot& follower, double clock) noexcept
 {
     Playing& p = follower.playing;
@@ -645,8 +656,8 @@ void Player::MoveRoot() noexcept
         part.ease = part.slot->easeBefore;
         part.share = 0;
     }
-    // During a change the shares move while the step lasts, so take the middle of both ends. With one end alone the root
-    // would go less far at more pictures a second.
+    // During a change the shares move while the step lasts, so take the middle of both ends. With one end alone the way
+    // would depend on the number of pictures a second.
     ShareOut(parts.data(), count);
     Way step;
     TurnSum turn;
@@ -859,8 +870,8 @@ std::size_t Player::Passed(Id id, std::uint32_t* keys, std::size_t most) const n
                 tell(i);
         return count;
     }
-    // In a loop a key comes by again and again. Counting how often it did, at the step before and now, tells it once for
-    // each round and never twice, however the steps fall.
+    // In a loop a key comes by again and again. Counting how often it did, at the step before and now, tells it once
+    // for each round and never twice, however the steps fall.
     const double length = a.End() - a.Begin();
     const double before = slot->timeBefore, now = slot->time, ownBefore = OwnTime(a, before);
     const auto passed = [&](double key)

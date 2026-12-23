@@ -1,5 +1,5 @@
-// Which track moves which bone of a skeleton. Made once for an animation and a skeleton, shared by everyone who has that
-// skeleton, and made again when equipment brings other bones.
+// Which track moves which bone of a skeleton. Made once for an animation and a skeleton, shared by everyone who has
+// that skeleton, and made again when equipment brings other bones.
 #ifndef SEPTIM_ANIMATION_BINDING_H
 #define SEPTIM_ANIMATION_BINDING_H
 

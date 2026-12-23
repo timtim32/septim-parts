@@ -1,12 +1,14 @@
 // Data and moments that make no sense: each gives an error or a finite answer, never a crash or a hang.
 #include "Check.h"
 #include "septim/animation/Animation.h"
+#include "septim/animation/Player.h"
 
 #include <array>
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
 #include <limits>
+#include <memory>
 #include <optional>
 #include <random>
 #include <string>
@@ -314,4 +316,127 @@ TEST_CASE("hostile: wild numbers at wild moments give finite answers")
         }
     }
     CHECK_EQ(made, std::size_t{20000});
+}
+
+TEST_CASE("hostile: anything asked of a player in any order gives finite answers")
+{
+    Dice dice(77);
+    const Layout layout{{"Root", "A", "B"}, {{"V", "", "", "", ""}, {"W", "", "", "", ""}}};
+    for (int round = 0; round < 300; ++round)
+    {
+        Player player;
+        for (int i = 0; i < 4; ++i)
+        {
+            AnimationData data;
+            data.begin = dice.Below(4) == 0 ? -1.0f : 0.0f;
+            constexpr std::array<float, 6> ENDS{0, 1e-30f, 0.4f, 1, 50, MOST};
+            data.end = ENDS[dice.Below(ENDS.size())];
+            constexpr std::array<float, 4> SPEEDS{1, 1, 1e-30f, MOST};
+            data.speed = SPEEDS[dice.Below(SPEEDS.size())];
+            data.loops = dice.Below(3) > 0;
+            data.root = "root";
+            for (const char* bone : {"Root", "A", "B"})
+            {
+                PoseTrack pose;
+                pose.place = dice.Any<Vec3>();
+                pose.turn = dice.Any<Turn>();
+                pose.size = dice.Any<float>();
+                constexpr std::array<std::uint8_t, 4> PRIORITIES{10, 10, 20, 255};
+                data.tracks.push_back({pose, {bone, "", "", "", ""}, PRIORITIES[dice.Below(4)]});
+            }
+            YesNoTrack yesNo;
+            yesNo.missesNothing = true;
+            for (const Key<float>& key : dice.Any<float>().keys)
+                yesNo.keys.push_back({key.time, key.value > 0});
+            data.tracks.push_back({dice.Any<float>(), {"V", "", "", "", ""}, 1});
+            data.tracks.push_back({yesNo, {"W", "", "", "", ""}, 1});
+            for (const char* mark : {"m:R", "m:L", "m:R"})
+                data.textKeys.push_back({dice.Below(3) == 0 ? dice.Wild() : 0.1f * static_cast<float>(i), mark});
+            std::string error;
+            std::optional<Animation> made = Animation::Make(data, error);
+            REQUIRE(made.has_value());
+            CHECK(player.Add(Bind(std::make_shared<const Animation>(std::move(*made)), layout)) != NOBODY);
+        }
+
+        double clock = dice.Below(5) == 0 ? 1e15 : 0;
+        std::array<Pose, 4> poses;
+        std::array<Value, 3> values;
+        for (int step = 0; step < 60; ++step)
+        {
+            const Id a = static_cast<Id>(dice.Below(5)), b = static_cast<Id>(dice.Below(5));
+            StartSettings settings;
+            constexpr std::array<double, 5> LENGTHS{0, 0.1, 0.5, 1e-9, 1e300};
+            settings.length = LENGTHS[dice.Below(LENGTHS.size())];
+            settings.weight = std::fabs(dice.Wild());
+            settings.afresh = dice.Below(2) == 0;
+            switch (dice.Below(9))
+            {
+            case 0:
+                player.Start(a, settings);
+                break;
+            case 1:
+                player.Stop(a, settings.length);
+                break;
+            case 2:
+                player.CrossFade(a, b, settings);
+                break;
+            case 3:
+            case 4:
+                player.MatchedChange(a, b, settings);
+                break;
+            case 5:
+                player.Poses(poses.data(), poses.size());
+                player.ChangeFromPose(a, poses.data(), dice.Below(5), settings, dice.Wild());
+                break;
+            case 6:
+                player.SetOffset(a, dice.Wild());
+                break;
+            case 7:
+            {
+                Playing playing = player.Get(a).value_or(Playing());
+                playing.state = static_cast<State>(dice.Below(7));
+                playing.length = settings.length;
+                playing.from = 0.5f;
+                playing.follows = b;
+                playing.marksAhead = dice.Wild();
+                if (dice.Below(2) == 0)
+                    playing.time = dice.Wild();
+                if (dice.Below(2) == 0)
+                    playing.standsAt = dice.Wild();
+                player.Set(a, playing);
+                break;
+            }
+            default:
+                break;
+            }
+            constexpr std::array<double, 6> STEPS{0, 0.016, 0.016, 0.4, 100, -5};
+            clock += STEPS[dice.Below(STEPS.size())];
+            player.Step(dice.Below(30) == 0 ? 1e300 : clock);
+
+            player.Poses(poses.data(), poses.size());
+            player.Values(values.data(), values.size());
+            bool good = std::isfinite(values[0].number);
+            for (const Pose& pose : poses)
+                good = good && Finite(pose.place) && std::isfinite(pose.size) && LengthOne(pose.turn);
+            const RootMotion root = player.Root();
+            good = good && std::isfinite(root.x) && std::isfinite(root.y) && std::isfinite(root.z);
+            good = good && LengthOne(root.turn);
+            double shares = 0;
+            for (Id id = 0; id < 5; ++id)
+            {
+                const double share = player.ShareOf(id, 1);
+                good = good && share >= 0 && share <= 1;
+                shares += share;
+                std::array<std::uint32_t, 2> keys{};
+                good = good && player.Passed(id, keys.data(), keys.size()) <= 3;
+            }
+            good = good && shares <= 1.000001;
+            if (!good)
+            {
+                check::Report(false, "finite", __FILE__, __LINE__,
+                              "round " + std::to_string(round) + " step " + std::to_string(step));
+                return;
+            }
+        }
+    }
 }

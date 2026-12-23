@@ -1,66 +1,104 @@
 # Animation
 
-Says what every track of an animation is at a moment: the place, turn and size of a bone, a number, a colour, yes or
-no, or a way along a curve. It reads no files: the caller hands over plain data.
+Plays the animations of the game: where every bone is at a moment, how far a character has walked, and which text keys
+came by. Several animations can play at once on one character and go over into one another. The part reads no files: the
+caller hands over plain data, and gets plain data back.
 
 - [BEHAVIOUR.md](BEHAVIOUR.md): what the part must do.
 - [QUESTIONS.md](QUESTIONS.md): what is open, and what the code does meanwhile.
 
-Built so far: the value of a track (chapters 2 to 4). The clock, blending, the root and text keys (chapters 5 to 9)
-come next.
-
 ## Use
 
 ```cpp
-#include "septim/animation/Animation.h"
+#include "septim/animation/Player.h"
 
 using namespace septim::animation;
 
-AnimationData data; // filled from the file
+// Once for each animation, on any thread. The data is not needed afterwards.
+AnimationData data; // filled from the file: begin, end, loops, root, text keys, and the tracks
 PoseTrack bone;
-bone.size.fixed = 1.0f;
 bone.place.kind = static_cast<KeyKind>(kindInFile);
 bone.place.keys = ...;
-data.tracks.push_back(bone);
-
-// Once for each animation, on any thread. The data is not needed afterwards.
+data.tracks.push_back({bone, {"Bip01 Head", "", "", "", ""}, priority});
 std::string error;
-const std::optional<Animation> animation = Animation::Make(data, error);
-if (!animation)
+std::optional<Animation> made = Animation::Make(data, error);
+if (!made)
     Log(error); // "track 3: keys that are not in order of time"
+auto walk = std::make_shared<const Animation>(std::move(*made));
 
-// As often as you like, from any number of threads:
-const Pose pose = animation->PoseAt(track, seconds);
-if (pose.hasPlace)
-    ...
+// Once for each animation and skeleton.
+const Layout layout{boneNames, {}};
+auto walkOnThisSkeleton = Bind(walk, layout);
+
+// For each character:
+Player player;
+const Id walking = player.Add(walkOnThisSkeleton), running = player.Add(runOnThisSkeleton);
+player.Start(walking);
+
+// Each picture:
+player.SetOffset(walking, player.Get(walking)->offset + 0.3 * seconds); // walks 1.3 times as fast
+player.Step(clock);
+const RootMotion way = player.TakeRoot(); // moves the character
+const std::size_t count = player.Passed(walking, keys, most);
+if (inView)
+    player.Poses(poses.data(), poses.size());
 ```
 
+- **One track without a Player:** `Animation::PoseAt`, `NumberAt`, `PointAt` and `YesNoAt` give its value at any moment.
+  For what runs by itself, such as flames, `TimeOf` in `Clock.h` gives that moment.
+- **To go from one to another:** `Start` and `Stop` at once or over a time, `CrossFade`, `MatchedChange` for walking and
+  running, and `ChangeFromPose`. `ChangeLength` gives the length that the text keys ask for.
+- **A start counts from the next step.** In between, `Poses` says nothing about a bone where the new one counts most. To
+  start exactly at a moment, step to the same moment again; otherwise a start is as late as the next picture.
+- **Saves:** `Get` and `Set` hold everything about an animation, also in the middle of a change. After loading, step
+  once to the moment of the save. Only the frozen pose itself is not in it.
+- **The clock may be set back** when all offsets are raised by the same amount.
+- **Threads:** share animations and bindings freely. A `Player` belongs to one thread at a time; its questions that are
+  `const` may be asked by several at once.
 - **What a track does not say** is not the same as 0: look at `hasPlace`, `hasTurn` and `hasSize`. The number that the
   files write for "nothing" may be handed over as it is. For yes or no the caller leaves `fixed` empty where the file
   has 2.
-- **Yes or no** can be asked in two ways. `YesNoAt` says what holds now. `YesNoSeen` also tells what came and went
-  since the last question, for the tracks that start and stop particles.
+- **Yes or no** can be asked in two ways. `YesNoAt` says what holds now. `YesNoSeen` also tells what came and went since
+  the last question, for the tracks that start and stop particles. A `Player` does that for tracks with `missesNothing`.
+- **The shapes of a face** come out as numbers. Adding them up, with the first one always fully, is up to the caller.
 - **Damaged data** gives an error and no animation. Every moment gives an answer, also one that is no number.
 
 ## Design
 
-- `Animation` never changes after it was made. All its numbers lie in one row in memory; a track only says where its
-  own begin. A question allocates nothing.
-- What can be worked out beforehand, is: the slopes of keys with tension, continuity and bias, the helpers and the
-  signs of turns, and the length along a curve. So there are four ways left to go between keys: a step, a straight
-  line, a cubic and a bent turn.
+- `Animation` never changes after it was made. All its numbers lie in one row in memory; a track only says where its own
+  begin. A question allocates nothing.
+- What can be worked out beforehand, is: the slopes of keys with tension, continuity and bias, the helpers and the signs
+  of turns, and the length along a curve. So there are four ways left to go between keys: a step, a straight line, a
+  cubic and a bent turn.
 - Calculating is in doubles and the answers are floats. The wildest numbers a file can hold stay far from the largest
   double, so nothing in between can overflow, and answers are kept within the range of a float.
 - A turn goes at nearly even speed, in the way of J. Blow. That is cheaper than truly even speed, and what the present
   program does.
 - A curve is cut into 16 steps for each of its pieces, to know the length up to there. Within a step the speed is taken
   to go in a straight line.
+- A `Player` allocates only when an animation is added, or a frozen pose is handed over. A step works out the clocks and
+  the root, and nothing else, so a character that nobody sees costs next to nothing.
+- For each animation the own time runs on over the rounds of a loop. The way of the root and the text keys follow from
+  that time before and after a step, so nothing is lost or told twice at the seam, however long the step is.
+- In a matched change the foot marks are a scale: the first at 0, the next at 1, and on over the rounds. The old
+  animation stays the same distance ahead on it.
+
+## Where it differs from the present program
+
+- **The root** does not stand still for a step when another animation joins or leaves, nor jumps when two start at once.
+  Chapter 7 asks for that.
+- **The root during a change** takes the shares in the middle of a step, and not those at its end. With those at the end
+  the way depends on the number of pictures a second: from walking to running about 2 units further at 60, and 4 at 30.
+- **What is stopped while it was still fading in** fades out from where it was. In the present program every fading
+  out begins at fully in, which can show as a jump. `Set` with `from` at 1 gives the old way.
+- **Text keys:** a key exactly at the moment of a step belongs to that step, for characters and for other models. An
+  animation that fades out tells its keys up to the end of the change, also when that lies within a step.
 
 ## How close it is
 
-`animation_compare FOLDER` works out every moment that was measured with the present program and compares. `ten` are
-the 14 files of the test set at 60 pictures a second, `all` is one in 40 of all animation files, at 17 moments each.
-Nothing is beyond a limit of chapter 4.
+`animation_compare FOLDER` works out every moment that was measured with the present program and compares. `ten` are the
+14 files of the test set at 60 pictures a second, `all` is one in 40 of all animation files, at 17 moments each. Nothing
+is beyond a limit of chapter 4.
 
 | | Largest in `ten` | Largest in `all` | Limit |
 |---|---|---|---|
@@ -75,8 +113,33 @@ Nothing is beyond a limit of chapter 4.
 | Along a curve | 0.008 units, 0.1 degrees | none in it | 0.5 units |
 | Yes or no, and what a track says at all | the same | the same | the same |
 
-That is 124,000 values in `ten` and 171,000 in `all`. The made-up tracks in `tests/cases` are compared in the
-tests. There is one difference on purpose: before its first key a track holds the first value, as chapter 2 asks.
+That is 124,000 values in `ten` and 171,000 in `all`. The made-up tracks in `tests/cases` are compared in the tests.
+There is one difference on purpose: before its first key a track holds the first value, as chapter 2 asks.
 
 Sixty made-up bones, half with straight turns and half with packed splines, take 1.6 microseconds on an Apple M-series,
 while other work was running.
+
+`animation_plays FOLDER` plays the 14 recorded plays of several animations again. These are the largest differences:
+
+| | Place | Turn | Own time | Root, by the present rules |
+|---|---|---|---|---|
+| One alone, also at its end | 0.000001 units | 0.00003° | 0 | 0.00002 units |
+| Two at once, by weight | 0.000001 | 0.002° | 0 | 0.00005 |
+| Start and stop, at once or fading | 0.000004 | 0.0083° | 0.00000003 s | 0.00001 |
+| Cross-fade | 0.000004 | 0.0067° | 0.00000008 s | 0.00007 |
+| Matched change | 0.000004 | 0.001° | 0.00000006 s | 0.00005 |
+| From a frozen pose | 0.000004 | 0.0083° | 0.00000002 s | 0.00003 |
+| Limit | 0.001 | 0.05° | | 0.0005 |
+
+Every state is the same at every moment that was written down. For the root the program works out the way with the rules
+of the present program, its flaws and the shares at the end of a step, from what the `Player` says of itself. The part
+itself comes 5 to 6 units further in a change from walking to running, 2 to 4 when an attack joins, and 9 when a third
+animation cuts a change off. Two that start at once come 4 to 5 units less far, because the first jump is gone. In the
+play where one change cuts off another, `from` was put at 1, as the present program does.
+
+**Pictures a second.** The same plays at 30, 60 and 144 steps a second, each with a step at the moment of a start, give
+the same poses and text keys as at 960. The root differs by at most 0.16 units at 30, 0.04 at 60 and 0.006 at
+144, and only in plays with a change. Without that extra step a start is as late as the next picture, as in the present
+program.
+
+What runs by itself has the right own time at all 7,047 moments of the test set, within 0.000002 seconds.
