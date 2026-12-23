@@ -45,7 +45,11 @@ struct Link { std::int32_t block = -1; };
 // The same, with what belongs there. A file can be wrong about it, so ask Model::Get for the block.
 template <class T> struct LinkTo : Link {};
 
-struct Block { Kind kind{}; };
+struct Block
+{
+    Kind kind{};
+    std::uint32_t from = 0, size = 0; // Where it stands in the file, in bytes. The blocks follow each other without a gap.
+};
 
 struct ByteData;
 struct Collider;
@@ -99,7 +103,8 @@ struct UnknownBlock : Block
 struct Named : Block
 {
     Text name;
-    Array<LinkTo<ExtraData>> extraData;
+    Array<LinkTo<ExtraData>> extraData; // All of them, also where the file has a chain.
+    LinkTo<ExtraData> chain;            // The first of that chain, in files before 10.0.1.0.
     LinkTo<Controller> controller; // The first one; the others follow through Controller::next.
 };
 
@@ -160,7 +165,6 @@ struct Effect : Placed
 {
     std::uint8_t on = 0;
     Array<LinkTo<Node>> nodes;     // What it works on.
-    Array<std::uint32_t> oldNodes; // The same up to 4.0.0.2, as addresses that mean nothing any more.
 };
 struct Light : Effect { float dimmer = 0; Color3 ambient, diffuse, specular; };
 struct PointLight : Light { float constant = 0, linear = 0, quadratic = 0; };
@@ -175,7 +179,6 @@ struct TextureEffect : Effect
     Vec3 raw1;
     float raw2 = 0;
     std::int16_t ps2L = 0, ps2K = 0;
-    std::uint16_t raw3 = 0;
 };
 
 struct Camera : Placed
@@ -206,7 +209,7 @@ struct ShapeData : Block
     std::int32_t raw = 0;
     std::uint16_t vertexCount = 0;
     std::uint8_t keepFlags = 0, compressFlags = 0;
-    std::uint8_t hasVertices = 0, hasNormals = 0, hasColors = 0, hasUvs = 0;
+    std::uint8_t hasVertices = 0, hasNormals = 0, hasColors = 0;
     Array<Vec3> vertices, normals;
     std::uint16_t uvFlags = 0; // The number of sets in the lowest six bits, tangents in the highest four.
     Array<Vec3> tangents, bitangents;
@@ -246,7 +249,7 @@ struct LinesData : ShapeData { Array<std::uint8_t> joined; }; // Per vertex: is 
 struct SkinInstance : Block
 {
     LinkTo<SkinData> data;
-    LinkTo<SkinPartition> partition;
+    LinkTo<SkinPartition> partition; // In files before 10.1.0.106 taken from the data.
     LinkTo<Node> root;
     Array<LinkTo<Node>> bones;
 };
@@ -309,7 +312,6 @@ struct Texture
     LinkTo<SourceTexture> source;
     std::uint32_t clamp = 0, filter = 0, uvSet = 0;
     std::int16_t ps2L = 0, ps2K = 0;
-    std::uint16_t raw = 0;
     const TextureMove* move = nullptr; // Null if the texture is used as it is.
 };
 struct ShaderTexture { const Texture* texture = nullptr; std::uint32_t map = 0; };
@@ -332,7 +334,7 @@ struct SourceTexture : Named
     LinkTo<PixelData> pixels;
     std::uint8_t raw = 0;
     std::uint32_t layout = 0, mipmaps = 0, alpha = 0;
-    std::uint8_t fixed = 0, direct = 0;
+    std::uint8_t fixed = 0, direct = 1; // The second only from 10.1.0.106.
 };
 
 struct Mipmap { std::uint32_t width = 0, height = 0, offset = 0; };
@@ -392,7 +394,9 @@ struct TransformData : Block
 {
     std::uint32_t rotationCount = 0;
     KeyType rotationType = KeyType::None;
-    Keys<4> rotations; // Quaternions, the real part first. Never with tangents. Empty for Xyz.
+    // Quaternions, the real part first. Never with tangents. Empty for Xyz. A key more than half a turn from the one
+    // before it has its sign turned round, which is the same turn, so that the way between them is the short one.
+    Keys<4> rotations;
     float raw = 0;
     Keys<1> angles[3]; // Only for Xyz.
     Keys<3> translations;
@@ -510,7 +514,6 @@ struct SingleController : Controller
     LinkTo<Interpolator> interpolator;
     Link data;
 };
-struct TwoDataController : SingleController { Link data2; };
 struct ColorController : SingleController { std::uint16_t color = 0; };
 struct FlipController : SingleController
 {
@@ -600,7 +603,6 @@ struct ParticleSystem : Shape { std::uint8_t worldSpace = 0; Array<LinkTo<Modifi
 struct Particle { Vec3 raw1; float raw2[6] = {}; std::uint32_t raw3 = 0; };
 struct ParticlesData : ShapeData
 {
-    std::uint16_t particleCount = 0;
     float particleRadius = 0;
     std::uint16_t activeCount = 0;
     std::uint8_t hasRadii = 0, hasSizes = 0, hasRotations = 0, hasAngles = 0, hasAxes = 0, hasRotations2 = 0;
@@ -802,7 +804,6 @@ struct StripsShape : CollisionShape
 struct SubShape { CollisionFilter filter; std::uint32_t vertexCount = 0, material = 0; };
 struct PackedShape : CollisionShape // Without a material of its own: the parts have them.
 {
-    Array<SubShape> parts;
     std::uint32_t raw1[2] = {};
     float raw2 = 0;
     std::uint32_t raw3 = 0;
@@ -813,7 +814,7 @@ struct PackedShape : CollisionShape // Without a material of its own: the parts 
     LinkTo<PackedShapeData> data;
 };
 struct PackedTriangle { Triangle triangle; std::uint16_t welding = 0; Vec3 normal; };
-struct PackedShapeData : Block { Array<PackedTriangle> triangles; Array<Vec3> vertices; };
+struct PackedShapeData : Block { Array<PackedTriangle> triangles; Array<Vec3> vertices; Array<SubShape> parts; };
 struct MeshShape : CollisionShape // Without a material.
 {
     float raw1[8] = {};
