@@ -11,41 +11,42 @@ Tags are the numbers in [FORMAT.md](FORMAT.md). Random numbers are counted from 
 - **[fits]**: it fits, but was tried on little, or not on all that the files hold.
 - **Open** means what it says.
 
-## How close the trunk is
+- **[own]**: our own choice. The aim is a tree that looks as good as the original, not the same one (BEHAVIOUR.md), so
+  where a rule stayed hidden the simplest thing that looks as good was taken.
 
-| Compared | Largest distance of a ring | Middle case | Radius |
-|---|---|---|---|
-| Pine `treescotchpineforest`, 6 seeds | 0.002 | 0.001 | 0.0001 |
-| Bush `shrubboxwood`, 5 seeds | 0.0001 | 0.0001 | 0.0001 |
-| Oak `treeenglishoakforestsu`, 5 seeds | 0.003 | 0.001 | 0.0001 |
-| Dead tree `dtree01`, 1 seed | 0.05 | | 0.0001 |
-| A bare pine trunk, 200 seeds, with the variations of its file | 0.02 | 0.0004 | 0.0001 |
-| The same, one value varying at a time, 200 seeds each | 0.04, see below | 0.0003 | 0.0001 |
-| The same with other values of 6001, 90 trunks | 0.05 | 0.001 | 0.0001 |
+## How close it is
 
-In units of the game, for trunks of 40 to 1450 units. Two rows of the one-at-a-time series are worse: up to 0.3 when
-only the start angle varies and 1.8 when only 6001 does. Those trunks stand almost exactly upright. There the
-direction in which they lean is made from rounding, and the present program rounds to about seven digits where we keep
-sixteen. A trunk that bends as in the files does not have this.
+All 371 trees that the game's records can grow, 139 files, were grown and compared with the measured ones. Four of the
+files were used to find the rules; the others only showed where a rule was not complete.
 
-**The mesh.** Every point of the finest level was compared, for 26 bare trunks with other bulges and the 17 trunks of
-the four species: 7602 points. Positions are off by 0.0005 in the middle case and 0.05 at most (the dead tree).
-Tangents, picture places, wind weights and wind groups are the same to the last digit; normals to 0.0001, and up to
-0.1 near the top, where a ring is no wider than the rounding. The triangles are the same, apart from some without an
-area where the present program joins its strips.
+| Over 371 trees | |
+|---|---|
+| Height | off by 3.2% at most |
+| Width | off by 15.4% in one bush, whose widest leaf has another place, and by less than 10% in all others |
+| Outlines | 99% the same on average, 78% in the worst tree |
+| Leaves in the finest level | the same number in 288 trees |
+| Trunk height and width | the same |
 
-**The first level of branches,** for the four species with the first seed of their record: 203 branches with 1129
-rings.
+The trunk radius is within 10% in 360 trees. The other 11 have many stems and at most a stub of a trunk, and there our
+comparison first took another stem than the measurement did. In 9 of them another stem of our tree has the measured
+radius.
 
-| Species | Branches | Middle case | 99 of 100 rings | Largest distance | Radius |
-|---|---|---|---|---|---|
-| Pine | 110 | 0.0002 | 0.002 | 0.1 | 0.0001 |
-| Oak | 50 | 0.001 | 0.003 | 0.004 | 0.0001 |
-| Bush | 40 | 0.0001 | 0.0005 | 0.0006 | 0.0001 |
-| Dead tree | 3 | 0.04 | 0.06 | 0.06 | 0.0001 |
+| Four species, one seed each | Pine | Oak | Bush | Dead tree |
+|---|---|---|---|---|
+| Branches, all in the same order | 685 | 1069 | 429 | 12 |
+| Distance of their rings, middle case | 0.0002 | 0.001 | 0.0002 | 0.06 |
+| Largest distance | 0.3 | 0.005 | 0.0006 | 0.1 |
+| Leaves, ours and measured | 246, 246 | 838, 840 | 89, 89 | none |
+| Points of the branches, ours and measured | 949, 929 | 1377, 1377 | 308, 308 | 2314, 2314 |
 
-The number of branches and their order are the same too. The 0.1 is one branch of the pine, see "Open". Without it the
-pine is within 0.002.
+Distances are in units of the game. A bare trunk was also compared for 200 seeds with the variations of its file: 0.02
+at most, 0.0004 in the middle case. Trunks that stand almost exactly upright can be further off, up to 1.8: the
+direction in which they lean is made from rounding there, and we round less than the original.
+
+The mesh of 43 trunks was compared point by point, 7602 points: positions are off by 0.0005 in the middle case and
+0.05 at most. Tangents, picture places, wind weights and wind groups are the same to the last digit. The mean wind
+weight in each eighth of the height is the same for branches and leaves, to 0.001 in nearly all of the seventeen trees
+of the four species.
 
 ## The random numbers [exact]
 
@@ -98,7 +99,7 @@ The trunk takes `high` of a curve that a branch reads by its place on its parent
 - **The trunk's height for collision** is its length times 6010. [fits] The width is that of the first ring, without
   its bulges. [exact]
 
-## The mesh around the trunk
+## The mesh around a trunk or branch
 
 - **Points:** 6008 around each ring, and the first one again at the end. A ring stands at right angles to the
   direction the trunk takes *from there*, bend and all. The top ring bends too. [exact]
@@ -107,33 +108,82 @@ The trunk takes `high` of a curve that a branch reads by its place on its parent
 - **Tangents:** the way around the ring, and straight back along the trunk. Bulges do not change them. [exact]
 - **Picture across:** 6013 times around each ring. It turns by 15003 on the way to the top, to the one side for an
   even seed and to the other for an odd one. [exact]
-- **Picture along:** 6014 times over the whole trunk, downwards. When 15002 is 1 it starts at 6014 times (-0.5 less the
-  trunk's direction in degrees, number 2). [exact]
-- When 6016 is 0, 6014 counts for the size of the tree instead of the length of the trunk. [fits], seen in one trunk
-  only.
-- **Wind weight:** 6002 (varied by number 6) times 6003 at that place times the place itself, 0 to 1. The **wind
-  group** is the seed modulo 4. [exact]
+- **Picture along:** 6014 times over the whole trunk, downwards. When 15002 is 1 it starts at 6014 times (-0.5 less
+  the trunk's direction in degrees, number 2). [exact]
+- When 6016 is 0, 6014 counts for the size of the tree instead of its own length. [fits], seen in one trunk only.
 
-## The first level of branches
+## Branches
 
-- **How many:** 6012 of the trunk, times the length of the trunk as a part of the tree's size, rounded down. [exact]
-- **Order and seeds:** each branch has a row of random numbers of its own. The seed of branch `k`, from 0, is that of
-  the tree plus `3 * (k + 1)`. So a branch does not depend on those before it. What the two seeds in between are for
-  is open. [exact]
-- **Place:** the first number of the row, from 0 to 1. For the first branch alone it is 0.85 plus 0.1 times that
-  number, so there is always one near the top. It counts between 6010 and 6011 of the trunk, as a part of the trunk's
-  length. [exact]
+- **How many** grow on a trunk or branch: 6012 of its level, for one as long as the tree is large. In floats, in this
+  order: `length * (6012 / size)`, rounded down. The rounding decides over one branch more or less. [exact]
+- **Order:** depth first. After each branch come those that grow on it. [exact]
+- **Seeds:** each branch has a row of random numbers of its own. The seed of branch `k` on a trunk or branch, from 0,
+  is that of its parent plus `3 * (k + 1)`. So neighbours share seeds, and the same twig can appear on two of them.
+  [exact]
+- **Place:** the first number of the row, from 0 to 1. For the first branch on each parent it is 0.85 plus 0.1 times
+  that number, so there is always one near the end. It counts between 6010 and 6011 of the parent. [exact]
 - Then come the same numbers as for a trunk, from its number 1 on, with the same use, and the rings are made in the
   same way. [exact]
-- **Curves:** where the trunk takes `high`, a branch reads the curve at its place between 6010 and 6011: 0 is the
-  lowest branch that is possible, 1 the highest. [exact] for the length, the radius, the start angle and the strength,
-  all without a variation: none of the four files has one there that counts.
-- **Radius:** never more than 0.85 of the trunk's radius at that place, on a straight line between two rings and
-  without bulges. 6006 of the branch comes on top. [exact]
-- **Start:** on the trunk's line, straight between two rings. The branch takes over the three directions of the lower
+- **Curves:** where the trunk takes `high`, a branch reads the curve at its place between 6010 and 6011. [exact]
+- **Radius:** never more than 0.85 of its parent's radius at that place, without bulges. 6006 comes on top. [exact]
+- **Start:** on the line of its parent, straight between two rings. It takes over the three directions of the lower
   ring. They turn around the forward one by the direction (number 2), then the bend at the foot is added as an
   ordinary bend, and then the branch leans over by the start angle, around its second side axis. [exact]
-- The trunk follows the same rule when it starts out lying down, and 6007 of -90 sets it upright.
+- The trunk follows the same rule: it starts out lying down, and 6007 of -90 sets it upright.
+- The last block of a file is no level of branches, but the twigs under the leaves.
+
+## Leaves
+
+- A leaf sits at the end of a twig, which is not drawn. Twigs grow on the last level of branches. How many: as for
+  branches, but in floats as `6012 * (length / size)`. [fits]: wrong in one tree, where the rounding goes the other
+  way.
+- The row of the branch goes on after its rings. A twig takes four numbers: its place between 6010 and 6011, its
+  length (6004 of the last block, varied), its direction, and its card. It stands at 60 degrees to its branch. [exact]
+- **Card:** `N = floor(number * 1,000,000)` in floats. There are two cards for each leaf kind, plain and mirrored, and
+  the leaf takes card `N` modulo their number. [exact]
+- **Room:** a new leaf is left out when an earlier one is closer than 3007 times the longer side of the new one's
+  card, in x, in y and in z. A box, not a ball. The card's size here is that for a tree without its size variation.
+  When 3008 is 2 this counts for the whole tree, [exact], and when it is 1 for the leaves on one branch of the trunk.
+  [fits]
+- A leaf that is kept takes two more numbers, one that is left out does not. [exact]. We use them to vary its light.
+  [own]
+- **Blossoms:** a kind with 4000 only grows on branches that start beyond 3000 of their parent, with a chance of 3002,
+  for which we take the last three digits of `N`. [fits]: exact in number for two of seven bushes, 5 to 14% off in the
+  others.
+- **Size:** 4005 times ten times 2006, without the variation. 4004 is the point of the card that sits on the twig, and
+  mirroring turns it as well. [exact]
+- 10002 counts the height in the texture from below; we give it from the top.
+
+## Levels of detail
+
+- **Branches:** the leaves hide the thin ones, so few are drawn. All stems are sorted by surface, and drawn from the
+  largest on until the next one starts beyond 9012 of the whole surface; 9008 in the coarsest level, evenly between
+  the two for others. When that is 0 there is nothing. The trunk is a stem like the others. [fits]: the same number of
+  points in most trees.
+- **Leaf cards** are `1 + i * 9009` times as large in level `i`. [exact]
+- **Which leaves** a coarser level keeps is [own]: 0.63 of those of the level before, less the part 9010. The numbers
+  follow the measured ones, to about 15%. The original grows other leaves for each level. Ours are a part of the same
+  ones, spread evenly, so nothing hops when a level fades into the next.
+- **Changes:** with `n` branch levels, they change at equal steps of nearness. `m` leaf levels and the distant picture
+  divide the way into `m + 1` equal parts, and fade from 9003 before each change to 9003 after it. [exact]
+- How strong the two levels are during a fade is [own]: the new one is there fully before the old one starts to go.
+
+## Wind
+
+- A trunk's weight is 6002 (varied by number 6) times 6003 at a place, times the place itself. [exact]
+- What grows on it has the weight of its parent where it starts, all along its length. When 22000 is 1 its own part
+  comes on top: `w + own * (1 - w)`, with `own` its 6002 times its 6003 at the place. A leaf has the weight of its
+  branch at the foot of its twig. [exact]
+- The group is the tree's seed modulo 4. [exact]
+- 11002 is the level at which all this starts. Lower levels stand still, and each branch of that level has the group
+  of its own seed. [fits], from what a change of 11002 did.
+
+## Light [own]
+
+The crown is taken as an egg around the centres of all leaves. A leaf is lit as the surface of that egg, varied by
+4002. It is darker toward the middle, up to the dimming of the record or 3010, unless 3009 is 0. Branches get darker
+in the same way, but stay dark a little longer on the way out. The means come out within 0.03 of the measured ones in
+the pine and the oak. A tree without leaves is not darkened.
 
 ## The bulges at the foot [exact]
 
@@ -150,11 +200,11 @@ library: `x = x * 214013 + 2531011`, and bits 16 to 30 are the number, divided b
 
 ## Open
 
-1. Number 7, and 14 and 15 at each ring. Two curves have a variation without a place yet, 6003 and 6017, so those are
-   probably theirs. The variation of 6017 is not 0 in the trunk of 6 files and in the first branches of 6.
-2. 6015, which is 0 in 3 blocks, and whether 6016 works as written above.
-3. A branch at the very end of its range: one that started at 0.999992 of it is 0.1 of 128 units longer than ours. A
-   curve may be read a little differently there. This is one branch in a hundred thousand.
-4. For the branches: the mesh, the picture places, the wind weight and the wind group. Only their rings were measured.
-5. How the branch dimming darkens the points.
-6. The next levels of branches, the leaves, and the coarser levels of the mesh.
+Nothing here keeps a tree from looking right.
+
+1. Number 7, and 14 and 15 at each ring. 6003 and 6017 have a variation without a place yet, so those are probably
+   theirs. The variation of 6017 is not 0 in 6 files.
+2. 6015, which is 0 in 3 blocks. 9004, 9013 and 9014, 16014 and 3003 to 3006.
+3. The leaves of the bushes with 3008 of 1, which are up to a fifth off in number.
+4. A branch at the very end of its range: a curve may be read a little differently there.
+5. The picture places, tangents and wind groups of branches were not measured, only those of trunks.

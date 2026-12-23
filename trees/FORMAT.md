@@ -92,7 +92,7 @@ not 11. With that, no tag needs a guess about its size. `[file]`
 | 6012 | `children` | 0 in the last block always. Besides that only 0 in block 2 of five trees: the burnt one of Kvatch, and `dtree01`, `02`, `04` and `10`, which each have a second file with `leaves` in its name. So on block 2 the leaves grow. `[file]` |
 | 4003 | `picture` | A path on the maker's computer to a leaf picture. `[byro]` |
 | 4005, 4006 | `relativeSize`, `size` | Width, height and 0. For 263 of 465 leaf kinds the second is exactly the first times the size of the tree. Which one counts is not known. `[file]` |
-| 10002 | `texturePlaces.leaves` | Four corners for each leaf kind, in the order of the kinds, or none at all (12 files). For a straight picture: right top, left top, left bottom, right bottom. `[file]` |
+| 10002 | `texturePlaces.leaves` | Four corners for each leaf kind, in the order of the kinds, or none at all (12 files). For a straight picture: right top, left top, left bottom, right bottom. The height counts from below. `[file]` |
 | 10003 | `texturePlaces.fronds` | The same for the frond picture: one in 39 files, none in 100. `[file]` |
 | 12002 | `balls` | Centre and radius. BEHAVIOUR.md names a ball as a possible shape. `[file]` |
 | 12003 | `cylinders` | Position, radius and height. **Guess** for the order of the last two: 2.3 and 14 for the same shrubs. `[file]` |
@@ -111,7 +111,7 @@ Block 0 is the trunk, block 1 its branches, and so on. `length` in block 0 is th
 and at most a tenth of the size in 34 of the 42 shrubs and bushes. Block 1 is at least as long as block 2 in 130 of 139
 files. The numbers of children fit the same order. `[file]`
 
-The last block has no children, and its use is not known. All its values are the same in every file or one of two
+The last block has no children: it describes the twigs under the leaves (GROWING.md). All its values are the same in every file or one of two
 variants, except for `length`, with 40 variants, and 6014, with 3. `[file]`
 
 ## Values without a meaning yet
@@ -125,21 +125,21 @@ A value that is 0 in every file is called uint32, but could be a float.
 | 2001 | float | 300 to 1100 | Always larger than 2003. |
 | 2002 | byte | 0 |  |
 | 2003 | float | 75 to 100 | 75 or 100, not exactly. |
-| 3000 | float | 0.1 to 0.9 |  |
+| 3000 | float | 0.1 to 0.9 | `blossomsFrom`, see [GROWING.md](GROWING.md) |
 | 3001 | uint32 | 0, 1 |  |
-| 3002 | float | 0.1 to 0.9 |  |
+| 3002 | float | 0.1 to 0.9 | `blossomChance`, see [GROWING.md](GROWING.md) |
 | 3003 | byte | 0, 1 | 1 in the same 11 files as 3004 = 0.8, 3005 = 0.3, 3006 = 1, 5000 and 5003 not zero. |
 | 3004 | float | -1, 0.8 |  |
 | 3005 | float | -1, 0.3 |  |
 | 3006 | byte | 0, 1 |  |
-| 3007 | float | 0 to 0.6 |  |
-| 3008 | uint32 | 1, 2 |  |
-| 3009 | byte | 1 |  |
-| 3010 | float | 0 to 1 |  |
-| 4000 | byte | 0, 1 |  |
-| 4001 | 3 floats | 1 1 1 |  |
-| 4002 | float | 0 to 0.65 | Differs between the leaf kinds of one tree. |
-| 4004 | 3 floats | 0 to 1 | Third number always 0, others from 0 to 1. Guess: the point of the picture that sits on the branch. |
+| 3007 | float | 0 to 0.6 | `spacing`, see [GROWING.md](GROWING.md) |
+| 3008 | uint32 | 1, 2 | `spacingWithin`, see [GROWING.md](GROWING.md) |
+| 3009 | byte | 1 | `darkened`, see [GROWING.md](GROWING.md) |
+| 3010 | float | 0 to 1 | `dimming`, see [GROWING.md](GROWING.md) |
+| 4000 | byte | 0, 1 | `blossom`, see [GROWING.md](GROWING.md) |
+| 4001 | 3 floats | 1 1 1 | `colour`, see [GROWING.md](GROWING.md) |
+| 4002 | float | 0 to 0.65 | `lightVariation`, see [GROWING.md](GROWING.md) |
+| 4004 | 3 floats | 0 to 1 | `middle`, see [GROWING.md](GROWING.md) |
 | 4007 | float | 0.332 to 5.565 | Mostly a whole number of 1/256. Guess: from the size of a picture. |
 | 5000 | 3 floats | 0 0 0 or 1 0 0 |  |
 | 5001 | 3 floats | 0 0 0 |  |
@@ -148,19 +148,19 @@ A value that is 0 in every file is called uint32, but could be a float.
 | 5004 | 3 floats | 0 to 1.6 |  |
 | 5005 | float | 0, 0.05, 0.1, 0.15, 0.25 |  |
 | 5006 | byte | 1 |  |
-| 6000 | curve | low 0 to 0, high 1 to 100, variation 0 to 90 | Guess: the variation is an angle. |
+| 6000 | curve | low 0 to 0, high 1 to 100, variation 0 to 90 | `bend`, see [GROWING.md](GROWING.md) |
 | 6001 | curve | low 0 to 90, high 0 to 90, variation 0 to 1 | `straightenStrength`, see [GROWING.md](GROWING.md) |
 | 6002 | curve | low 0 to 3.5, high 0 to 3.5, variation 0 to 0.15 | `wind`, see [GROWING.md](GROWING.md) |
 | 6003 | curve | low 0 to 0, high 1 to 1, variation 0 to 0.06 | `windAlong`, see [GROWING.md](GROWING.md) |
-| 6006 | curve | low 0 to 0, high 1 to 1, variation 0 to 0.01 |  |
-| 6007 | curve | low -90 to 90, high -90 to 225, variation 0 to 15 | Guess: an angle in degrees. Block 0 has -90 everywhere, the last block 90. |
+| 6006 | curve | low 0 to 0, high 1 to 1, variation 0 to 0.01 | `radiusAlong`, see [GROWING.md](GROWING.md) |
+| 6007 | curve | low -90 to 90, high -90 to 225, variation 0 to 15 | `startAngle`, see [GROWING.md](GROWING.md) |
 | 6010 | float | 0 to 0.9 | `childrenFrom`, see [GROWING.md](GROWING.md) |
 | 6011 | float | 0 to 1 | `childrenTo`, see [GROWING.md](GROWING.md) |
 | 6013 | float | 0.1 to 8 | `repeatAcross`, see [GROWING.md](GROWING.md) |
 | 6014 | float | 0.1 to 40 | `repeatAlong`, see [GROWING.md](GROWING.md) |
 | 6015 | byte | 0, 1 | 0 in 3 blocks only. |
 | 6016 | byte | 0, 1 | `repeatAlongWhole`, see [GROWING.md](GROWING.md) |
-| 6017 | curve | low 0 to 0, high 1 to 1, variation 0 to 0.4 |  |
+| 6017 | curve | low 0 to 0, high 1 to 1, variation 0 to 0.4 | `straighten`, see [GROWING.md](GROWING.md) |
 | 8002 | uint32 | 0 |  |
 | 8003 | 13 floats | 5 different sets | See "Three surfaces" below. |
 | 8004 | uint32 | 0, 1 |  |
@@ -170,18 +170,18 @@ A value that is 0 in every file is called uint32, but could be a float.
 | 8008 | uint32 | 0, 1 |  |
 | 8009 | 13 floats | 2 different sets | See "Three surfaces" below. |
 | 9002 | uint32 | 1, 2 |  |
-| 9003 | float | 0.05, 0.07, 0.1 |  |
+| 9003 | float | 0.05, 0.07, 0.1 | `fade`, see [GROWING.md](GROWING.md) |
 | 9004 | float | 0.7 to 3 |  |
-| 9007 | uint32 | 2, 3, 4 |  |
-| 9008 | float | 0 to 0.95 |  |
-| 9009 | float | 0.1 to 1 |  |
-| 9010 | float | 0 to 0.7 |  |
-| 9011 | uint32 | 1, 2, 3, 4 |  |
-| 9012 | float | 0.2 to 1 |  |
+| 9007 | uint32 | 2, 3, 4 | `branchLevels`, see [GROWING.md](GROWING.md) |
+| 9008 | float | 0 to 0.95 | `coarseBranches`, see [GROWING.md](GROWING.md) |
+| 9009 | float | 0.1 to 1 | `leafGrowth`, see [GROWING.md](GROWING.md) |
+| 9010 | float | 0 to 0.7 | `fewerLeaves`, see [GROWING.md](GROWING.md) |
+| 9011 | uint32 | 1, 2, 3, 4 | `leafLevels`, see [GROWING.md](GROWING.md) |
+| 9012 | float | 0.2 to 1 | `fineBranches`, see [GROWING.md](GROWING.md) |
 | 9013 | float | 0, 0.1 |  |
 | 9014 | float | 0 to 0.8 |  |
 | 10004 | uint32 | 0 |  |
-| 11002 | uint32 | 0, 1, 2 |  |
+| 11002 | uint32 | 0, 1, 2 | `windLevel`, see [GROWING.md](GROWING.md) |
 | 13002 | uint32 | 1, 2 |  |
 | 13003 | uint32 | 0, 1 | 1 in the same 19 files as 13006 = 2 and 14007 = 1. |
 | 13004 | uint32 | 1, 2 |  |
@@ -222,9 +222,9 @@ A value that is 0 in every file is called uint32, but could be a float.
 | 20003 | byte | 0, 1 | 1 in the two redwoods only. |
 | 20004 | byte | 0, 1 | 1 in the two redwoods only. |
 | 20005 | 8 floats | 1 1 0 1 0 0 1 0 | The four corners of a whole picture. |
-| 21000 | float | 0.25, 1 |  |
-| 21001 | float | 0.25 to 1 |  |
-| 22000 | byte | 0, 1 |  |
+| 21000 | float | 0.25, 1 | `rock`, see [GROWING.md](GROWING.md) |
+| 21001 | float | 0.25 to 1 | `rustle`, see [GROWING.md](GROWING.md) |
+| 22000 | byte | 0, 1 | `branchesMove`, see [GROWING.md](GROWING.md) |
 
 **Three surfaces.** 8003, 8005 and 8009 are 13 floats: four times three equal numbers from 0 to 1, then one
 number from 0 to 128. **Guess:** four colours and a strength of the shine, for branches, leaves and fronds.
@@ -246,8 +246,6 @@ number from 0 to 128. **Guess:** four colours and a strength of the shine, for b
 ## Still unknown
 
 - The meaning of the values in the table above.
-- What the last branch level is for.
-- Which leaf size counts, 4005 or 4006, where they do not agree.
 - How a file looks that has a box, or several balls. No file of the game has them.
 - Whether files from mods have tags that the game's files do not have. We had none to try.
 
