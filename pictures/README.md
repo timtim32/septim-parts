@@ -6,8 +6,7 @@ graphics card, has no dependencies, keeps no global state and starts no threads.
 - [BEHAVIOUR.md](BEHAVIOUR.md): what the part must do.
 - [QUESTIONS.md](QUESTIONS.md): what is open.
 
-**State:** reads `.dds` files. Not built yet: making levels, `.bmp` and `.tga`, turning a level into 32 bits a point, and the
-functions for loose points.
+Reads `.dds`, `.bmp` and `.tga`, makes the smaller levels when a file has none, and packs and unpacks DXT.
 
 ## Use
 
@@ -26,7 +25,10 @@ for (std::uint32_t face = 0; face < picture->faces; ++face)
         Upload(face, level, picture->At(level, face)); // bytes, size, width, height, depth
 ```
 
-- **The answer points into the bytes of the file.** Keep those until you are done with it.
+- **The answer points into the bytes of the file.** Keep those until you are done with it. What was made here, and the points
+  of a `.bmp` or `.tga`, is in `own`, which a copy of the picture shares.
+- **Levels are made by itself** for a flat picture or a cube with only one; `made` says how many. Set `makeLevels` to false
+  for reflections, which must stay as sharp as they are, and for a picture of which you need only the first level.
 - **`width` and `fileWidth`:** the first is that of the first level you get, the second that of the file. They differ when
   the setting left levels out.
 - **`note`** says what is wrong with a file that could be used all the same, for the log.
@@ -34,9 +36,51 @@ for (std::uint32_t face = 0; face < picture->faces; ++face)
   are read from.
 - **Reflections** are flat pictures here. Putting one on six sides is up to the caller.
 
+[Points.h](include/septim/pictures/Points.h) is for points that do not come from a file, and for cards that lack a format:
+
+```cpp
+#include "septim/pictures/Points.h"
+
+// A face: packed as DXT5, with all levels.
+const auto face = FromPoints({Format::Rgba8, points.data(), points.size(), 256, 256}, Format::Dxt5, true, error);
+// The picture in a saved game: from 24 to 32 bits.
+const auto shot = FromPoints({Format::Rgb8, points.data(), points.size(), width, height}, Format::Bgra8, false, error);
+// Any picture as 32 bits a point.
+const auto plain = ToPoints(*picture, Order::RedFirst, error);
+```
+
+## Design
+
+- **A level is the mean of what lies under each point,** worked out from the level above it before that is packed. So the
+  small losses of packing do not add up. On a side with an odd number of points each point covers a little more than two,
+  so nothing at the edge is lost.
+- **Holes in DXT1.** The black of a hole does not count in the mean, so edges stay green. From which alpha on a point is
+  solid is chosen for each level, so that as large a part is solid as in the first one. Points with the same alpha are
+  solid together or not at all.
+- **Packing DXT** is our own: the line along which the colours of a block differ most, and then the ends that fit best by
+  least squares. A block of one colour takes its ends from a table.
+- Calculating is in whole numbers of 16 bits, and in floats for the formats with a sign or a point.
+
 ## Checked
 
 - All 20,153 pictures of the game: format, size, and the bytes of every level are the same as with the present reader.
-- Every format, on files made in the tests, and 60,000 damaged files: always a picture inside the file or a reason.
+- Every format, on files made in the tests, and 100,000 damaged files: always a picture or a reason.
+- Colours: 11 formats of plain points give the same as the present slow reader. Pictures of the game in DXT1, DXT3 and
+  DXT5 differ by at most 1 of 255 from what macOS makes of them, by way of a `.bmp` and a `.tga`.
+- Made levels of the 5,822 pictures of the game that have only one:
+
+| | Pictures | Off from the exact mean, of 255 | The same with a simple packer |
+|---|---|---|---|
+| DXT1 | 51 | 5.1 | 6.3 |
+| DXT3 | 4474 | 4.2, alpha 1.5 | 5.3 |
+| DXT5 | 1199 | 4.8, alpha 1.7 | 6.0 |
+| 32 bits | 50 | 0.2 | |
+| 16 bits | 48 | 2.1 | |
+
+These are square means over the made levels. The simple packer takes the two corners of the box around the colours. In the
+three pictures with holes the solid part of a level is 1.0% off on average and 4.2% at most; with the rule "a hole when
+three of the four are" that is 1.5% and 4.6%. How the present levels themselves look was not measured.
+
+All of these together take 2.4 seconds on an Apple M-series, while other work was running, against 1.1 for the present reader.
 
 `picture_info FILE...` says in a line of JSON what is in a picture.

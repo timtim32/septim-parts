@@ -1,5 +1,5 @@
-// Says what is in pictures, one line of JSON for each: picture_info FILE... Or with - as the only argument many
-// pictures from the standard input, each as a line "ARCHIVE<tab>PATH<tab>BYTES" and then its bytes.
+// Says what is in pictures, one line of JSON for each, without making levels: picture_info FILE... Or with - as the
+// only argument many pictures from the standard input, each as a line "ARCHIVE<tab>PATH<tab>BYTES" and then its bytes.
 #include "septim/pictures/Picture.h"
 
 #include <array>
@@ -61,7 +61,7 @@ std::string Quoted(const std::string& text)
 bool Tell(const std::string& archive, const std::string& path, const std::vector<std::uint8_t>& file)
 {
     std::string error;
-    const std::optional<Picture> p = Read(file.data(), file.size(), path, {}, error);
+    const std::optional<Picture> p = Read(file.data(), file.size(), path, {0, 1, false}, error);
     std::printf("{\"archive\":%s,\"path\":%s,", Quoted(archive).c_str(), Quoted(path).c_str());
     if (!p)
     {

@@ -10,8 +10,10 @@ using namespace made;
 
 namespace
 {
-std::optional<Picture> Read(const Bytes& file, const Setting& setting = {})
+// What is in the file, without made levels.
+std::optional<Picture> Read(const Bytes& file, Setting setting = {})
 {
+    setting.makeLevels = false;
     std::string error;
     std::optional<Picture> p = septim::pictures::Read(file.data(), file.size(), "made.dds", setting, error);
     CHECK_EQ(p.has_value(), error.empty()); // Either a picture or a reason.
@@ -256,14 +258,7 @@ TEST_CASE("dds: what is refused, and why")
 
 TEST_CASE("damaged: a .dds with any change gives a picture inside the file, or a reason")
 {
-    std::uint32_t random = 1;
-    const auto next = [&random]
-    {
-        random ^= random << 13;
-        random ^= random >> 17;
-        random ^= random << 5;
-        return random;
-    };
+    Chance next;
     constexpr std::uint32_t WORDS[] = {0,       1,     2,      3,        0x7FFFFFFF, 0x80000000, 0xFFFFFFFF,
                                        0x20000, 0x200, 0xFE00, 0x200000, 16384,      16385,      65536,
                                        4,       0x40,  0x41,   32,       124,        113};

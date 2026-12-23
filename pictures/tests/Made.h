@@ -93,6 +93,19 @@ inline Bytes Dds(const Kind& kind, std::uint32_t width, std::uint32_t height, st
         b[128 + i] = static_cast<std::uint8_t>(11 + 37 * i + i / 256);
     return b;
 }
+
+// Numbers that look like chance and are the same on every machine.
+struct Chance
+{
+    std::uint32_t state = 1;
+    std::uint32_t operator()()
+    {
+        state ^= state << 13;
+        state ^= state >> 17;
+        state ^= state << 5;
+        return state;
+    }
+};
 } // namespace made
 
 #endif
