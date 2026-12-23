@@ -47,6 +47,7 @@ struct Stem
     double wind = 0;       // How strongly it follows the wind by itself.
     double windBefore = 0; // The weight of its parent where it starts.
     double inside = 1;     // How deep in the crown it starts: 1 where the crown begins at the trunk, 0 at the tips.
+    double darkAtFoot = 0; // How dark its bark is where it starts, from 0 to 1. Not used for the trunk.
     std::uint8_t windGroup = 0;
     std::vector<Ring> rings;
 

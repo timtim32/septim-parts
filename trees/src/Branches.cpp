@@ -209,6 +209,7 @@ private:
         const double between = first ? 0.85 + 0.1 * number : number;
         branch.onParent = OnParent(m_file.general.levels[level - 1], between);
         branch.inside = parent.inside * (1 - between);
+        branch.darkAtFoot = level == 1 ? 1 - between * between : parent.darkAtFoot * (1 - between);
 
         // Curves are read by the place between the first and the last one that is possible, not by the place on the
         // parent.
