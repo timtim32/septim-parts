@@ -81,11 +81,6 @@ StemMeshes::StemMeshes(const TreeFile& file, double size, const Wind& wind) : m_
 {
 }
 
-std::uint64_t StemMeshes::TrianglesOf(const Stem& stem) const
-{
-    return 2 * std::uint64_t{m_file.general.levels[stem.level].sides} * (stem.rings.size() - 1);
-}
-
 void StemMeshes::Add(const Stem& stem, Mesh& mesh) const
 {
     const BranchLevel& level = m_file.general.levels[stem.level];

@@ -193,6 +193,14 @@ TEST_CASE("branches: what cannot be made is refused")
     f = Made();
     f.general.levels[1].segments = 0;
     CHECK(!GrowBranches(f, *trunk, Wind(f), error) && !error.empty());
+    // The largest numbers: multiplied, some of these pairs are 0 again in 64 bits.
+    for (const std::uint32_t segments : {100000u, 0x7fffffffu, 0x80000000u, 0xffffffffu})
+        for (const std::uint32_t sides : {1u, 100000u, 0x7fffffffu, 0x80000000u, 0xffffffffu})
+        {
+            f.general.levels[1].segments = segments;
+            f.general.levels[1].sides = sides;
+            CHECK(!GrowBranches(f, *trunk, Wind(f), error) && !error.empty());
+        }
     f = Made();
     f.levels16000[1].ringPower = std::numeric_limits<float>::quiet_NaN();
     CHECK(!GrowBranches(f, *trunk, Wind(f), error) && !error.empty());

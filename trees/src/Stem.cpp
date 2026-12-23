@@ -78,7 +78,7 @@ std::vector<Ring> GrowRings(const LevelCurves& curves, double ringPower, Random&
 bool GoodLevel(const TreeFile& file, std::size_t index, std::string& error)
 {
     const BranchLevel& level = file.general.levels[index];
-    if (level.segments == 0 || (std::uint64_t{level.segments} + 1) * (std::uint64_t{level.sides} + 1) > MOST_POINTS)
+    if (level.segments == 0 || PointsOf(level) == 0)
     {
         error = "branch level " + std::to_string(index) + " asks for " + std::to_string(level.segments) + " by " +
                 std::to_string(level.sides) + " points";

@@ -81,6 +81,16 @@ template <class ValueOf> StemStart DrawStart(const LevelCurves& c, Random& rando
 std::vector<Ring> GrowRings(const LevelCurves& curves, double ringPower, Random& random, const Place& foot,
                             Heading heading, double length, double radius, double strength);
 
+// The number of points of one trunk or branch of this level, and 0 when it is more than MOST_POINTS.
+inline std::uint64_t PointsOf(const BranchLevel& level)
+{
+    // Each number on its own first: the largest two multiplied are 0 again, also in 64 bits.
+    if (level.segments >= MOST_POINTS || level.sides >= MOST_POINTS)
+        return 0;
+    const std::uint64_t points = (std::uint64_t{level.segments} + 1) * (std::uint64_t{level.sides} + 1);
+    return points <= MOST_POINTS ? points : 0;
+}
+
 // Is this a number of rings and points, and a power, that can be made? Otherwise `error` says why not.
 bool GoodLevel(const TreeFile& file, std::size_t level, std::string& error);
 

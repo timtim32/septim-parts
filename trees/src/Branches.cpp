@@ -19,6 +19,9 @@ constexpr double TWIG_ANGLE = 60;
 constexpr std::size_t MOST_LEVELS = 16;
 constexpr std::size_t MOST_LEAVES = 20000;
 constexpr std::uint64_t MOST_TWIGS = 1000000;
+// How often two leaves are compared. The largest tree of the game needs a fraction of it. A count and not a time, so
+// the answer is the same on every computer.
+constexpr std::uint64_t MOST_COMPARISONS = 200000000;
 
 // How many branches or twigs grow on one: the number in the file is for one as long as the tree is large.
 std::uint64_t CountOf(const BranchLevel& level, double length, double size)
@@ -72,7 +75,7 @@ public:
     explicit LeafSpace(double largest) : m_cell(std::fmax(largest, 1e-3)) {}
 
     // Is there a leaf that is closer than `distance` in all three directions?
-    bool Taken(const Place& p, double distance) const
+    bool Taken(const Place& p, double distance)
     {
         const Cube c = CubeOf(p);
         for (std::int64_t x = c.x - 1; x <= c.x + 1; ++x)
@@ -82,6 +85,7 @@ public:
                     const auto found = m_leaves.find(Key({x, y, z}));
                     if (found == m_leaves.end())
                         continue;
+                    m_comparisons += found->second.size();
                     for (const Place& q : found->second)
                         if (std::fabs(p.x - q.x) < distance && std::fabs(p.y - q.y) < distance &&
                             std::fabs(p.z - q.z) < distance)
@@ -91,6 +95,7 @@ public:
     }
     void Add(const Place& p) { m_leaves[Key(CubeOf(p))].push_back(p); }
     void Clear() { m_leaves.clear(); }
+    std::uint64_t Comparisons() const { return m_comparisons; }
 
 private:
     struct Cube
@@ -107,6 +112,7 @@ private:
     }
 
     double m_cell;
+    std::uint64_t m_comparisons = 0;
     std::unordered_map<std::uint64_t, std::vector<Place>> m_leaves;
 };
 
@@ -160,7 +166,7 @@ private:
             return true;
         const BranchLevel& own = m_file.general.levels[level];
         const std::uint64_t count = CountOf(m_file.general.levels[level - 1], parent.length, m_size);
-        const std::uint64_t each = (std::uint64_t{own.segments} + 1) * (std::uint64_t{own.sides} + 1);
+        const std::uint64_t each = PointsOf(own); // Not 0: GoodLevel was asked.
         if (count > (MOST_POINTS - m_points) / each)
         {
             error = "branch level " + std::to_string(level) + " asks for too many points";
@@ -276,7 +282,13 @@ private:
                 error = "a leaf is too far away";
                 return false;
             }
-            if (m_space.Taken(leaf.centre, Distance(kinds[leaf.card / 2])))
+            const bool taken = m_space.Taken(leaf.centre, Distance(kinds[leaf.card / 2]));
+            if (m_space.Comparisons() > MOST_COMPARISONS)
+            {
+                error = "the leaves stand too close together";
+                return false;
+            }
+            if (taken)
                 continue;
             leaf.first = random.Next();
             leaf.second = random.Next();

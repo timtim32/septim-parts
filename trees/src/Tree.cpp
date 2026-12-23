@@ -4,7 +4,7 @@
 #include "StemMesh.h"
 
 #include <algorithm>
-#include <new>
+#include <exception>
 #include <numeric>
 
 namespace septim::trees
@@ -293,6 +293,12 @@ std::optional<Tree> Grow(const TreeFile& file, std::uint32_t seed, const GrowSet
     Tree tree;
     MakeBranches(file, *trunk, *growth, wind, crown, dimming(settings.branchDimming, 0), tree);
     MakeCards(file, tree);
+    for (const LeafCard& card : tree.cards)
+        if (!(std::fabs(card.left) + std::fabs(card.right) + std::fabs(card.bottom) + std::fabs(card.top) < 1e9f))
+        {
+            error = "a leaf is too large";
+            return std::nullopt;
+        }
     MakeLeaves(file, *growth, wind, crown,
                file.leaves.darkened != 0 ? dimming(settings.leafDimming, Part(file.leaves.dimming)) : 0, tree);
     tree.fade = file.section9000.fade;
@@ -333,7 +339,7 @@ std::optional<Tree> GrowTree(const TreeFile& file, std::uint32_t seed, const Gro
     {
         return Grow(file, seed, settings, error);
     }
-    catch (const std::bad_alloc&)
+    catch (const std::exception&) // No memory, or a list that would be longer than any can be.
     {
         error = "out of memory"; // Short enough to need none itself.
         return std::nullopt;

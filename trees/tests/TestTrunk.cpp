@@ -11,6 +11,7 @@
 #include <fstream>
 #include <limits>
 #include <sstream>
+#include <utility>
 
 using namespace septim::trees;
 using namespace septim::trees::detail;
@@ -217,8 +218,16 @@ TEST_CASE("trunk: a trunk that cannot be made is refused")
     f = Upright();
     f.general.levels[0].segments = 0;
     CHECK(!GrowTrunk(f, 1, error) && !error.empty());
-    f.general.levels[0].segments = 4000000000u;
-    CHECK(!GrowTrunk(f, 1, error) && !error.empty());
+    // The largest numbers: multiplied, some of these pairs are 0 again in 64 bits.
+    for (const std::uint32_t segments : {99999u, 100000u, 65535u, 0x7fffffffu, 0x80000000u, 0xfffffffeu, 0xffffffffu})
+        for (const std::uint32_t sides : {1u, 65535u, 0x7fffffffu, 0x80000000u, 0xfffffffeu, 0xffffffffu})
+        {
+            f.general.levels[0].segments = segments;
+            f.general.levels[0].sides = sides;
+            CHECK(!GrowTrunk(f, 1, error) && !error.empty());
+            std::swap(f.general.levels[0].segments, f.general.levels[0].sides);
+            CHECK(!GrowTrunk(f, 1, error) && !error.empty());
+        }
     f = Upright();
     f.general.size = std::numeric_limits<float>::infinity();
     CHECK(!GrowTrunk(f, 1, error) && !error.empty());

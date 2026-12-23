@@ -3,11 +3,13 @@
 #include "Branches.h"
 #include "Check.h"
 #include "Exact.h"
+#include "Fields.h"
 #include "Random.h"
 #include "septim/trees/Tree.h"
 
 #include <algorithm>
 #include <cmath>
+#include <cstdio>
 #include <limits>
 
 using namespace septim::trees;
@@ -90,6 +92,131 @@ Tree Grown(const TreeFile& file, std::uint32_t seed, const GrowSettings& setting
     return tree.value_or(Tree{});
 }
 
+// Goes over all numbers of a file in the order of the format, and changes one of them.
+class Changer
+{
+public:
+    Changer(int which, int how) : m_which(which), m_how(how) {}
+
+    template <class M> void Value(std::uint32_t, const char*, M& member) { Change(member); }
+    void Marker(std::uint32_t) {}
+    template <class S> void Section(std::uint32_t, std::uint32_t, const char*, S& s) { Fields(*this, s); }
+    template <class S> void Optional(std::uint32_t, std::uint32_t, const char*, std::optional<S>& s) { Tail(s); }
+    template <class S> void OptionalTail(const char*, std::optional<S>& s) { Tail(s); }
+    template <class S> void List(std::uint32_t, std::uint32_t, std::uint32_t, const char*, std::vector<S>& list)
+    {
+        for (S& s : list)
+            Fields(*this, s);
+    }
+    template <class S> void PerLevel(std::uint32_t, const char*, std::vector<S>& list, std::size_t)
+    {
+        for (S& s : list)
+            Fields(*this, s);
+    }
+    template <class S> void Values(std::uint32_t, const char*, std::vector<S>& list)
+    {
+        for (S& s : list)
+            Change(s);
+    }
+
+    int Seen() const { return m_seen; }
+
+private:
+    template <class S> void Tail(std::optional<S>& s)
+    {
+        if (s)
+            Fields(*this, *s);
+    }
+    void Change(std::string&) {}
+    void Change(std::uint8_t& v)
+    {
+        if (m_seen++ == m_which)
+            v = m_how % 2 ? 255 : 0;
+    }
+    void Change(std::uint32_t& v)
+    {
+        constexpr std::uint32_t MOST = 0xffffffffu;
+        constexpr std::uint32_t values[] = {0, MOST, MOST / 2, MOST / 2 + 1, 65535, 100000};
+        if (m_seen++ == m_which)
+            v = values[m_how];
+    }
+    void Change(float& v)
+    {
+        constexpr float MOST = std::numeric_limits<float>::max();
+        constexpr float values[] = {0, MOST, -MOST, std::numeric_limits<float>::denorm_min(), 4294967296.f, -1};
+        if (m_seen++ == m_which)
+            v = values[m_how];
+    }
+    void Change(Vec3& v)
+    {
+        Change(v.x);
+        Change(v.y);
+        Change(v.z);
+    }
+    void Change(Curve& c)
+    {
+        Change(c.low);
+        Change(c.high);
+        Change(c.variation);
+        for (CurvePoint& p : c.points)
+            for (float* v : {&p.x, &p.y, &p.directionX, &p.directionY, &p.weight})
+                Change(*v);
+    }
+    void Change(TextureCorners& t)
+    {
+        for (float& v : t.uv)
+            Change(v);
+    }
+    void Change(std::vector<TextureCorners>& list)
+    {
+        for (TextureCorners& t : list)
+            Change(t);
+    }
+    void Change(Surface& s)
+    {
+        for (float& v : s.values)
+            Change(v);
+    }
+    void Change(Ball& b)
+    {
+        Change(b.centre);
+        Change(b.radius);
+    }
+    void Change(Cylinder& c)
+    {
+        Change(c.position);
+        Change(c.radius);
+        Change(c.height);
+    }
+
+    int m_which, m_how, m_seen = 0;
+};
+
+// Is all that a tree is drawn from a number of a reasonable size?
+bool Sound(const Tree& t)
+{
+    bool good = t.leaves.size() <= 20000;
+    const auto small = [&](const Vec3& v, float most)
+    { good = good && std::fabs(v.x) <= most && std::fabs(v.y) <= most && std::fabs(v.z) <= most; };
+    for (const Mesh& m : t.branchLevels)
+    {
+        good = good && m.points.size() <= 100000;
+        for (const MeshPoint& p : m.points)
+        {
+            small(p.position, 3e9f);
+            small(p.normal, 1.01f);
+            good = good && p.shade >= 0 && p.shade <= 1;
+        }
+    }
+    for (const Leaf& l : t.leaves)
+    {
+        small(l.centre, 1e9f);
+        small(l.normal, 1.01f);
+        good = good && l.card < t.cards.size() && l.shade >= 0 && l.shade <= 1;
+    }
+    return good;
+}
+
 Growth Skeleton(const TreeFile& file, std::uint32_t seed)
 {
     std::string error;
@@ -152,7 +279,8 @@ TEST_CASE("tree: twigs draw on in the row of their branch, and leaves keep their
     CHECK(Near(leaf.onBranch, random.Next(), 1e-9));
     random.Next();
     random.Next();
-    CHECK_EQ(leaf.card, static_cast<std::uint32_t>(static_cast<float>(random.Next()) * 1e6f) % 4);
+    const float pick = static_cast<float>(random.Next()) * 1e6f;
+    CHECK_EQ(leaf.card, static_cast<std::uint32_t>(pick) % 4);
     // Its twig is 30 long and stands at 60 degrees to the branch.
     std::size_t low = 0;
     while (low + 2 < branch.rings.size() && branch.rings[low + 1].along <= leaf.onBranch)
@@ -197,7 +325,8 @@ TEST_CASE("tree: spacing within one branch, blossoms and twigs that vary")
 TEST_CASE("tree: cards, plain and mirrored")
 {
     TreeFile f = Made();
-    f.texturePlaces.leaves = {{{1, 0.75f, 0.5f, 0.75f, 0.5f, 0.25f, 1, 0.25f}}};
+    f.texturePlaces.leaves.resize(1);
+    f.texturePlaces.leaves[0].uv = {1, 0.75f, 0.5f, 0.75f, 0.5f, 0.25f, 1, 0.25f};
     const Tree t = Grown(f, 5);
     REQUIRE(t.cards.size() == 4);
     const LeafCard &plain = t.cards[0], &mirrored = t.cards[1];
@@ -372,6 +501,53 @@ TEST_CASE("tree: the same bits everywhere")
     };
     CHECK_EQ(sum(Grown(f, 4242)), 11408807570741900739ull);
     CHECK_EQ(sum(Grown(f, 4242)), sum(Grown(f, 4242)));
+}
+
+TEST_CASE("extremes: every number of a file with its most extreme values")
+{
+    // A trunk, one level of branches with leaves, and the twigs: that is all the code there is, in less time.
+    TreeFile whole = Made();
+    whole.general.levels.erase(whole.general.levels.begin() + 1);
+    whole.general.levels[0].children = 8;
+    whole.levels15000.pop_back();
+    whole.levels16000.pop_back();
+    whole.collision = CollisionShapes{{{{1, 2, 3}, 4, 5}}, {{{6, 7, 8}, 9}}};
+    whole.texturePlaces.leaves.resize(2);
+    whole.levels16000[0].bulges = 3;
+    Changer count(-1, 0);
+    Fields(count, whole);
+    CHECK(count.Seen() > 500);
+    int trees = 0, unsound = 0, silent = 0;
+    for (int which = 0; which < count.Seen(); ++which)
+        for (int how = 0; how < 6; ++how)
+        {
+            TreeFile f = whole;
+            Changer change(which, how);
+            Fields(change, f);
+            std::string error;
+            const std::optional<Tree> t = GrowTree(f, 7, {0.5f, 0.5f}, error);
+            silent += t.has_value() != error.empty();
+            trees += t.has_value();
+            if (t && !Sound(*t))
+            {
+                ++unsound;
+                std::printf("number %d, value %d\n", which, how);
+            }
+        }
+    CHECK_EQ(silent, 0);
+    CHECK_EQ(unsound, 0);
+    CHECK(trees > 2500);
+}
+
+TEST_CASE("tree: leaves that crowd together do not take for ever")
+{
+    TreeFile f = Made();
+    f.leaves.kinds[0].relativeSize = {1000, 1000, 0}; // The large one makes the search coarse for the small one.
+    f.leaves.kinds[1].relativeSize = {0.004f, 0.004f, 0};
+    f.leaves.spacing = 1;
+    f.general.levels[2].children = 1e5f;
+    std::string error;
+    CHECK(!GrowTree(f, 1, {}, error) && !error.empty());
 }
 
 TEST_CASE("tree: strange values give a tree or an error, never more")

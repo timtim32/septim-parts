@@ -12,7 +12,6 @@ class StemMeshes
 public:
     StemMeshes(const TreeFile& file, double size, const Wind& wind);
 
-    std::uint64_t TrianglesOf(const Stem& stem) const;
     // Adds one trunk or branch in full light.
     void Add(const Stem& stem, Mesh& mesh) const;
 
