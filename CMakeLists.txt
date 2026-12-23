@@ -21,6 +21,7 @@ endif()
 
 add_subdirectory(common)
 add_subdirectory(animation)
+add_subdirectory(core)
 add_subdirectory(movie)
 add_subdirectory(trees)
 add_subdirectory(models)

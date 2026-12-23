@@ -125,6 +125,21 @@ One row per source file. "Contact" is any earlier contact of the author with the
 | `animation/src/Text.h` | timtim32, with Claude (an agent for `animation`, started from the session of the movie part) | Own | None |
 | `animation/src/Player.cpp` | timtim32, with Claude (an agent for `animation`, started from the session of the movie part) | `animation/BEHAVIOUR.md`, own | None |
 | `animation/tools/ComparePlays.cpp` | timtim32, with Claude (an agent for `animation`, started from the session of the movie part) | `animation/BEHAVIOUR.md`, own | None |
+| `core/include/septim/core/Numbers.h` | timtim32, with Claude, session in `~/Projects/septim-parts` | `core/BEHAVIOUR.md`; the order of the sums was found by trying against measured answers | None |
+| `core/include/septim/core/Points.h` | timtim32, with Claude, session in `~/Projects/septim-parts` | `core/BEHAVIOUR.md`; the order of the sums was found by trying against measured answers | None |
+| `core/include/septim/core/Matrix.h` | timtim32, with Claude, session in `~/Projects/septim-parts` | `core/BEHAVIOUR.md`; the order of the sums was found by trying against measured answers | None |
+| `core/include/septim/core/Turn.h` | timtim32, with Claude, session in `~/Projects/septim-parts` | `core/BEHAVIOUR.md`; the order of the sums was found by trying against measured answers; K. Shoemake, "Animating Rotation with Quaternion Curves" (1985) | None |
+| `core/include/septim/core/Placement.h` | timtim32, with Claude, session in `~/Projects/septim-parts` | `core/BEHAVIOUR.md`; the order of the sums was found by trying against measured answers | None |
+| `core/include/septim/core/Colour.h` | timtim32, with Claude, session in `~/Projects/septim-parts` | `core/BEHAVIOUR.md` | None |
+| `core/include/septim/core/Shapes.h` | timtim32, with Claude, session in `~/Projects/septim-parts` | `core/BEHAVIOUR.md` | None |
+| `core/src/Points.cpp` | timtim32, with Claude, session in `~/Projects/septim-parts` | `core/BEHAVIOUR.md` | None |
+| `core/src/Matrix.cpp` | timtim32, with Claude, session in `~/Projects/septim-parts` | `core/BEHAVIOUR.md`; the order of the sums was found by trying against measured answers; the method of Jacobi for the principal axes, from textbooks | None |
+| `core/src/Turn.cpp` | timtim32, with Claude, session in `~/Projects/septim-parts` | `core/BEHAVIOUR.md`; the order of the sums was found by trying against measured answers; K. Shoemake, "Quaternion Calculus and Fast Animation" (1987) | None |
+| `core/src/Placement.cpp` | timtim32, with Claude, session in `~/Projects/septim-parts` | `core/BEHAVIOUR.md` | None |
+| `core/src/Shapes.cpp` | timtim32, with Claude, session in `~/Projects/septim-parts` | `core/BEHAVIOUR.md`; the order of the sums was found by trying against measured answers | None |
+| `core/tests/TestBits.cpp` | timtim32, with Claude, session in `~/Projects/septim-parts` | Own; FNV-1a, public domain | None |
+| `core/tests/TestCore.cpp` | timtim32, with Claude, session in `~/Projects/septim-parts` | Own; what it expects follows from `core/BEHAVIOUR.md` | None |
+| `core/tools/CoreCompare.cpp` | timtim32, with Claude, session in `~/Projects/septim-parts` | Own; the limits of `core/BEHAVIOUR.md` | None |
 | `pictures/include/septim/pictures/Format.h` | timtim32, with Claude, session in `~/Projects/septim-parts` | `pictures/BEHAVIOUR.md`; the public names of Vulkan | None |
 | `pictures/include/septim/pictures/Picture.h` | timtim32, with Claude, session in `~/Projects/septim-parts` | `pictures/BEHAVIOUR.md` | None |
 | `pictures/src/Format.cpp` | timtim32, with Claude, session in `~/Projects/septim-parts` | `pictures/BEHAVIOUR.md` | None |
@@ -184,4 +199,5 @@ What could only be learned from the source of a replaced library is not passed o
 | `animation/BEHAVIOUR.md`, `animation/tests/cases/` | The describing side, 2026-12-23 | The present program from outside, made-up tracks, and the animation and model files of the game; each line there says which |
 | `particles/BEHAVIOUR.md`, `particles/measured/` | timtim32, with Claude, 2026-12-23 | Project Septim's program, the files of the game, and the present particles measured as a closed box |
 | `geometry/BEHAVIOUR.md`, `geometry/tests/cases.json`, `geometry/tests/layouts.csv` | timtim32, with Claude, 2026-12-23 | Project Septim's program and its behaviour, and the model files of the game; the cases are made up |
+| `core/BEHAVIOUR.md` | timtim32, with Claude, 2026-12-24: the builder, after a description by the describing side | That description, which rests on Project Septim's program and on answers of its functions |
 | `pictures/BEHAVIOUR.md` | timtim32, with Claude, 2026-12-23: the builder, after a description by the describing side | That description, which rests on Project Septim's program and the picture files of the game |
