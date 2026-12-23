@@ -32,6 +32,6 @@ tests. `-DSEPTIM_MOVIE_FFMPEG=OFF` leaves out the only piece that needs FFmpeg.
     ctest --test-dir build -C Release --output-on-failure
     python3 -I tools/check_origin.py
 
-The tests need no game and no graphics card.
+The tests need no game and no graphics card. GitHub runs them on Linux and Windows; the run for macOS is started by hand.
 
 Not affiliated with Bethesda. The Elder Scrolls and Oblivion are trademarks of ZeniMax Media.
