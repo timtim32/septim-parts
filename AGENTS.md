@@ -10,6 +10,11 @@ For everyone who writes here, person or coding agent.
 - An agent session starts in this folder. It does not open a checkout of Project Septim or viblivion, on disk or online,
   and it uses no notes from sessions that did.
 
+## What we aim for
+
+A part keeps the feel of the game. It need not give exactly the same picture as in 2006: it may look better, never worse.
+What the game's play depends on stays exact, and the part's `BEHAVIOUR.md` says what that is.
+
 ## What you may use
 
 - The part's `BEHAVIOUR.md`, and measurements that come with it.
