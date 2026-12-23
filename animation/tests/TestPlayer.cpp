@@ -539,6 +539,167 @@ TEST_CASE("text keys: once for each round, whatever the steps are")
     }
 }
 
+TEST_CASE("player: whole rounds off the offset are no way back")
+{
+    AnimationData data = Plain(1.5f, 300, 0);
+    data.textKeys = {{0.0f, "start"}, {0.4f, "left"}, {1.1f, "right"}, {1.5f, "end"}};
+    const auto walk = Made(data);
+    // How long a step is, how much faster it goes, and whether the clock takes part.
+    struct
+    {
+        double step, faster;
+        bool setsClock;
+    } const tries[] = {{0.01, 0, false}, {0.03, 0.3, false}, {0.3, 0.3, false}, {0.9, 0, false},
+                       {1.35, 0, false}, {0.03, 0.3, true},  {0.7, 0, true}};
+    for (const auto& one : tries)
+    {
+        Player player, plain;
+        const Id id = player.Add(walk), same = plain.Add(walk);
+        player.Start(id);
+        plain.Start(same);
+        double clock = 100, plainClock = 100, wrong = 0;
+        std::size_t told = 0, toldPlain = 0;
+        player.Step(clock);
+        plain.Step(plainClock);
+        for (int i = 0; i < 401; ++i)
+        {
+            clock += one.step;
+            plainClock += one.step * (1 + one.faster);
+            double offset = player.Get(id)->offset + one.step * one.faster;
+            if (clock + offset > 1.5)
+                offset -= 1.5;
+            if (one.setsClock && i % 7 == 3)
+            {
+                clock -= 20;
+                offset += 20;
+            }
+            player.SetOffset(id, offset);
+            player.Step(clock);
+            plain.Step(plainClock);
+            told += KeysOf(player, id, *walk).size();
+            toldPlain += KeysOf(plain, same, *walk).size();
+            wrong = std::max(wrong, std::fabs(player.TakeRoot().x - plain.TakeRoot().x));
+        }
+        CHECK(wrong < 1e-6);
+        CHECK_EQ(told, toldPlain);
+    }
+
+    // Many rounds ahead is a real way, and less than half a round back too.
+    Player player;
+    const Id id = player.Add(walk);
+    player.Start(id);
+    player.Step(0);
+    player.Step(1);
+    player.TakeRoot();
+    player.SetOffset(id, 15);
+    player.Step(1);
+    CHECK(Near(player.TakeRoot().x, 3000));
+    player.SetOffset(id, 14.9);
+    player.Step(1);
+    CHECK(Near(player.TakeRoot().x, -20));
+    player.SetOffset(id, 14.9 - 1.5 - 0.5); // More than a round, to another place, while the clock stands still.
+    player.Step(1);
+    CHECK(Near(player.TakeRoot().x, -400));
+    player.SetOffset(id, 14.9);
+    player.Step(1);
+    player.TakeRoot();
+    // The clock leaps and the offset goes against it: time stood still.
+    player.SetOffset(id, 14.9 - 1000.25);
+    player.Step(1001.25);
+    CHECK(Near(player.TakeRoot().x, 0));
+}
+
+TEST_CASE("player: whole rounds off the offset during a matched change, and at the last step")
+{
+    AnimationData walkData = Plain(1.5f, 300, 0), runData = Plain(1, 500, 1);
+    walkData.textKeys = {{0.3f, "m:L"}, {1.0f, "m:R"}};
+    runData.textKeys = {{0.1f, "m:L"}, {0.6f, "m:R"}};
+    const auto walk = Made(walkData), run = Made(runData);
+    Player player, plain;
+    for (Player* one : {&player, &plain})
+    {
+        one->Add(walk);
+        one->Add(run);
+        one->Start(0);
+    }
+    double wrong = 0;
+    const auto step = [&](int i)
+    {
+        const double clock = i * 0.05;
+        for (const Id id : {Id{0}, Id{1}})
+            if (const Playing now = *player.Get(id); now.time && clock + now.offset > (id == 0 ? 1.5 : 1.0))
+                player.SetOffset(id, now.offset - (id == 0 ? 1.5 : 1.0));
+        player.Step(clock);
+        plain.Step(clock);
+        const RootMotion a = player.TakeRoot(), b = plain.TakeRoot();
+        wrong = std::max(wrong, std::fabs(a.x - b.x));
+        for (const Id id : {Id{0}, Id{1}})
+            CHECK(Near(TimeOf(player, id), TimeOf(plain, id), 1e-9));
+    };
+    for (int i = 0; i < 60; ++i)
+        step(i);
+    for (Player* one : {&player, &plain})
+        CHECK(one->MatchedChange(0, 1, Over(2.5)));
+    for (int i = 60; i < 130; ++i)
+        step(i);
+    for (Player* one : {&player, &plain})
+        one->Stop(1, 0.52);
+    for (int i = 130; i < 145; ++i)
+        step(i);
+    CHECK(wrong < 1e-4); // Places are 32-bit numbers.
+}
+
+TEST_CASE("player: an offset that is set between the start and the first step counts")
+{
+    const auto idle = Made(Clocked(3, true)), door = Made(Clocked(3, false));
+    for (const double length : {0.0, 0.5})
+        for (const auto& binding : {idle, door})
+        {
+            Player player;
+            const Id id = player.Add(binding);
+            player.Step(50);
+            player.Start(id, Over(length));
+            CHECK(player.SetOffset(id, -47.6));
+            // It can be kept and put back in between.
+            Player other;
+            other.Add(binding);
+            CHECK(other.Set(id, *player.Get(id)));
+            for (Player* one : {&player, &other})
+            {
+                one->Step(50);
+                CHECK(Near(TimeOf(*one, id), 2.4));
+                if (length == 0)
+                    CHECK(Near(PlaceOf(*one, ARM), 2.4));
+                CHECK_EQ(one->TakeRoot().x, 0.0);
+                one->Step(50.5);
+                CHECK(Near(TimeOf(*one, id), 2.9));
+            }
+            // Only for that one start.
+            player.Start(id, Over(length));
+            player.Step(51);
+            CHECK_EQ(TimeOf(player, id), 0.0);
+        }
+
+    // Without `SetOffset` it begins at its begin, whatever offset is left from before.
+    Player player;
+    const Id id = player.Add(idle);
+    player.SetOffset(id, 7);
+    player.Start(id);
+    player.Step(50);
+    CHECK_EQ(TimeOf(player, id), 0.0);
+    // The clock may be set back in between.
+    player.Start(id);
+    player.SetOffset(id, -48);
+    player.ShiftClock(-10);
+    player.Step(40);
+    CHECK(Near(TimeOf(player, id), 2));
+    // One that stands still in a change from a pose stays there.
+    player.ChangeFromPose(id, nullptr, 0, Over(0.5), 1.25);
+    player.SetOffset(id, -39);
+    player.Step(40.1);
+    CHECK_EQ(TimeOf(player, id), 1.25);
+}
+
 TEST_CASE("text keys: in the order they were passed, and not twice for the same moment")
 {
     AnimationData data = Plain(1, 0, 0);

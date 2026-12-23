@@ -207,6 +207,11 @@ played again on their own, give the same poses within 0.000005 units and 0.009 d
 - **Clamp:** past the end it stays at the end, for as long as the animation is on. It does not stop by itself.
 - **The game changes the offset every step.** That is how walking speed and attack speed work: a person at speed 1.3 gets
   0.3 step extra each step. The part must let the caller read and set the offset at any moment, also while blending.
+- **A whole round off the offset is no way back.** At the end of nearly every round of walking the game takes the length of a
+  round off it. Own time, clock and offset together, then goes back by whole rounds of the loop: the root goes on as if
+  nothing happened, and no text key comes by again. A step ahead is a real one, however long. `[seen]`
+- **An offset set between the start and the first step** says where the animation begins. The game does so when it loads a
+  save. `[seen]`
 - Started again without "afresh", an animation goes on where it was when it was stopped. `[code]` Doors and models with
   one animation use this.
 - Own time in a double or as a count within the round: after hours of play a clock in single precision gets coarse. The

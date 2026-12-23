@@ -46,10 +46,13 @@ struct Playing
     std::uint8_t priority = 0;
 
     // Its own time is (clock + offset) * speed. Whoever adds a share of each step to the offset makes it go faster.
+    // Taking whole rounds of a loop off it changes nothing: that is no way back.
     double offset = 0;
     // The own time at the last step, between begin and end. Not there before the first step.
     std::optional<double> time;
     bool afresh = false; // Its own time is set to its begin at the next step.
+    // Its own time follows from the offset at the next step, also when it is the first one. Goes before `afresh`.
+    bool fromOffset = false;
 
     // The change that goes on, for every state but On and Off.
     double length = 0, passed = 0; // In seconds.
@@ -139,6 +142,8 @@ public:
 
     std::optional<Playing> Get(Id id) const noexcept;
     bool Set(Id id, const Playing& playing) noexcept;
+    // Between Start and the first step this says where it begins: at (clock + offset) * speed. After MatchedChange and
+    // ChangeFromPose it does not; there the marks or `standsAt` say it.
     bool SetOffset(Id id, double offset) noexcept;
 
 private:
@@ -149,14 +154,15 @@ private:
 
         // The own time as it runs on over the rounds of a loop, now and at the step before.
         double time = 0, timeBefore = 0;
-        bool waits = false;  // Started, but without a step since: it does not count yet.
-        bool runs = false;   // The last step was a step of it, so there is a way from there to the next.
-        bool moved = false;  // There is a way from timeBefore to time.
-        bool began = false;  // The last step was the first after a fresh start.
-        bool leaves = false; // The last step was the one in which it went off.
-        double beyond = 0;   // How long before that step's end that was.
-        bool wasSet = false; // The next step finds out in which round `time` was.
-        double weight = 0, ease = 0;             // At the last step.
+        bool waits = false;          // Started, but without a step since: it does not count yet.
+        bool runs = false;           // The last step was a step of it, so there is a way from there to the next.
+        bool moved = false;          // There is a way from timeBefore to time.
+        bool began = false;          // The last step was the first after a fresh start.
+        bool leaves = false;         // The last step was the one in which it went off.
+        double beyond = 0;           // How long before that step's end that was.
+        bool wasSet = false;         // The next step finds out in which round `time` was.
+        double roundsOff = 0;        // So many whole rounds were taken off its own time since the step before.
+        double weight = 0, ease = 0; // At the last step.
         double weightBefore = 0, easeBefore = 0; // At the step before.
         std::vector<Pose> frozen;
         std::vector<std::pair<std::uint32_t, YesNoMemory>> memories; // Of the tracks that miss nothing.
@@ -168,6 +174,7 @@ private:
     const Slot* Find(Id id) const noexcept;
     static void Weigh(Slot& slot) noexcept;
     static void Advance(Slot& slot, double clock, double passed) noexcept;
+    static void LookBack(Slot& slot, double passed) noexcept;
     void Follow(Slot& follower, double clock) noexcept;
     void MoveRoot() noexcept;
     static Way WayOf(const Slot& slot) noexcept;

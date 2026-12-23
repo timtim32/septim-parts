@@ -32,6 +32,26 @@ double RoundOf(const Animation& a, double time, double own)
     return GoesRound(a) ? std::nearbyint((time - own) / (a.End() - a.Begin())) : 0;
 }
 
+// How many whole rounds of a loop were taken off its own time, when it went `step` while the clock went `clock`. Only a
+// step back can hide them; a step ahead is a real one, however long. What is left without those rounds has to be a way
+// that fits the clock: a jump back to another place is a real one too.
+double RoundsOff(const Animation& a, double step, double clock)
+{
+    if (!GoesRound(a) || !(step < -NEARLY))
+        return 0;
+    const double length = a.End() - a.Begin();
+    // A clock that leapt, with the offset against it, says nothing.
+    const double wanted = clock > 0 && clock < length ? clock : 0;
+    const double rounds = std::nearbyint((wanted - step) / length);
+    if (!std::isfinite(rounds))
+        return 0;
+    // The game lets no animation go so much faster than the clock. One that was set back does not say how long it was.
+    constexpr double FASTEST = 4;
+    const double left = step + rounds * length;
+    const bool fits = clock < 0 || (left > -NEARLY && left < FASTEST * clock + NEARLY);
+    return fits ? rounds : 0;
+}
+
 bool Good(double v) { return std::isfinite(v) && v >= 0; }
 
 // The foot marks of an animation as a scale: the first mark is at 0, the next at 1, and so on over the rounds. Between
@@ -61,8 +81,8 @@ double TimeAtMarks(const Animation& a, double marks)
     const double whole = std::floor(marks);
     const double round = std::floor(whole / static_cast<double>(count));
     // Kept within the marks before it becomes a whole number: far from 0 the rounding is larger than a round.
-    const double left = std::min(std::max(whole - round * static_cast<double>(count), 0.0),
-                                 static_cast<double>(count - 1));
+    const double left =
+        std::min(std::max(whole - round * static_cast<double>(count), 0.0), static_cast<double>(count - 1));
     const std::size_t mark = static_cast<std::size_t>(left);
     const double from = MarkTime(a, mark);
     const double to = mark + 1 < count ? MarkTime(a, mark + 1) : MarkTime(a, 0) + length;
@@ -177,9 +197,7 @@ template <typename Part> void ShareOut(Part* parts, std::size_t count)
         for (std::size_t i = 0; i < count; ++i)
         {
             Part& part = parts[i];
-            const double counts = part.priority == highest               ? most
-                                  : part.priority == next && high == 1 ? 1 - most
-                                                                       : 0;
+            const double counts = part.priority == highest ? most : part.priority == next && high == 1 ? 1 - most : 0;
             part.share = left == 1 && part.priority == highest ? 1 : counts * part.weight * part.ease;
             sum += part.share;
         }
@@ -352,6 +370,7 @@ bool Player::Start(Id id, const StartSettings& settings) noexcept
     p.weight = settings.weight;
     p.priority = settings.priority;
     p.afresh = settings.afresh || !p.time;
+    p.fromOffset = false;
     slot->frozen.clear();
     slot->waits = true;
     Weigh(*slot);
@@ -383,7 +402,7 @@ bool Player::Stop(Id id, double length) noexcept
     Begin(p, atOnce ? State::Off : State::FadingOut, atOnce ? 0 : length, FarIn(p, slot->weight, slot->ease));
     slot->frozen.clear();
     if (atOnce)
-        slot->runs = slot->waits = false;
+        slot->runs = slot->waits = p.fromOffset = false;
     Weigh(*slot);
     return true;
 }
@@ -430,6 +449,7 @@ bool Player::MatchedChange(Id from, Id to, const StartSettings& settings) noexce
     fresh.playing.weight = settings.weight;
     fresh.playing.priority = settings.priority;
     fresh.playing.afresh = true;
+    fresh.playing.fromOffset = false;
     fresh.frozen.clear();
     fresh.waits = true;
     Weigh(fresh);
@@ -465,10 +485,32 @@ bool Player::ChangeFromPose(Id to, const Pose* now, std::size_t bones, const Sta
     slot->playing.weight = settings.weight;
     slot->playing.priority = settings.priority;
     slot->playing.afresh = true;
+    slot->playing.fromOffset = false;
     slot->playing.standsAt = Within(a.Begin(), a.End(), AtEnd::Stay, standsAt.value_or(a.Begin()));
     slot->waits = true;
     Weigh(*slot);
     return true;
+}
+
+// What lies between the step before and this one, for one that ran at both. `passed` is what the clock went.
+void Player::LookBack(Slot& slot, double passed) noexcept
+{
+    const Animation& a = *slot.binding->animation;
+    const std::optional<double>& set = slot.playing.time;
+    slot.moved = true;
+    if (!slot.wasSet || !set)
+    {
+        slot.roundsOff = RoundsOff(a, slot.time - slot.timeBefore, passed * a.Speed());
+        return;
+    }
+    // The latest moment before now at which it was at the time that was set.
+    double back = OwnTime(a, slot.time) - *set;
+    if (GoesRound(a) && back < 0)
+        back += a.End() - a.Begin();
+    // Nearly a whole round is no way at all, in the rounding of what was saved.
+    if (GoesRound(a) && a.End() - a.Begin() - back < 0.001)
+        back = 0;
+    slot.timeBefore = GoesRound(a) ? slot.time - back : *set;
 }
 
 // One animation by itself, one step on.
@@ -479,13 +521,14 @@ void Player::Advance(Slot& slot, double clock, double passed) noexcept
     slot.weightBefore = slot.weight;
     slot.easeBefore = slot.ease;
     slot.timeBefore = slot.time;
+    slot.roundsOff = 0;
     slot.began = slot.moved = slot.waits = slot.leaves = false;
     if (p.state == State::Off)
         return;
 
     if (p.state != State::On)
     {
-        p.passed += p.counting ? passed : 0;
+        p.passed += p.counting ? std::max(passed, 0.0) : 0;
         p.counting = true;
         if (p.passed >= p.length - NEARLY)
         {
@@ -497,9 +540,11 @@ void Player::Advance(Slot& slot, double clock, double passed) noexcept
                 Weigh(slot);
                 slot.leaves = true;
                 slot.beyond = beyond;
-                slot.moved = slot.runs;
                 if (const double time = (clock - beyond + p.offset) * a.Speed(); !p.standsAt && std::isfinite(time))
                     slot.time = time;
+                if (slot.runs)
+                    LookBack(slot, passed < 0 ? passed : std::max(passed - beyond, 0.0));
+                slot.wasSet = false;
                 return;
             }
             const std::optional<double> stood = p.standsAt;
@@ -516,7 +561,11 @@ void Player::Advance(Slot& slot, double clock, double passed) noexcept
         slot.time = time;
         p.offset = time / a.Speed() - clock;
     };
-    if (p.afresh)
+    const bool fromOffset = p.fromOffset && !p.standsAt;
+    const bool goesOn = slot.runs && !fromOffset && !p.afresh;
+    if (const double time = (clock + p.offset) * a.Speed(); fromOffset && std::isfinite(time))
+        slot.time = time;
+    else if (p.afresh)
     {
         runFrom(p.standsAt.value_or(a.Begin()));
         slot.began = true;
@@ -528,21 +577,11 @@ void Player::Advance(Slot& slot, double clock, double passed) noexcept
     else if (const double time = (clock + p.offset) * a.Speed(); std::isfinite(time))
         slot.time = time;
 
-    slot.moved = slot.runs && !p.afresh;
-    if (slot.wasSet && slot.moved && p.time)
-    {
-        // The latest moment before now at which it was at the time that was set.
-        double back = OwnTime(a, slot.time) - *p.time;
-        if (GoesRound(a) && back < 0)
-            back += a.End() - a.Begin();
-        // Nearly a whole round is no way at all, in the rounding of what was saved.
-        if (GoesRound(a) && a.End() - a.Begin() - back < 0.001)
-            back = 0;
-        slot.timeBefore = GoesRound(a) ? slot.time - back : *p.time;
-    }
+    if (goesOn)
+        LookBack(slot, passed);
     slot.wasSet = false;
     slot.runs = true;
-    p.afresh = false;
+    p.afresh = p.fromOffset = false;
     p.time = OwnTime(a, slot.time);
 }
 
@@ -584,6 +623,9 @@ void Player::Follow(Slot& follower, double clock) noexcept
             p.follows = NOBODY;
         return;
     }
+    // Its own time comes from the marks of the other from here on, and runs on where rounds were taken off that one.
+    p.marksAhead += leader->roundsOff * static_cast<double>(b.Marks().size());
+    follower.roundsOff = 0;
     if (follower.leaves)
         follower.time = TimeAtMarks(a, MarksAt(b, leader->time - follower.beyond * b.Speed()) + p.marksAhead);
     else
@@ -607,7 +649,7 @@ Player::Way Player::WayOf(const Slot& slot) noexcept
         return way;
     };
     double from = OwnTime(a, slot.timeBefore), to = OwnTime(a, slot.time);
-    double rounds = RoundOf(a, slot.time, to) - RoundOf(a, slot.timeBefore, from);
+    double rounds = RoundOf(a, slot.time, to) - RoundOf(a, slot.timeBefore, from) + slot.roundsOff;
     if (rounds == 0 || !std::isfinite(rounds)) // Not finite: an own time beyond all reason.
         return between(from, to);
     const bool backwards = rounds < 0;
@@ -720,7 +762,7 @@ void Player::Step(double clock) noexcept
 {
     if (!std::isfinite(clock))
         return;
-    const double passed = m_hasClock ? std::max(clock - m_clock, 0.0) : 0;
+    const double passed = m_hasClock ? clock - m_clock : 0; // Below 0 when the game set its clock back.
     m_clock = clock;
     m_hasClock = true;
     for (Slot& slot : m_slots)
@@ -863,7 +905,8 @@ void Player::Values(Value* values, std::size_t count) noexcept
             for (auto& [remembered, memory] : slot.memories)
                 if (remembered == track)
                     yes = a.YesNoSeen(track, memory, time,
-                                      GoesRound(a) && slot.moved && slot.time - slot.timeBefore >= a.End() - a.Begin());
+                                      GoesRound(a) && slot.moved &&
+                                          slot.time - slot.timeBefore >= (1 - slot.roundsOff) * (a.End() - a.Begin()));
             if (yes && isA(Value::Sort::YesNo) && part.share > largest)
             {
                 to.yes = *yes;
@@ -922,7 +965,7 @@ std::size_t Player::Passed(Id id, std::uint32_t* keys, std::size_t most) const n
     const auto passed = [&](double key)
     {
         if (GoesRound(a))
-            return std::floor((now - key) / length) > std::floor((before - key) / length);
+            return std::floor((now - key) / length) + slot->roundsOff > std::floor((before - key) / length);
         return before < key && key <= now;
     };
     for (const bool overTheSeam : {false, true})
@@ -958,7 +1001,7 @@ bool Player::Set(Id id, const Playing& playing) noexcept
         p.standsAt = Within(a.Begin(), a.End(), AtEnd::Stay, *p.standsAt);
     const bool changes = p.state != State::Off && p.state != State::On;
     slot->time = slot->timeBefore = p.time.value_or(a.Begin());
-    slot->waits = p.state != State::Off && (p.afresh || !p.time);
+    slot->waits = p.state != State::Off && (p.afresh || p.fromOffset || !p.time);
     slot->runs = p.state != State::Off && !slot->waits;
     slot->moved = slot->began = false;
     slot->wasSet = true;
@@ -975,7 +1018,10 @@ bool Player::SetOffset(Id id, double offset) noexcept
     Slot* slot = Find(id);
     if (!slot || !std::isfinite(offset))
         return false;
-    slot->playing.offset = offset;
+    Playing& p = slot->playing;
+    p.offset = offset;
+    if (slot->waits && p.state != State::ChangingTo && (p.afresh || !slot->runs))
+        p.fromOffset = true;
     return true;
 }
 
