@@ -1,0 +1,27 @@
+{
+ "format": "septim-particle-limits",
+ "version": 1,
+ "compared": 60,
+ "visible": 3.0,
+ "standard_errors": {
+  "number": 5.0,
+  "cover": 5.0,
+  "place": 5.239,
+  "speed": 5.416,
+  "size": 5.0,
+  "colour": 5.0,
+  "turning": 5.061,
+  "life": 5.62
+ },
+ "measured": {
+  "number": 4.007,
+  "cover": 4.195,
+  "place": 4.555,
+  "speed": 4.71,
+  "size": 3.92,
+  "colour": 4.285,
+  "turning": 4.4,
+  "life": 4.887
+ },
+ "without_spread_yet_different": {}
+}
