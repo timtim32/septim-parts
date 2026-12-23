@@ -11,8 +11,8 @@ measured in the running game, `[file]` read from the game's files, `[own]` our o
 
 The game stores no tree models. It stores a description of each species in a `.spt` file, and a record that says which
 file, which leaves, which size of distant picture and which seeds. From a file and a seed the part grows one tree:
-trunk, branches, fronds and leaves, in several levels of detail, with what is needed to move it in the wind. The same
-input gives the same tree, always and everywhere.
+trunk, branches and leaves, in several levels of detail, with what is needed to move it in the wind. The same input
+gives the same tree, always and everywhere.
 
 ## The input
 
@@ -22,8 +22,8 @@ more.
 **The seed.** An unsigned 32-bit number. A record lists the seeds that may be used: 83 records have one, 57 have four
 to seven, two have none and then get a random one. That makes 369 pairs of a record and a seed to check. `[file]`
 
-**The size.** The file holds a size and a variation on it. The game multiplies both by 10 before the tree is grown, and
-all results are in the units of the game, about 70 to a metre. `[code]`
+**The size.** The file holds a size and a variation on it. The game multiplies both by 10 before the tree is grown,
+and all results are in the units of the game, about 70 to a metre. `[code]`
 
 **Settings from the record,** for each species: `[file]` for the values, `[code]` for the use
 
@@ -42,9 +42,9 @@ A dimming value or an angle outside its range (0 to 1, 0 to 90) means: use the o
 
 ### Branches and trunk
 
-Levels of detail from full to coarse, as many as the file asks for. For each level a triangle list, and for each point:
-position, normal, tangent, second tangent, texture coordinates, a brightness from the dimming, a wind weight and a wind
-group. `[code]` for what each point holds, `[own]` for the triangle list.
+Levels of detail from full to coarse, as many as the file asks for. For each level a triangle list, and for each
+point: position, normal, tangent, second tangent, texture coordinates, a brightness from the dimming, a wind weight
+and a wind group. `[code]` for what each point holds, `[own]` for the triangle list.
 
 A normal that cannot be computed points straight up. `[code]`
 
@@ -63,9 +63,8 @@ texture that the record names, so the coordinates count within that texture. `[c
 
 ### Fronds
 
-Long flat blades along a branch, as on ferns and palms, in levels of detail of their own. Which species have them
-follows from the files. The present program grows them but does not show them. The part gives them as separate data, so
-that the game can choose. `[code]`
+None of the 139 files has them, and the game would not draw them. `[measured]` The part leaves them out. A file that
+does ask for them gives the rest of its tree and one line for the log. `[own]`
 
 ### Numbers about the tree
 
@@ -73,8 +72,11 @@ that the game can choose. `[code]`
 - **Length and width of the trunk.** The game makes the trunk's collision from these two: an upright shape as long as
   the trunk and half its width as radius. It does so only for a trunk longer than 64 units. They therefore count as
   much as the look of the tree. `[code]`
-- Shapes around the crown, from the file: one ball, one upright cylinder or one box, or several balls. Position and
-  size. Arrows and the camera use them. `[code]`
+- For some species the game has a collision of its own in a separate file. It then uses the trunk's two numbers only
+  for trees that stand scaled. The part always gives them. `[code]`
+- Shapes around the crown, from the file. All files of the game have one upright cylinder and one ball. `[file]` A
+  cylinder has a radius and then a height, counted from its lowest point. Arrows and the camera use these shapes.
+  `[code]`
 
 ### Names
 
@@ -99,7 +101,8 @@ grown. `[code]`
 - A point's wind weight says how much of its group's turn it follows: 0 at the foot, more toward the ends of the
   branches.
 - Leaves also rock and rustle around their own centre. The strength of both comes from the file.
-- A branch and the leaves on it have the same group and nearly the same weight. Otherwise leaves come loose in a storm.
+- A branch and the leaves on it have the same group and nearly the same weight. Otherwise leaves come loose in a
+  storm.
 
 ## Growing: what matters most
 
@@ -107,17 +110,30 @@ grown. `[code]`
   with these seeds, so a tree that differs shows when a player walks up to it. How the original draws its numbers is
   not known here; it is the first thing the pilot looks for, by trying and measuring.
 - The limits: height within 3%, width within 5%, outline at least 90% the same over eight directions, trunk and
-  collision within 2 units.
+  collision within 2 units. "The same" is the area that both outlines cover, divided by the area that at least one of
+  them covers.
+- Those limits are strict. Trees of the same species with another seed reach 86% at most, `[measured]` so 90% asks for
+  the same tree branch by branch, not for one that looks like it.
 - Growing happens while the player walks, on a thread of its own. The part keeps no global state, so several trees can
   grow at once, and the result does not depend on how many.
 - After growing, only the result is kept. The game keeps one tree per record and seed and places it many times, turned
   and scaled.
 
+## Values we have not named yet
+
+`FORMAT.md` lists numbers in the file whose meaning is unknown: levels of detail, wind strength, leaf angles, dimming,
+the last branch level and more. They are not looked up in the old library, because nothing from its source is passed
+on. They are measured instead: the describing side changes one number in a file, lets the present program grow the
+tree, and notes what changed. Those tables come in `trees/MEASURED.md`.
+
+The same goes for files from mods with other numbers, or numbers in another order. Until then, refusing such a file is
+right.
+
 ## Damaged files
 
-A file that is cut off, empty or no tree file gives an error with a reason for the log. A valid file with a species the
-game never had, from a mod, gives a tree. Nothing in a file may lead to a crash, an endless loop or an unreasonable
-amount of memory: at most 100,000 points per level. `[own]`
+A file that is cut off, empty or no tree file gives an error with a reason for the log. A valid file with a species
+the game never had, from a mod, gives a tree. Nothing in a file may lead to a crash, an endless loop or an
+unreasonable amount of memory: at most 100,000 points per level. `[own]`
 
 ## Not part of the work
 

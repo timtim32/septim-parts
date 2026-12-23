@@ -12,6 +12,7 @@ One row per source file. "Contact" is any earlier contact of the author with the
 ## The describing side
 
 The descriptions are written by people and sessions that do know the present program. They write no code for a part.
+What could only be learned from the source of a replaced library is not passed on: it is measured, or it stays unknown.
 
 | Page | Written by | Based on |
 |---|---|---|
