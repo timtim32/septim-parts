@@ -266,6 +266,8 @@ attack counts fully by its `Hit`.
 - Yes or no: the one with the largest share wins. `[code]`
 - What none of them says anything about stays as it was on the bone.
 - An animation that has a share of 0 need not be worked out.
+- The game sometimes asks for the pose between a start and the first step after it. The new animation then does not count yet.
+  When it has the highest priority on a bone, say nothing about that bone, so that it stays as it is. `[seen]` in the game
 
 ### 6.4 The ways to go from one animation to another
 

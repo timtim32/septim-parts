@@ -17,7 +17,7 @@ namespace
 Animation MakeOne(Track track)
 {
     AnimationData data;
-    data.tracks.push_back(std::move(track));
+    data.tracks.push_back({std::move(track), {}, 0});
     std::string error;
     std::optional<Animation> made = Animation::Make(data, error);
     CHECK_EQ(error, "");
@@ -365,7 +365,8 @@ TEST_CASE("values: many tracks in one animation do not disturb each other")
     number.offset = 1;
     number.halfRange = 2;
     number.packedPoints = {32767, 32767, 32767, 32767};
-    data.tracks = {pose, number, Corner(0), Straight(5, 6), pose};
+    for (Track track : {Track(pose), Track(number), Track(Corner(0)), Track(Straight(5, 6)), Track(pose)})
+        data.tracks.push_back({std::move(track), {}, 0});
     std::string error;
     const std::optional<Animation> a = Animation::Make(data, error);
     REQUIRE(a.has_value());
