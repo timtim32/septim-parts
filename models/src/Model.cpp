@@ -577,6 +577,23 @@ Model::~Model() = default;
 
 Text NameOf(Kind kind) { return kind < Kind::Count ? KINDS[static_cast<std::size_t>(kind)].name : Text("Unknown"); }
 
+std::vector<Triangle> TrianglesOf(const Array<std::uint16_t>& lengths, const Array<std::uint16_t>& points)
+{
+    std::vector<Triangle> triangles;
+    triangles.reserve(points.size());
+    std::size_t start = 0;
+    for (std::uint16_t length : lengths)
+    {
+        for (std::size_t i = 2; i < length && start + i < points.size(); ++i)
+        {
+            const std::uint16_t a = points[start + i - 2], b = points[start + i - 1], c = points[start + i];
+            triangles.push_back(i % 2 == 0 ? Triangle{a, b, c} : Triangle{b, a, c});
+        }
+        start += length;
+    }
+    return triangles;
+}
+
 std::unique_ptr<const Model> ReadModel(const void* bytes, std::size_t size, std::string& error,
                                        const ReadSettings& settings)
 {

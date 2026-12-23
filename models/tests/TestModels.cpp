@@ -355,6 +355,11 @@ TEST_CASE("models small file by hand")
     CHECK_EQ(data->lengths.size(), 2u);
     CHECK_EQ(data->points.size(), 7u);
     CHECK_EQ(data->points[4], 2);
+    const std::vector<Triangle> triangles = TrianglesOf(data->lengths, data->points);
+    REQUIRE(triangles.size() == 3 && data->triangleCount == 3);
+    CHECK(triangles[0].a == 0 && triangles[0].b == 1 && triangles[0].c == 2);
+    CHECK(triangles[1].a == 2 && triangles[1].b == 1 && triangles[1].c == 3);
+    CHECK(triangles[2].a == 2 && triangles[2].b == 1 && triangles[2].c == 0);
 
     CHECK(WriteBack(*model) == hand.bytes);
 }

@@ -2,10 +2,16 @@
 
 What the reader in this folder knows of the format, and how we know it. The layout of nearly every block comes from
 [niflib](https://github.com/niftools/niflib); everything was then held against the game's own files: 9612 `.nif` and 2457
-`.kf` in nine archives, 1,526.9 MB together, with 633,373 blocks. **All 12,069 are read to the last byte.** 12,064 are the
-same when they are written back; the other five differ only in a yes or no, see below.
+`.kf` in nine archives, 1,526.9 MB together. **Every file that the game accepts, 12,063 of 12,069, is read to the last byte
+and is the same when it is written back.** The other six are refused, as in the game: five are too old, and one has a kind
+that the game does not know.
 
-Source tags: `[niflib]` its code at commit `e29166183e23c3477fb7e08d4523dd111440947e` (BSD), checked on the files where they
+**Held against the present reader** (measurements of the describing side): where every block begins, how long it is, and all
+values that were measured, in 633,136 blocks. 12,024 files are the same in everything. In the other 45 the game changes
+something itself after reading, in files of 10.1.0.106 and 4.2.1.0 and in a flag of the textures, or it counts tangents
+together with the normals.
+
+Source tags: `[code]` from the describing side, `[niflib]` its code at commit `e29166183e23c3477fb7e08d4523dd111440947e` (BSD), checked on the files where they
 have it, `[file]` found in the files by us, `[own]` our own choice. **Guess** means: it fits, but nothing proves it.
 
 The order of the values in each block is in [Fields.h](src/Fields.h), which can be read as a table. This page has what
@@ -34,11 +40,12 @@ A link is the number of a block, or -1. A text is a length and that many letters
 | 10.1.0.101 | 10, 4 | 8 | |
 | 10.0.1.2 | | 23 | |
 | 10.0.1.0 | | 41 | |
-| 4.2.1.0, 4.0.0.2, 3.3.0.13 | | 6 | |
+| 4.2.1.0 | | 1 | |
+| 4.0.0.2, 3.3.0.13: refused | | 5 | |
 
-The reader takes every version from 3.3.0.13 to 4.2.2.0 and from 10.0.1.0 to 20.0.0.5. Those in between that are not in the
-table follow niflib and were never seen. Files for other games (another user version, big-endian numbers, later versions)
-are refused. `[own]`
+The reader takes every version from 4.2.1.0 to 4.2.2.0 and from 10.0.1.0 to 20.0.0.5, with a user version up to 11. `[code]`
+Those that are not in the table follow niflib and were never seen. The words `File Format` must be in the first line; the
+version is that of the number after it. `[code]` Big-endian files are refused. `[own]`
 
 ## Where the files differ from niflib
 
@@ -47,7 +54,7 @@ All `[file]`. The number is how many files show it.
 | Where | What the files have | Files |
 |---|---|---|
 | After the end | 8 files in `landscape/lod` go on after their last value, with what looks like the end of a longer, older file. It is kept in `Model::rest` | 8 |
-| Yes or no, up to 4.1.0.1 | Any number but zero is a yes: there is something that looks like an address. Only "yes" is kept | 5 |
+| `hkPackedNiTriStripsData`, `bhkPackedNiTriStripsShape` | The list of parts stands at the end of the data, not at the start of the shape, which is always 56 bytes. Where the shape follows its data, both readings take the same bytes `[code]` | 798 blocks |
 | Controllers, 10.1.0.106 | One byte more after the target, and the interpolator is there already (niflib: from 10.2.0.0) | 15 |
 | Blend interpolators, 10.1.0.106 | Another, longer content: a list with an entry of 17 bytes for each source, 24 bytes, and for a transform the value and 3 bytes | 13 |
 | `NiControllerSequence`, 10.1.0.106 | The extra number stands after the frequency, not before it: the frequency is then 1 in every file | 14 |
@@ -70,7 +77,9 @@ All `[file]`. The number is how many files show it.
 - **Links** lead to a kind that belongs there in every file. No node contains itself or stands under two others. `[file]`
 - **-3.4028235e38** in an interpolator says that the value is not given. Controllers that wait for a manager have the
   highest float as start and the lowest as stop. `[niflib]`, `[file]`
-- **Keys** are kept as the file has them: time, value, and for the types 2 and 3 what shapes the curve. A quaternion has no
+- **A turn** and the same with all signs turned round are equal. A key more than half a turn from the one before it is turned
+  round, and its first number is kept between -1 and 1. The game does so too. `[code]`
+- **Other keys** are kept as the file has them: time, value, and for the types 2 and 3 what shapes the curve. A quaternion has no
   tangents, whatever its type. The files use types 1 to 5; 5 only for single numbers and yes or no. `[niflib]`, `[file]`
 - **Points of 16 bits** in `NiBSplineData`: value = bias + factor * point / 32767. `[niflib]`
 - **The names in a sequence** (which node, which controller) stand in a `NiStringPalette` from 10.2.0.0. The reader looks
@@ -80,7 +89,7 @@ All `[file]`. The number is how many files show it.
 
 ## Which kinds
 
-The reader knows 194 kinds. The game's files have 128 of them, and every block of those was read. The other 66 can only be in
+The reader knows 193 kinds. The files that the game accepts have 126 of them, and every block of those was read. The other 67 can only be in
 files of mods, and their layout rests on niflib alone: lights of other sorts, nodes that switch between children, pictures
 inside the file, particle fields, lines, older controllers, and seven kinds of collision.
 

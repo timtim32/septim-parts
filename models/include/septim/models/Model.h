@@ -22,6 +22,7 @@
 #include <memory>
 #include <string>
 #include <type_traits>
+#include <vector>
 
 namespace septim::models
 {
@@ -75,6 +76,11 @@ struct ReadSettings
 // Null if the file is wrong, with the place and the reason in error. Never throws.
 std::unique_ptr<const Model> ReadModel(const void* bytes, std::size_t size, std::string& error,
                                        const ReadSettings& settings = {});
+
+// The triangles of strips as a list: every second one of a strip has its first two corners exchanged, so that all show
+// the same side. Those with two equal corners, which only join parts of a strip, stay in: there are as many as
+// triangleCount says. Works for StripsData and for SkinPart.
+std::vector<Triangle> TrianglesOf(const Array<std::uint16_t>& lengths, const Array<std::uint16_t>& points);
 
 // The name in the file, such as "NiNode". "Unknown" for Kind::Unknown.
 Text NameOf(Kind kind);

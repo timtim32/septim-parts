@@ -95,3 +95,4 @@ What could only be learned from the source of a replaced library is not passed o
 | `movie/BEHAVIOUR.md` | timtim32, with Claude, 2026-12-23 | Project Septim's program and the movie files of the game |
 | `trees/MEASURED.md`, `trees/measured/` | timtim32, with Claude, 2026-12-23 | The present program as a closed box, with changed copies of tree files |
 | `trees/BEHAVIOUR.md` | timtim32, with Claude, 2026-12-23 | Project Septim's program, and the tree files and records of the game |
+| `models/BEHAVIOUR.md` | timtim32, with Claude, 2026-12-23 | Project Septim's program as a closed box and its behaviour, and the model files of the game |
