@@ -68,7 +68,7 @@ One row per source file. "Contact" is any earlier contact of the author with the
 | `animation/include/septim/animation/AnimationData.h` | timtim32, with Claude (an agent for `animation`, started from the session of the movie part) | `animation/BEHAVIOUR.md` | None |
 | `animation/include/septim/animation/Animation.h` | timtim32, with Claude (an agent for `animation`, started from the session of the movie part) | `animation/BEHAVIOUR.md` | None |
 | `animation/src/Numbers.h` | timtim32, with Claude (an agent for `animation`, started from the session of the movie part) | Own | None |
-| `animation/src/Turns.h` | timtim32, with Claude (an agent for `animation`, started from the session of the movie part) | `animation/BEHAVIOUR.md`; the published methods it names: J. Blow, "Hacking Quaternions" (2002) | None |
+| `animation/src/Turns.h` | timtim32, with Claude (an agent for `animation`, started from the session of the movie part) | `animation/BEHAVIOUR.md`; the shortest way between two turns at even speed is textbook mathematics | None |
 | `animation/src/Channels.h` | timtim32, with Claude (an agent for `animation`, started from the session of the movie part) | `animation/BEHAVIOUR.md`; public descriptions of B-splines (Cox and de Boor) and of the way of Shoemake (1987) | None |
 | `animation/src/Make.cpp` | timtim32, with Claude (an agent for `animation`, started from the session of the movie part) | `animation/BEHAVIOUR.md`; the published method of Kochanek and Bartels (1984) | None |
 | `animation/src/Animation.cpp` | timtim32, with Claude (an agent for `animation`, started from the session of the movie part) | `animation/BEHAVIOUR.md` | None |

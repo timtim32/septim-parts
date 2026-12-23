@@ -56,15 +56,16 @@ inline Quat Exp(const HalfAngle& v)
     return {std::cos(angle), v.x * scale, v.y * scale, v.z * scale};
 }
 
-// The straight way from a to b, at nearly even speed: J. Blow, "Hacking Quaternions", Game Developer, March 2002.
-// The present program goes the same way.
+// The shortest way from a to b at even speed, for turns of length 1. When they are nearly the same a straight line is
+// that way too, and there is no angle to divide by. Two that are nearly opposite have no shortest way: also a line.
 inline Quat Way(const Quat& a, const Quat& b, double u)
 {
-    const double flat = 1 - 0.82279687 * Dot(a, b);
-    const double k = 0.58549219 * flat * flat;
-    const auto bend = [k](double v) { return v * (k * v * (2 * v - 3) + 1 + k); };
-    const double bent = u <= 0.5 ? bend(u) : 1 - bend(1 - u);
-    return Normalized(Mix(a, 1 - bent, b, bent), a);
+    const double cosine = Dot(a, b);
+    if (!(std::fabs(cosine) < 0.999999))
+        return Normalized(Mix(a, 1 - u, b, u), a);
+    const double angle = std::acos(cosine);
+    // Both shares are still to be divided by the sine of the angle: making the length 1 does that.
+    return Normalized(Mix(a, std::sin((1 - u) * angle), b, std::sin(u * angle)), a);
 }
 
 inline Turn ToTurn(const Quat& q)
