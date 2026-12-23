@@ -239,6 +239,41 @@ TEST_CASE("rows: damaged meshes give an error and no rows")
     change(true, "a bone that does not exist", [](Simple& s) { s.bones[11] = 6; });
 }
 
+TEST_CASE("rows: a bone that does not exist, without a weight")
+{
+    const Layout layout = LayoutOf(GameLayout::DecalOnBody); // Weights at 12, bone numbers at 24.
+    std::string error;
+    std::vector<std::uint8_t> out(3 * 40);
+    const auto write = [&](const Simple& s)
+    { return WriteRows(s.mesh, &s.part, layout, RowsWanted(), out.data(), out.size(), error); };
+    for (std::size_t place = 0; place < 12; ++place)
+    {
+        for (int bone : {6, 7, 255})
+        {
+            Simple s;
+            s.bones[place] = static_cast<std::uint8_t>(bone);
+            CHECK(!write(s));
+            s.weights[place] = -0.0f;
+            REQUIRE(write(s));
+            for (std::size_t i = 0; i < 12; ++i)
+                CHECK_EQ(static_cast<int>(out[i / 4 * 40 + 24 + i % 4]), i == place ? 0 : 5);
+            // The weight of another bone of the same vertex does not count, and what is no number is a weight.
+            s.weights[place] = 0.25f;
+            s.weights[place ^ 1] = 0;
+            CHECK(!write(s));
+            s.weights[place] = std::nanf("");
+            CHECK(!write(s));
+        }
+    }
+    // Without weights, or with fewer than bones, nothing says that it is 0.
+    Simple s;
+    s.bones[3] = 6;
+    s.part.weights = {s.weights.data(), 9, 3};
+    CHECK(!write(s));
+    s.part.weights = {};
+    CHECK(!write(s));
+}
+
 TEST_CASE("rows: the most vertices a mesh can have")
 {
     std::vector<float> place(3 * 65535);

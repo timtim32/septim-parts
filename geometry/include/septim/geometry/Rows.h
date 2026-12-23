@@ -45,7 +45,7 @@ struct BodyPart
     const std::uint8_t* bones = nullptr; // For each vertex of the part as many as bonesWidth: 1 to 4.
     std::size_t boneNumbers = 0;         // How many numbers that are.
     std::uint8_t bonesWidth = 0;
-    std::uint32_t boneCount = 0; // Every bone number must be below this.
+    std::uint32_t boneCount = 0; // Every bone number must be below this, unless its own weight is 0: then it becomes 0.
     Triangles triangles;         // They count the vertices of the part.
 };
 

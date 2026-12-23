@@ -93,6 +93,26 @@ template <class T> std::uint32_t Largest(const T* numbers, std::size_t count)
     return largest;
 }
 
+// A number past the last bone is fine when its own weight is 0: nothing of it is seen, and the row gets a 0. The game takes
+// such meshes too.
+bool BonesRight(const BodyPart& part)
+{
+    const std::size_t count = std::size_t{part.vertexCount} * part.bonesWidth;
+    if (count == 0 || Largest(part.bones, count) < part.boneCount)
+        return true;
+    for (std::size_t i = 0; i < count; ++i)
+    {
+        if (part.bones[i] < part.boneCount)
+            continue;
+        const std::size_t row = i / part.bonesWidth, which = i % part.bonesWidth;
+        // Without a weight nothing says that it is 0.
+        if (!part.weights.numbers || which >= part.weights.width ||
+            part.weights.numbers[row * part.weights.width + which] != 0)
+            return false;
+    }
+    return true;
+}
+
 bool TrianglesRight(const Triangles& triangles, std::uint32_t vertices, std::string& error)
 {
     if (triangles.size == 0)
@@ -133,6 +153,7 @@ struct Step
     std::uint8_t width; // Of the list.
     Form form;
     bool own; // The part's own list, in the part's order.
+    std::uint32_t bones; // Only for bone numbers: those from here on become 0.
 };
 
 void Write(const Step& step, const std::uint8_t* from, std::uint8_t* to)
@@ -157,7 +178,11 @@ void Write(const Step& step, const std::uint8_t* from, std::uint8_t* to)
         // From what the list has to four bytes, made here first so that `to` gets each byte once.
         std::uint8_t bytes[4] = {0, 0, 0, 0};
         if (step.form == Form::Numbers4)
+        {
             std::memcpy(bytes, from, step.width);
+            for (std::uint8_t& bone : bytes)
+                bone = bone < step.bones ? bone : std::uint8_t{0};
+        }
         else
         {
             float n[4] = {0, 0, 0, 0};
@@ -212,9 +237,8 @@ bool Check(const Mesh& mesh, const BodyPart* part, std::string& error)
         error = "the bone numbers have no numbers, or more than four";
     else if (part->bones && part->boneNumbers / part->bonesWidth < rows)
         error = "fewer bone numbers than vertices";
-    else if (part->bones && rows != 0 &&
-             Largest(part->bones, std::size_t{rows} * part->bonesWidth) >= part->boneCount)
-        error = "a bone that does not exist";
+    else if (part->bones && !BonesRight(*part))
+        error = "a bone that does not exist, with a weight";
     return error.empty() && TrianglesRight(part->triangles, rows, error);
 }
 
@@ -270,6 +294,7 @@ bool WriteRows(const Mesh& mesh, const BodyPart* part, const Layout& layout, con
             step.from = has ? part->bones : reinterpret_cast<const std::uint8_t*>(ZEROS);
             step.width = has ? part->bonesWidth : 4;
             step.apart = has ? step.width : 0;
+            step.bones = has ? part->boneCount : 1;
             continue;
         }
         const Floats none;
