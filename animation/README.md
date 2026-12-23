@@ -77,3 +77,6 @@ Nothing is beyond a limit of chapter 4.
 
 That is 124,000 values in `ten` and 171,000 in `all`. The made-up tracks in `tests/cases` are compared in the
 tests. There is one difference on purpose: before its first key a track holds the first value, as chapter 2 asks.
+
+Sixty made-up bones, half with straight turns and half with packed splines, take 1.6 microseconds on an Apple M-series,
+while other work was running.

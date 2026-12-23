@@ -295,6 +295,18 @@ TEST_CASE("values: an answer that holds just after a question is not missed eith
     CHECK(a.YesNoSeen(0, memory, 1.6) == false);
 }
 
+TEST_CASE("values: asked exactly at a jump, the answer after it has not occurred yet")
+{
+    YesNoTrack track;
+    track.keys = {{0, true}, {1, true}, {1, false}, {2, false}};
+    const Animation a = MakeOne(track);
+    YesNoMemory memory;
+    CHECK(a.YesNoSeen(0, memory, 0.5) == true);
+    CHECK(a.YesNoSeen(0, memory, 1) == true);
+    CHECK(a.YesNoSeen(0, memory, 1) == true);
+    CHECK(a.YesNoSeen(0, memory, 1.1) == false);
+}
+
 TEST_CASE("values: splines of different lengths in one track")
 {
     PoseTrack pose;
