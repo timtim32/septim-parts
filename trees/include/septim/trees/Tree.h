@@ -72,6 +72,7 @@ struct Tree
     float trunkHeight = 0;          // Up to the lowest place where a branch can grow.
     float trunkWidth = 0;           // At the foot, without its bulges. The trunk's collision follows from these two.
     CollisionShapes crown;          // From the file. Empty for most trees.
+    std::string crownText;          // From the file, see Section19000.
     float rock = 0, rustle = 0;     // How strongly the leaves move around their own centre.
 };
 

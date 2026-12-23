@@ -146,13 +146,14 @@ The trunk takes `high` of a curve that a branch reads by its place on its parent
   When 3008 is 2 this counts for the whole tree, [exact], and when it is 1 for the leaves on one branch of the trunk.
   [fits]
 - A leaf that is kept takes two more numbers, one that is left out does not. [exact]. We use them to vary its light.
-  [own]
+  See Light.
 - **Blossoms:** a kind with 4000 only grows on branches that start beyond 3000 of their parent, with a chance of 3002,
   for which we take the last three digits of `N`. [fits]: exact in number for two of seven bushes, 5 to 14% off in the
   others.
 - **Size:** 4005 times ten times 2006, without the variation. 4004 is the point of the card that sits on the twig, and
   mirroring turns it as well. [exact]
-- 10002 counts the height in the texture from below; we give it from the top.
+- 10002 counts the height in the texture from below; we give it from the top. From left to right a card shows its picture so
+  that the point 4004, counted from the left of the picture, is on the twig. [exact]
 
 ## Levels of detail
 
@@ -168,6 +169,9 @@ The trunk takes `high` of a curve that a branch reads by its place on its parent
   divide the way into `m + 1` equal parts, and fade from 9003 before each change to 9003 after it. [exact]
 - How strong the two levels are during a fade is [own]: the new one is there fully before the old one starts to go.
 
+- **A mesh of the game** holds 65,535 points, as many triangles, and 16,383 leaves. [code] When a level has more, its thinnest
+  branches are left out, and leaves evenly over the crown. [own] The largest tree of the game has 5,473 points.
+
 ## Wind
 
 - A trunk's weight is 6002 (varied by number 6) times 6003 at a place, times the place itself. [exact]
@@ -178,12 +182,25 @@ The trunk takes `high` of a curve that a branch reads by its place on its parent
 - 11002 is the level at which all this starts. Lower levels stand still, and each branch of that level has the group
   of its own seed. [fits], from what a change of 11002 did.
 
-## Light [own]
+## Light
 
-The crown is taken as an egg around the centres of all leaves. A leaf is lit as the surface of that egg, varied by
-4002. It is darker toward the middle, up to the dimming of the record or 3010, unless 3009 is 0. Branches get darker
-in the same way, but stay dark a little longer on the way out. The means come out within 0.03 of the measured ones in
-the pine and the oak. A tree without leaves is not darkened.
+Every place in the crown has a depth `x`, which says how much of the way out is still left. It is 1 where the crown begins
+at the trunk and 0 at the tips.
+
+- For something that grows at the part `r` of the way from the first place where its parent carries something (6010) to the
+  last (6011), `x` is that of the parent times `1 - r`. The trunk has 1. So `x` goes down with each branch on the way, and
+  with each step along it. [exact]
+- **The shade of a leaf** is `1 - d * (1 - (1 - x)^3)`, with the dimming `d` of the record or 3010, or 0 when 3009 is 0. Then
+  times `1 + v * (2 * u - 1)`, and 1 at most, with `v` from 4002 and `u` the second of the two numbers the leaf takes.
+  [exact]: held against the 2676 leaves of seven trees that stand in the same place, never off by more than the 1/255 in which they were
+  measured.
+- **Where the light on a leaf comes from:** straight away from where a branch starts. 3001 says which: 0 is the leaf's own
+  branch, 1 the one that carries that, and so on down to the trunk. [exact] In the redwoods 1 is the trunk, so all their
+  leaves are lit from above.
+- 4002 also turns that direction a little for each leaf. How is [own]: up to `v` to each of two sides. In the seven trees the
+  middle is 0.34 to 1.11 times `v`, with ours 0.80.
+- **The shade of a branch point** is `1 - d * x`, with `x` that of the branch times `1 - along`. [fits]: at full dimming the
+  mean is 0.55 for the pine, 0.54 for the oak and 0.71 for a dead tree, measured 0.52, 0.54 and 0.70.
 
 ## The bulges at the foot [exact]
 

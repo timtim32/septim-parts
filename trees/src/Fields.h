@@ -9,7 +9,10 @@
 //   OptionalTail(name, member)                    values at the end of the file that may be missing
 //   List(count, begin, end, name, member)         a number, then so many sections
 //   PerLevel(first, name, member, levels)         one group for each branch level; `first` is the tag it starts with
-//   Values(tag, name, member)                     a tag and one value, none or more times
+//   Values(tag, name, member, order, kind)        a tag and one value, none or more times; `order` says of each one
+//   which
+//                                                 kind it is, for all kinds of a section together
+//   Maybe(tag, name, member)                      a tag and one value that may be missing
 #ifndef SEPTIM_TREES_FIELDS_H
 #define SEPTIM_TREES_FIELDS_H
 
@@ -50,6 +53,7 @@ template <class V, class T> std::enable_if_t<Is<T, General>> Fields(V& v, T& s)
     v.Value(2001, "raw2001", s.raw2001);
     v.Value(2002, "raw2002", s.raw2002);
     v.Value(2003, "raw2003", s.raw2003);
+    v.Maybe(2004, "raw2004", s.raw2004);
     v.Value(2005, "seed", s.seed);
     v.Value(2006, "size", s.size);
     v.Value(2007, "sizeVariation", s.sizeVariation);
@@ -72,7 +76,7 @@ template <class V, class T> std::enable_if_t<Is<T, LeafKind>> Fields(V& v, T& s)
 template <class V, class T> std::enable_if_t<Is<T, Leaves>> Fields(V& v, T& s)
 {
     v.Value(3000, "blossomsFrom", s.blossomsFrom);
-    v.Value(3001, "raw3001", s.raw3001);
+    v.Value(3001, "lightFrom", s.lightFrom);
     v.Value(3002, "blossomChance", s.blossomChance);
     v.Value(3003, "raw3003", s.raw3003);
     v.Value(3004, "raw3004", s.raw3004);
@@ -137,12 +141,16 @@ template <class V, class T> std::enable_if_t<Is<T, TexturePlaces>> Fields(V& v, 
     v.Value(10002, "leaves", s.leaves);
     v.Value(10003, "fronds", s.fronds);
     v.Value(10004, "raw10004", s.raw10004);
+    v.Maybe(10005, "raw10005", s.raw10005);
+    v.Maybe(10006, "raw10006", s.raw10006);
+    v.Maybe(10007, "raw10007", s.raw10007);
 }
 
 template <class V, class T> std::enable_if_t<Is<T, CollisionShapes>> Fields(V& v, T& s)
 {
-    v.Values(12003, "cylinders", s.cylinders);
-    v.Values(12002, "balls", s.balls);
+    v.Values(12003, "cylinders", s.cylinders, s.order, CollisionShapes::CYLINDER);
+    v.Values(12002, "balls", s.balls, s.order, CollisionShapes::BALL);
+    v.Values(12004, "boxes", s.boxes, s.order, CollisionShapes::BOX);
 }
 
 template <class V, class T> std::enable_if_t<Is<T, FrondKind>> Fields(V& v, T& s)
@@ -203,7 +211,7 @@ template <class V, class T> std::enable_if_t<Is<T, Section18000>> Fields(V& v, T
 
 template <class V, class T> std::enable_if_t<Is<T, Section19000>> Fields(V& v, T& s)
 {
-    v.Value(19002, "raw19002", s.raw19002);
+    v.Value(19002, "crownText", s.crownText);
 }
 
 template <class V, class T> std::enable_if_t<Is<T, Section20000>> Fields(V& v, T& s)

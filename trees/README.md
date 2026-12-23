@@ -45,8 +45,10 @@ DrawPicture(show.picture); // the game's distant picture
   the branches to the leaves.
 - **Collision:** an upright shape of `trunkHeight` and half of `trunkWidth`, and the shapes in `crown`.
 - The same file, seed and settings give the same bits on every computer. Growing keeps no state, so several trees can
-  grow at once. One takes 5 to 10 milliseconds.
-- A file that asks for too much gives an error: more than 100,000 points, 20,000 leaves or 16 branch levels.
+  grow at once. One takes 2 to 3 milliseconds.
+- A file that asks for too much gives an error: more than 100,000 points, 20,000 leaves or 16 branch levels. A level never has
+  more than a mesh of the game can hold: 65,535 points and 16,383 leaves.
+- Files of mods may lack sections, or have them in another order: see "Files from mods" in FORMAT.md.
 
 ## Try files
 

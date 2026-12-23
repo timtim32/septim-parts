@@ -126,7 +126,7 @@ A value that is 0 in every file is called uint32, but could be a float.
 | 2002 | byte | 0 |  |
 | 2003 | float | 75 to 100 | 75 or 100, not exactly. |
 | 3000 | float | 0.1 to 0.9 | `blossomsFrom`, see [GROWING.md](GROWING.md) |
-| 3001 | uint32 | 0, 1 |  |
+| 3001 | uint32 | 0, 1 | `lightFrom`, see [GROWING.md](GROWING.md) |
 | 3002 | float | 0.1 to 0.9 | `blossomChance`, see [GROWING.md](GROWING.md) |
 | 3003 | byte | 0, 1 | 1 in the same 11 files as 3004 = 0.8, 3005 = 0.3, 3006 = 1, 5000 and 5003 not zero. |
 | 3004 | float | -1, 0.8 |  |
@@ -180,7 +180,7 @@ A value that is 0 in every file is called uint32, but could be a float.
 | 9012 | float | 0.2 to 1 | `fineBranches`, see [GROWING.md](GROWING.md) |
 | 9013 | float | 0, 0.1 |  |
 | 9014 | float | 0 to 0.8 |  |
-| 10004 | uint32 | 0 |  |
+| 10004 | corners | always empty | |
 | 11002 | uint32 | 0, 1, 2 | `windLevel`, see [GROWING.md](GROWING.md) |
 | 13002 | uint32 | 1, 2 |  |
 | 13003 | uint32 | 0, 1 | 1 in the same 19 files as 13006 = 2 and 14007 = 1. |
@@ -217,8 +217,8 @@ A value that is 0 in every file is called uint32, but could be a float.
 | 18002 | 3 floats | 0 0 0 |  |
 | 18003 | 3 floats | 0 0 0 |  |
 | 18004 | 3 floats | 0 0 0 |  |
-| 18005 | uint32 | 0 |  |
-| 19002 | uint32 | 0 |  |
+| 18005 | text | always empty | |
+| 19002 | text | always empty | `crownText`, see below |
 | 20003 | byte | 0, 1 | 1 in the two redwoods only. |
 | 20004 | byte | 0, 1 | 1 in the two redwoods only. |
 | 20005 | 8 floats | 1 1 0 1 0 0 1 0 | The four corners of a whole picture. |
@@ -256,3 +256,37 @@ Questions for the describing side are in [QUESTIONS.md](QUESTIONS.md).
     python3 -I tools/bsa.py unpack "<game>/Data/Oblivion - Meshes.bsa" <a folder outside this repository>
     build/trees/tree_info <that folder>              a summary of all files
     build/trees/tree_info <that folder>/trees/<name>.spt    everything in one file
+
+## Files from mods
+
+What the old game makes of files that differ from its own was measured by the describing side with 41 made-up files. `[code,
+seen]` The reader follows it:
+
+- After tag 1000 come the sections 1002, 1004 and 1011, in any order, and then 1001. After that the other sections, in any order.
+  Within a section the values may stand in any order too. Of two, the last one counts; of the shapes in 12000 all do.
+- What is missing after 1001 has the value that the game takes:
+
+| Tags | Value |
+|---|---|
+| 9002, 9003, 9004, 9009 | 1, 0.07, 0.7, 0.5 |
+| 9007, 9008, 9010, 9011, 9012, 9013, 9014 | 6, 0.5, 0.3, 4, 1, 0, 0.05 |
+| 11002 | 1 |
+| 15002, 15003 | 0, 0 |
+| 16002 to 16012 | 1, 0, 1, 30, 10, 1, 0.5, 0.25, 0.3, 0.1, 1 |
+| 16013, 16014 | 444, 0 |
+| 21000, 21001, 22000 | 1, 1, 0 |
+
+- A tag that nobody knows ends the reading, without an error, when it stands between the sections after 1001. In 19000 it is
+  passed over. Anywhere else the file is refused.
+- Tags that the game's files do not have: 2004 (uint32), 10005 (text), 10006 and 10007 (a byte each) change nothing, and
+  12004 is a **box**: x, y, z of the middle of its bottom, then its size along x, along y and in height.
+- **19002** is a text. `~CF` and a digit in it say how often the crown throws aside what touches it: the digit times 25% of the
+  time, instead of 50%.
+- In a curve only the points count: the spaces between the numbers may be any, and after the last point anything may follow.
+
+Three things are our own: `[own]`
+
+- A section with nothing in it is no reason to refuse a tree, as it is in the old game.
+- A value that is missing before 1001 refuses the file, because nobody knows what it should be. So does a file that ends
+  inside a section, where the old game reads on in other memory.
+- With 13007 = 1 the old game draws no branches from some level on, and the leaves hang in the air. We draw them.

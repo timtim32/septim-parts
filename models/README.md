@@ -3,6 +3,7 @@
 Reads the game's model and animation files (`.nif` and `.kf`): bytes in, plain data out. Nothing is drawn or played here;
 later parts, such as animation and particles, build on it.
 
+- [BEHAVIOUR.md](BEHAVIOUR.md): what the part must do.
 - [FORMAT.md](FORMAT.md): the file, what was found in the game's own files, and how sure it is.
 - [QUESTIONS.md](QUESTIONS.md): what is open.
 
@@ -38,20 +39,28 @@ The bytes are not needed after reading. Any number of threads can read files at 
   game that is a single piece.
 - **One description** of all blocks, [Fields.h](src/Fields.h), is used to read, to write back and to make files up for the
   tests. The game does not need writing, so it is not in the interface.
+- **Each block says where it stands** in the file: `from` and `size`, in bytes. So a game can take over one kind after
+  another, and read the others from the same bytes in its own way.
 - **Nothing is thrown away.** A value without a known meaning is called `raw`. Written back, a file is the same, byte for
-  byte; the only exception is a yes or no in files before 4.1.0.1, where any number but zero is a yes.
+  byte.
+- **Old and new versions look the same.** Extra data that forms a chain is given as a list, the partition of a skin always
+  stands with the skin, and turning keys go the short way round. All else is as in the file: BEHAVIOUR.md says what the game
+  still has to do.
 
 ## Safe with any file
 
 Every count is held against the rest of the file before anything is done with it. A model never takes more than 8 bytes
 of memory for each byte of its file, plus one megabyte; the game's files need at most 3. A link always leads to a block that
-exists. A block that contains itself is refused, so whoever goes through the children, the controllers or the shapes of a
-model always comes to an end.
+exists, and to a kind that belongs there. A block that contains itself is refused, so whoever goes through the children,
+the controllers or the shapes of a model always comes to an end. A refused file gives a reason in words, with the block and
+the byte. A file that can be used but is odd gives a `warning`.
 
 ## Kinds that are not known
 
-The game's files hold none. In a file of a mod they can, and the format does not say how long a block is. So the reader
-looks for a place from which the rest of the file can be read to its last byte, with links to the right kinds and with
+The format does not say how long a block is, so a file with a kind that the reader does not know is refused, as in the game.
+The message names the kind.
+
+With `ReadSettings::guess` the reader tries further. It looks for a place from which the rest of the file can be read to its last byte, with links to the right kinds and with
 likely numbers. The block becomes an `UnknownBlock` with its bytes, everything else is as usual, and `Model::unknown` says
 how many there are. If no place is found, the file is refused.
 
@@ -63,7 +72,7 @@ takes 3 ms then; the worst was 2.2 seconds, for 5.8 MB.
 
 ## How fast
 
-All 12,069 files of the game, 1527 MB once unpacked, on one thread of an Apple M5 Pro, with the bytes already in memory:
+The 12,063 files that the game accepts, 1527 MB once unpacked, on one thread of an Apple M5 Pro, with the bytes already in memory:
 
 | | |
 |---|---|

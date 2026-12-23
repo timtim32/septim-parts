@@ -11,6 +11,7 @@
 #include <limits>
 #include <new>
 #include <type_traits>
+#include <vector>
 
 namespace septim::models
 {
@@ -58,24 +59,16 @@ public:
 
     void Flag(std::uint8_t& value)
     {
-        if (version <= Version(4, 1, 0, 1))
-        {
-            // Any number but zero is a yes: five files of the game have something there that looks like an address.
-            std::uint32_t number = 0;
-            (*this)(number);
-            value = number != 0;
-        }
-        else
-            (*this)(value);
+        (*this)(value);
         if (strict_ && value > 1)
             Fail("a yes or no that is neither");
     }
 
     void String(Text& text)
     {
-        std::uint32_t size = 0;
+        std::int32_t size = 0;
         (*this)(size);
-        Characters(text, size);
+        Characters(text, size > 0 ? static_cast<std::uint32_t>(size) : 0); // Below 0 is no text. [code]
     }
 
     void Characters(Text& text, std::uint32_t size)
@@ -204,21 +197,32 @@ public:
             end_ = fullEnd_;
         reason_ = nullptr;
         at_ = begin_ + place;
+        while (!later_.empty() && later_.back().place >= place)
+            later_.pop_back(); // They were read by mistake.
     }
 
-    // Links must lead to one of so many blocks.
-    void Blocks(std::uint32_t count) { blocks_ = count; }
+    // Links must lead to one of so many blocks, and to a kind that belongs there. kinds is null when they are not known
+    // before the blocks are read: then the links are kept in Later, for whoever knows the kinds afterwards.
+    void Blocks(std::uint32_t count, const Kind* kinds)
+    {
+        blocks_ = count;
+        kinds_ = kinds;
+    }
+    struct LaterLink
+    {
+        std::size_t place; // About where it stands: at the link, or at the list it is in.
+        std::int32_t block;
+        bool (*holds)(Kind);
+    };
+    const std::vector<LaterLink>& Later() const { return later_; }
+    static constexpr const char* WRONG_KIND = "a link to a block that does not belong there";
 
-    // After a guess about the place: what is read must also be likely, not only possible. kinds can be null.
+    // After a guess about the place: what is read must also be likely, not only possible.
     struct Judgement
     {
         std::uint64_t seen, odd;
     };
-    void Strict(bool strict, const Kind* kinds)
-    {
-        strict_ = strict;
-        kinds_ = kinds;
-    }
+    void Strict(bool strict) { strict_ = strict; }
     // Whether the floats of what comes now say something. Those of collision blocks do not: they hold leftovers.
     void Floats(bool likely) { floats_ = likely; }
     Judgement Judged() const { return {seen_, odd_}; }
@@ -274,9 +278,10 @@ private:
             return;
         if (static_cast<std::uint32_t>(link.block) >= blocks_) // Numbers below -1 are large ones here.
             Fail("a link to a block that does not exist");
-        else if (strict_ && kinds_ && kinds_[link.block] != Kind::Unknown &&
-                 !Holds<typename LinkedType<T>::Type>(kinds_[link.block]))
-            Fail("a link to a block that does not belong there");
+        else if (!kinds_)
+            later_.push_back({Place(), link.block, &Holds<typename LinkedType<T>::Type>});
+        else if (kinds_[link.block] != Kind::Unknown && !Holds<typename LinkedType<T>::Type>(kinds_[link.block]))
+            Fail(WRONG_KIND);
     }
 
     // Bytes read from a wrong place give floats that are almost, but not quite, zero, or are far too large. Real files
@@ -325,6 +330,7 @@ private:
     std::uint32_t blocks_ = 0;
     bool strict_ = false, floats_ = true;
     const Kind* kinds_ = nullptr;
+    std::vector<LaterLink> later_;
     std::uint64_t seen_ = 0, odd_ = 0;
     Memory& memory_;
 };

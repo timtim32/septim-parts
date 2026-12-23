@@ -203,11 +203,11 @@ TEST_CASE("trunk: the same bits everywhere, with everything varying")
     // What our code gave when it fitted all measurements; one random number more or less changes them.
     CHECK_EQ(t.stem.length, 0x1.d4c9a6p+8);
     CHECK_EQ(t.width, 0x1.7062df093be3cp+4);
-    CHECK_EQ(last.centre.x, -0x1.7a298ff4a606fp+5);
-    CHECK_EQ(last.centre.y, 0x1.3a319987eb5fap+6);
-    CHECK_EQ(last.centre.z, 0x1.bf7a39ea483f1p+8);
+    CHECK_EQ(last.centre.x, -0x1.7a298ff4a6084p+5);
+    CHECK_EQ(last.centre.y, 0x1.3a319987eb60cp+6);
+    CHECK_EQ(last.centre.z, 0x1.bf7a39ea483efp+8);
     CHECK_EQ(last.radius, -0x1.31d0a03e08c4fp-7);
-    CHECK_EQ(last.side.x, 0x1.934837d257462p-1);
+    CHECK_EQ(last.side.x, 0x1.934837d25745dp-1);
 }
 
 TEST_CASE("trunk: a trunk that cannot be made is refused")

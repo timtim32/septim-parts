@@ -8,6 +8,7 @@
 #include "septim/trees/Tree.h"
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <cstdio>
 #include <limits>
@@ -113,7 +114,8 @@ public:
         for (S& s : list)
             Fields(*this, s);
     }
-    template <class S> void Values(std::uint32_t, const char*, std::vector<S>& list)
+    template <class M> void Maybe(std::uint32_t, const char*, std::optional<M>&) {}
+    template <class S, class K> void Values(std::uint32_t, const char*, std::vector<S>& list, std::vector<K>&, K)
     {
         for (S& s : list)
             Change(s);
@@ -128,6 +130,11 @@ private:
             Fields(*this, *s);
     }
     void Change(std::string&) {}
+    void Change(Box& b)
+    {
+        Change(b.position);
+        Change(b.size);
+    }
     void Change(std::uint8_t& v)
     {
         if (m_seen++ == m_which)
@@ -244,7 +251,7 @@ TEST_CASE("tree: what comes out")
         CHECK_EQ(std::count(used.begin(), used.end(), 1), static_cast<std::ptrdiff_t>(used.size()));
     }
     TreeFile f = Made();
-    f.collision = CollisionShapes{{{{1, 2, 3}, 4, 5}}, {{{6, 7, 8}, 9}}};
+    f.collision = CollisionShapes{{{{1, 2, 3}, 4, 5}}, {{{6, 7, 8}, 9}}, {{{1, 2, 3}, {4, 5, 6}}}, {}};
     const Tree with = Grown(f, 5);
     REQUIRE(with.crown.cylinders.size() == 1 && with.crown.balls.size() == 1);
     CHECK_EQ(with.crown.cylinders[0].height, 50.f);
@@ -335,8 +342,16 @@ TEST_CASE("tree: cards, plain and mirrored")
     CHECK(Near(mirrored.left, -25, 1e-3) && Near(mirrored.right, 75, 1e-3));
     CHECK_EQ(mirrored.kind, 0u);
     // Right top: in the file 0.75 from below, so 0.25 from the top.
-    CHECK(Near(plain.picture.uv[0], 1, 1e-6) && Near(plain.picture.uv[1], 0.25, 1e-6));
-    CHECK(Near(mirrored.picture.uv[0], 0.5, 1e-6) && Near(mirrored.picture.uv[1], 0.25, 1e-6));
+    CHECK(Near(plain.picture.uv[0], 0.5, 1e-6) && Near(plain.picture.uv[1], 0.25, 1e-6));
+    CHECK(Near(mirrored.picture.uv[0], 1, 1e-6) && Near(mirrored.picture.uv[1], 0.25, 1e-6));
+    // The middle is a quarter of the way from the left of the picture and 0.4 from below. It stands on the twig, at 0.
+    for (const LeafCard& card : {plain, mirrored})
+    {
+        const std::array<float, 8>& uv = card.picture.uv; // Right top, left top, left bottom, right bottom.
+        const float across = -card.left / (card.right - card.left), up = -card.bottom / (card.top - card.bottom);
+        CHECK(Near(uv[2] + (uv[0] - uv[2]) * across, 0.5 + 0.25 * 0.5, 1e-6));
+        CHECK(Near(uv[5] + (uv[3] - uv[5]) * up, 0.75 - 0.4 * 0.5, 1e-6));
+    }
     CHECK(Near(plain.picture.uv[5], 0.75, 1e-6));
     CHECK_EQ(t.cards[2].picture.uv[1], 0.f); // The file has no place for the second kind: the whole picture.
 }
@@ -442,31 +457,114 @@ TEST_CASE("tree: the wind runs on from the trunk into branches and leaves")
         }
 }
 
-TEST_CASE("tree: darker toward the inside, and light that follows the crown")
+TEST_CASE("tree: a leaf is darker the more of the way out is left, and lit from where a branch starts")
 {
-    const Tree t = Grown(Made(), 5, {0.5f, 0.8f}), file = Grown(Made(), 5, {-1, 2});
-    float leaf = 1, branch = 1, leafFile = 1, branchFile = 1;
-    bool good = true;
-    const Vec3 middle{(t.least.x + t.most.x) / 2, (t.least.y + t.most.y) / 2, 0};
-    int outward = 0;
-    for (const Leaf& l : t.leaves)
+    TreeFile f = Made();
+    f.general.levels[1].childrenFrom = 0.2f;
+    f.general.levels[1].childrenTo = 0.8f;
+    std::string error;
+    const std::optional<Trunk> trunk = GrowTrunk(f, 5, error);
+    REQUIRE(trunk);
+    const Growth g = Skeleton(f, 5);
+    // What is left between the first and the last place where something can grow.
+    const auto left = [&f](std::size_t level, double along)
     {
-        leaf = std::fmin(leaf, l.shade);
-        good = good && l.shade <= 1 && Near(std::hypot(std::hypot(l.normal.x, l.normal.y), l.normal.z), 1, 1e-5);
-        outward += (l.centre.x - middle.x) * l.normal.x + (l.centre.y - middle.y) * l.normal.y > 0;
+        const BranchLevel& l = f.general.levels[level];
+        return 1 - (along - l.childrenFrom) / (double{l.childrenTo} - l.childrenFrom);
+    };
+    for (const std::uint32_t up : {0u, 1u, 2u, 1000000u})
+    {
+        f.leaves.lightFrom = up;
+        const Tree t = Grown(f, 5, {0.5f, 0.8f});
+        REQUIRE(t.leaves.size() == g.leaves.size());
+        int found = 0;
+        bool good = true;
+        for (const LeafPlace& l : g.leaves)
+        {
+            const Stem& own = g.branches[l.branch];
+            REQUIRE(own.parent != Stem::NONE);
+            const Stem& parent = g.branches[own.parent];
+            const double inside = left(2, l.onBranch) * left(1, own.onParent) * left(0, parent.onParent);
+            const double shade = 1 - 0.8 * (1 - (1 - inside) * (1 - inside) * (1 - inside));
+            const Place from = (up == 0 ? own : up == 1 ? parent : trunk->stem).rings.front().centre;
+            const Place away = l.centre - from;
+            const double length = std::sqrt(Dot(away, away));
+            for (const Leaf& leaf : t.leaves)
+            {
+                if (leaf.centre.x != static_cast<float>(l.centre.x) || leaf.centre.z != static_cast<float>(l.centre.z))
+                    continue;
+                ++found;
+                good = good && Near(leaf.shade, shade, 1e-5) && Near(leaf.normal.x, away.x / length, 1e-5) &&
+                       Near(leaf.normal.y, away.y / length, 1e-5) && Near(leaf.normal.z, away.z / length, 1e-5);
+                break;
+            }
+        }
+        CHECK(good);
+        CHECK_EQ(static_cast<std::size_t>(found), g.leaves.size());
+    }
+}
+
+TEST_CASE("tree: light with any dimming, and a little different for each leaf")
+{
+    const auto shades = [](const Tree& t)
+    {
+        std::vector<float> list;
+        for (const Leaf& l : t.leaves)
+            list.push_back(l.shade);
+        std::sort(list.begin(), list.end());
+        return list;
+    };
+    // Depth: some leaves much darker than most, and the tips in full light.
+    const std::vector<float> made = shades(Grown(Made(), 5, {0.5f, 0.8f}));
+    REQUIRE(made.size() > 100);
+    CHECK(made[made.size() / 10] < 0.75f);
+    CHECK(made[made.size() / 2] > 0.8f);
+    CHECK(made.back() > 0.99f);
+
+    CHECK(shades(Grown(Made(), 5, {0, 0})).front() == 1.f);
+    TreeFile f = Made();
+    f.leaves.darkened = 0;
+    CHECK(shades(Grown(f, 5, {0.5f, 0.8f})).front() == 1.f);
+    CHECK(shades(Grown(Made(), 5, {-1, 1})).front() < 0.2f);
+    CHECK(shades(Grown(Made(), 5, {-1, 2})).front() >= 0.4f); // No dimming that can be: that of the file.
+
+    f = Made();
+    f.leaves.kinds[0].lightVariation = f.leaves.kinds[1].lightVariation = 0.3f;
+    const Tree varied = Grown(f, 5, {0.5f, 0.8f}), plain = Grown(Made(), 5, {0.5f, 0.8f});
+    REQUIRE(varied.leaves.size() == plain.leaves.size());
+    bool good = true;
+    int lighter = 0, darker = 0;
+    for (std::size_t i = 0; i < plain.leaves.size(); ++i)
+    {
+        const Leaf &a = plain.leaves[i], &b = varied.leaves[i];
+        good = good && b.shade <= 1 && b.shade >= a.shade * 0.699f && b.shade <= a.shade * 1.301f;
+        good = good && Near(std::hypot(std::hypot(b.normal.x, b.normal.y), b.normal.z), 1, 1e-5);
+        // At most 0.3 to each of two sides.
+        good = good && a.normal.x * b.normal.x + a.normal.y * b.normal.y + a.normal.z * b.normal.z > 0.91f;
+        lighter += b.shade > a.shade;
+        darker += b.shade < a.shade;
     }
     CHECK(good);
-    CHECK(outward > 0.9 * static_cast<double>(t.leaves.size()));
-    CHECK(leaf >= 0.2f && leaf < 0.6f);
-    for (const Leaf& l : file.leaves)
-        leafFile = std::fmin(leafFile, l.shade);
-    CHECK(leafFile >= 0.4f && leafFile < 0.8f);
+    CHECK(lighter > 20 && darker > 20);
+}
+
+TEST_CASE("tree: branches are darkest at the foot and in full light at the tips")
+{
+    const Tree t = Grown(Made(), 5, {0.5f, 0.8f});
+    float least = 1, most = 0;
     for (const MeshPoint& p : t.branchLevels[0].points)
-        branch = std::fmin(branch, p.shade);
-    for (const MeshPoint& p : file.branchLevels[0].points)
-        branchFile = std::fmin(branchFile, p.shade);
-    CHECK(branch >= 0.5f && branch < 0.6f);
-    CHECK_EQ(branchFile, 1.f);
+    {
+        least = std::fmin(least, p.shade);
+        most = std::fmax(most, p.shade);
+        if (p.position.z < 1)
+            CHECK_EQ(p.shade, 0.5f);
+    }
+    CHECK_EQ(least, 0.5f);
+    CHECK_EQ(most, 1.f);
+    const Tree without = Grown(Made(), 5);
+    for (const MeshPoint& p : without.branchLevels[0].points)
+        least = std::fmin(p.shade, 1.f);
+    CHECK_EQ(least, 1.f);
 }
 
 TEST_CASE("tree: the same bits everywhere")
@@ -499,7 +597,7 @@ TEST_CASE("tree: the same bits everywhere")
         add(static_cast<float>(t.leaves.size()));
         return h;
     };
-    CHECK_EQ(sum(Grown(f, 4242)), 11408807570741900739ull);
+    CHECK_EQ(sum(Grown(f, 4242)), 18017907802228264021ull);
     CHECK_EQ(sum(Grown(f, 4242)), sum(Grown(f, 4242)));
 }
 
@@ -511,7 +609,7 @@ TEST_CASE("extremes: every number of a file with its most extreme values")
     whole.general.levels[0].children = 8;
     whole.levels15000.pop_back();
     whole.levels16000.pop_back();
-    whole.collision = CollisionShapes{{{{1, 2, 3}, 4, 5}}, {{{6, 7, 8}, 9}}};
+    whole.collision = CollisionShapes{{{{1, 2, 3}, 4, 5}}, {{{6, 7, 8}, 9}}, {{{1, 2, 3}, {4, 5, 6}}}, {}};
     whole.texturePlaces.leaves.resize(2);
     whole.levels16000[0].bulges = 3;
     Changer count(-1, 0);
@@ -566,16 +664,39 @@ TEST_CASE("tree: strange values give a tree or an error, never more")
             BranchLevel& l = f.general.levels[static_cast<std::size_t>(random.Next() * 4)];
             Section9000& d = f.section9000;
             LeafKind& k = f.leaves.kinds[static_cast<std::size_t>(random.Next() * 2)];
-            Curve* curves[] = {&l.bend, &l.length, &l.radius, &l.radiusAlong, &l.startAngle, &l.straighten, &l.wind,
-                               &l.windAlong, &l.straightenStrength};
+            Curve* curves[] = {&l.bend,       &l.length, &l.radius,    &l.radiusAlong,       &l.startAngle,
+                               &l.straighten, &l.wind,   &l.windAlong, &l.straightenStrength};
             Curve& c = *pick(curves);
-            float* numbers[] = {&c.low, &c.high, &c.variation, &c.points[0].x, &c.points[1].y, &c.points[0].weight,
-                                &l.children, &l.childrenFrom, &l.childrenTo, &l.repeatAlong, &f.general.size,
-                                &f.general.sizeVariation, &f.leaves.spacing, &k.relativeSize.x, &k.relativeSize.y,
-                                &k.lightVariation, &d.fineBranches, &d.coarseBranches, &d.fade, &d.leafGrowth,
-                                &d.fewerLeaves, &f.levels16000[0].ringPower, &f.leaves.blossomsFrom};
-            std::uint32_t* whole[] = {&l.sides, &l.segments, &d.branchLevels, &d.leafLevels, &f.levels16000[0].bulges,
-                                      &f.section11000.windLevel, &f.leaves.spacingWithin};
+            float* numbers[] = {&c.low,
+                                &c.high,
+                                &c.variation,
+                                &c.points[0].x,
+                                &c.points[1].y,
+                                &c.points[0].weight,
+                                &l.children,
+                                &l.childrenFrom,
+                                &l.childrenTo,
+                                &l.repeatAlong,
+                                &f.general.size,
+                                &f.general.sizeVariation,
+                                &f.leaves.spacing,
+                                &k.relativeSize.x,
+                                &k.relativeSize.y,
+                                &k.lightVariation,
+                                &d.fineBranches,
+                                &d.coarseBranches,
+                                &d.fade,
+                                &d.leafGrowth,
+                                &d.fewerLeaves,
+                                &f.levels16000[0].ringPower,
+                                &f.leaves.blossomsFrom};
+            std::uint32_t* whole[] = {&l.sides,
+                                      &l.segments,
+                                      &d.branchLevels,
+                                      &d.leafLevels,
+                                      &f.levels16000[0].bulges,
+                                      &f.section11000.windLevel,
+                                      &f.leaves.spacingWithin};
             if (random.Next() < 0.75)
                 *pick(numbers) = pick(values);
             else

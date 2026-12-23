@@ -29,6 +29,13 @@ template <class F> bool UpTo(const F& f, unsigned a, unsigned b, unsigned c, uns
     return f.version <= Version(a, b, c, d);
 }
 
+// Does a file have the third version number, and the texts about who made it?
+inline bool HasSecond(std::uint32_t version, std::uint32_t userVersion)
+{
+    return version >= Version(10, 1, 0, 0) &&
+           (userVersion >= 10 || (userVersion == 1 && version != Version(10, 2, 0, 0)));
+}
+
 // See LateZero below.
 inline bool ZeroIsLater(std::uint32_t version, Kind kind)
 {
@@ -82,8 +89,6 @@ template <class F> void Fields(F& f, Texture& t)
     f(t.source, t.clamp, t.filter, t.uvSet);
     if (UpTo(f, 10, 4, 0, 1))
         f(t.ps2L, t.ps2K);
-    if (UpTo(f, 4, 1, 0, 12))
-        f(t.raw);
     if (Since(f, 10, 1, 0, 0))
         f.Maybe(t.move, [](F& g, TextureMove& m) { g(m.translation, m.tiling, m.rotation, m.order, m.center); });
 }
@@ -119,7 +124,7 @@ template <class F> void Fields(F& f, Named& b)
 {
     f.String(b.name);
     if (UpTo(f, 4, 2, 2, 0))
-        f.Many(b.extraData, 1);
+        f(b.chain);
     else
         Counted(f, b.extraData);
     f(b.controller);
@@ -249,10 +254,9 @@ template <class F> void Fields(F& f, SwitchNode& b)
 template <class F> void Fields(F& f, LodNode& b)
 {
     Fields(f, static_cast<SwitchNode&>(b));
-    if (Since(f, 4, 0, 0, 2) && UpTo(f, 10, 0, 1, 0))
-        f(b.center);
     if (UpTo(f, 10, 0, 1, 0))
     {
+        f(b.center);
         std::uint32_t count = b.ranges.count;
         f(count);
         f.Rows(b.ranges, count, &Range::nearest, &Range::farthest);
@@ -284,8 +288,6 @@ template <class F> void Fields(F& f, Effect& b)
     Fields(f, static_cast<Placed&>(b));
     if (Since(f, 10, 1, 0, 106))
         f.Flag(b.on);
-    if (UpTo(f, 4, 0, 0, 2))
-        Counted(f, b.oldNodes);
     if (Since(f, 10, 1, 0, 0))
         Counted(f, b.nodes);
 }
@@ -310,8 +312,6 @@ template <class F> void Fields(F& f, TextureEffect& b)
     f(b.projection, b.projectionOffset, b.filter, b.clamp, b.type, b.coordinates, b.texture, b.clip, b.raw1, b.raw2);
     if (UpTo(f, 10, 2, 0, 0))
         f(b.ps2L, b.ps2K);
-    if (UpTo(f, 4, 1, 0, 12))
-        f(b.raw3);
 }
 template <class F> void Fields(F& f, Camera& b)
 {
@@ -322,8 +322,7 @@ template <class F> void Fields(F& f, Camera& b)
     if (Since(f, 10, 1, 0, 0))
         f.Flag(b.orthographic);
     f(b.viewLeft, b.viewRight, b.viewTop, b.viewBottom, b.lodAdjust, b.rawLink, b.raw2);
-    if (Since(f, 4, 2, 1, 0))
-        f(b.raw3);
+    f(b.raw3);
 }
 
 // ---- Geometry ----
@@ -373,8 +372,6 @@ template <class F> void Fields(F& f, ShapeData& b)
         f.Many(b.colors, b.vertexCount);
     if (UpTo(f, 4, 2, 2, 0))
         f(b.uvFlags);
-    if (UpTo(f, 4, 0, 0, 2))
-        f.Flag(b.hasUvs);
     f.Many(b.uvs, std::uint64_t{b.vertexCount} * (b.uvFlags & 63u));
     if (Since(f, 10, 0, 1, 0))
         f(b.changes);
@@ -424,10 +421,9 @@ template <class F> void Fields(F& f, SkinData& b)
 {
     Fields(f, b.transform);
     f(b.boneCount);
-    if (Since(f, 4, 0, 0, 2) && UpTo(f, 10, 1, 0, 0))
+    if (UpTo(f, 10, 1, 0, 0))
         f(b.partition);
-    if (Since(f, 4, 2, 1, 0))
-        f(b.hasWeights);
+    f(b.hasWeights);
     const bool weights = UpTo(f, 4, 2, 1, 0) || b.hasWeights != 0;
     f.List(b.bones, b.boneCount, 70,
            [weights](F& g, SkinBone& s)
@@ -499,8 +495,7 @@ template <class F> void Fields(F& f, FogProperty& b)
 template <class F> void Fields(F& f, DepthProperty& b)
 {
     Fields(f, static_cast<FlagProperty&>(b));
-    if (Since(f, 4, 1, 0, 12))
-        f(b.test);
+    f(b.test);
 }
 template <class F> void Fields(F& f, VertexColorProperty& b)
 {
@@ -623,6 +618,7 @@ template <class F> void Fields(F& f, TransformData& b)
         f.Type(b.rotationType);
     if (b.rotationType == KeyType::Xyz)
     {
+        f.Refuse(b.rotationCount != 1, "turns about three axes that do not stand there once");
         if (UpTo(f, 10, 1, 0, 0))
             f(b.raw);
         for (Keys<1>& keys : b.angles)
@@ -771,11 +767,6 @@ template <class F> void Fields(F& f, SingleController& b)
     OnlySingle(f, b);
     OldData(f, b);
 }
-template <class F> void Fields(F& f, TwoDataController& b)
-{
-    Fields(f, static_cast<SingleController&>(b));
-    f(b.data2);
-}
 template <class F> void Fields(F& f, ColorController& b)
 {
     OnlySingle(f, b);
@@ -787,10 +778,8 @@ template <class F> void Fields(F& f, FlipController& b)
 {
     OnlySingle(f, b);
     f(b.slot);
-    if (Since(f, 4, 0, 0, 0) && UpTo(f, 10, 1, 0, 0))
-        f(b.raw);
     if (UpTo(f, 10, 1, 0, 0))
-        f(b.delta);
+        f(b.raw, b.delta);
     Counted(f, b.textures);
 }
 template <class F> void Fields(F& f, TextureMoveController& b)
@@ -972,8 +961,6 @@ template <class F> void Fields(F& f, ParticleSystem& b)
 template <class F> void Fields(F& f, ParticlesData& b)
 {
     Fields(f, static_cast<ShapeData&>(b));
-    if (UpTo(f, 4, 0, 0, 2))
-        f(b.particleCount);
     if (UpTo(f, 10, 0, 1, 0))
         f(b.particleRadius);
     if (Since(f, 10, 1, 0, 0))
@@ -1325,7 +1312,6 @@ template <class F> void Fields(F& f, StripsShape& b)
 }
 template <class F> void Fields(F& f, PackedShape& b)
 {
-    FieldsOf(f, b.parts);
     f(b.raw1, b.raw2, b.raw3, b.scale, b.raw4, b.raw5, b.scale2, b.raw6, b.data);
 }
 template <class F> void Fields(F& f, PackedShapeData& b)
@@ -1335,6 +1321,7 @@ template <class F> void Fields(F& f, PackedShapeData& b)
     f(count);
     f.Rows(b.triangles, count, &T::triangle, &T::welding, &T::normal);
     Counted(f, b.vertices);
+    FieldsOf(f, b.parts); // Not in front of the shape, as public descriptions have it.
 }
 template <class F> void Fields(F& f, MeshShape& b)
 {

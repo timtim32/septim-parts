@@ -72,25 +72,27 @@ struct Hand
     }
 };
 
-std::unique_ptr<const Model> Read(const Bytes& bytes, std::string& error)
+std::unique_ptr<const Model> Read(const Bytes& bytes, std::string& error, bool guess = false)
 {
     error.clear();
-    return ReadModel(bytes.data(), bytes.size(), error);
+    ReadSettings settings;
+    settings.guess = guess;
+    return ReadModel(bytes.data(), bytes.size(), error, settings);
 }
 
-std::unique_ptr<const Model> Read(const Bytes& bytes)
+std::unique_ptr<const Model> Read(const Bytes& bytes, bool guess = false)
 {
     std::string error;
-    auto model = Read(bytes, error);
+    auto model = Read(bytes, error, guess);
     if (!model)
         std::printf("  %s\n", error.c_str());
     return model;
 }
 
-std::string ErrorOf(const Bytes& bytes)
+std::string ErrorOf(const Bytes& bytes, bool guess = false)
 {
     std::string error;
-    return Read(bytes, error) ? "it was read" : error;
+    return Read(bytes, error, guess) ? "it was read" : error;
 }
 
 struct Dice
@@ -111,6 +113,10 @@ public:
     bool refused = false;
 
     Maker(Dice& dice, Memory& memory) : dice_(dice), memory_(memory) {}
+
+    // The n-th link leads to block 0, whatever that is; the others lead nowhere. holds gets what each link may lead to.
+    int wrong = -1;
+    std::vector<bool (*)(Kind)> holds;
 
     // Links lead to these only: to earlier blocks, so that nothing contains itself, and of a kind that belongs there.
     void LinksTo(const std::vector<const Block*>& earlier) { earlier_ = &earlier; }
@@ -171,7 +177,8 @@ private:
     {
         if constexpr (IsLink<T>)
         {
-            value.block = -1;
+            value.block = static_cast<int>(holds.size()) == wrong ? 0 : -1;
+            holds.push_back(&Holds<typename LinkedType<T>::Type>);
             for (std::size_t i = 0; i < earlier_->size(); ++i)
             {
                 if (Holds<typename LinkedType<T>::Type>((*earlier_)[i]->kind) && dice_.Roll(3) == 0)
@@ -193,9 +200,10 @@ private:
             value = {1, 2, 3};
         else
         {
+            // From 0 to 1, so that turning keys need no other signs and come back as they were.
             float numbers[sizeof(T) / sizeof(float)];
             for (float& number : numbers)
-                number = static_cast<float>(dice_.Roll(2000)) / 8.0f - 100.0f;
+                number = static_cast<float>(dice_.Roll(2000)) / 2048.0f;
             std::memcpy(&value, numbers, sizeof(value));
         }
     }
@@ -207,7 +215,7 @@ private:
 
 template <class T>
 const Block* MakeBlock(Kind kind, Dice& dice, Memory& memory, const Model& model,
-                       const std::vector<const Block*>& earlier)
+                       const std::vector<const Block*>& earlier, int wrong, std::vector<bool (*)(Kind)>* holds)
 {
     for (;;)
     {
@@ -216,23 +224,28 @@ const Block* MakeBlock(Kind kind, Dice& dice, Memory& memory, const Model& model
         maker.userVersion = model.userVersion;
         maker.userVersion2 = model.userVersion2;
         maker.LinksTo(earlier);
+        maker.wrong = wrong;
         T* block = memory.Take<T>(1);
         new (block) T();
         block->kind = kind;
         Fields(maker, *block);
-        if (!maker.refused)
-            return block;
+        if (maker.refused)
+            continue;
+        if (holds)
+            *holds = maker.holds;
+        return block;
     }
 }
 
 const Block* MakeKind(Kind kind, Dice& dice, Memory& memory, const Model& model,
-                      const std::vector<const Block*>& earlier)
+                      const std::vector<const Block*>& earlier, int wrong = -1,
+                      std::vector<bool (*)(Kind)>* holds = nullptr)
 {
     switch (kind)
     {
 #define SEPTIM_MODELS_X(name, Struct)                                                                                  \
     case Kind::name:                                                                                                   \
-        return MakeBlock<Struct>(kind, dice, memory, model, earlier);
+        return MakeBlock<Struct>(kind, dice, memory, model, earlier, wrong, holds);
         SEPTIM_MODELS_KINDS(SEPTIM_MODELS_X)
 #undef SEPTIM_MODELS_X
     default:
@@ -249,8 +262,7 @@ constexpr FileVersion VERSIONS[] = {
     {Version(20, 0, 0, 5), 0, 0},   {Version(10, 4, 0, 1), 10, 9},   {Version(10, 2, 0, 0), 10, 11},
     {Version(10, 2, 0, 0), 10, 6},  {Version(10, 1, 0, 106), 10, 5}, {Version(10, 1, 0, 101), 10, 4},
     {Version(10, 1, 0, 0), 0, 0},   {Version(10, 0, 1, 2), 0, 0},    {Version(10, 0, 1, 0), 0, 0},
-    {Version(4, 2, 2, 0), 0, 0},    {Version(4, 2, 1, 0), 0, 0},     {Version(4, 0, 0, 2), 0, 0},
-    {Version(3, 3, 0, 13), 0, 0},
+    {Version(4, 2, 2, 0), 0, 0},    {Version(4, 2, 1, 0), 0, 0},
 };
 
 using Extras = std::vector<std::pair<std::size_t, const Block*>>;
@@ -353,6 +365,11 @@ TEST_CASE("models small file by hand")
     CHECK_EQ(data->lengths.size(), 2u);
     CHECK_EQ(data->points.size(), 7u);
     CHECK_EQ(data->points[4], 2);
+    const std::vector<Triangle> triangles = TrianglesOf(data->lengths, data->points);
+    REQUIRE(triangles.size() == 3 && data->triangleCount == 3);
+    CHECK(triangles[0].a == 0 && triangles[0].b == 1 && triangles[0].c == 2);
+    CHECK(triangles[1].a == 2 && triangles[1].b == 1 && triangles[1].c == 3);
+    CHECK(triangles[2].a == 2 && triangles[2].b == 1 && triangles[2].c == 0);
 
     CHECK(WriteBack(*model) == hand.bytes);
 }
@@ -499,20 +516,80 @@ TEST_CASE("models properties and collision by hand")
     CHECK_EQ(hinge->hinge.friction, 0.5f);
 }
 
+TEST_CASE("models the parts of a packed shape stand with its data")
+{
+    // First the shape, so that the order shows what belongs to which.
+    Hand hand;
+    hand.Start({"bhkPackedNiTriStripsShape", "hkPackedNiTriStripsData"}, {0, 1});
+    hand.I(0).I(7).F(0.1f).I(0).F({1, 1, 1, 0, 0.1f, 1, 1, 1, 0}).I(1);
+    hand.I(1).W(0).W(1).W(2).W(9).F({0, 0, 1}).I(3).F({0, 0, 0, 1, 0, 0, 0, 1, 0});
+    hand.W(2).B(1).B(0).W(0).I(2).I(5).B(13).B(0).W(0).I(1).I(6);
+    hand.I(1).I(0);
+    const auto model = Read(hand.bytes);
+    REQUIRE(model != nullptr);
+    CHECK_EQ(model->blocks[0]->size, 56u);
+    const PackedShape* shape = model->Get<PackedShape>(Link{0});
+    REQUIRE(shape != nullptr);
+    const PackedShapeData* data = model->Get(shape->data);
+    REQUIRE(data != nullptr);
+    REQUIRE(data->parts.size() == 2);
+    CHECK_EQ(data->parts[1].filter.layer, 13);
+    CHECK_EQ(data->parts[1].vertexCount, 1u);
+    CHECK_EQ(data->parts[1].material, 6u);
+    CHECK_EQ(data->triangles[0].welding, 9);
+    CHECK_EQ(data->from, shape->from + 56);
+    CHECK(WriteBack(*model) == hand.bytes);
+}
+
+TEST_CASE("models turning keys go the short way round")
+{
+    Hand hand;
+    hand.Start({"NiTransformData"}, {0});
+    // The second is the same turn as the first with all signs turned round. The third follows the second as it is then.
+    hand.I(3).I(1).F({0, 1, 0, 0, 0}).F({1, -1, 0, 0, 0}).F({2, -0.6f, -0.8f, 0, 0}).I(0).I(0).I(1).I(0);
+    const auto model = Read(hand.bytes);
+    REQUIRE(model != nullptr);
+    const TransformData* data = model->Get<TransformData>(Link{0});
+    REQUIRE(data != nullptr);
+    CHECK_EQ(data->rotations.Value(1)[0], 1.0f);
+    CHECK_EQ(data->rotations.Value(2)[0], 0.6f);
+    CHECK_EQ(data->rotations.Value(2)[1], 0.8f);
+    CHECK_EQ(data->rotations.Time(2), 2.0f);
+}
+
+TEST_CASE("models a text can say that there is none")
+{
+    Hand hand;
+    hand.Start({"NiStringExtraData"}, {0});
+    hand.I(-1).S("text").I(1).I(0);
+    const auto model = Read(hand.bytes);
+    REQUIRE(model != nullptr);
+    const TextExtra* extra = model->Get<TextExtra>(Link{0});
+    REQUIRE(extra != nullptr);
+    CHECK(extra->name.empty());
+    CHECK(extra->text == "text");
+}
+
 TEST_CASE("models old frames")
 {
-    // Each block begins with its kind, and a yes or no takes four bytes.
+    // Each block begins with its kind, and extra data forms a chain.
     Hand old;
-    old.Raw("NetImmerse File Format, Version 4.0.0.2\n").I(0x04000002).I(1);
-    old.S("NiNode").S("top").I(-1).I(-1).W(12).Unmoved().F({0, 0, 0}).I(0).I(7).I(1).F({1, 2, 3});
-    old.F({1, 0, 0, 0, 1, 0, 0, 0, 1}).F({4, 5, 6}).I(0).I(0).I(1).I(0);
+    old.Raw("NetImmerse File Format, Version 4.2.1.0\n").I(0x04020100).I(3);
+    old.S("NiNode").S("top").I(1).I(-1).W(12).Unmoved().F({0, 0, 0}).I(0).B(1).I(1).F({1, 2, 3});
+    old.F({1, 0, 0, 0, 1, 0, 0, 0, 1}).F({4, 5, 6}).I(0).I(0);
+    old.S("NiStringExtraData").I(2).I(5).S("one").S("NiStringExtraData").I(-1).I(5).S("two").I(1).I(0);
     const auto model = Read(old.bytes);
     REQUIRE(model != nullptr);
     const Node* node = model->Get<Node>(Link{0});
     REQUIRE(node != nullptr);
     CHECK(node->name == "top");
-    REQUIRE(node->bound != nullptr); // 7 is a yes.
+    REQUIRE(node->bound != nullptr);
     CHECK_EQ(node->bound->size.z, 6.0f);
+    REQUIRE(node->extraData.size() == 2); // As a list, like in newer files.
+    CHECK_EQ(node->extraData[1].block, 2);
+    CHECK_EQ(node->from, 48u); // With its kind.
+    CHECK_EQ(model->blocks[2]->from + model->blocks[2]->size + 8, old.bytes.size());
+    CHECK(WriteBack(*model) == old.bytes);
 
     // A zero before each block, but after the shape in a block that begins with one.
     Hand shapes;
@@ -542,6 +619,11 @@ TEST_CASE("models every kind in every version comes back the same")
             CHECK_EQ(model->unknown, 0u);
             CHECK(model->rest.empty());
             CHECK(WriteBack(*model) == bytes);
+            // The blocks follow each other without a gap, up to the closing list of one link.
+            for (std::size_t i = 1; i < model->blocks.size(); ++i)
+                CHECK_EQ(model->blocks[i]->from, model->blocks[i - 1]->from + model->blocks[i - 1]->size);
+            CHECK_EQ(model->blocks[model->blocks.size() - 1]->from + model->blocks[model->blocks.size() - 1]->size + 8,
+                     bytes.size());
             for (std::uint16_t kind = 1; kind < static_cast<std::uint16_t>(Kind::Count); ++kind)
                 CHECK(model->blocks[kind - 1u]->kind == static_cast<Kind>(kind));
         }
@@ -591,7 +673,8 @@ TEST_CASE("models unknown kinds are passed over")
     for (const Try& t : tries)
     {
         const Bytes bytes = EveryKind(VERSIONS[0], 5, t.extra);
-        const auto model = Read(bytes);
+        CHECK(ErrorOf(bytes).find("(NiFromAMod), byte ") != std::string::npos); // Refused if nobody asks for a guess.
+        const auto model = Read(bytes, true);
         REQUIRE(model != nullptr);
         CHECK_EQ(model->unknown, t.found.size());
         CHECK_EQ(model->blocks.size(), last + t.extra.size());
@@ -669,7 +752,13 @@ TEST_CASE("damaged: what is said about it")
     CHECK(ErrorOf({}) == "byte 0: this is not a model file");
     CHECK(ErrorOf(Hand().Raw("Gamebryo File Format, Version 20.0.0.5").bytes) == "byte 0: this is not a model file");
     CHECK(ErrorOf(Hand().Raw("Gamebryo File Format, Version 20.2.0.7\n").I(0x14020007).I(0).bytes) ==
-          "byte 43: a version that the game does not use");
+          "byte 43: the version is too new for the game");
+    CHECK(ErrorOf(Hand().Raw("NetImmerse File Format, Version 4.0.0.2\n").I(0x04000002).I(0).bytes) ==
+          "byte 44: the version is too old for the game");
+    // The game goes by the number, not by the text before it.
+    CHECK(ErrorOf(Hand().Raw("Some File Format, whatever\n").I(0x0A000100).I(0).W(0).I(0).I(0).bytes) == "it was read");
+    CHECK(ErrorOf(Hand().Raw("Gamebryo File Format, Version 20.0.0.5\n").I(0x14000005).B(1).I(12).I(0).bytes)
+              .find("a user version that is too new for the game") != std::string::npos);
     Hand big;
     big.Raw("Gamebryo File Format, Version 20.0.0.5\n").I(0x14000005).B(0);
     CHECK(ErrorOf(big.bytes) == "byte 44: a file for another kind of computer");
@@ -696,7 +785,84 @@ TEST_CASE("damaged: what is said about it")
     Hand unknown;
     unknown.Start({"Ni\nBad", "NiNode"}, {0, 1}).I(5);
     CHECK(ErrorOf(unknown.bytes).find("block 0 (?), byte ") == 0);
-    CHECK(ErrorOf(unknown.bytes).find("the next block cannot be found") != std::string::npos);
+    CHECK(ErrorOf(unknown.bytes).find("a kind that is not known") != std::string::npos);
+    CHECK(ErrorOf(unknown.bytes, true).find("the next block cannot be found") != std::string::npos);
+
+    // A node cannot have a property as its child.
+    Hand family;
+    family.Start({"NiNode", "NiSpecularProperty"}, {0, 1}).SmallNode("n", {1}).S("").I(0).I(-1).W(0).I(1).I(0);
+    CHECK(ErrorOf(family.bytes).find("a link to a block that does not belong there") != std::string::npos);
+}
+
+// Every link of every kind, led to blocks of kinds that do not belong there.
+TEST_CASE("damaged: links to a wrong kind")
+{
+    std::size_t links = 0, tried = 0;
+    for (const FileVersion& v : {VERSIONS[0], VERSIONS[4], VERSIONS[9], VERSIONS[11], VERSIONS[13]})
+    {
+        for (std::uint16_t k = 1; k < static_cast<std::uint16_t>(Kind::Count); ++k)
+        {
+            const Kind kind = static_cast<Kind>(k);
+            // A file with a block of the wrong kind and one of this kind. Its n-th link is wrong; at -1 none is.
+            std::vector<bool (*)(Kind)> holds;
+            const auto file = [&](Kind wrongKind, int n)
+            {
+                Dice dice{std::uint64_t{k} * 7 + 1}, other{3};
+                Model model;
+                model.memory = std::make_unique<Memory>(1 << 12, std::size_t{1} << 24);
+                model.version = v.version;
+                model.userVersion = v.user;
+                model.userVersion2 = v.user2;
+                model.headLine = "Gamebryo File Format, Version made up";
+                const Block* blocks[] = {MakeKind(wrongKind, other, *model.memory, model, {}),
+                                         MakeKind(kind, dice, *model.memory, model, {}, n, &holds)};
+                model.blocks = {blocks, 2};
+                const Link root{0};
+                model.roots = {&root, 1};
+                return WriteBack(model);
+            };
+            CHECK(ErrorOf(file(Kind::NiNode, -1)) == "it was read");
+            const auto all = holds;
+            links += all.size();
+            for (std::size_t n = 0; n < all.size(); ++n)
+            {
+                for (std::uint16_t w = static_cast<std::uint16_t>(1 + (n + k) % 7);
+                     w < static_cast<std::uint16_t>(Kind::Count); w = static_cast<std::uint16_t>(w + 7))
+                {
+                    if (all[n](static_cast<Kind>(w)))
+                        continue;
+                    ++tried;
+                    const std::string error = ErrorOf(file(static_cast<Kind>(w), static_cast<int>(n)));
+                    if (!CHECK(error.find("block 1 (") == 0 &&
+                               error.find("a link to a block that does not belong there") != std::string::npos))
+                        std::printf("  kind %d, link %d, to kind %d: %s\n", k, static_cast<int>(n), w, error.c_str());
+                }
+            }
+        }
+    }
+    CHECK(links > 2000);
+    CHECK(tried > 20000);
+}
+
+TEST_CASE("damaged: the rest of the file is zeros")
+{
+    // The shape and its data then read as empty ones, and all their links lead to block 0.
+    Hand hand;
+    hand.Start({"NiNode", "NiTriShape", "NiTriShapeData"}, {0, 1, 2}).SmallNode("n", {1});
+    hand.bytes.resize(hand.bytes.size() + 5000);
+    CHECK(ErrorOf(hand.bytes).find("block 1 (NiTriShape)") == 0);
+    CHECK(ErrorOf(hand.bytes).find("a link to a block that does not belong there") != std::string::npos);
+}
+
+TEST_CASE("damaged: turns about three axes stand there once")
+{
+    for (int times : {1, 2, 3, 0x7FFFFFFF})
+    {
+        Hand hand;
+        hand.Start({"NiTransformData"}, {0});
+        hand.I(times).I(4).I(0).I(0).I(0).I(0).I(0).I(1).I(0);
+        CHECK((ErrorOf(hand.bytes) == "it was read") == (times == 1));
+    }
 }
 
 TEST_CASE("damaged: blocks that contain themselves")
@@ -736,7 +902,7 @@ TEST_CASE("damaged: blocks that contain themselves")
 
 TEST_CASE("damaged: cut off anywhere")
 {
-    for (const FileVersion& v : {VERSIONS[0], VERSIONS[7], VERSIONS[11], VERSIONS[14]})
+    for (const FileVersion& v : {VERSIONS[0], VERSIONS[7], VERSIONS[11], VERSIONS[13]})
     {
         const Bytes bytes = EveryKind(v, 2);
         // Some of these files are large, because a list in them is.
@@ -756,7 +922,7 @@ TEST_CASE("damaged: extreme numbers everywhere")
 {
     const std::uint32_t extremes[] = {0, 1, 0x7FFFFFFF, 0x80000000, 0xFFFFFFFF, 0x10000, 0x55555556};
     std::size_t read = 0, refused = 0;
-    for (const FileVersion& v : {VERSIONS[0], VERSIONS[7], VERSIONS[11], VERSIONS[14]})
+    for (const FileVersion& v : {VERSIONS[0], VERSIONS[7], VERSIONS[11], VERSIONS[13]})
     {
         const Bytes good = EveryKind(v, 4);
         Bytes bytes = good;
@@ -765,7 +931,7 @@ TEST_CASE("damaged: extreme numbers everywhere")
         {
             std::memcpy(bytes.data() + at, &extremes[at % 7], 4);
             std::string error;
-            ++(Read(bytes, error) ? read : refused);
+            ++(Read(bytes, error, at % 2 == 0) ? read : refused);
             std::memcpy(bytes.data() + at, good.data() + at, 4);
         }
     }
@@ -784,7 +950,7 @@ TEST_CASE("damaged: an unknown kind that leads nowhere ends in time")
     hand.bytes.resize(hand.bytes.size() + 200000);
     hand.I(5);
     const auto start = std::chrono::steady_clock::now();
-    CHECK(!ErrorOf(hand.bytes).empty());
+    CHECK(!ErrorOf(hand.bytes, true).empty());
     CHECK(std::chrono::steady_clock::now() - start < std::chrono::seconds(20));
 }
 
@@ -810,7 +976,7 @@ TEST_CASE("damaged: an unknown kind before damaged blocks")
                 bytes.resize(at);
             bytes.shrink_to_fit();
             std::string error;
-            const auto model = Read(bytes, error);
+            const auto model = Read(bytes, error, true);
             CHECK(model != nullptr || !error.empty());
         }
     }
