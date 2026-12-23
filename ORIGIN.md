@@ -13,6 +13,7 @@ One row per source file. "Contact" is any earlier contact of the author with the
 | `trees/src/Fields.h` | timtim32, with Claude (session `tree-reader-9de358`) | The game's tree files, and ByroRedux `crates/spt` (MIT) at `9bbc76bc`, see below | None in this session |
 | `trees/src/TreeFile.cpp` | timtim32, with Claude (session `tree-reader-9de358`) | The game's tree files, and ByroRedux `crates/spt` (MIT) at `9bbc76bc`, see below | None in this session |
 | `trees/src/WriteBack.h` | timtim32, with Claude (session `tree-reader-9de358`) | The game's tree files | None in this session |
+| `trees/tests/TestTreeFile.cpp` | timtim32, with Claude (session `tree-reader-9de358`) | Own; the order of the tags as in `trees/FORMAT.md` | None in this session |
 | `trees/tools/TreeInfo.cpp` | timtim32, with Claude (session `tree-reader-9de358`) | Own | None in this session |
 
 **ByroRedux and the tree files.** `trees/` rests on the notes and the tag table in `crates/spt` of
