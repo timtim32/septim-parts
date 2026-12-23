@@ -208,11 +208,12 @@ private:
         const double number = random.Next();
         const double between = first ? 0.85 + 0.1 * number : number;
         branch.onParent = OnParent(m_file.general.levels[level - 1], between);
+        branch.inside = parent.inside * (1 - between);
 
         // Curves are read by the place between the first and the last one that is possible, not by the place on the
         // parent.
-        const StemStart start = DrawStart(
-            own, random, [&](const Curve& curve, const CurveTable& table) { return Value(curve, table, between); });
+        const StemStart start = DrawStart(own, random, [&](const Curve& curve, const CurveTable& table)
+                                          { return Value(curve, table, between); });
         branch.length = static_cast<float>(m_size) * static_cast<float>(start.length);
         branch.direction = 360 * start.direction;
         branch.wind = start.wind;
@@ -226,8 +227,7 @@ private:
         heading.Turn(heading.forward, 2 * PI * start.direction);
         heading.Turn(heading.front, -start.bendFront);
         heading.Turn(heading.side, start.startAngle * DEGREE + start.bendSide);
-        const double ringPower =
-            level < m_file.levels16000.size() ? double{m_file.levels16000[level].ringPower} : 1;
+        const double ringPower = level < m_file.levels16000.size() ? double{m_file.levels16000[level].ringPower} : 1;
         branch.rings = GrowRings(own, ringPower, random, foot.centre, heading, branch.length,
                                  std::min(m_size * start.radius, MOST_OF_PARENT * foot.radius), start.strength);
         return branch;
@@ -269,6 +269,7 @@ private:
             LeafPlace leaf;
             leaf.branch = number;
             leaf.onBranch = OnParent(own, between);
+            leaf.inside = branch.inside * (1 - between);
             leaf.card = CardOf(static_cast<std::uint32_t>(pick), branch);
             const Between foot = Find(branch.rings, leaf.onBranch);
             Heading heading{foot.low.forward, foot.low.front, foot.low.side};
@@ -306,7 +307,7 @@ private:
     const TreeFile& m_file;
     const double m_size;
     const Wind& m_wind;
-    const CurveTable m_twigs; // The last level of a file: the length of the twigs under the leaves.
+    const CurveTable m_twigs;          // The last level of a file: the length of the twigs under the leaves.
     std::vector<LevelCurves> m_curves; // Of level 1 and further.
     LeafSpace m_space;
     std::vector<std::uint32_t> m_plain, m_blossoms; // Numbers of leaf kinds.

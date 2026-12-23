@@ -72,7 +72,7 @@ template <class V, class T> std::enable_if_t<Is<T, LeafKind>> Fields(V& v, T& s)
 template <class V, class T> std::enable_if_t<Is<T, Leaves>> Fields(V& v, T& s)
 {
     v.Value(3000, "blossomsFrom", s.blossomsFrom);
-    v.Value(3001, "raw3001", s.raw3001);
+    v.Value(3001, "lightFrom", s.lightFrom);
     v.Value(3002, "blossomChance", s.blossomChance);
     v.Value(3003, "raw3003", s.raw3003);
     v.Value(3004, "raw3004", s.raw3004);

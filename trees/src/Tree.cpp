@@ -29,17 +29,15 @@ Place Unit(const Place& v)
 
 double Part(double v) { return v >= 0 ? std::fmin(v, 1) : 0; } // Also 0 for what is no number.
 
-// The crown as an egg around the centres of all leaves. The light in the tree follows from it. [own]
+// The box around the centres of all leaves. Leaves are put in order by their place in it. [own]
 struct Crown
 {
     Place centre, half{1, 1, 1};
-    bool empty = true;
 
     explicit Crown(const std::vector<LeafPlace>& leaves)
     {
         if (leaves.empty())
             return;
-        empty = false;
         Place low = leaves.front().centre, high = low;
         for (const LeafPlace& l : leaves)
         {
@@ -56,19 +54,26 @@ struct Crown
         const Place d = p - centre;
         return {d.x / half.x, d.y / half.y, d.z / half.z};
     }
-    // How far out a place is: 0 in the middle, 1 at the outside.
-    double Out(const Place& p) const
-    {
-        const Place s = Scaled(p);
-        return empty ? 1 : std::fmin(1, std::sqrt(Dot(s, s)));
-    }
-    // Straight away from the crown's surface.
-    Place Outward(const Place& p) const
-    {
-        const Place s = Scaled(p);
-        return Unit({s.x / half.x, s.y / half.y, s.z / half.z});
-    }
 };
+
+// How light a leaf is that lies so deep in the crown: full light at the tips, and darker inward, at first quickly.
+double LeafShade(double inside, double dimming)
+{
+    const double out = 1 - Part(inside);
+    return 1 - dimming * (1 - out * out * out);
+}
+// The same for a branch, where it goes evenly.
+double BranchShade(double inside, double dimming) { return 1 - dimming * Part(inside); }
+
+// Turns the picture on a card left to right.
+void TurnPicture(TextureCorners& picture)
+{
+    std::array<float, 8>& uv = picture.uv;
+    std::swap(uv[0], uv[2]);
+    std::swap(uv[1], uv[3]);
+    std::swap(uv[4], uv[6]);
+    std::swap(uv[5], uv[7]);
+}
 
 // The trunk and all branches, from the largest surface to the smallest. In a bush the trunk can be a stub that is
 // smaller than its branches.
@@ -90,8 +95,8 @@ std::vector<const Stem*> BySurface(const Trunk& trunk, const Growth& growth, std
     return stems;
 }
 
-void MakeBranches(const TreeFile& file, const Trunk& trunk, const Growth& growth, const Wind& wind, const Crown& crown,
-                  double dimming, Tree& tree)
+void MakeBranches(const TreeFile& file, const Trunk& trunk, const Growth& growth, const Wind& wind, double dimming,
+                  Tree& tree)
 {
     std::vector<double> surfaces;
     const std::vector<const Stem*> stems = BySurface(trunk, growth, surfaces);
@@ -118,10 +123,7 @@ void MakeBranches(const TreeFile& file, const Trunk& trunk, const Growth& growth
         for (std::size_t s = 0; s < count; ++s)
             meshes.Add(*stems[s], mesh);
         for (MeshPoint& p : mesh.points)
-        {
-            const double out = crown.Out(ToPlace(p.position));
-            p.shade = static_cast<float>(1 - dimming * (1 - out * out));
-        }
+            p.shade = static_cast<float>(BranchShade(p.shade, dimming));
     }
 }
 
@@ -149,16 +151,14 @@ void MakeCards(const TreeFile& file, Tree& tree)
         }
         else
             card.picture.uv = {1, 0, 0, 0, 0, 1, 1, 1}; // The whole picture.
+        // The middle counts from the left of the picture, and it must stand on the twig: this card has it to the right.
+        TurnPicture(card.picture);
         tree.cards.push_back(card);
 
         std::swap(card.left, card.right);
         card.left = -card.left;
         card.right = -card.right;
-        std::array<float, 8>& uv = card.picture.uv;
-        std::swap(uv[0], uv[2]);
-        std::swap(uv[1], uv[3]);
-        std::swap(uv[4], uv[6]);
-        std::swap(uv[5], uv[7]);
+        TurnPicture(card.picture);
         tree.cards.push_back(card);
     }
 }
@@ -220,8 +220,8 @@ std::vector<std::size_t> LeafOrder(const TreeFile& file, const std::vector<LeafP
     return kept;
 }
 
-void MakeLeaves(const TreeFile& file, const Growth& growth, const Wind& wind, const Crown& crown, double dimming,
-                Tree& tree)
+void MakeLeaves(const TreeFile& file, const Trunk& trunk, const Growth& growth, const Wind& wind, const Crown& crown,
+                double dimming, Tree& tree)
 {
     const std::size_t pictures = file.leaves.kinds.size();
     for (const std::size_t i : LeafOrder(file, growth.leaves, crown, tree.leafLevels))
@@ -231,13 +231,19 @@ void MakeLeaves(const TreeFile& file, const Growth& growth, const Wind& wind, co
         const LeafKind& kind = file.leaves.kinds[place.card / 2];
         Leaf leaf;
         leaf.centre = ToVec3(place.centre);
-        // The light falls on a leaf as on the crown at that place, a little different for each. [own]
-        const Place out = crown.Outward(place.centre);
+        // The light falls on a leaf as if it stood straight away from where a branch starts: its own, or one of those
+        // that carry it.
+        const Stem* from = &branch;
+        for (std::uint32_t up = 0; up < file.leaves.lightFrom && from != &trunk.stem; ++up)
+            from = from->parent == Stem::NONE ? &trunk.stem : &growth.branches[from->parent];
+        const Place out = Unit(place.centre - from->rings.front().centre);
+        // How it differs from leaf to leaf is [own], and as much as was measured.
         const Place side = Unit(Cross(out, std::fabs(out.z) < 0.9 ? Place{0, 0, 1} : Place{1, 0, 0}));
         const double most = Part(kind.lightVariation);
-        leaf.normal = ToVec3(Unit(out + side * (most * (2 * place.first - 1)) +
-                                  Cross(out, side) * (most * (2 * place.second - 1))));
-        leaf.shade = static_cast<float>(1 - dimming * (1 - crown.Out(place.centre)));
+        leaf.normal = ToVec3(
+            Unit(out + side * (most * (2 * place.first - 1)) + Cross(out, side) * (most * (2 * place.second - 1))));
+        leaf.shade = static_cast<float>(
+            std::clamp(LeafShade(place.inside, dimming) * (1 + most * (2 * place.second - 1)), 0.0, 1.0));
         leaf.card = static_cast<std::uint16_t>(place.card);
         leaf.windWeight = static_cast<float>(wind.At(branch, place.onBranch));
         leaf.windGroup = branch.windGroup;
@@ -291,7 +297,7 @@ std::optional<Tree> Grow(const TreeFile& file, std::uint32_t seed, const GrowSet
     const auto dimming = [](float wanted, double otherwise) { return wanted >= 0 && wanted <= 1 ? wanted : otherwise; };
     const Crown crown(growth->leaves);
     Tree tree;
-    MakeBranches(file, *trunk, *growth, wind, crown, dimming(settings.branchDimming, 0), tree);
+    MakeBranches(file, *trunk, *growth, wind, dimming(settings.branchDimming, 0), tree);
     MakeCards(file, tree);
     for (const LeafCard& card : tree.cards)
         if (!(std::fabs(card.left) + std::fabs(card.right) + std::fabs(card.bottom) + std::fabs(card.top) < 1e9f))
@@ -299,7 +305,7 @@ std::optional<Tree> Grow(const TreeFile& file, std::uint32_t seed, const GrowSet
             error = "a leaf is too large";
             return std::nullopt;
         }
-    MakeLeaves(file, *growth, wind, crown,
+    MakeLeaves(file, *trunk, *growth, wind, crown,
                file.leaves.darkened != 0 ? dimming(settings.leafDimming, Part(file.leaves.dimming)) : 0, tree);
     tree.fade = file.section9000.fade;
     Measure(tree);

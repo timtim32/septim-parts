@@ -1,0 +1,366 @@
+# Animation: what the part must do (draft 3, 2026-12-23)
+
+For whoever builds the animation part. This page describes behaviour only. Together with the game's own files and the
+measurements in this folder it is what you work from. Do not read Septim's or viblivion's source.
+
+Tags: `[seen]` tried on the present program from outside and compared, `[code]` found in the present program by the
+describing side and written down as behaviour, not tried separately, `[file]` counted in the game's files.
+
+Chapters 1 to 4: the value of a track at a moment. Chapters 5 to 10: the clock, blending, the root, text keys, and what the
+game asks.
+
+## 1. In short
+
+An animation is a set of **tracks**. A track says how one thing changes over time: the place, turn and size of a bone, a
+number (how far a face is morphed, how see-through a flame is), a colour, or yes or no. The part answers one question very
+often: what is the value of this track at this moment? Everything else is choosing the moments and mixing the answers.
+
+What must be exact, and what is free:
+
+- **Exact:** the length and tempo of an animation, the moment of every text key, where the root goes, and the pose at the
+  moment of a hit. Exact means within the limits of chapter 4, not to the last digit.
+- **Free, as long as it looks as good or better:** poses while two animations blend, smoothing, and how precisely a
+  character far away is moved.
+
+What the files hold `[file]`, over 2,327 animation files (`.kf`) and 9,594 models (`.nif`) of the game and its additions:
+
+| Tracks in sequences: 170,951 | Share |
+|---|---|
+| do not change at all: one value for the whole animation | 31% |
+| packed splines (chapter 3) | 34% |
+| lists of keys (chapter 2) | 35% |
+
+- 160,000 of them move a bone or a part of a model. The rest: 4,100 morph a face or shape, 1,900 show or hide something,
+  4,100 steer particles, and 700 change a colour, a texture's place, see-throughness or the picture of a flame.
+- Five kinds cover 98% of all channels that change: straight turns, packed splines, three angles with
+  slopes, straight places, and numbers with slopes.
+- Only two ways to go on at the end occur: start again (`loop`) and stay at the end (`clamp`). "There and back" does not
+  occur in any file, playing backwards does not either, and every speed is 1.
+- In every `.kf` file each track starts at 0 and has its last key exactly at the end of the animation.
+
+## 2. Tracks made of keys
+
+A key has a moment and a value. Between two keys at moments t0 and t1, let `u = (t - t0) / (t1 - t0)`, from 0 to 1.
+
+**On a key.** At the moment of a key the answer is that key's value. Two keys at one moment make a jump: at the moment
+itself the first of the two counts, right after it the second. `[seen]`
+
+**One key** gives that value always. `[seen]`
+
+**Before the first key** the present program carries the first piece on backwards (a straight line stays straight, a curve
+goes on as a curve, a turn keeps turning). **After the last key** its answer has no meaning. Neither happens with the
+game's files, because the moment asked for is always kept between the begin and end of the animation. For a mod's file
+where a track is shorter than its animation: hold the first or last value. `[seen]` for the first, `[code]` for the rest
+
+**A channel without keys** (place, turn or size) has the fixed value that stands with the track. Is there none either
+(the file then holds -3.4028235e38), then the track says nothing about it, and the bone keeps what it had. That is not
+the same as 0. `[seen]`
+
+### 2.1 Numbers, and places and colours component by component
+
+p and q are the values of the two keys. `[seen]` for all of these
+
+| Kind in the file | Value |
+|---|---|
+| 1, straight | `p (1-u) + q u` |
+| 5, step | p until the next key's moment, from that moment on q |
+| 2, with slopes | the cubic `p + (a + (3(q-p) - 2a - b + (a + b - 2(q-p)) u) u) u` |
+| 3, tension, continuity, bias | the same cubic, with a and b worked out below |
+
+For kind 2 the file gives each key two slopes: the first arrives at the key, the second leaves it. a is the second slope
+of the earlier key, b the first slope of the later key. **They count per piece, not per second**: a piece of 4 seconds
+with the same slopes has the same shape as one of 1 second, only slower.
+
+For kind 3 a key has a tension T, continuity C and bias B. With d1 = this value minus the one before, d2 = the next minus
+this, w1 and w2 the lengths of the piece before and after:
+
+    arriving:  b = (1-T)/2 · [ (1-C)(1+B) d1 + (1+C)(1-B) d2 ] · 2 w1 / (w1 + w2)
+    leaving:   a = (1-T)/2 · [ (1+C)(1+B) d1 + (1-C)(1-B) d2 ] · 2 w2 / (w1 + w2)
+
+At the first key take d1 = d2 and at the last d2 = d1, both with w1 = w2. This is the well-known method of Kochanek and
+Bartels (SIGGRAPH 1984).
+
+### 2.2 Turns as four numbers
+
+A turn is stored as w, x, y, z. It turns a column vector, right-handed; the matrix has `1-2(yy+zz)` in its first corner
+and `2(xy-wz)` right of it. Two turns that differ only in sign are the same turn.
+
+**Signs first.** Go through the keys once from the first on, and flip the sign of a key when its product with the one
+before it is negative. So the way between two keys is always the short one. `[seen]`
+
+**Kind 1, straight:** from p to q over the shortest great circle at even speed. `[seen]` The present program goes at
+*nearly* even speed. The difference is at most 0.04 degrees while two keys lie less than 90 degrees apart, 0.14 at 120
+and 0.84 at 150. In a sample of 58 files 99% of the steps are smaller than 24 degrees and 1 in 15,000 is over 120. Even
+speed is fine. Whoever wants the last bit: replace u (up to 0.5, and mirrored above it) by
+`u (k u (2u - 3) + 1 + k)` with `k = 0.58549219 (1 - 0.82279687 p·q)²`, mix p and q in a straight line and bring the
+result to length 1. That is from J. Blow, "Hacking Quaternions" (Game Developer, March 2002), and it is cheaper too.
+
+**Kind 5, step:** as for numbers. `[code]` for files, `[seen]` for made-up tracks; no file of the game has it for turns.
+
+**Kind 2 and 3** go over a bent path, in the way of Shoemake (1987): `[seen]`
+
+    way(way(p, q, u), way(h, k, u), 2u(1-u))
+
+where `way` is the straight kind above, h is the helper of the earlier key for leaving, and k the helper of the later key
+for arriving. With `log` and `exp` of a turn, q⁻¹ its inverse, `before = log(prev⁻¹ q)` and `after = log(q⁻¹ next)`:
+
+- kind 2, one helper per key: `q · exp((before - after) / 4)`. At the first and last key the missing neighbour is the
+  key itself. No file of the game uses this kind for turns.
+- kind 3, with w1 and w2 as above and s = 1/(w1+w2):
+
+      leaving:   q · exp( ½ [ w1 s (1-T) ( (1+C)(1+B) before + (1-C)(1-B) after ) - after ] )
+      arriving:  q · exp( ½ [ before - w2 s (1-T) ( (1-C)(1+B) before + (1+C)(1-B) after ) ] )
+
+  At the first key `before` is nothing and w1 = 0; at the last `after` is nothing and w2 = 0. Note that the leaving
+  helper has w1 and the arriving one w2, the other way round than for numbers. 960 tracks in the game have this kind.
+  Use the bent u of kind 1 here: with truly even speed the difference is usually below 0.01 degrees but reached 7.5 in one
+  attack, where keys lie far apart. A simpler smooth path through the same keys is allowed if it stays within about 1 degree;
+  57 of these tracks are in animations with a `Hit`, so that holds at that moment too.
+
+### 2.3 Turns as three angles (kind 4)
+
+Three separate number tracks, for the angles about x, y and z in radians, each with a kind and keys of its own. An axis
+without keys has angle 0. Work out the three numbers, then turn about x first, then y, then z:
+`turn = Z(z) · Y(y) · X(x)`. `[seen]` The angles are not shortened: 6.28 is a full round.
+
+### 2.4 Yes or no
+
+Steps, as kind 5. Two sorts of track have the same keys: `[seen]`
+
+- The common one says what holds at the moment asked for. What came and went between two questions is missed.
+- `NiBoolTimelineInterpolator` misses nothing: if the answer is the same as last time but the other answer occurred since,
+  it gives the other answer once, and the true one at the next question. It also looks round the end of a loop. Used by
+  29 models, to start and stop particles.
+
+### 2.5 Along a curve
+
+`NiPathInterpolator`, 91 tracks in 16 models (butterflies, sparks, spells). Two lists of keys: a curve of places, whose
+own moments do not matter, and a number that says which share of the curve's **length** has been covered, 0 to 1. Beyond
+1 it starts again. The thing also turns with the curve: `[seen]`
+
+- its x axis points along the curve, y is level (`up × ahead`, brought to length 1), z is `ahead × y`;
+- the file's follow axis changes that: with 1, y points along the curve and x to minus level; with 2, z points along it
+  and x to minus the third direction.
+
+Bank and smoothing stand in the files and do nothing there. `[code]`
+
+### 2.6 What does not occur
+
+No file of the game has: a target to look at, a track with only a turn, colours or points as splines, keys of
+kind 0. An unknown kind is a bad file: refuse it.
+
+## 3. Splines
+
+57,661 tracks of bones and 571 of numbers. A cubic B-spline over the time from its begin to its end, with
+`x = (t - begin) / (end - begin)` times the number of pieces. `[seen]`
+
+- n points give n - 3 pieces of equal length. The first and last knot count four times, so the curve starts in the first
+  point and ends in the last; in between it passes near the points, not through them. n is 4 or more.
+- Knots: 0, 0, 0, 0, 1, 2, ..., n-3, n-3, n-3, n-3. The value at a moment depends on four points. At the very end use the
+  last piece.
+- All splines of one animation usually have the same n, so the four weights need to be worked out once per moment.
+- A turn's four numbers are run separately through the same curve and then brought to length 1. The signs of the points
+  are used as they stand, without the flipping of chapter 2.2.
+
+**Packed.** All but 30 tracks (one file) store the points as whole numbers of 16 bits, with an offset and a half range per
+channel: `point = number / 32767 · half range + offset`. `[seen]` One pair serves all components of a channel.
+
+A channel without points has the fixed value that stands with the track, or nothing, as in chapter 2. 565 tracks in
+sequences have no points in any channel.
+
+The game's files have between a fifth and one point per picture at 30 pictures per second.
+
+## 4. How close is close enough
+
+The rules above, worked out on their own, against the present program: every animation on its own skeleton and every
+sequence in every model, played from begin to end at 30 steps a second, 14 million comparisons. `[seen]`
+
+| | Usual difference | Largest |
+|---|---|---|
+| Place, in game units (about 70 to a metre) | 0.0000005 | 0.00012 |
+| Turn, in degrees | 0.000002 | 0.003; for kind 3 0.6, once: there the present program rounds roughly |
+| Size | 0 | 0.0000002 |
+| Number | 0 | 0.00002 |
+| Along a curve | 0.0001 units, 0.00001 degrees | 0.4 units; the turn can be anything where the curve stops or stands upright |
+
+So normal rounding in single precision stays far below what anyone sees. Limits for a new part:
+
+| | Limit |
+|---|---|
+| Place | 0.001 units; the root 0.0005 |
+| Turn | 0.05 degrees; 0.2 where two keys lie over 90 degrees apart; 1 for kind 3 |
+| Size, numbers | 0.0001 of the range of the track |
+| Along a curve | 0.5 units. Sparks and butterflies, nobody measures them |
+| Yes or no | the same |
+
+The present program hands out turns that are up to 0.04% too short or long and repairs that later. A new part gives them
+at length 1; compare directions, not the four numbers.
+
+## 5. The clock of an animation
+
+Everything here and in chapter 6 is `[seen]` in the 14 recorded plays of `play/`, unless it says otherwise. The rules below,
+played again on their own, give the same poses within 0.000005 units and 0.009 degrees, and the root within 0.0001 units.
+
+- **Starting.** An animation has a begin (always 0 in the game's files) and an end. Its own time is
+  `(now + offset) · speed`. Speed is always 1 in the game. When it is started afresh, its own time is 0 **at the first step
+  after the start**, not at the moment of the start itself.
+- **Loop:** own time is brought between begin and end by whole rounds. Exactly at the end it is the end; past it, it goes on
+  from the begin with what was left over. So a step never loses time at the seam.
+- **Clamp:** past the end it stays at the end, for as long as the animation is on. It does not stop by itself.
+- **The game changes the offset every step.** That is how walking speed and attack speed work: a person at speed 1.3 gets
+  0.3 step extra each step. The part must let the caller read and set the offset at any moment, also while blending.
+- Started again without "afresh", an animation goes on where it was when it was stopped. `[code]` Doors and models with
+  one animation use this.
+- Own time in a double or as a count within the round: after hours of play a clock in single precision gets coarse. The
+  game sets its clock back now and then and then shifts all offsets by the same amount.
+
+**Controllers that run by themselves** (flames, water, flags; no sequence): own time is `clock · speed + phase`, brought
+between begin and end by the same loop and clamp. The phase matters, it keeps torches from flickering together. With
+`since: start` in the file such a controller is off until the game starts it, and its clock then counts from that moment.
+A file may ask for "there and back" or for backwards; no file of the game does. `[code]` for this paragraph's last half
+
+## 6. Several animations at once
+
+### 6.1 States
+
+| State | Weight factor `s` | Ends |
+|---|---|---|
+| on | 1 | when it is stopped |
+| fading in (ease) | `e` goes from 0 to 1 | becomes on |
+| fading out (ease) | `e` goes from 1 to 0 | is off, and leaves every bone in that same step |
+| changing to (part of a pair) | the weight itself goes from 0 to 1 | becomes on |
+| changing from (part of a pair) | the weight itself goes from 1 to 0 | is off |
+
+All go in a straight line over the given length, counted from the first step after the call. A step at or past the end
+is the first with the new state; a step within 0.0001 s of the end counts as past it, so that rounding does not decide. Length
+0 means at once.
+
+`e` and the weight are two different things: 6.2 counts them differently.
+
+### 6.2 How much each animation counts, bone by bone
+
+An animation has a priority for each track, 0 to 127; 255 means "the one given at the start", and the game always gives 0.
+When a file is loaded, `Bip01 NonAccum` gets the priority of `Bip01`. For one bone, take the animations that have a track for it:
+
+1. **One animation:** it counts fully, whatever its weight or `e`. So an attack that fades in on an arm that nothing else
+   moves is there at once.
+2. **More:** let H be the ones with the highest priority, N the ones with the next priority that occurs, E the largest `e` in H.
+
+       share of one in H  =  E · weight · e
+       share of one in N  =  (1 - E) · weight · e,  or 0 when H has more than one
+       all others         =  0
+
+   and divide by the sum, so that the shares together are 1.
+
+What follows from that: a full animation of higher priority hides the lower ones completely. One of higher priority that fades
+in over a full lower one counts for `e² / (e² + 1 - e)`: it starts slowly and catches up. Two of the same priority of which one
+fades in while the other fades out (a cross-fade) share in a straight line.
+
+This curve is free: a smoother one is welcome (chapter 1), as long as it starts at 0, ends at 1 at the same moment, and an
+attack counts fully by its `Hit`.
+
+### 6.3 Mixing the values
+
+- Place and size: the average by share, over the animations that say something about it.
+- Turn: bring each to length 1, flip the sign of one that points away from the sum so far, add up by share, bring to length 1.
+- Yes or no: the one with the largest share wins. `[code]`
+- What none of them says anything about stays as it was on the bone.
+- An animation that has a share of 0 need not be worked out.
+
+### 6.4 The ways to go from one animation to another
+
+The game uses four:
+
+1. **At once:** stop the old one with length 0, start the new one with length 0.
+2. **Cross-fade:** the old one fades out and the new one fades in over the same length. Both keep running.
+3. **Matched change,** for walking and running. Both animations have text keys that begin with `m:`, such as `m:L` and `m:R`:
+   the moments a foot comes down. The new one starts at the moment that matches the old one: between the same two marks, at
+   the same share of the way. From then on the new one runs at its own tempo and the old one follows it, matched again every
+   step, so the feet of both come down together. The weights change in a straight line (states "changing to" and "changing
+   from"). Marks match by their full text without regard to capitals. Between the last mark and the first one the way goes
+   over the seam. Used when both have marks with the same first letter behind `m:` and the same number of tracks; 739 such keys
+   in the game's files.
+4. **From a frozen pose:** the pose as it is now, frozen, changes to the new animation, which **stands still at its begin until
+   the change is over** and then starts to run. Used when nothing was playing in that part of the body, or when a change
+   comes in the middle of another.
+
+The usual length is 0.1 s. A text key `Blend: N` in one of the two gives N pictures of 1/30 s instead; the larger of the two
+counts. `[code]`
+
+## 7. The root
+
+`Bip01` moves a person or creature through the world. The part does not put that movement in the bone as an ordinary value: it
+adds up how far the root went. `[seen]`
+
+- Each step: for every animation that counts for the root, the way from its root's place at the step before to its place now.
+  Average by share, add to the total. Over the seam of a loop: the way to the end plus the way from the begin.
+- In no animation of the game does the root turn `[seen]`; turning left is a turn of the bones below it. For a mod that does
+  turn it: add the turn in the same way, and take a way forward in the direction the root has now. `[code]`
+- An animation that was stopped and is started again counts its way from nothing. Do not go on from its last place.
+- The caller sets the root's place back to nothing whenever it likes, takes the total, and moves the character by it. Walking
+  speed for the AI comes from the root as well: the place at the end minus the place at the begin, divided by the length. `[code]`
+- The up and down of walking is not in the root but in its child, `Bip01 NonAccum`.
+
+Two flaws of the present program, both `[seen]`; **the new part should not copy them:** in the first step after a second
+animation joins on the root, and in the step where one leaves, the root does not move at all. At 60 pictures a second that
+costs a walking person about 2 units per change and a running one 5 to 6. And the very first step of a character that starts with two animations at
+once jumps to the average of their places. The right rule is simply: a new animation starts to count its way at the step it
+joins, and the others go on.
+
+This makes the way slightly longer than now, by those 2 to 6 units per change (3 to 8 cm). It is one of the few exact things where the
+new part may differ; the comparison in the game shows it apart.
+
+## 8. Text keys
+
+A moment and a text, sorted by moment, always within the animation. The part keeps them, finds one by its text, and tells which
+were passed in a step. It gives them no meaning, except `m:` (6.4).
+
+| Text | In animation files | What the game does with it |
+|---|---|---|
+| `start`, `end` | all | begin and end |
+| `Enum: Left`, `Right`, `BackLeft`, `BackRight` | 2,123 | a footstep of that foot |
+| `m:...` | 739 | see 6.4 |
+| `Hit` | 564 | the moment a weapon or spell strikes |
+| `Sound: name`, volume, pitch | 465 | plays a sound |
+| `Blend: N` | 417 | length of the change, 6.4 |
+| `Enum: Attack`, `Idle`, `Aware`, `Death`, `Equip`, ... | 890 | a creature's voice, sounds of weapons |
+| `a:` | 194 | from here an attack may go over into the next |
+| `Attach`, `Detach`, `Hold`, `Release` | 179 | a weapon goes to the hand or the back; the bow |
+| `-objRatio ...` and the like | about 65 | nothing, left by the exporter |
+
+One key may hold several lines, separated by `\r\n`: each line counts. Capitals do not matter. `[file]`, and `[code]` for the
+last column
+
+**Passed in a step.** For persons and creatures: those with `last < moment <= now`, and over the seam of a loop those with
+`moment > last` or `moment <= now`. For other models: `last <= moment < now`, over the seam `moment > last` or
+`moment <= now`. `[code]` Each key must be told once per round, never twice and never skipped, however long the step is.
+A step longer than a whole round tells each key once.
+
+## 9. What the game asks
+
+Said as wishes, not as an interface; choose your own shape.
+
+- Read an animation from the reader's data (`models`) once, share it between all characters, never change it.
+- Per character: a set of up to about 6 animations at once (five parts of the body and one frozen pose), each with offset,
+  weight, state and length. All of that can be read and set, because saves hold it: offset, state, own time, the place
+  where it stands still. `[code]`
+- Bind tracks to bones by name, once, and again when a character's equipment changes. A track whose bone is missing is skipped
+  quietly; bows, arrows, tails and bridles are often missing. `[code]`
+- Give a pose as plain arrays: place, turn, size per bone, and which of them are said. The caller writes it to the skeleton.
+- Two moments of asking per step: first only the root, later all other bones and only for characters in view. `[code]` So root
+  and pose must be separate questions about the same step, and a character out of view costs next to nothing.
+- Several characters at once on several threads.
+- Numbers for other things (face shapes, colours, texture places, visibility, particles) in the same way as bones: a list of
+  answers, the caller puts them where they belong. What a track steers stands in the file as a node, a property, a
+  controller, and two names; hand those on untouched.
+- Values of a face's first shape: with "relative" shapes the first counts fully, always. Shapes with a share between
+  -0.001 and 0.001 are left out. The part need not do the adding of shapes itself. `[code]`
+
+**Time now,** `[seen]` on an Apple M-series while other work was running, so only the order counts: 3 to 6 microseconds per
+character per step for one to three animations over about 55 to 70 bones. A new part may take as long; faster is welcome
+but not the goal.
+
+## 10. Not part of this
+
+The faces and lips of people (they come from another system), hair, ragdolls, the turning of a head to someone, and the
+choice of which animation to play. The game does those itself, before or after the part.
