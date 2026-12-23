@@ -1,6 +1,6 @@
 # Models: what the part must do
 
-Draft 2, 23 December 2026, by the describing side. For whoever builds the part `models`. This page describes behaviour
+Draft 3, 23 December 2026, by the describing side. For whoever builds the part `models`. This page describes behaviour
 only. Together with the game's own files and the measurements beside it, it is what you work from. Do not read Septim's or
 viblivion's source.
 
@@ -178,6 +178,17 @@ The present reader checks almost nothing. `[seen]`
 `[own]` for the rest: a number or a length is checked before it is used. A reference that points outside the list, or to a block of
 a family that does not belong there, refuses the file. The same goes for nodes that form a ring. Nothing in a file may lead
 to a crash, an endless loop, or more memory than 16 times the size of the file.
+
+**What still came through** in a test with 1,000 files damaged at random, and has to be refused: `[seen]`
+
+- **A stretch of zeros** (14 files). From there on every block reads as zeros and seems fine: no name, no points, nothing in it. All its
+  links are 0, so they lead to block 0, which is a node. The real rest of the file then counts as bytes after the end. The sign is
+  **a link to a block of a kind that does not belong there.** Check every link, also these: `controller` (a controller), `collision` (a
+  collision object), `data`, `skin` and `moreData` of shapes, `data`, `partition` and `bones` of a skin, `target` and `body` of a collision
+  object, `shape` of a body, a phantom and of every shape that holds another, `strips`, modifiers, extra data, properties, children,
+  and interpolators and their data. No file of the game has a wrong one; the interpolators were not counted.
+- **Turns about three axes** (type 4), 1 file. The number in front of the type says how many times the three lists follow. It is 1 in all
+  11,913 cases in the game. Anything else is a fault; it is not the number of keys.
 
 For a refused model the game logs the reason and shows its error sign, a model of its own, instead. For a refused animation it logs a line and goes
 on without it. So the part must give a reason in words. `[code]`

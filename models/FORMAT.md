@@ -74,7 +74,10 @@ All `[file]`. The number is how many files show it.
 - **A matrix** is stored row by row, and is multiplied with a column: `x' = m0 x + m1 y + m2 z`. Shown with the skins: the
   place of a bone times its transform in the skin must be the same for all bones. That holds, within one unit, in 1779 of
   1885 skins this way and in 171 the other way. `[file]`
-- **Links** lead to a kind that belongs there in every file. No node contains itself or stands under two others. `[file]`
+- **Links** lead to a kind that belongs there in every file, those to interpolators and their data too. The reader refuses
+  a file where one does not. No node contains itself or stands under two others. `[file]`
+- **Turns about three axes** (type 4): the number of keys in front is 1 in every file, and says how often the three lists
+  follow. The reader refuses any other number. `[code]`, `[file]`
 - **-3.4028235e38** in an interpolator says that the value is not given. Controllers that wait for a manager have the
   highest float as start and the lowest as stop. `[niflib]`, `[file]`
 - **A turn** and the same with all signs turned round are equal. A key more than half a turn from the one before it is turned

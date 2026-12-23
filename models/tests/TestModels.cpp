@@ -114,6 +114,10 @@ public:
 
     Maker(Dice& dice, Memory& memory) : dice_(dice), memory_(memory) {}
 
+    // The n-th link leads to block 0, whatever that is; the others lead nowhere. holds gets what each link may lead to.
+    int wrong = -1;
+    std::vector<bool (*)(Kind)> holds;
+
     // Links lead to these only: to earlier blocks, so that nothing contains itself, and of a kind that belongs there.
     void LinksTo(const std::vector<const Block*>& earlier) { earlier_ = &earlier; }
 
@@ -173,7 +177,8 @@ private:
     {
         if constexpr (IsLink<T>)
         {
-            value.block = -1;
+            value.block = static_cast<int>(holds.size()) == wrong ? 0 : -1;
+            holds.push_back(&Holds<typename LinkedType<T>::Type>);
             for (std::size_t i = 0; i < earlier_->size(); ++i)
             {
                 if (Holds<typename LinkedType<T>::Type>((*earlier_)[i]->kind) && dice_.Roll(3) == 0)
@@ -210,7 +215,7 @@ private:
 
 template <class T>
 const Block* MakeBlock(Kind kind, Dice& dice, Memory& memory, const Model& model,
-                       const std::vector<const Block*>& earlier)
+                       const std::vector<const Block*>& earlier, int wrong, std::vector<bool (*)(Kind)>* holds)
 {
     for (;;)
     {
@@ -219,23 +224,28 @@ const Block* MakeBlock(Kind kind, Dice& dice, Memory& memory, const Model& model
         maker.userVersion = model.userVersion;
         maker.userVersion2 = model.userVersion2;
         maker.LinksTo(earlier);
+        maker.wrong = wrong;
         T* block = memory.Take<T>(1);
         new (block) T();
         block->kind = kind;
         Fields(maker, *block);
-        if (!maker.refused)
-            return block;
+        if (maker.refused)
+            continue;
+        if (holds)
+            *holds = maker.holds;
+        return block;
     }
 }
 
 const Block* MakeKind(Kind kind, Dice& dice, Memory& memory, const Model& model,
-                      const std::vector<const Block*>& earlier)
+                      const std::vector<const Block*>& earlier, int wrong = -1,
+                      std::vector<bool (*)(Kind)>* holds = nullptr)
 {
     switch (kind)
     {
 #define SEPTIM_MODELS_X(name, Struct)                                                                                  \
     case Kind::name:                                                                                                   \
-        return MakeBlock<Struct>(kind, dice, memory, model, earlier);
+        return MakeBlock<Struct>(kind, dice, memory, model, earlier, wrong, holds);
         SEPTIM_MODELS_KINDS(SEPTIM_MODELS_X)
 #undef SEPTIM_MODELS_X
     default:
@@ -782,6 +792,77 @@ TEST_CASE("damaged: what is said about it")
     Hand family;
     family.Start({"NiNode", "NiSpecularProperty"}, {0, 1}).SmallNode("n", {1}).S("").I(0).I(-1).W(0).I(1).I(0);
     CHECK(ErrorOf(family.bytes).find("a link to a block that does not belong there") != std::string::npos);
+}
+
+// Every link of every kind, led to blocks of kinds that do not belong there.
+TEST_CASE("damaged: links to a wrong kind")
+{
+    std::size_t links = 0, tried = 0;
+    for (const FileVersion& v : {VERSIONS[0], VERSIONS[4], VERSIONS[9], VERSIONS[11], VERSIONS[13]})
+    {
+        for (std::uint16_t k = 1; k < static_cast<std::uint16_t>(Kind::Count); ++k)
+        {
+            const Kind kind = static_cast<Kind>(k);
+            // A file with a block of the wrong kind and one of this kind. Its n-th link is wrong; at -1 none is.
+            std::vector<bool (*)(Kind)> holds;
+            const auto file = [&](Kind wrongKind, int n)
+            {
+                Dice dice{std::uint64_t{k} * 7 + 1}, other{3};
+                Model model;
+                model.memory = std::make_unique<Memory>(1 << 12, std::size_t{1} << 24);
+                model.version = v.version;
+                model.userVersion = v.user;
+                model.userVersion2 = v.user2;
+                model.headLine = "Gamebryo File Format, Version made up";
+                const Block* blocks[] = {MakeKind(wrongKind, other, *model.memory, model, {}),
+                                         MakeKind(kind, dice, *model.memory, model, {}, n, &holds)};
+                model.blocks = {blocks, 2};
+                const Link root{0};
+                model.roots = {&root, 1};
+                return WriteBack(model);
+            };
+            CHECK(ErrorOf(file(Kind::NiNode, -1)) == "it was read");
+            const auto all = holds;
+            links += all.size();
+            for (std::size_t n = 0; n < all.size(); ++n)
+            {
+                for (std::uint16_t w = static_cast<std::uint16_t>(1 + (n + k) % 7);
+                     w < static_cast<std::uint16_t>(Kind::Count); w = static_cast<std::uint16_t>(w + 7))
+                {
+                    if (all[n](static_cast<Kind>(w)))
+                        continue;
+                    ++tried;
+                    const std::string error = ErrorOf(file(static_cast<Kind>(w), static_cast<int>(n)));
+                    if (!CHECK(error.find("block 1 (") == 0 &&
+                               error.find("a link to a block that does not belong there") != std::string::npos))
+                        std::printf("  kind %d, link %d, to kind %d: %s\n", k, static_cast<int>(n), w, error.c_str());
+                }
+            }
+        }
+    }
+    CHECK(links > 2000);
+    CHECK(tried > 20000);
+}
+
+TEST_CASE("damaged: the rest of the file is zeros")
+{
+    // The shape and its data then read as empty ones, and all their links lead to block 0.
+    Hand hand;
+    hand.Start({"NiNode", "NiTriShape", "NiTriShapeData"}, {0, 1, 2}).SmallNode("n", {1});
+    hand.bytes.resize(hand.bytes.size() + 5000);
+    CHECK(ErrorOf(hand.bytes).find("block 1 (NiTriShape)") == 0);
+    CHECK(ErrorOf(hand.bytes).find("a link to a block that does not belong there") != std::string::npos);
+}
+
+TEST_CASE("damaged: turns about three axes stand there once")
+{
+    for (int times : {1, 2, 3, 0x7FFFFFFF})
+    {
+        Hand hand;
+        hand.Start({"NiTransformData"}, {0});
+        hand.I(times).I(4).I(0).I(0).I(0).I(0).I(0).I(1).I(0);
+        CHECK((ErrorOf(hand.bytes) == "it was read") == (times == 1));
+    }
 }
 
 TEST_CASE("damaged: blocks that contain themselves")
