@@ -1,12 +1,20 @@
-# septim_trees: reads the game's tree files.
-add_library(septim_trees STATIC src/TreeFile.cpp)
+# septim_trees: reads the game's tree files and grows trees from them.
+add_library(septim_trees STATIC src/CurveTable.cpp src/Exact.cpp src/Random.cpp src/TreeFile.cpp src/Trunk.cpp)
 target_include_directories(septim_trees PUBLIC include)
+# Without this a compiler may join a * b + c into one step where the processor can, and a tree would differ in its last
+# digits from one computer to another.
+if(NOT MSVC)
+    target_compile_options(septim_trees PRIVATE -ffp-contract=off)
+endif()
 
 # The tool and the tests also use the table of fields.
 if(PROJECT_IS_TOP_LEVEL)
     add_executable(tree_info tools/TreeInfo.cpp)
     target_include_directories(tree_info PRIVATE src)
     target_link_libraries(tree_info PRIVATE septim_trees)
+
+    add_executable(trunk_info tools/TrunkInfo.cpp)
+    target_link_libraries(trunk_info PRIVATE septim_trees)
 endif()
 
 if(SEPTIM_PARTS_TESTS)

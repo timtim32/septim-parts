@@ -15,6 +15,15 @@ One row per source file. "Contact" is any earlier contact of the author with the
 | `trees/src/WriteBack.h` | timtim32, with Claude (session `tree-reader-9de358`) | The game's tree files | None in this session |
 | `trees/tests/TestTreeFile.cpp` | timtim32, with Claude (session `tree-reader-9de358`) | Own; the order of the tags as in `trees/FORMAT.md` | None in this session |
 | `trees/tools/TreeInfo.cpp` | timtim32, with Claude (session `tree-reader-9de358`) | Own | None in this session |
+| `trees/include/septim/trees/Trunk.h` | timtim32, with Claude (session `tree-reader-9de358`) | Measurements of the describing side, the game's tree files, and public descriptions of the two methods; see `trees/GROWING.md` | None while writing; a note afterwards, see below |
+| `trees/src/CurveTable.cpp` | timtim32, with Claude (session `tree-reader-9de358`) | Measurements of the describing side, the game's tree files, and public descriptions of the two methods; see `trees/GROWING.md` | None while writing; a note afterwards, see below |
+| `trees/src/CurveTable.h` | timtim32, with Claude (session `tree-reader-9de358`) | Measurements of the describing side, the game's tree files, and public descriptions of the two methods; see `trees/GROWING.md` | None while writing; a note afterwards, see below |
+| `trees/src/Exact.cpp` | timtim32, with Claude (session `tree-reader-9de358`) | Own | None while writing; a note afterwards, see below |
+| `trees/src/Exact.h` | timtim32, with Claude (session `tree-reader-9de358`) | Own | None while writing; a note afterwards, see below |
+| `trees/src/Random.cpp` | timtim32, with Claude (session `tree-reader-9de358`) | Measurements of the describing side, the game's tree files, and public descriptions of the two methods; see `trees/GROWING.md` | None while writing; a note afterwards, see below |
+| `trees/src/Random.h` | timtim32, with Claude (session `tree-reader-9de358`) | Measurements of the describing side, the game's tree files, and public descriptions of the two methods; see `trees/GROWING.md` | None while writing; a note afterwards, see below |
+| `trees/src/Trunk.cpp` | timtim32, with Claude (session `tree-reader-9de358`) | Measurements of the describing side, the game's tree files, and public descriptions of the two methods; see `trees/GROWING.md` | None while writing; a note afterwards, see below |
+| `trees/tools/TrunkInfo.cpp` | timtim32, with Claude (session `tree-reader-9de358`) | Own | None while writing; a note afterwards, see below |
 
 **ByroRedux and the tree files.** `trees/` rests on the notes and the tag table in `crates/spt` of
 [ByroRedux](https://github.com/matiaszanolli/ByroRedux), as they were on 2026-11-18, commit
@@ -24,6 +33,14 @@ noticed, the session had opened commit `869d93f9f1ef67ce6ff1453d1811e27454ef0dae
 paragraphs that tell of that source, some lines a search found, and the names it gives to the tags 1000, 1006, 1014, 2000,
 2001 and 2003. The names here come from the game's files or from the older notes; 2001 and 2003 have none, because the
 files do not show what they are.
+
+**A note that was not meant for the building side.** On 2026-12-23, after the files for the random numbers, the curves
+and the trunk were written, the session `tree-reader-9de358` opened `tree-measurements.md` in the notes folder that the
+sessions share. Its writer had read the old tree code, and it says at the top that whoever builds the tree part must not
+read it. It holds no source code, but statements about what the old program does: the collision of trunks and crowns,
+which seed a tree gets, wind when a switch is missing, sizes and counts of the trees, and that a part of the shape comes
+from a second row of random numbers, started from a number in the file. The commit that adds this paragraph holds the
+growing code as it was before that. Nothing in it rests on the note.
 
 ## The describing side
 
