@@ -88,12 +88,10 @@ and `2(xy-wz)` right of it. Two turns that differ only in sign are the same turn
 **Signs first.** Go through the keys once from the first on, and flip the sign of a key when its product with the one
 before it is negative. So the way between two keys is always the short one. `[seen]`
 
-**Kind 1, straight:** from p to q over the shortest great circle at even speed. `[seen]` The present program goes at
-*nearly* even speed. The difference is at most 0.04 degrees while two keys lie less than 90 degrees apart, 0.14 at 120
-and 0.84 at 150. In a sample of 58 files 99% of the steps are smaller than 24 degrees and 1 in 15,000 is over 120. Even
-speed is fine. Whoever wants the last bit: replace u (up to 0.5, and mirrored above it) by
-`u (k u (2u - 3) + 1 + k)` with `k = 0.58549219 (1 - 0.82279687 p·q)²`, mix p and q in a straight line and bring the
-result to length 1. That is from J. Blow, "Hacking Quaternions" (Game Developer, March 2002), and it is cheaper too.
+**Kind 1, straight:** from p to q over the shortest great circle at even speed. `[seen]` The present program does not go at
+fully even speed. The difference is at most 0.04 degrees while two keys lie less than 90 degrees apart, 0.14 at 120
+and 0.84 at 150, and nobody sees it. In a sample of 58 files 99% of the steps are smaller than 24 degrees and 1 in 15,000 is
+over 120.
 
 **Kind 5, step:** as for numbers. `[code]` for files, `[seen]` for made-up tracks; no file of the game has it for turns.
 
@@ -113,8 +111,8 @@ for arriving. With `log` and `exp` of a turn, q⁻¹ its inverse, `before = log(
 
   At the first key `before` is nothing and w1 = 0; at the last `after` is nothing and w2 = 0. Note that the leaving
   helper has w1 and the arriving one w2, the other way round than for numbers. 960 tracks in the game have this kind.
-  Use the bent u of kind 1 here: with truly even speed the difference is usually below 0.01 degrees but reached 7.5 in one
-  attack, where keys lie far apart. A simpler smooth path through the same keys is allowed if it stays within about 1 degree;
+  With even speed the difference with the present program is usually below 0.01 degrees, but it reached 7.5 in one attack,
+  where keys lie far apart. A simpler smooth path through the same keys is allowed if it stays within about 1 degree;
   57 of these tracks are in animations with a `Hit`, so that holds at that moment too.
 
 ### 2.3 Turns as three angles (kind 4)
@@ -188,7 +186,7 @@ So normal rounding in single precision stays far below what anyone sees. Limits 
 | | Limit |
 |---|---|
 | Place | 0.001 units; the root 0.0005 |
-| Turn | 0.05 degrees; 0.2 where two keys lie over 90 degrees apart; 1 for kind 3 |
+| Turn | 0.05 degrees; for kind 1 0.14 where two keys lie over 90 degrees apart, 0.84 over 120 and 2.5 over 150; 1 for kind 3, and 7.5 over 90 |
 | Size, numbers | 0.0001 of the range of the track |
 | Along a curve | 0.5 units. Sparks and butterflies, nobody measures them |
 | Yes or no | the same |

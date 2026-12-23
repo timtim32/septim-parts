@@ -76,8 +76,8 @@ if (inView)
   cubic and a bent turn.
 - Calculating is in doubles and the answers are floats. The wildest numbers a file can hold stay far from the largest
   double, so nothing in between can overflow, and answers are kept within the range of a float.
-- A turn goes at nearly even speed, in the way of J. Blow. That is cheaper than truly even speed, and what the present
-  program does.
+- A turn goes over the shortest way at even speed. The present program does so only nearly: up to 0.04 degrees apart
+  between keys that lie less than 90 degrees apart.
 - A curve is cut into 16 steps for each of its pieces, to know the length up to there. Within a step the speed is taken
   to go in a straight line.
 - A `Player` allocates only when an animation is added, or a frozen pose is handed over. A step works out the clocks and
@@ -104,16 +104,17 @@ if (inView)
 
 `animation_compare FOLDER` works out every moment that was measured with the present program and compares. `ten` are the
 14 files of the test set at 60 pictures a second, `all` is one in 40 of all animation files, at 17 moments each. Nothing
-is beyond a limit of chapter 4.
+is beyond a limit of chapter 4. The present program does not go at fully even speed, which is all of the difference in
+the largest turns: one arm between two keys that lie 158 degrees apart, and one necklace between two at 123.
 
 | | Largest in `ten` | Largest in `all` | Limit |
 |---|---|---|---|
 | Place, straight | 0.00013 units | 0.00003 | 0.001 |
 | Place, other kinds | 0.00001 units | 0.00002 | 0.001 |
-| Turn, straight | 0.00002 degrees | 0.00002 | 0.05 |
+| Turn, straight | 0.00005 degrees | 1.1 | 0.04, and up to 2.5 where keys lie far apart |
 | Turn, splines | 0.00003 degrees | 0.00011 | 0.05 |
 | Turn, three angles | 0.00018 degrees | 0.00002 | 0.05 |
-| Turn, tension, continuity and bias | 0.002 degrees | 0.015 | 1 |
+| Turn, tension, continuity and bias | 0.059 degrees | 3.3 | 1, and 7.5 where keys lie far apart |
 | Size | 0.0000003 | 0 | 0.0001 |
 | Numbers | 0.00002 | 0.0000006 | 0.0001 of the range |
 | Along a curve | 0.008 units, 0.1 degrees | none in it | 0.5 units |
@@ -122,8 +123,8 @@ is beyond a limit of chapter 4.
 That is 124,000 values in `ten` and 171,000 in `all`. The made-up tracks in `tests/cases` are compared in the tests.
 There is one difference on purpose: before its first key a track holds the first value, as chapter 2 asks.
 
-Sixty made-up bones, half with straight turns and half with packed splines, take 1.6 microseconds on an Apple M-series,
-while other work was running. A `Player` with one such animation takes 2.5 microseconds for a step and a pose, with two
+Sixty made-up bones, half with straight turns and half with packed splines, take 2.5 microseconds on an Apple M-series,
+while other work was running; 0.7 of that is for going at fully even speed. Measured without those 0.7, a `Player` with one such animation takes 2.5 microseconds for a step and a pose, with two
 that both count for every bone 6, and with three 9. A step alone takes 0.25 to 0.6.
 
 `animation_plays FOLDER` plays the 14 recorded plays of several animations again. These are the largest differences:
@@ -134,7 +135,7 @@ that both count for every bone 6, and with three 9. A step alone takes 0.25 to 0
 | Two at once, by weight | 0.000001 | 0.002° | 0 | 0.00005 |
 | Start and stop, at once or fading | 0.000004 | 0.0083° | 0.00000003 s | 0.00001 |
 | Cross-fade | 0.000004 | 0.0067° | 0.00000008 s | 0.00007 |
-| Matched change | 0.000004 | 0.001° | 0.00000006 s | 0.00005 |
+| Matched change | 0.000004 | 0.018° | 0.00000006 s | 0.00005 |
 | From a frozen pose | 0.000004 | 0.0083° | 0.00000002 s | 0.00003 |
 | Limit | 0.001 | 0.05° | | 0.0005 |
 

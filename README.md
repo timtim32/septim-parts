@@ -14,7 +14,7 @@ Everything here can be used under the [MIT licence](LICENSE), in Septim or anywh
 | [particles](particles) | Runs fire, smoke, sparks and other effects made of many small pictures | Built: every source and rule that the game has; not yet used by the game |
 | [geometry](geometry) | Turns meshes into rows for the graphics card, and shares out buffers | Built, not yet used by the game |
 | [core](core) | Points, matrices, turns and the other mathematics under everything | Built, not yet used by the game |
-| [pictures](pictures) | Reads picture files and says where each level is | Started: reads `.dds` files |
+| [pictures](pictures) | Reads picture files and says where each level is | Built, not yet used by the game |
 | common | What more than one part needs, such as the test helper | Started |
 
 More parts may follow: physics.
