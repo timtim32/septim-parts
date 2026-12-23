@@ -117,7 +117,8 @@ That is 124,000 values in `ten` and 171,000 in `all`. The made-up tracks in `tes
 There is one difference on purpose: before its first key a track holds the first value, as chapter 2 asks.
 
 Sixty made-up bones, half with straight turns and half with packed splines, take 1.6 microseconds on an Apple M-series,
-while other work was running.
+while other work was running. A `Player` with one such animation takes 2.5 microseconds for a step and a pose, with two
+that both count for every bone 6, and with three 9. A step alone takes 0.25 to 0.6.
 
 `animation_plays FOLDER` plays the 14 recorded plays of several animations again. These are the largest differences:
 

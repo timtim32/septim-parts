@@ -322,7 +322,7 @@ TEST_CASE("hostile: anything asked of a player in any order gives finite answers
 {
     Dice dice(77);
     const Layout layout{{"Root", "A", "B"}, {{"V", "", "", "", ""}, {"W", "", "", "", ""}}};
-    for (int round = 0; round < 300; ++round)
+    for (int round = 0; round < 3000; ++round)
     {
         Player player;
         for (int i = 0; i < 4; ++i)

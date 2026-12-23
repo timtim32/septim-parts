@@ -296,12 +296,26 @@ TEST_CASE("player: when everything higher only just begins, the lower one still 
     player.Start(c, Over(1));
     player.Step(1);
     CHECK_EQ(PlaceOf(player, ARM), 7.0);
-    // Weights of 0 everywhere: still an answer.
-    player.Start(a, Over(0, 0));
-    player.Start(b, Over(0, 0));
+    // The same with the lowest one last.
+    player.Stop(a);
+    player.Stop(b);
     player.Stop(c);
+    const Id d = player.Add(walk);
+    player.Start(d);
+    player.Start(b, Over(1));
+    player.Start(c, Over(1));
     player.Step(2);
-    CHECK(PoseOf(player, ARM).hasPlace);
+    CHECK_EQ(PlaceOf(player, ARM), 7.0);
+    player.Start(d, Over(0, 0)); // Even without any weight: it is the only one left.
+    player.Step(2);
+    CHECK_EQ(PlaceOf(player, ARM), 7.0);
+    // Weights of 0 everywhere: still an answer.
+    player.Stop(b);
+    player.Stop(c);
+    player.Start(a, Over(0, 0));
+    player.Start(d, Over(0, 0));
+    player.Step(3);
+    CHECK_EQ(PlaceOf(player, ARM), 7.0);
 }
 
 TEST_CASE("player: priority 255 is the one given at the start, and the root's child has that of the root")
@@ -338,6 +352,7 @@ TEST_CASE("player: each part of a pose is mixed over those who say something abo
     turn.fixed = Turn{0.70710678f, 0, 0, 0.70710678f};
     turned.turn = turn;
     sized.size.fixed = 3.0f;
+    sized.place.fixed = Vec3{8, 0, 0};
     // The same turn as none at all, with the other sign.
     turn.fixed = Turn{-1, 0, 0, 0};
     sized.turn = turn;
@@ -349,7 +364,7 @@ TEST_CASE("player: each part of a pose is mixed over those who say something abo
     player.Start(b);
     player.Step(0);
     const Pose leg = PoseOf(player, LEG);
-    CHECK(!leg.hasPlace);
+    CHECK(leg.hasPlace && Near(leg.place.x, 8));
     CHECK(leg.hasSize && Near(leg.size, 3));
     CHECK(leg.hasTurn && Near(2 * std::atan2(std::fabs(leg.turn.z), std::fabs(leg.turn.w)), 0.78539816));
     CHECK(Near(PlaceOf(player, ARM), 15));
@@ -548,6 +563,46 @@ TEST_CASE("text keys: in the order they were passed, and not twice for the same 
     CHECK(KeysOf(player, id, *binding).empty()); // Set back: nothing was passed.
 }
 
+TEST_CASE("text keys: a key exactly at a step is told once, also when it stops and goes on there")
+{
+    AnimationData data = Plain(2, 0, 0);
+    data.loops = false;
+    data.textKeys = {{0, "start"}, {0.5f, "Hit"}, {0.5f, "Sound"}, {2, "end"}};
+    const auto binding = Made(data);
+    Player player;
+    const Id id = player.Add(binding);
+    StartSettings goOn;
+    goOn.afresh = false; // It never played, so it begins at its begin all the same.
+    player.Start(id, goOn);
+    player.Step(0);
+    CHECK((KeysOf(player, id, *binding) == Texts{"start"}));
+    player.Step(0.5);
+    std::array<std::uint32_t, 2> keys{77, 77};
+    CHECK_EQ(player.Passed(id, keys.data(), 1), std::size_t{2}); // More than there is room for.
+    CHECK_EQ(keys[0], 1u);
+    CHECK_EQ(keys[1], 77u);
+    player.Stop(id);
+    player.Start(id, goOn);
+    player.Step(1);
+    CHECK(KeysOf(player, id, *binding).empty());
+    player.Step(1.25);
+    CHECK(KeysOf(player, id, *binding).empty());
+    player.Step(2.5);
+    CHECK((KeysOf(player, id, *binding) == Texts{"end"}));
+    player.Step(3.5);
+    CHECK(KeysOf(player, id, *binding).empty());
+}
+
+TEST_CASE("player: what is stopped before its first step was never there")
+{
+    const auto binding = Made(Plain(1, 0, 1));
+    Player player;
+    const Id id = player.Add(binding);
+    player.Start(id);
+    player.Stop(id, 1);
+    CHECK(player.Get(id)->state == State::Off);
+}
+
 TEST_CASE("text keys: one that leaves tells its keys up to the end of the change")
 {
     AnimationData data = Plain(4, 0, 0);
@@ -636,20 +691,50 @@ TEST_CASE("matched change: the root goes on without a jump when the old one goes
     }
 }
 
+TEST_CASE("matched change: of two marks that are the same, the one with the same next mark")
+{
+    const auto walk = Feet(1, 0, {{0.2f, "m:R"}, {0.6f, "m:L"}});
+    const auto run = Feet(1, 0, {{0.1f, "m:R"}, {0.3f, "m:R"}, {0.5f, "m:L"}});
+    Player player;
+    const Id a = player.Add(walk), b = player.Add(run);
+    player.Start(a);
+    player.Step(0);
+    player.Step(0.4);
+    CHECK(player.MatchedChange(a, b, Over(1)));
+    player.Step(0.4);
+    CHECK(Near(TimeOf(player, b), 0.4));
+}
+
+TEST_CASE("matched change: the old one tells its keys up to the end of the change and no further")
+{
+    const auto walk = Feet(1, 0, {{0.2f, "m:R"}, {0.58f, "in"}, {0.62f, "out"}, {0.7f, "m:L"}});
+    const auto run = Feet(1, 0, {{0.2f, "m:R"}, {0.7f, "m:L"}});
+    Player player;
+    const Id a = player.Add(walk), b = player.Add(run);
+    player.Start(a);
+    player.Step(0);
+    player.Step(0.4);
+    CHECK(player.MatchedChange(a, b, Over(0.2)));
+    player.Step(0.4);
+    player.Step(0.65);
+    CHECK((KeysOf(player, a, *walk) == Texts{"in"}));
+}
+
 TEST_CASE("matched change: not without marks that match")
 {
     const auto walk = Feet(1, 0, {{0.2f, "m:R"}, {0.6f, "m:L"}});
     const auto none = Feet(1, 0, {{0.2f, "R"}}), front = Feet(1, 0, {{0.2f, "m:FR"}, {0.6f, "m:FL"}});
     const auto half = Feet(1, 0, {{0.2f, "m:R"}});
+    const auto turned = Feet(1, 0, {{0.2f, "m:L"}, {0.6f, "m:R"}}); // It has both, but begins with the other foot.
     AnimationData more = Plain(1, 0, 0);
     more.textKeys = {{0.2f, "m:R"}, {0.6f, "m:L"}};
     more.tracks.push_back(more.tracks.back());
     Player player;
     const Id a = player.Add(walk), b = player.Add(none), c = player.Add(front), d = player.Add(half),
-             e = player.Add(Made(more)), f = player.Add(walk);
+             e = player.Add(Made(more)), f = player.Add(walk), g = player.Add(turned);
     player.Start(a);
     player.Step(0);
-    for (const Id other : {a, b, c, d, e, NOBODY})
+    for (const Id other : {a, b, c, d, e, g, NOBODY})
         CHECK(!player.MatchedChange(a, other, Over(1)));
     CHECK(!player.MatchedChange(a, f, Over(0)));
     CHECK(player.Get(a)->state == State::On);
@@ -747,6 +832,25 @@ TEST_CASE("player: a save in the middle of a change goes on as if nothing had ha
     }
 }
 
+TEST_CASE("player: after loading, the first step may be a later one, also over the seam")
+{
+    AnimationData data = Plain(1, 100, 0);
+    data.textKeys = {{0.1f, "Left"}, {0.95f, "Right"}};
+    const auto binding = Made(data);
+    Player first;
+    const Id a = first.Add(binding);
+    first.Start(a);
+    first.Step(0);
+    first.Step(3.9);
+    Player second;
+    const Id b = second.Add(binding);
+    CHECK(second.Set(b, *first.Get(a)));
+    second.Step(4.2);
+    CHECK(Near(TimeOf(second, b), 0.2));
+    CHECK(Near(second.Root().x, 30, 0.001));
+    CHECK((KeysOf(second, b, *binding) == Texts{"Right", "Left"}));
+}
+
 TEST_CASE("player: the clock may be set back when the offsets go along")
 {
     const auto one = Made(Clocked(7, true)), other = Made(Clocked(5, true));
@@ -825,6 +929,7 @@ TEST_CASE("player: a binding for other bones, and an animation that goes away")
 {
     AnimationData data = Plain(1, 0, 5);
     data.tracks.push_back({data.tracks.back().values, {"Bow", "", "", "", ""}, 20});
+    data.tracks.push_back({PoseTrack(), {"Arm", "", "", "", ""}, 20}); // Of two for one bone the first counts.
     const auto binding = Made(data);
     CHECK_EQ(binding->trackOfBone[ARM], 1);
     CHECK_EQ(binding->trackOfBone[TAIL], -1);
@@ -856,12 +961,12 @@ TEST_CASE("player: the length of a change by its text keys")
     const auto nine = Made(data);
     data.textKeys = {{0, "blend:15 "}};
     const auto fifteen = Made(data);
-    data.textKeys = {{0, "Blend: x"}, {0, "Blend: 99999999999999999999999"}, {0, "blend:"}};
+    data.textKeys = {{0, "Blend: x"}, {0, "Blend: " + std::string(400, '9')}, {0, "blend:"}};
     const auto wild = Made(data);
     CHECK(Near(ChangeLength(*plain->animation, *plain->animation), 0.1));
     CHECK(Near(ChangeLength(*plain->animation, *nine->animation), 0.3));
     CHECK(Near(ChangeLength(*fifteen->animation, *nine->animation), 0.5));
-    CHECK(std::isfinite(ChangeLength(*wild->animation, *nine->animation)));
+    CHECK(ChangeLength(*wild->animation, *nine->animation) <= 100);
 }
 
 TEST_CASE("player: the same play at 30, 60 and 144 steps a second")

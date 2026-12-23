@@ -54,6 +54,8 @@ double MarksAt(const Animation& a, double time)
 }
 double TimeAtMarks(const Animation& a, double marks)
 {
+    if (!std::isfinite(marks))
+        return a.Begin();
     const std::size_t count = a.Marks().size();
     const double length = a.End() - a.Begin();
     const double whole = std::floor(marks);
@@ -317,8 +319,6 @@ bool Player::Start(Id id, const StartSettings& settings) noexcept
         return false;
     Playing& p = slot->playing;
     const float from = FarIn(p, slot->weight, slot->ease);
-    if (p.state == State::Off)
-        slot->runs = false;
     Begin(p, settings.length > 0 ? State::FadingIn : State::On, settings.length, from);
     p.weight = settings.weight;
     p.priority = settings.priority;
@@ -536,16 +536,10 @@ void Player::Follow(Slot& follower, double clock) noexcept
         const double whole = std::floor(marks);
         const std::size_t mark = static_cast<std::size_t>(whole < 0 ? whole + count : whole) % a.Marks().size();
         const double same = static_cast<double>(SameMark(a, mark, b).value_or(0)) + (marks - whole);
-        double time = TimeAtMarks(b, same);
-        double ahead = MarksAt(a, follower.time) - same;
-        if (time > b.End())
-        {
-            // Over the seam: the same moment, but in the first round.
-            time -= b.End() - b.Begin();
-            ahead += static_cast<double>(b.Marks().size());
-        }
-        put(*leader, b, time);
-        p.marksAhead = ahead;
+        put(*leader, b, TimeAtMarks(b, same));
+        p.marksAhead = MarksAt(a, follower.time) - same;
+        if (!std::isfinite(p.marksAhead)) // An own time beyond all reason.
+            p.follows = NOBODY;
         return;
     }
     if (follower.leaves)
@@ -572,7 +566,7 @@ Player::Way Player::WayOf(const Slot& slot) noexcept
     };
     double from = OwnTime(a, slot.timeBefore), to = OwnTime(a, slot.time);
     double rounds = RoundOf(a, slot.time, to) - RoundOf(a, slot.timeBefore, from);
-    if (rounds == 0)
+    if (rounds == 0 || !std::isfinite(rounds)) // Not finite: an own time beyond all reason.
         return between(from, to);
     const bool backwards = rounds < 0;
     if (backwards)
