@@ -27,8 +27,8 @@ files were used to find the rules; the others only showed where a rule was not c
 | Leaves in the finest level | the same number in 288 trees |
 | Trunk height and width | the same |
 
-The trunk radius is within 10% in 360 trees. The other 11 have many stems and at most a stub of a trunk, and there our
-comparison first took another stem than the measurement did. In 9 of them another stem of our tree has the measured
+The trunk radius, up to 128 units high, is the same in 360 trees when the stem nearest to the foot is taken. The other 11
+are bushes with many stems, where the measurement took another one. That stem is in our tree as well, with the same
 radius.
 
 | Four species, one seed each | Pine | Oak | Bush | Dead tree |
