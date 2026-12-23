@@ -144,6 +144,45 @@ TEST_CASE("decoder: sound, read apart from the pictures and twice")
     }
 }
 
+TEST_CASE("decoder: a bad sound packet gives silence for that moment")
+{
+    // Sound chunks in an AVI file are called 01wb. Half of them further on, one loses what is in it.
+    std::ifstream in(kMedia / "ac3.avi", std::ios::binary);
+    std::string bytes((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
+    std::vector<std::size_t> chunks;
+    for (std::size_t at = bytes.find("01wb"); at != std::string::npos; at = bytes.find("01wb", at + 4))
+        chunks.push_back(at);
+    REQUIRE(chunks.size() > 20);
+    const std::size_t at = chunks[chunks.size() / 4]; // the index at the end names each chunk once more
+    const auto byte = [&](std::size_t i) { return static_cast<unsigned char>(bytes[i]); };
+    const std::size_t size = byte(at + 4) + 256u * byte(at + 5);
+    std::fill_n(bytes.begin() + static_cast<std::ptrdiff_t>(at) + 8, size, '\0');
+    std::ofstream(kMedia / "badsound.avi", std::ios::binary) << bytes;
+
+    const auto good = OpenGood(kMedia / "ac3.avi");
+    const auto bad = OpenGood(kMedia / "badsound.avi");
+    REQUIRE(good && bad);
+    CHECK_EQ(ReadPictures(*bad).pictures, kPictures);
+    ReadPictures(*good);
+    const std::vector<std::int16_t> want = ReadSounds(*good);
+    const std::vector<std::int16_t> got = ReadSounds(*bad);
+    CHECK_EQ(got.size(), want.size());
+    REQUIRE(got.size() == want.size());
+    // One hole, of the wiped packet of 1536 frames and at most the one after it, which builds on it.
+    std::size_t hole = 0;
+    std::size_t silent = 0;
+    int off = 0; // of the rest, the last 20000 frames
+    for (std::size_t i = 20000; i < got.size(); i += 2)
+    {
+        silent = got[i] == 0 && got[i + 1] == 0 ? silent + 1 : 0;
+        hole = std::max(hole, silent);
+        if (i + 40000 >= got.size())
+            off = std::max(off, std::abs(got[i] - want[i]));
+    }
+    CHECK(hole >= 1300 && hole <= 3072);
+    CHECK(off < 20); // at its own time; this decoder adds a little noise. The tone goes up to 4096.
+}
+
 TEST_CASE("decoder: a file without sound")
 {
     const auto source = OpenGood(kMedia / "silent.avi");

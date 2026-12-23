@@ -531,7 +531,7 @@ void FfmpegSource::SoundFrameRead()
     const std::int64_t first =
         firstPts_ == AV_NOPTS_VALUE ? 0 : av_rescale_q(firstPts_, pictures_.stream->time_base, tick);
     const std::int64_t off = av_rescale_q(pts, sound_.stream->time_base, tick) - first - soundGiven_;
-    const std::int64_t allowed = facts_.soundRate / 10;
+    const std::int64_t allowed = facts_.soundRate / 50; // less than any packet, more than a rounded time is off
     if (off > allowed)
         silence_ = off;
     else if (off < -allowed)
