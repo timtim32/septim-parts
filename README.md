@@ -1,0 +1,36 @@
+# Septim parts
+
+Engine parts for [Project Septim](https://github.com/timtim32/project-septim), a modern version of The Elder Scrolls IV:
+Oblivion. Each part does the work of an old library of the game's engine, in new code made for today's computers.
+
+Everything here can be used under the [MIT licence](LICENSE), in Septim or anywhere else.
+
+| Part | What it does | State |
+|---|---|---|
+| [movie](movie) | Plays the game's movies | Described, not built yet |
+| trees | Reads tree files and grows the trees | Planned |
+| common | What more than one part needs, such as the test helper | Started |
+
+More parts may follow: particles, physics, animation and models.
+
+## How a part is made
+
+1. Someone describes what the part must do, in words and numbers: its `BEHAVIOUR.md`.
+2. Someone else builds it from that page alone, with tests. They have not read the library it replaces.
+3. Septim takes over a fixed commit and compares the game before and after.
+
+The rules are in [AGENTS.md](AGENTS.md), for people as well as for coding agents. [ORIGIN.md](ORIGIN.md) says of every
+file who wrote it and with which sources.
+
+## Build and test
+
+You need CMake 3.21 and a C++17 compiler: MSVC, GCC or Clang.
+
+    cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
+    cmake --build build --config Release
+    ctest --test-dir build -C Release --output-on-failure
+    python3 -I tools/check_origin.py
+
+The tests need no game and no graphics card.
+
+Not affiliated with Bethesda. The Elder Scrolls and Oblivion are trademarks of ZeniMax Media.

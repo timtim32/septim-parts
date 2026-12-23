@@ -1,0 +1,11 @@
+build/
+__pycache__/
+# Game files never belong here.
+*.bik
+*.bk2
+*.bsa
+*.esm
+*.esp
+*.nif
+*.spt
+*.dds
