@@ -150,6 +150,13 @@ private:
 
     void Write(const Curve& v)
     {
+        if (v.points.empty())
+        {
+            // It was not in the file, and a reader wants at least one point.
+            Curve one = v;
+            one.points.push_back({});
+            return Write(one);
+        }
         std::string text = "BezierSpline " + Text(v.low) + "\t" + Text(v.high) + "\t" + Text(v.variation) +
                            "\n{\n\n\t" + std::to_string(v.points.size()) + "\n";
         for (const CurvePoint& p : v.points)
