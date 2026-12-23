@@ -114,7 +114,8 @@ public:
         for (S& s : list)
             Fields(*this, s);
     }
-    template <class S> void Values(std::uint32_t, const char*, std::vector<S>& list)
+    template <class M> void Maybe(std::uint32_t, const char*, std::optional<M>&) {}
+    template <class S, class K> void Values(std::uint32_t, const char*, std::vector<S>& list, std::vector<K>&, K)
     {
         for (S& s : list)
             Change(s);
@@ -129,6 +130,11 @@ private:
             Fields(*this, *s);
     }
     void Change(std::string&) {}
+    void Change(Box& b)
+    {
+        Change(b.position);
+        Change(b.size);
+    }
     void Change(std::uint8_t& v)
     {
         if (m_seen++ == m_which)
@@ -245,7 +251,7 @@ TEST_CASE("tree: what comes out")
         CHECK_EQ(std::count(used.begin(), used.end(), 1), static_cast<std::ptrdiff_t>(used.size()));
     }
     TreeFile f = Made();
-    f.collision = CollisionShapes{{{{1, 2, 3}, 4, 5}}, {{{6, 7, 8}, 9}}};
+    f.collision = CollisionShapes{{{{1, 2, 3}, 4, 5}}, {{{6, 7, 8}, 9}}, {{{1, 2, 3}, {4, 5, 6}}}, {}};
     const Tree with = Grown(f, 5);
     REQUIRE(with.crown.cylinders.size() == 1 && with.crown.balls.size() == 1);
     CHECK_EQ(with.crown.cylinders[0].height, 50.f);
@@ -603,7 +609,7 @@ TEST_CASE("extremes: every number of a file with its most extreme values")
     whole.general.levels[0].children = 8;
     whole.levels15000.pop_back();
     whole.levels16000.pop_back();
-    whole.collision = CollisionShapes{{{{1, 2, 3}, 4, 5}}, {{{6, 7, 8}, 9}}};
+    whole.collision = CollisionShapes{{{{1, 2, 3}, 4, 5}}, {{{6, 7, 8}, 9}}, {{{1, 2, 3}, {4, 5, 6}}}, {}};
     whole.texturePlaces.leaves.resize(2);
     whole.levels16000[0].bulges = 3;
     Changer count(-1, 0);

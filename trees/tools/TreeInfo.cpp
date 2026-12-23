@@ -62,6 +62,7 @@ std::string Show(const Cylinder& v)
 {
     return "position " + Show(v.position) + ", radius " + Show(v.radius) + ", height " + Show(v.height);
 }
+std::string Show(const Box& v) { return "position " + Show(v.position) + ", size " + Show(v.size); }
 std::string Show(const std::vector<TextureCorners>& v)
 {
     std::string out = std::to_string(v.size());
@@ -133,10 +134,17 @@ public:
             Group(std::string(name) + "[" + std::to_string(i) + "]", list[i]);
     }
 
-    template <class S> void Values(std::uint32_t tag, const char* name, const std::vector<S>& list)
+    template <class S, class K>
+    void Values(std::uint32_t tag, const char* name, const std::vector<S>& list, const std::vector<K>&, K)
     {
         for (const S& item : list)
             Value(tag, name, item);
+    }
+
+    template <class M> void Maybe(std::uint32_t tag, const char* name, const std::optional<M>& member)
+    {
+        if (member)
+            Value(tag, name, *member);
     }
 
 private:

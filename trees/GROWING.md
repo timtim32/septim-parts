@@ -169,6 +169,9 @@ The trunk takes `high` of a curve that a branch reads by its place on its parent
   divide the way into `m + 1` equal parts, and fade from 9003 before each change to 9003 after it. [exact]
 - How strong the two levels are during a fade is [own]: the new one is there fully before the old one starts to go.
 
+- **A mesh of the game** holds 65,535 points, as many triangles, and 16,383 leaves. [code] When a level has more, its thinnest
+  branches are left out, and leaves evenly over the crown. [own] The largest tree of the game has 5,473 points.
+
 ## Wind
 
 - A trunk's weight is 6002 (varied by number 6) times 6003 at a place, times the place itself. [exact]

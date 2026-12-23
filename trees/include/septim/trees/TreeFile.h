@@ -71,6 +71,7 @@ struct General
     float raw2001 = 0;
     std::uint8_t raw2002 = 0;
     float raw2003 = 0;
+    std::optional<std::uint32_t> raw2004; // Never in the game's files.
     std::uint32_t seed = 0; // A record of the game can give others.
     float size = 0;         // One tenth of the game's units.
     float sizeVariation = 0;
@@ -155,7 +156,9 @@ struct TexturePlaces
 {
     std::vector<TextureCorners> leaves; // One for each leaf kind, or none at all.
     std::vector<TextureCorners> fronds;
-    std::uint32_t raw10004 = 0;
+    std::vector<TextureCorners> raw10004; // Always empty in the game's files, like the three below.
+    std::optional<std::string> raw10005;
+    std::optional<std::uint8_t> raw10006, raw10007;
 };
 
 struct Ball
@@ -171,11 +174,26 @@ struct Cylinder
     float height = 0;
 };
 
-// Shapes around the crown. They seem to have the same measure as the tree's size.
+struct Box
+{
+    Vec3 position; // The middle of the bottom.
+    Vec3 size;     // Along x, along y, and the height.
+};
+
+// Shapes around the crown, in tens of the game's units. The size of the tree does not change them.
 struct CollisionShapes
 {
+    enum Kind : std::uint8_t
+    {
+        BALL,
+        CYLINDER,
+        BOX
+    };
+
     std::vector<Cylinder> cylinders;
     std::vector<Ball> balls;
+    std::vector<Box> boxes; // Not in the game's files.
+    std::vector<Kind> order; // Which kind comes next, as in the file.
 };
 
 struct FrondKind
@@ -221,12 +239,14 @@ struct Level16000
 struct Section18000
 {
     Vec3 raw18002, raw18003, raw18004;
-    std::uint32_t raw18005 = 0;
+    std::string raw18005; // Empty in the game's files.
 };
 
 struct Section19000
 {
-    std::uint32_t raw19002 = 0;
+    // Empty in the game's files. "~CF" and a digit somewhere in it say how often the crown throws aside what touches it:
+    // that digit times 25% of the time, instead of 50%.
+    std::string crownText;
 };
 
 struct Section20000
@@ -270,8 +290,10 @@ struct ReadError
     std::string message;    // In plain words, for a log.
 };
 
-// Reads a whole file. Gives nothing and fills `error` when the bytes are not exactly one complete tree file. Keeps no
-// state and may run on several threads at once. The memory it takes stays in proportion to `size`.
+// Reads a whole file. The sections may come in any order, and those after tag 1001 may be missing: then they have the
+// values that the game takes. An unknown tag between them ends the reading, and the tree grows from what came before.
+// Gives nothing and fills `error` for all else that is wrong, such as a file that ends inside a section. Keeps no state and
+// may run on several threads at once. The memory it takes stays in proportion to `size`.
 std::optional<TreeFile> ReadTreeFile(const std::uint8_t* data, std::size_t size, ReadError& error) noexcept;
 } // namespace septim::trees
 
