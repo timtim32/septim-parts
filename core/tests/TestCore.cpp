@@ -60,7 +60,14 @@ TEST_CASE("numbers: at the borders, and for what is no number")
     CHECK(Near(Asin(0.5f), PI / 6) && Near(Acos(0.5f), PI / 3));
     CHECK(Sign(-3) == -1 && Sign(3) == 1 && Sign(0) == 0 && Sign(NONE) == 0);
     CHECK(Min(1, 2) == 1 && Max(1, 2) == 2);
-    CHECK(std::signbit(Min(0.0f, -0.0f)) && !std::signbit(Max(-0.0f, 0.0f)));
+    // Not known to the compiler: one that works it out beforehand can take 0 and -0 for the same.
+    volatile float zero = 0, minus = -1;
+    const float plusZero = zero, minusZero = zero * minus;
+    CHECK(std::signbit(minusZero));
+    CHECK(std::signbit(Min(plusZero, minusZero)));
+    CHECK(!std::signbit(Min(minusZero, plusZero)));
+    CHECK(std::signbit(Max(plusZero, minusZero)));
+    CHECK(!std::signbit(Max(minusZero, plusZero)));
     CHECK(Min(NONE, 2) == 2 && Max(NONE, 2) == 2 && std::isnan(Min(2, NONE)) && std::isnan(Max(2, NONE)));
     CHECK(Random01(0) == 0 && Random01(32767) == 1 && RandomBothSides(0) == -1 && RandomBothSides(32767) == 1);
     CHECK(RandomBothSides(16383) == -RandomBothSides(16384));

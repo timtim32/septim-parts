@@ -95,15 +95,22 @@ template <class T> List Out(const T& t)
     std::memcpy(l.data(), &t, l.size() * 4);
     return l;
 }
+void Append(List& to, const List& more)
+{
+    for (const float v : more) // Not `insert`: GCC warns there of something that does not happen.
+        to.push_back(v);
+}
 List Out(const PartialPlacement& p)
 {
     List l;
     if (p.HasMove())
-        l = Out(p.move);
+        Append(l, Out(p.move));
     else
-        l = {NOTHING};
-    const List q = p.HasTurn() ? Out(p.turn) : List{NOTHING};
-    l.insert(l.end(), q.begin(), q.end());
+        l.push_back(NOTHING);
+    if (p.HasTurn())
+        Append(l, Out(p.turn));
+    else
+        l.push_back(NOTHING);
     l.push_back(p.size);
     return l;
 }
@@ -111,7 +118,7 @@ template <class... T> List Out(const List& first, const T&... rest)
 {
     List l = first;
     for (const List& r : {rest...})
-        l.insert(l.end(), r.begin(), r.end());
+        Append(l, r);
     return l;
 }
 
