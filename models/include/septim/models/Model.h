@@ -52,8 +52,10 @@ struct Model
     // The same with what belongs there: Get(shape->data) is a ShapeData, whatever kind of shape it is.
     template <class T> const T* Get(LinkTo<T> link) const { return Get<T>(static_cast<Link>(link)); }
 
-    // Blocks of kinds that this part does not know. 0 for every file of the game.
+    // Blocks of kinds that this part does not know. Always 0 without ReadSettings::guess.
     std::uint32_t unknown = 0;
+    // Something odd about a file that can be used all the same; empty for most.
+    Text warning;
 
     Model();
     ~Model();
@@ -63,8 +65,16 @@ struct Model
     std::unique_ptr<Memory> memory; // Of everything that the model points to.
 };
 
+struct ReadSettings
+{
+    // A file with a block of an unknown kind is refused, as the game does: nothing says how long such a block is. With
+    // this the reader looks where the next one could begin. README.md says how often that goes right.
+    bool guess = false;
+};
+
 // Null if the file is wrong, with the place and the reason in error. Never throws.
-std::unique_ptr<const Model> ReadModel(const void* bytes, std::size_t size, std::string& error);
+std::unique_ptr<const Model> ReadModel(const void* bytes, std::size_t size, std::string& error,
+                                       const ReadSettings& settings = {});
 
 // The name in the file, such as "NiNode". "Unknown" for Kind::Unknown.
 Text NameOf(Kind kind);

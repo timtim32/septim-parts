@@ -23,13 +23,7 @@ public:
         static_assert((IsPlain<T> && ...));
         (Put(&values, sizeof(T)), ...);
     }
-    void Flag(std::uint8_t value)
-    {
-        if (version <= Version(4, 1, 0, 1))
-            (*this)(std::uint32_t{value});
-        else
-            (*this)(value);
-    }
+    void Flag(std::uint8_t value) { (*this)(value); }
     void String(Text text)
     {
         (*this)(static_cast<std::uint32_t>(text.size()));
@@ -107,11 +101,12 @@ inline std::vector<std::uint8_t> WriteBack(const Model& model)
     if (v >= Version(10, 1, 0, 0))
         out(model.userVersion);
     out(model.blocks.count);
-    if (model.userVersion >= 10)
+    const bool second = HasSecond(v, model.userVersion);
+    if (second)
         out(model.userVersion2);
     if (v == Version(10, 0, 1, 2))
         out(model.raw1);
-    if (v == Version(10, 0, 1, 2) || model.userVersion >= 10)
+    if (v == Version(10, 0, 1, 2) || second)
     {
         for (Text maker : model.madeBy)
         {
