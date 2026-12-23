@@ -148,10 +148,16 @@ bool ReadKeys(const std::filesystem::path& path, std::map<std::string, Known>& t
         known.sizeLimit = LimitOf(line, "size");
         known.valueLimit = LimitOf(line, "value");
         known.turnLimit = 0.05;
-        if (known.turnKind == "tcb")
-            known.turnLimit = 1;
-        else if (known.turnKind == "linear" && LargestStep(*line.Find("turn")->Find("keys")) > 90)
-            known.turnLimit = 0.2;
+        if (known.turnKind == "tcb" || known.turnKind == "linear")
+        {
+            // The present program does not go at fully even speed, and less so the further two keys lie apart. A bent
+            // way is made of three straight ones, so there it adds up.
+            const bool bent = known.turnKind == "tcb";
+            const double step = LargestStep(*line.Find("turn")->Find("keys"));
+            known.turnLimit = step > 150 ? 2.5 : step > 120 ? 0.84 : step > 90 ? 0.14 : 0.04;
+            if (bent)
+                known.turnLimit = step > 90 ? 7.5 : 1;
+        }
         if (line.Find("controller"))
         {
             Controller controller;
@@ -234,7 +240,7 @@ bool CompareRow(const std::map<std::string, Known>& tracks, const std::vector<st
         said(pose.hasSize, has[7]);
         if (has[0] && pose.hasPlace)
             table["place " + (path ? "along a curve" : known.placeKind)].Add(Apart(pose.place, want.data()),
-                                                                              path ? 0.5 : 0.001, at);
+                                                                             path ? 0.5 : 0.001, at);
         if (has[3] && pose.hasTurn)
             table["turn " + (path ? "along a curve" : known.turnKind)].Add(
                 AngleBetween(pose.turn, {want[3], want[4], want[5], want[6]}), path ? 360 : known.turnLimit, at);

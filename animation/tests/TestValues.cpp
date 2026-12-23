@@ -159,9 +159,32 @@ TEST_CASE("values: a turn goes the short way, also after several changes of sign
             const Turn got = a.PoseAt(0, i / 10.0).turn;
             const double degrees = 2 * std::atan2(std::fabs(got.z), std::fabs(got.w)) * 57.29577951;
             if (kind == KeyKind::Straight || i % 10 == 0)
-                CHECK(Near(degrees, 4 * i, 0.05));
+                CHECK(Near(degrees, 4 * i, 0.00002));
             else // A bent way has a speed of its own, but goes from key to key.
                 CHECK(degrees > 4 * (i - i % 10) && degrees < 4 * (i - i % 10 + 10));
+        }
+    }
+}
+
+TEST_CASE("values: a straight turn goes at even speed, however near or far the keys are")
+{
+    for (const double degrees : {0.0, 0.00001, 0.01, 0.16, 0.17, 1.0, 45.0, 90.0, 150.0, 179.0, 179.99})
+    {
+        const double half = degrees / 57.29577951308232 / 2;
+        PoseTrack pose;
+        Channel<Turn> turn;
+        turn.kind = KeyKind::Straight;
+        turn.keys = {At(0.0f, Turn{1, 0, 0, 0}),
+                     At(1.0f, Turn{static_cast<float>(std::cos(half)), 0, static_cast<float>(std::sin(half)), 0})};
+        pose.turn = turn;
+        const Animation a = MakeOne(pose);
+        for (int i = 0; i <= 64; ++i)
+        {
+            const Turn got = a.PoseAt(0, i / 64.0).turn;
+            const double now =
+                2 * std::atan2(static_cast<double>(got.y), static_cast<double>(got.w)) * 57.29577951308232;
+            CHECK(Near(now, degrees * i / 64, 0.00002));
+            CHECK(got.x == 0 && got.z == 0);
         }
     }
 }

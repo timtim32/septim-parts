@@ -174,6 +174,18 @@ double AngleBetween(const Turn& a, const std::vector<float>& b)
     }
     return 4 * std::asin(std::min(1.0, std::sqrt(apart) / 2)) * DEGREES;
 }
+
+// The largest angle between two keys that follow each other.
+double LargestStep(const std::vector<Key<Turn>>& keys)
+{
+    double most = 0;
+    for (std::size_t i = 1; i < keys.size(); ++i)
+    {
+        const Turn& t = keys[i].value;
+        most = std::max(most, AngleBetween(keys[i - 1].value, {t.w, t.x, t.y, t.z}));
+    }
+    return most;
+}
 } // namespace
 
 TEST_CASE("cases: the made-up tracks as the present program plays them")
@@ -213,8 +225,8 @@ TEST_CASE("cases: the made-up tracks as the present program plays them")
             }
             else if (what == "yesno" || what == "yesno-seen")
             {
-                const std::optional<bool> got = what == "yesno" ? animation->YesNoAt(0, row.first)
-                                                                : animation->YesNoSeen(0, memory, row.first);
+                const std::optional<bool> got =
+                    what == "yesno" ? animation->YesNoAt(0, row.first) : animation->YesNoSeen(0, memory, row.first);
                 off = got && *got == (want[0] != 0) ? 0 : 1;
             }
             else if (what == "point")
@@ -228,8 +240,15 @@ TEST_CASE("cases: the made-up tracks as the present program plays them")
                 const Pose got = animation->PoseAt(0, row.first);
                 REQUIRE(got.hasTurn);
                 off = AngleBetween(got.turn, want);
-                // The present program rounds roughly on a bent way.
-                limit = field[2] == "bezier" || field[2] == "tcb" ? 0.004 : 0.001;
+                // The present program does not go at fully even speed, and less so the further two keys lie apart.
+                limit = 0.001;
+                if (field[2] == "bezier" || field[2] == "tcb")
+                    limit = 0.05;
+                else if (field[2] == "linear")
+                {
+                    const double step = LargestStep(ReadKeys<Turn>(field[2], field[3], 4).keys);
+                    limit = step > 150.1 ? 2.5 : step > 120.1 ? 0.84 : step > 90.1 ? 0.14 : 0.04;
+                }
             }
             if (!(off <= limit))
                 check::Report(false, "close enough", __FILE__, __LINE__,
