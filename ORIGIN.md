@@ -52,6 +52,29 @@ One row per source file. "Contact" is any earlier contact of the author with the
 | `trees/src/Stem.cpp` | timtim32, with Claude (the session of the movie part, in `~/Projects/septim-parts`) | Measurements of the describing side, and the trunk code before it; see `trees/GROWING.md` | None |
 | `trees/tests/TestBranches.cpp` | timtim32, with Claude (the session of the movie part, in `~/Projects/septim-parts`) | Own | None |
 | `trees/tests/TestTrunk.cpp` | timtim32, with Claude (the session of the movie part, in `~/Projects/septim-parts`) | Own, with `trees/measured/random-by-seed.csv` | None |
+| `models/include/septim/models/Blocks.h` | timtim32, with Claude (the session of the movie part, in `~/Projects/septim-parts`) | niflib (BSD) at `e2916618`, and the game's model files; see `models/FORMAT.md` | None |
+| `models/include/septim/models/Kinds.h` | timtim32, with Claude (the session of the movie part, in `~/Projects/septim-parts`) | niflib (BSD) at `e2916618`, and the game's model files; see `models/FORMAT.md` | None |
+| `models/include/septim/models/Model.h` | timtim32, with Claude (the session of the movie part, in `~/Projects/septim-parts`) | Own | None |
+| `models/src/Fields.h` | timtim32, with Claude (the session of the movie part, in `~/Projects/septim-parts`) | niflib (BSD) at `e2916618`, and the game's model files; see `models/FORMAT.md` | None |
+| `models/src/Memory.h` | timtim32, with Claude (the session of the movie part, in `~/Projects/septim-parts`) | Own | None |
+| `models/src/Reader.h` | timtim32, with Claude (the session of the movie part, in `~/Projects/septim-parts`) | Own | None |
+| `models/src/Model.cpp` | timtim32, with Claude (the session of the movie part, in `~/Projects/septim-parts`) | niflib (BSD) at `e2916618`, and the game's model files; see `models/FORMAT.md` | None |
+| `models/src/WriteBack.h` | timtim32, with Claude (the session of the movie part, in `~/Projects/septim-parts`) | Own, with the frame of the file as in `models/FORMAT.md` | None |
+| `models/tests/TestModels.cpp` | timtim32, with Claude (the session of the movie part, in `~/Projects/septim-parts`) | Own; the layout of the files made by hand as in `models/FORMAT.md` | None |
+| `models/tools/ModelInfo.cpp` | timtim32, with Claude (the session of the movie part, in `~/Projects/septim-parts`) | Own | None |
+| `animation/include/septim/animation/AnimationData.h` | timtim32, with Claude (an agent for `animation`, started from the session of the movie part) | `animation/BEHAVIOUR.md` | None |
+| `animation/include/septim/animation/Animation.h` | timtim32, with Claude (an agent for `animation`, started from the session of the movie part) | `animation/BEHAVIOUR.md` | None |
+| `animation/src/Numbers.h` | timtim32, with Claude (an agent for `animation`, started from the session of the movie part) | Own | None |
+| `animation/src/Turns.h` | timtim32, with Claude (an agent for `animation`, started from the session of the movie part) | `animation/BEHAVIOUR.md`; the published methods it names: J. Blow, "Hacking Quaternions" (2002) | None |
+| `animation/src/Channels.h` | timtim32, with Claude (an agent for `animation`, started from the session of the movie part) | `animation/BEHAVIOUR.md`; public descriptions of B-splines (Cox and de Boor) and of the way of Shoemake (1987) | None |
+| `animation/src/Make.cpp` | timtim32, with Claude (an agent for `animation`, started from the session of the movie part) | `animation/BEHAVIOUR.md`; the published method of Kochanek and Bartels (1984) | None |
+| `animation/src/Animation.cpp` | timtim32, with Claude (an agent for `animation`, started from the session of the movie part) | `animation/BEHAVIOUR.md` | None |
+| `animation/tests/TestCases.cpp` | timtim32, with Claude (an agent for `animation`, started from the session of the movie part) | Own, with the made-up tracks of the describing side in `animation/tests/cases/` | None |
+| `animation/tests/TestValues.cpp` | timtim32, with Claude (an agent for `animation`, started from the session of the movie part) | `animation/BEHAVIOUR.md`, own | None |
+| `animation/tests/TestHostile.cpp` | timtim32, with Claude (an agent for `animation`, started from the session of the movie part) | Own | None |
+| `animation/tools/Json.h` | timtim32, with Claude (an agent for `animation`, started from the session of the movie part) | Own | None |
+| `animation/tools/Measured.h` | timtim32, with Claude (an agent for `animation`, started from the session of the movie part) | Own; the layout of the measurements of the describing side | None |
+| `animation/tools/Compare.cpp` | timtim32, with Claude (an agent for `animation`, started from the session of the movie part) | `animation/BEHAVIOUR.md`, own | None |
 
 **ByroRedux and the tree files.** `trees/` rests on the notes and the tag table in `crates/spt` of
 [ByroRedux](https://github.com/matiaszanolli/ByroRedux), as they were on 2026-11-18, commit
@@ -68,6 +91,13 @@ finished by then: the first test with the right method is from 15:46. The code h
 session wrote no more code for the trees; another one, which has not seen the note, goes on. What the note said is kept by
 the describing side and not repeated here.
 
+**niflib and the model files.** `models/` rests on what [niflib](https://github.com/niftools/niflib) (BSD, licence in
+`licenses/niflib.txt`) says about the order and the size of the values in a block, at commit
+`e29166183e23c3477fb7e08d4523dd111440947e`. No code was copied. Only its folders `include` and `src` were opened, not
+`docsys`, and nothing of `nifxml`. Where the game's files say something else, they were followed; `models/FORMAT.md` lists
+those places. A first draft, never committed, gave a few values names that niflib does not have. They came from no source
+that could be named, so those values are called `raw` now.
+
 ## The describing side
 
 The descriptions are written by people and sessions that do know the present program. They write no code for a part.
@@ -78,3 +108,4 @@ What could only be learned from the source of a replaced library is not passed o
 | `movie/BEHAVIOUR.md` | timtim32, with Claude, 2026-12-23 | Project Septim's program and the movie files of the game |
 | `trees/MEASURED.md`, `trees/measured/` | timtim32, with Claude, 2026-12-23 | The present program as a closed box, with changed copies of tree files |
 | `trees/BEHAVIOUR.md` | timtim32, with Claude, 2026-12-23 | Project Septim's program, and the tree files and records of the game |
+| `animation/BEHAVIOUR.md`, `animation/tests/cases/` | The describing side, 2026-12-23 | The present program from outside, made-up tracks, and the animation and model files of the game; each line there says which |

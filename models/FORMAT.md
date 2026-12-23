@@ -1,0 +1,88 @@
+# The model and animation files (.nif, .kf)
+
+What the reader in this folder knows of the format, and how we know it. The layout of nearly every block comes from
+[niflib](https://github.com/niftools/niflib); everything was then held against the game's own files: 9612 `.nif` and 2457
+`.kf` in nine archives, 1,526.9 MB together, with 633,373 blocks. **All 12,069 are read to the last byte.** 12,064 are the
+same when they are written back; the other five differ only in a yes or no, see below.
+
+Source tags: `[niflib]` its code at commit `e29166183e23c3477fb7e08d4523dd111440947e` (BSD), checked on the files where they
+have it, `[file]` found in the files by us, `[own]` our own choice. **Guess** means: it fits, but nothing proves it.
+
+The order of the values in each block is in [Fields.h](src/Fields.h), which can be read as a table. This page has what
+does not show there.
+
+## The build of a file
+
+1. A line of text, such as `Gamebryo File Format, Version 20.0.0.5`, and a line feed. `[niflib]`
+2. The version as a number, and from 20.0.0.4 a byte that is 1 for little-endian. From 10.1.0.0 a second number, the *user
+   version*: 10 or 11 in files made for this game. The number of blocks. For user version 10 and up a third version
+   number and three short texts about who made the file. `[niflib]`
+3. From 10.0.1.0 the names of the kinds in this file, and for each block which of them it is. `[niflib]`
+4. The blocks, one after another, **without their lengths**. Up to 4.2.2.0 each begins with the name of its kind, and from
+   10.0.1.0 to 10.1.0.106 with four zero bytes. `[niflib]`
+5. The links to the outermost blocks. One in all files but four. `[niflib]`, `[file]`
+
+A link is the number of a block, or -1. A text is a length and that many letters. Nothing is aligned.
+
+| Version | User version, third number | `.nif` | `.kf` |
+|---|---|---|---|
+| 20.0.0.5 | 11, 11 | 1680 | |
+| 20.0.0.4 | 11, 11 | 5785 | 2008 |
+| 20.0.0.4 | 10, 11 | 1497 | 440 |
+| 10.2.0.0 | 10, 6 to 11 | 490 | 8 |
+| 10.1.0.106 | 10, 5 | 82 | 1 |
+| 10.1.0.101 | 10, 4 | 8 | |
+| 10.0.1.2 | | 23 | |
+| 10.0.1.0 | | 41 | |
+| 4.2.1.0, 4.0.0.2, 3.3.0.13 | | 6 | |
+
+The reader takes every version from 3.3.0.13 to 4.2.2.0 and from 10.0.1.0 to 20.0.0.5. Those in between that are not in the
+table follow niflib and were never seen. Files for other games (another user version, big-endian numbers, later versions)
+are refused. `[own]`
+
+## Where the files differ from niflib
+
+All `[file]`. The number is how many files show it.
+
+| Where | What the files have | Files |
+|---|---|---|
+| After the end | 8 files in `landscape/lod` go on after their last value, with what looks like the end of a longer, older file. It is kept in `Model::rest` | 8 |
+| Yes or no, up to 4.1.0.1 | Any number but zero is a yes: there is something that looks like an address. Only "yes" is kept | 5 |
+| Controllers, 10.1.0.106 | One byte more after the target, and the interpolator is there already (niflib: from 10.2.0.0) | 15 |
+| Blend interpolators, 10.1.0.106 | Another, longer content: a list with an entry of 17 bytes for each source, 24 bytes, and for a transform the value and 3 bytes | 13 |
+| `NiControllerSequence`, 10.1.0.106 | The extra number stands after the frequency, not before it: the frequency is then 1 in every file | 14 |
+| `NiPSysEmitterCtlr` | The second interpolator is there from 10.1.0.106 | 1 |
+| `NiSkinInstance` | The link to the partition is there from 10.1.0.106 | 2 |
+| `NiGeomMorpherController`, `NiMorphData` | 10.2.0.0 with third number 11 is as 20.0.0.4: a list of numbers more in the first, no extra number in the second. The reader makes the cut at 10; **guess** between 9 and 11 | 3 |
+| `bhkBlendCollisionObject` | Two floats more with third number 6. The reader makes the cut at 9; **guess** between 6 and 11 | 1 |
+| Collision blocks that begin with links to shapes, up to 10.0.1.2 | The four zero bytes stand after those links, not in front | 6 |
+| `bhkRigidBody`, up to 10.0.1.2 | Without the copy of the filter, the 12 bytes after it, the highest speeds and the penetration | 6 |
+| `bhkMoppBvTreeShape`, up to 10.0.1.2 | The origin and the scale are the first 16 bytes of the code, and 32 bytes more come before the real code. 10.0.1.0 has no material | 3 |
+| `bhkNiTriStripsShape`, 10.0.1.2 | Without the scale and the number after it | 2 |
+| `bhkMeshShape` | 8 numbers before the list, not 9 | 1 |
+| `bhkConvexSweepShape` | Not in niflib: a shape, a material, a radius of 0.1, a number that looks like an address, and two floats, always 20 and 5 | 2 |
+
+## What the values say
+
+- **A matrix** is stored row by row, and is multiplied with a column: `x' = m0 x + m1 y + m2 z`. Shown with the skins: the
+  place of a bone times its transform in the skin must be the same for all bones. That holds, within one unit, in 1779 of
+  1885 skins this way and in 171 the other way. `[file]`
+- **Links** lead to a kind that belongs there in every file. No node contains itself or stands under two others. `[file]`
+- **-3.4028235e38** in an interpolator says that the value is not given. Controllers that wait for a manager have the
+  highest float as start and the lowest as stop. `[niflib]`, `[file]`
+- **Keys** are kept as the file has them: time, value, and for the types 2 and 3 what shapes the curve. A quaternion has no
+  tangents, whatever its type. The files use types 1 to 5; 5 only for single numbers and yes or no. `[niflib]`, `[file]`
+- **Points of 16 bits** in `NiBSplineData`: value = bias + factor * point / 32767. `[niflib]`
+- **The names in a sequence** (which node, which controller) stand in a `NiStringPalette` from 10.2.0.0. The reader looks
+  them up. The longest has 41 letters; the reader stops at 1024. `[file]`, `[own]`
+- **Collision** is in the units of the physics: 7 units of the model are 1 there. `[niflib]`
+- Some raw values, mostly in collision blocks, are leftovers from the memory of the program that made the file. `[file]`
+
+## Which kinds
+
+The reader knows 194 kinds. The game's files have 128 of them, and every block of those was read. The other 66 can only be in
+files of mods, and their layout rests on niflib alone: lights of other sorts, nodes that switch between children, pictures
+inside the file, particle fields, lines, older controllers, and seven kinds of collision.
+
+What niflib knows and this reader does not, because it belongs to other games or to versions that the game does not read:
+everything with a version above 20.0.0.5, the particles of before 10.0.1.0, the parts for PhysX, and the kinds of consoles.

@@ -1,0 +1,69 @@
+number linear | number | linear | 0 2; 1 5 | 0 0.125 0.25 0.5 0.75 0.875 1
+number linear, before the first key | number | linear | 1 2; 2 5 | 0 0.5 0.9 1
+number linear, keys unevenly spaced | number | linear | 0 0; 0.1 1; 1 2 | 0 0.05 0.1 0.2 0.55 1
+number linear, two keys at one moment | number | linear | 0 0; 0.5 1; 0.5 3; 1 4 | 0.25 0.49 0.5 0.51 0.75 1
+number linear, one key | number | linear | 0.5 7 | 0 0.5 1
+number step | number | step | 0 2; 0.5 5; 1 7 | 0 0.25 0.499 0.5 0.501 0.75 0.999 1
+number bezier, flat | number | bezier | 0 2 0 0; 1 5 0 0 | 0 0.125 0.25 0.5 0.75 0.875 1
+number bezier, slope out of the first | number | bezier | 0 2 0 3; 1 5 0 0 | 0 0.125 0.25 0.5 0.75 0.875 1
+number bezier, slope into the second | number | bezier | 0 2 0 0; 1 5 3 0 | 0 0.125 0.25 0.5 0.75 0.875 1
+number bezier, slope into the first | number | bezier | 0 2 3 0; 1 5 0 0 | 0 0.125 0.25 0.5 0.75 0.875 1
+number bezier, slope out of the second | number | bezier | 0 2 0 0; 1 5 0 3 | 0 0.125 0.25 0.5 0.75 0.875 1
+number bezier, both slopes 3 | number | bezier | 0 2 0 3; 1 5 3 0 | 0 0.125 0.25 0.5 0.75 0.875 1
+number bezier, both slopes 3, over 4 seconds | number | bezier | 0 2 0 3; 4 5 3 0 | 0 0.5 1 2 3 3.5 4
+number bezier, before the first key | number | bezier | 1 2 0 3; 2 5 3 0 | 0 0.5 0.9 1
+number tcb, all 0 | number | tcb | 0 0 0 0 0; 1 1 0 0 0; 2 0 0 0 0; 3 0 0 0 0 | 0 0.25 0.5 0.75 1 1.25 1.5 1.75 2 2.5 3
+number tcb, tension 0.5 | number | tcb | 0 0 0.5 0 0; 1 1 0.5 0 0; 2 0 0.5 0 0; 3 0 0.5 0 0 | 0 0.25 0.5 0.75 1 1.25 1.5 1.75 2 2.5 3
+number tcb, tension 1 | number | tcb | 0 0 1 0 0; 1 1 1 0 0; 2 0 1 0 0; 3 0 1 0 0 | 0 0.25 0.5 0.75 1 1.25 1.5 1.75 2 2.5 3
+number tcb, tension -1 | number | tcb | 0 0 -1 0 0; 1 1 -1 0 0; 2 0 -1 0 0; 3 0 -1 0 0 | 0 0.25 0.5 0.75 1 1.25 1.5 1.75 2 2.5 3
+number tcb, continuity 0.5 | number | tcb | 0 0 0 0.5 0; 1 1 0 0.5 0; 2 0 0 0.5 0; 3 0 0 0.5 0 | 0 0.25 0.5 0.75 1 1.25 1.5 1.75 2 2.5 3
+number tcb, continuity -1 | number | tcb | 0 0 0 -1 0; 1 1 0 -1 0; 2 0 0 -1 0; 3 0 0 -1 0 | 0 0.25 0.5 0.75 1 1.25 1.5 1.75 2 2.5 3
+number tcb, bias 0.5 | number | tcb | 0 0 0 0 0.5; 1 1 0 0 0.5; 2 0 0 0 0.5; 3 0 0 0 0.5 | 0 0.25 0.5 0.75 1 1.25 1.5 1.75 2 2.5 3
+number tcb, bias -1 | number | tcb | 0 0 0 0 -1; 1 1 0 0 -1; 2 0 0 0 -1; 3 0 0 0 -1 | 0 0.25 0.5 0.75 1 1.25 1.5 1.75 2 2.5 3
+number tcb, 0.3 0.2 -0.4 | number | tcb | 0 0 0.3 0.2 -0.4; 1 1 0.3 0.2 -0.4; 2 0 0.3 0.2 -0.4; 3 0 0.3 0.2 -0.4 | 0 0.25 0.5 0.75 1 1.25 1.5 1.75 2 2.5 3
+number tcb, all 0, unevenly spaced | number | tcb | 0 0 0 0 0; 0.5 1 0 0 0; 2 0 0 0 0; 3 0 0 0 0 | 0 0.25 0.5 1 1.5 2 2.5 3
+number tcb, two keys | number | tcb | 0 0 0 0 0; 1 1 0 0 0 | 0 0.125 0.25 0.5 0.75 0.875 1
+point linear | point | linear | 0 0 10 -5; 1 4 20 5 | 0 0.125 0.25 0.5 0.75 0.875 1
+point bezier | point | bezier | 0 0 10 -5 0 0 0 1 2 3; 1 4 20 5 3 2 1 0 0 0 | 0 0.125 0.25 0.5 0.75 0.875 1
+point tcb | point | tcb | 0 0 0 0 0.3 0.2 -0.4; 0.5 1 2 3 0.3 0.2 -0.4; 2 2 0 1 0.3 0.2 -0.4 | 0 0.25 0.5 1 1.5 2
+turn linear, 1 degrees apart | turn | linear | 0 1 0 0 0; 1 0.999961923 0 0 0.0087265355 | 0 0.125 0.25 0.5 0.75 0.875 1
+turn linear, 10 degrees apart | turn | linear | 0 1 0 0 0; 1 0.996194698 0 0 0.0871557427 | 0 0.125 0.25 0.5 0.75 0.875 1
+turn linear, 30 degrees apart | turn | linear | 0 1 0 0 0; 1 0.965925826 0 0 0.258819045 | 0 0.125 0.25 0.5 0.75 0.875 1
+turn linear, 60 degrees apart | turn | linear | 0 1 0 0 0; 1 0.866025404 0 0 0.5 | 0 0.125 0.25 0.5 0.75 0.875 1
+turn linear, 90 degrees apart | turn | linear | 0 1 0 0 0; 1 0.707106781 0 0 0.707106781 | 0 0.125 0.25 0.5 0.75 0.875 1
+turn linear, 120 degrees apart | turn | linear | 0 1 0 0 0; 1 0.5 0 0 0.866025404 | 0 0.125 0.25 0.5 0.75 0.875 1
+turn linear, 150 degrees apart | turn | linear | 0 1 0 0 0; 1 0.258819045 0 0 0.965925826 | 0 0.125 0.25 0.5 0.75 0.875 1
+turn linear, 170 degrees apart | turn | linear | 0 1 0 0 0; 1 0.0871557427 0 0 0.996194698 | 0 0.125 0.25 0.5 0.75 0.875 1
+turn linear, 180 degrees apart | turn | linear | 0 1 0 0 0; 1 6.123234e-17 0 0 1 | 0 0.125 0.25 0.5 0.75 0.875 1
+turn linear, 200 degrees written | turn | linear | 0 1 0 0 0; 1 -0.173648178 0 0 0.984807753 | 0 0.125 0.25 0.5 0.75 0.875 1
+turn linear, 300 degrees written | turn | linear | 0 1 0 0 0; 1 -0.866025404 0 0 0.5 | 0 0.125 0.25 0.5 0.75 0.875 1
+turn linear, second key with the other sign | turn | linear | 0 1 0 0 0; 1 -0.866025404 -0 -0 -0.5 | 0 0.125 0.25 0.5 0.75 0.875 1
+turn linear, first key with the other sign | turn | linear | 0 -1 -0 -0 -0; 1 0.866025404 0 0 0.5 | 0 0.125 0.25 0.5 0.75 0.875 1
+turn linear, key of length 0.9 | turn | linear | 0 0.9 0 0 0; 1 0.866025404 0 0 0.5 | 0 0.125 0.25 0.5 0.75 0.875 1
+turn linear, one key | turn | linear | 0.5 0.866025404 0 0 0.5 | 0 1
+turn linear, before the first key | turn | linear | 1 1 0 0 0; 2 0.866025404 0 0 0.5 | 0 0.5 1
+turn step | turn | step | 0 1 0 0 0; 1 0.866025404 0 0 0.5 | 0 0.5 0.999 1
+turn bezier | turn | bezier | 0 1 0 0 0; 1 0.939692621 0 0 0.342020143; 2 0.939692621 0.342020143 0 0; 3 0.996194698 0 0.0871557427 0 | 0 0.25 0.5 0.75 1 1.25 1.5 1.75 2 2.5 3
+turn tcb, all 0 | turn | tcb | 0 1 0 0 0 0 0 0; 1 0.939692621 0 0 0.342020143 0 0 0; 2 0.939692621 0.342020143 0 0 0 0 0; 3 0.996194698 0 0.0871557427 0 0 0 0 | 0 0.25 0.5 0.75 1 1.25 1.5 1.75 2 2.5 3
+turn tcb, tension 1 | turn | tcb | 0 1 0 0 0 1 0 0; 1 0.939692621 0 0 0.342020143 1 0 0; 2 0.939692621 0.342020143 0 0 1 0 0; 3 0.996194698 0 0.0871557427 0 1 0 0 | 0 0.25 0.5 0.75 1 1.25 1.5 1.75 2 2.5 3
+turn tcb, continuity 0.5 | turn | tcb | 0 1 0 0 0 0 0.5 0; 1 0.939692621 0 0 0.342020143 0 0.5 0; 2 0.939692621 0.342020143 0 0 0 0.5 0; 3 0.996194698 0 0.0871557427 0 0 0.5 0 | 0 0.25 0.5 0.75 1 1.25 1.5 1.75 2 2.5 3
+turn tcb, bias 0.5 | turn | tcb | 0 1 0 0 0 0 0 0.5; 1 0.939692621 0 0 0.342020143 0 0 0.5; 2 0.939692621 0.342020143 0 0 0 0 0.5; 3 0.996194698 0 0.0871557427 0 0 0 0.5 | 0 0.25 0.5 0.75 1 1.25 1.5 1.75 2 2.5 3
+turn tcb, 0.3 0.2 -0.4 | turn | tcb | 0 1 0 0 0 0.3 0.2 -0.4; 1 0.939692621 0 0 0.342020143 0.3 0.2 -0.4; 2 0.939692621 0.342020143 0 0 0.3 0.2 -0.4; 3 0.996194698 0 0.0871557427 0 0.3 0.2 -0.4 | 0 0.25 0.5 0.75 1 1.25 1.5 1.75 2 2.5 3
+turn tcb, all 0, unevenly spaced | turn | tcb | 0 1 0 0 0 0 0 0; 0.5 0.939692621 0 0 0.342020143 0 0 0; 2 0.939692621 0.342020143 0 0 0 0 0; 3 0.996194698 0 0.0871557427 0 0 0 0 | 0 0.25 0.5 1 1.5 2 2.5 3
+turn by angle about x | euler-x | linear | 0 0; 1 1.5 | 0 0.5 1
+turn by angle about y | euler-y | linear | 0 0; 1 1.5 | 0 0.5 1
+turn by angle about z | euler-z | linear | 0 0; 1 1.5 | 0 0.5 1
+yes or no | yesno | step | 0 1; 0.5 0; 0.6 1; 1 0 | 0 0.25 0.499 0.5 0.55 0.6 0.61 0.9 1
+yes or no, large steps, plain | yesno | step | 0 1; 0.5 0; 0.6 1; 1 1 | ordered 0 0.4 0.8 0.9
+yes or no, large steps, nothing missed | yesno-seen | step | 0 1; 0.5 0; 0.6 1; 1 1 | ordered 0 0.4 0.8 0.9
+yes or no, large steps, nothing missed, round the end | yesno-seen | step | 0 1; 0.5 1; 0.8 0; 0.9 1; 1 1 | ordered 0 0.6 0.1 0.2
+spline, 4 points, only point 1 is 1 | spline | 0 1 | 0; 1; 0; 0 | 0 0.1 0.2 0.3 0.4 0.5 0.6 0.7 0.8 0.9 0.99 1
+spline, 5 points, only point 1 is 1 | spline | 0 1 | 0; 1; 0; 0; 0 | 0 0.1 0.2 0.3 0.4 0.5 0.6 0.7 0.8 0.9 0.99 1
+spline, 6 points, only point 1 is 1 | spline | 0 1 | 0; 1; 0; 0; 0; 0 | 0 0.1 0.2 0.3 0.4 0.5 0.6 0.7 0.8 0.9 0.99 1
+spline, 7 points, only point 1 is 1 | spline | 0 1 | 0; 1; 0; 0; 0; 0; 0 | 0 0.1 0.2 0.3 0.4 0.5 0.6 0.7 0.8 0.9 0.99 1
+spline, 8 points, only point 1 is 1 | spline | 0 1 | 0; 1; 0; 0; 0; 0; 0; 0 | 0 0.1 0.2 0.3 0.4 0.5 0.6 0.7 0.8 0.9 0.99 1
+spline, 12 points, only point 1 is 1 | spline | 0 1 | 0; 1; 0; 0; 0; 0; 0; 0; 0; 0; 0; 0 | 0 0.1 0.2 0.3 0.4 0.5 0.6 0.7 0.8 0.9 0.99 1
+spline, 8 points, only point 4 is 1 | spline | 0 1 | 0; 0; 0; 0; 1; 0; 0; 0 | 0 0.1 0.2 0.3 0.4 0.5 0.6 0.7 0.8 0.9 0.99 1
+spline, 8 points on a slope | spline | 0 1 | 0; 1; 2; 3; 4; 5; 6; 7 | 0 0.1 0.2 0.3 0.4 0.5 0.6 0.7 0.8 0.9 0.99 1
+spline from 2 to 6 seconds | spline | 2 6 | 0; 3; -1; 4; 1; 5; 9; 2 | 2 2.5 3 4 5 5.5 6
+packed spline, offset 10, half range 2 | packed | 0 1 10 2 | -32767; 0; 32767; 16384; -16384; 8000; -8000; 1 | 0 0.1 0.2 0.3 0.4 0.5 0.6 0.7 0.8 0.9 0.99 1
