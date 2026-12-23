@@ -106,14 +106,24 @@ grown. `[code]`
 
 ## Growing: what matters most
 
-- **The order of the random numbers decides the tree.** The game's distant pictures were made from the original trees
-  with these seeds, so a tree that differs shows when a player walks up to it. How the original draws its numbers is
-  not known here; it is the first thing the pilot looks for, by trying and measuring.
-- The limits: height within 3%, width within 5%, outline at least 90% the same over eight directions, trunk and
-  collision within 2 units. "The same" is the area that both outlines cover, divided by the area that at least one of
-  them covers.
-- Those limits are strict. Trees of the same species with another seed reach 86% at most, `[measured]` so 90% asks for
-  the same tree branch by branch, not for one that looks like it.
+**The game must feel the same; it need not look exactly the same.** The new trees are the same species at the same places, about
+as large, in woods as dense. They may differ in their branches. **They must look better
+than the original, and never worse.**
+
+- **Where the exact tree comes for free, take it.** The random numbers of the original are known (`GROWING.md`), so much may
+  fall into place by itself. Do not chase the last hundredths: if an order of numbers or a detail stays hidden, choose what
+  looks best and is simplest, and write that down as `[own]`.
+- **Where they can look better,** seen from close by and in the wood as a whole: rounder trunks and branches, joints without a
+  gap or a fold, bark that does not stretch, fuller crowns up close, leaves whose light follows the crown, levels of detail
+  that change without a jump, and movement in the wind that runs smoothly from trunk to leaf. All within the cost of the
+  present trees, or with a setting for how much detail.
+- **The limits:** height within 10%, width within 15%. The radius of the trunk within 10%, and the trunk is where it is drawn,
+  because the game makes its collision from the trunk's length and width. The crown's shapes come from the file.
+- The game's distant pictures show the original trees. When a player walks up to one, the tree appears at the same place and
+  about the same size, without a disturbing jump.
+- The overlap of the outlines is information, not a limit.
+- The same file, size and seed always give the same tree, on every platform. That stays exact: players in one game must see
+  the same trees.
 - Growing happens while the player walks, on a thread of its own. The part keeps no global state, so several trees can
   grow at once, and the result does not depend on how many.
 - After growing, only the result is kept. The game keeps one tree per record and seed and places it many times, turned
