@@ -81,8 +81,11 @@ a background movie while another plays on top of it, and tells co-op guests abou
 - **Transparency** is not used: every picture is opaque. `[own]`
 - **Opening** may decode the first picture before it returns, so "opened" also means "there is a picture". A file
   without one good picture cannot be opened. `[own]`
-- **A sound output that stops for good:** when nothing has been played for one second while the movie is not paused,
-  the clock goes on by timer from where it was. When the output moves again, the sound leads again. `[own]`
+- **A sound output that stops for good:** when it holds samples and has played none of them for one second, or takes none
+  that are offered, while the movie is not paused, the clock goes on by timer from where it was. An output that ran dry
+  because reading the file was slow does not count: the movie goes on where it was. `[own]`
+- **When that output moves again,** the sound of the time that passed is left out, so sound and picture belong together. What
+  the output had already taken is heard first. `[own]`
 - **A loop whose sound and pictures differ in length:** up to 50 ms nobody hears or sees it. With a larger difference
   the pictures decide, and the sound is cut or filled with silence. `[own]`
 - **Decoding that is too slow all the time:** at least two pictures a second are shown. `[own]`

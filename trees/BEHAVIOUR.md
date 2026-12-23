@@ -29,7 +29,7 @@ and all results are in the units of the game, about 70 to a metre. `[code]`
 
 | Setting | In the game's records | Use |
 |---|---|---|
-| Smallest and largest leaf angle | 5 and 85 degrees everywhere | Limits how the leaf cards are turned on the branch |
+| Smallest and largest leaf angle | 5 and 85 degrees everywhere | None that could be measured |
 | Branch dimming | 0.2 to 0.5 | How dark branches get toward the inside of the tree |
 | Leaf dimming | 0.5 to 0.7 | The same for leaves |
 | Leaf curvature | 2.5 everywhere | Passed on to the shader, not used while growing |
@@ -119,15 +119,11 @@ grown. `[code]`
 - After growing, only the result is kept. The game keeps one tree per record and seed and places it many times, turned
   and scaled.
 
-## Values we have not named yet
+## What the values in a file do
 
-`FORMAT.md` lists numbers in the file whose meaning is unknown: levels of detail, wind strength, leaf angles, dimming,
-the last branch level and more. They are not looked up in the old library, because nothing from its source is passed
-on. They are measured instead: the describing side changes one number in a file, lets the present program grow the
-tree, and notes what changed. Those tables come in `trees/MEASURED.md`.
-
-The same goes for files from mods with other numbers, or numbers in another order. Until then, refusing such a file is
-right.
+[MEASURED.md](MEASURED.md) says it for nearly all of them, and which files the present program accepts. The meanings are not
+looked up in the old library, because nothing from its source is passed on: they were found by changing one value at a time.
+A value that is still unclear gets a question in `QUESTIONS.md`, and then a measurement.
 
 ## Damaged files
 
