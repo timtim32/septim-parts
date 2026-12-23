@@ -72,8 +72,8 @@ not 11. With that, no tag needs a guess about its size. `[file]`
 - `x` rises from exactly 0 to exactly 1. The direction has length 1. `y` is mostly between 0 and 1, but goes outside it in
   324 of the 4,860 curves of the branch levels. The weight goes up to 3.6. `[file]`
 - `low` is not above `high`, except for the radius (6005) in 75 blocks. `[file]`
-- **Guess:** the value at `x` is `low + y * (high - low)`, plus or minus something of `variation`. How the direction and
-  the weight bend the line is not known.
+- The value at `x` is `low + y * (high - low)`, give or take `variation`. How the line runs between the points is in
+  [GROWING.md](GROWING.md). `[measured]`
 - Numbers have at most six digits, and an exponent has three, as in `-1.2e-008`. `[file]`
 
 ## Values with a meaning
@@ -86,6 +86,10 @@ not 11. With that, no tag needs a guess about its size. `[file]`
 | 2007 | `sizeVariation` | Follows the size, 0 to 20, never larger than the size. BEHAVIOUR.md says that the file holds a size and a variation. `[file]` |
 | 1014, 1006, 13008 | the length of a list | Equal to the number of blocks that follow, always. `[file]` |
 | 6004 | `length` | See "Length and size" below. `[file]` |
+| 6000 | `bend` | How strongly a trunk or branch bends at random at each ring, in degrees. [GROWING.md](GROWING.md) `[measured]` |
+| 6006 | `radiusAlong` | The radius along the length, as a part of that at the foot. [GROWING.md](GROWING.md) `[measured]` |
+| 6007 | `startAngle` | In degrees; -90 for an upright trunk. [GROWING.md](GROWING.md) `[measured]` |
+| 6017 | `straighten` | How strongly it turns up (above 0.5) or down (below). [GROWING.md](GROWING.md) `[measured]` |
 | 6005 | `radius` | **Not certain.** 0.004 to 0.045 in nine of ten trunks. Size times this value for the trunk follows the size of the distant picture better (correlation 0.85) than the size alone (0.53). `[file]` |
 | 6008 | `sides` | A whole number, never below 3, highest in the trunk of most trees. `[file]` |
 | 6009 | `segments` | **Not certain.** A whole number, never below 1, 1 to 30. `[file]` |
@@ -147,19 +151,15 @@ A value that is 0 in every file is called uint32, but could be a float.
 | 5004 | 3 floats | 0 to 1.6 |  |
 | 5005 | float | 0, 0.05, 0.1, 0.15, 0.25 |  |
 | 5006 | byte | 1 |  |
-| 6000 | curve | low 0 to 0, high 1 to 100, variation 0 to 90 | Guess: the variation is an angle. |
 | 6001 | curve | low 0 to 90, high 0 to 90, variation 0 to 1 |  |
 | 6002 | curve | low 0 to 3.5, high 0 to 3.5, variation 0 to 0.15 |  |
 | 6003 | curve | low 0 to 0, high 1 to 1, variation 0 to 0.06 |  |
-| 6006 | curve | low 0 to 0, high 1 to 1, variation 0 to 0.01 |  |
-| 6007 | curve | low -90 to 90, high -90 to 225, variation 0 to 15 | Guess: an angle in degrees. Block 0 has -90 everywhere, the last block 90. |
 | 6010 | float | 0 to 0.9 | Not above 6011, but for one block. Guess: where along the branch the children start. |
 | 6011 | float | 0 to 1 | Guess: where along the branch the children end. |
 | 6013 | float | 0.1 to 8 | Guess: how often the bark picture repeats. |
 | 6014 | float | 0.1 to 40 | Guess: how often the bark picture repeats. |
 | 6015 | byte | 0, 1 | 0 in 3 blocks only. |
 | 6016 | byte | 0, 1 | Always 0 in the last block. |
-| 6017 | curve | low 0 to 0, high 1 to 1, variation 0 to 0.4 |  |
 | 8002 | uint32 | 0 |  |
 | 8003 | 13 floats | 5 different sets | See "Three surfaces" below. |
 | 8004 | uint32 | 0, 1 |  |
@@ -245,7 +245,6 @@ number from 0 to 128. **Guess:** four colours and a strength of the shine, for b
 ## Still unknown
 
 - The meaning of the values in the table above.
-- How a curve bends between its points, and how `variation` is used.
 - What the last branch level is for.
 - Which leaf size counts, 4005 or 4006, where they do not agree.
 - How a file looks that has a box, or several balls. No file of the game has them.
