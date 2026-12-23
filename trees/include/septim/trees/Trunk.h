@@ -23,7 +23,7 @@ struct TrunkRing
 {
     Place centre;
     // Where the trunk goes from here, and two directions of length 1 at right angles to it and to each other. They turn
-    // along with every bend. The first point of the ring at the foot lies toward `side`.
+    // along with every bend. The first point of the ring at the foot lies at the other end of `side`.
     Place along, front, side;
     double radius = 0; // Can be a little below 0 at the top, when it varies there.
 };

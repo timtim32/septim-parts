@@ -68,7 +68,10 @@ std::optional<Trunk> Grow(const TreeFile& file, std::uint32_t seed, std::string&
     }
     const BranchLevel& level = file.general.levels.front();
     const std::uint64_t segments = level.segments;
-    if (segments == 0 || (segments + 1) * (std::uint64_t{level.sides} + 1) > MOST_POINTS)
+    // Each by itself first: together they could run past 64 bits.
+    const bool tooMany = segments >= MOST_POINTS || level.sides >= MOST_POINTS ||
+                         (segments + 1) * (std::uint64_t{level.sides} + 1) > MOST_POINTS;
+    if (segments == 0 || tooMany)
     {
         error =
             "the trunk asks for " + std::to_string(level.segments) + " by " + std::to_string(level.sides) + " points";
