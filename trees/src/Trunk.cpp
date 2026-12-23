@@ -54,10 +54,13 @@ struct Heading
         const double sine = std::sqrt(axis.x * axis.x + axis.y * axis.y);
         if (!(sine > 1e-12))
             return;
-        const double angle = AngleOf(sine, along.z);
-        Turn({axis.x / sine, axis.y / sine, 0}, strength * angle * (1 - angle / PI));
+        // Past level it is the angle to straight down that counts, so a trunk that hangs is hardly turned.
+        const double angle = AngleOf(sine, along.z), toAxis = AngleOf(sine, std::fabs(along.z));
+        Turn({axis.x / sine, axis.y / sine, 0}, strength * toAxis * (1 - angle / PI));
     }
 };
+
+double Value(const Curve& curve, double height) { return curve.low + (double{curve.high} - curve.low) * height; }
 
 std::optional<Trunk> Grow(const TreeFile& file, std::uint32_t seed, std::string& error)
 {
@@ -75,6 +78,13 @@ std::optional<Trunk> Grow(const TreeFile& file, std::uint32_t seed, std::string&
         return std::nullopt;
     }
 
+    const double power = file.levels16000.empty() ? 1 : double{file.levels16000.front().ringPower};
+    if (!(power >= 0 && power <= 100))
+    {
+        error = "the trunk asks for rings at a power of " + std::to_string(power);
+        return std::nullopt;
+    }
+
     // The size and the trunk each start with the seed, so the first number of both is the same one.
     const double size =
         SIZE_FACTOR * (double{file.general.size} + file.general.sizeVariation * Random(seed).NextAround());
@@ -83,12 +93,18 @@ std::optional<Trunk> Grow(const TreeFile& file, std::uint32_t seed, std::string&
     const double length = size * (double{level.length.high} + level.length.variation * random.NextAround());
     const double direction = 2 * PI * random.Next();
     const double startAngle = double{level.startAngle.high} + level.startAngle.variation * random.NextAround();
-    random.Next();
+    const double strength =
+        double{level.straightenStrength.high} + level.straightenStrength.variation * random.NextAround();
     const double radius = size * (double{level.radius.high} + level.radius.variation * random.NextAround());
-    for (int i = 5; i < 9; ++i)
-        random.Next();
+    random.Next();
+    random.Next();
 
     const CurveTable radiusAlong(level.radiusAlong), bend(level.bend), straighten(level.straighten);
+    // The most that the trunk bends at random at a place, in radians.
+    const auto mostBend = [&](double t) { return level.bend.variation * bend.Nearest(t) * DEGREE; };
+    // At the foot the bend changes the two angles it starts with.
+    const double turn = mostBend(0) * random.NextAround();
+    const double lean = mostBend(0) * random.NextAround();
     const auto radiusAt = [&](double t)
     {
         const double part = double{level.radiusAlong.low} +
@@ -97,31 +113,37 @@ std::optional<Trunk> Grow(const TreeFile& file, std::uint32_t seed, std::string&
     };
 
     Heading heading;
-    heading.Turn({0, 0, 1}, direction);
-    heading.Turn(heading.side, -(startAngle + 90) * DEGREE);
+    heading.Turn({0, 0, 1}, direction + turn);
+    heading.Turn(heading.side, -((startAngle + 90) * DEGREE + lean));
 
     Trunk trunk;
     trunk.length = length;
-    trunk.width = 2 * radius;
     trunk.rings.reserve(static_cast<std::size_t>(segments) + 1);
     Place centre;
     double ringRadius = radiusAt(0);
-    const double step = length / static_cast<double>(segments);
+    trunk.width = 2 * ringRadius;
+    const auto placeOf = [&](std::uint64_t ring)
+    { return Power(static_cast<double>(ring) / static_cast<double>(segments), power); };
+    double t = 0;
     for (std::uint64_t i = 0; i < segments; ++i)
     {
-        const double t = static_cast<double>(i) / static_cast<double>(segments);
-        const double up = double{level.straighten.low} +
-                          (double{level.straighten.high} - level.straighten.low) * straighten.Between(t);
-        heading.Straighten(2 * (2 * up - 1));
-        const double most = level.bend.variation * bend.Nearest(t) * DEGREE;
-        const double first = most * random.NextAround(), second = most * random.NextAround();
-        heading.Turn(heading.front, first);
-        heading.Turn(heading.side, -second);
+        const double up = Value(level.straighten, straighten.Between(t));
+        heading.Straighten(strength * 2 * (2 * up - 1));
+        const double first = random.NextAround(), second = random.NextAround();
+        if (i > 0) // Two numbers are drawn for the first ring as well, and do nothing.
+        {
+            const double most = mostBend(t);
+            heading.Turn(heading.front, most * first);
+            heading.Turn(heading.side, -most * second);
+        }
 
         trunk.rings.push_back({centre, heading.along, heading.front, heading.side, ringRadius});
+        const double next = placeOf(i + 1);
+        const double step = length * (next - t);
         centre = {centre.x + heading.along.x * step, centre.y + heading.along.y * step,
                   centre.z + heading.along.z * step};
-        ringRadius = radiusAt(static_cast<double>(i + 1) / static_cast<double>(segments));
+        t = next;
+        ringRadius = radiusAt(t);
         random.Next();
         random.Next();
     }

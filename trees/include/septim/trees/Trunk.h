@@ -1,6 +1,6 @@
 // Grows the trunk of a tree from its file and a seed. trees/GROWING.md says how this was found and how close it comes.
 //
-// The first piece of growing: a line of rings, without points, branches or the bulges at the foot.
+// A line of rings for now, without points, branches or the bulges at the foot.
 #ifndef SEPTIM_TREES_TRUNK_H
 #define SEPTIM_TREES_TRUNK_H
 
@@ -23,7 +23,7 @@ struct TrunkRing
 {
     Place centre;
     // Where the trunk goes from here, and two directions of length 1 at right angles to it and to each other. They turn
-    // along with every bend. The first point of the ring at the foot lies toward `side`.
+    // along with every bend. The first point of a ring lies opposite to `side`.
     Place along, front, side;
     double radius = 0; // Can be a little below 0 at the top, when it varies there.
 };
@@ -31,7 +31,7 @@ struct TrunkRing
 struct Trunk
 {
     double length = 0;
-    double width = 0; // At the foot.
+    double width = 0; // Of the first ring, without bulges.
     std::vector<TrunkRing> rings;
 };
 

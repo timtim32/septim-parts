@@ -25,7 +25,7 @@ template <class T, class Wanted> constexpr bool Is = std::is_same_v<std::remove_
 template <class V, class T> std::enable_if_t<Is<T, BranchLevel>> Fields(V& v, T& s)
 {
     v.Value(6000, "bend", s.bend);
-    v.Value(6001, "raw6001", s.raw6001);
+    v.Value(6001, "straightenStrength", s.straightenStrength);
     v.Value(6002, "raw6002", s.raw6002);
     v.Value(6003, "raw6003", s.raw6003);
     v.Value(6004, "length", s.length);
@@ -180,7 +180,7 @@ template <class V, class T> std::enable_if_t<Is<T, Level15000>> Fields(V& v, T& 
 
 template <class V, class T> std::enable_if_t<Is<T, Level16000>> Fields(V& v, T& s)
 {
-    v.Value(16002, "raw16002", s.raw16002);
+    v.Value(16002, "ringPower", s.ringPower);
     v.Value(16003, "raw16003", s.raw16003);
     v.Value(16004, "raw16004", s.raw16004);
     v.Value(16005, "raw16005", s.raw16005);

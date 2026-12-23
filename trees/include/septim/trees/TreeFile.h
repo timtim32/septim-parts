@@ -47,7 +47,8 @@ struct TextureCorners
 struct BranchLevel
 {
     Curve bend; // How strongly it bends at random at each ring, along its length; `variation` is in degrees.
-    Curve raw6001, raw6002, raw6003;
+    Curve straightenStrength; // How much of `straighten` counts, one number for a branch; 0 is nothing.
+    Curve raw6002, raw6003;
     Curve length;               // As a part of the tree's size.
     Curve radius;               // As a part of the tree's size.
     Curve radiusAlong;          // As a part of the radius at the foot, along its length.
@@ -198,7 +199,7 @@ struct Level15000
 
 struct Level16000
 {
-    float raw16002 = 0;
+    float ringPower = 0; // Ring i of n stands at (i / n) to this power: above 1 the rings are closer at the foot.
     std::uint32_t raw16003 = 0;
     float raw16004 = 0, raw16005 = 0, raw16006 = 0, raw16007 = 0, raw16008 = 0;
     float raw16009 = 0, raw16010 = 0, raw16011 = 0, raw16012 = 0;

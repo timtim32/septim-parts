@@ -209,7 +209,7 @@ TEST_CASE("trees file: general section and branch levels")
     CHECK_EQ(g.sizeVariation, 10.f);
     REQUIRE(g.levels.size() == 2);
     const BranchLevel& b = g.levels[1];
-    const Curve* curves[] = {&b.bend, &b.raw6001, &b.raw6002, &b.raw6003,
+    const Curve* curves[] = {&b.bend, &b.straightenStrength, &b.raw6002, &b.raw6003,
                              &b.length,  &b.radius,  &b.radiusAlong, &b.startAngle};
     for (int i = 0; i < 8; ++i)
         CHECK_EQ(curves[i]->low, static_cast<float>(6001 + i));
@@ -339,7 +339,7 @@ TEST_CASE("trees file: fronds and the last sections")
     CHECK_EQ(f->levels15000[1].raw15003, 15003.f);
     const Level16000& s = f->levels16000[1];
     CHECK_EQ(s.raw16003, 1u);
-    const float floats[] = {s.raw16002, s.raw16004, s.raw16005, s.raw16006, s.raw16007,
+    const float floats[] = {s.ringPower, s.raw16004, s.raw16005, s.raw16006, s.raw16007,
                             s.raw16008, s.raw16009, s.raw16010, s.raw16011, s.raw16012};
     const float tags[] = {16002, 16004, 16005, 16006, 16007, 16008, 16009, 16010, 16011, 16012};
     for (int i = 0; i < 10; ++i)

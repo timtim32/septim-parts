@@ -32,6 +32,38 @@ SinCos SinCosOf(double angle)
     }
 }
 
+double Power(double x, double y)
+{
+    if (!(y > 0))
+        return 1;
+    if (!(x > 0))
+        return 0;
+    if (x >= 1 || y == 1)
+        return x >= 1 ? 1 : x;
+    // x = m * 2^e with m from 0.7 to 1.4, so the series for its logarithm is short.
+    int e = 0;
+    double m = std::frexp(x, &e);
+    if (m < 0.70710678118654752440)
+    {
+        m *= 2;
+        --e;
+    }
+    const double z = (m - 1) / (m + 1), q = z * z;
+    double sum = 0;
+    for (int n = 23; n > 0; n -= 2)
+        sum = 1.0 / n + q * sum;
+    constexpr double LN2 = 0.69314718055994530942;
+    const double power = y * (2 * z * sum + e * LN2);
+    if (power < -700)
+        return 0;
+    const double whole = std::floor(power / LN2 + 0.5);
+    const double r = power - whole * LN2;
+    double result = 1;
+    for (int n = 16; n > 0; --n)
+        result = 1 + r / n * result;
+    return std::ldexp(result, static_cast<int>(whole));
+}
+
 double AngleOf(double y, double x)
 {
     const double ax = std::fabs(x), ay = std::fabs(y);
