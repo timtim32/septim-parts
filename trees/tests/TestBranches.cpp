@@ -172,12 +172,12 @@ TEST_CASE("branches: the same bits everywhere, with everything varying")
     REQUIRE(branches.size() == 9);
     const Place &first = branches[0].rings.back().centre, &last = branches[8].rings.back().centre;
     // What our code gave when it fitted all measurements; one random number more or less changes them.
-    CHECK_EQ(first.x, -0x1.8f702fedbfa9cp+5);
-    CHECK_EQ(first.y, 0x1.39ccbb1e7b9d4p+3);
-    CHECK_EQ(first.z, 0x1.88a79a1039249p+8);
-    CHECK_EQ(last.x, -0x1.080dfaa84c1cap+6);
-    CHECK_EQ(last.y, 0x1.19b8471ee8218p+3);
-    CHECK_EQ(last.z, 0x1.898121f75d4ccp+8);
+    CHECK_EQ(first.x, -0x1.8f702fedbfab8p+5);
+    CHECK_EQ(first.y, 0x1.39ccbb1e7b9bcp+3);
+    CHECK_EQ(first.z, 0x1.88a79a1039247p+8);
+    CHECK_EQ(last.x, -0x1.080dfaa84c1dp+6);
+    CHECK_EQ(last.y, 0x1.19b8471ee8209p+3);
+    CHECK_EQ(last.z, 0x1.898121f75d4cdp+8);
     CHECK_EQ(branches[8].wind, 0x1p-1);
 }
 

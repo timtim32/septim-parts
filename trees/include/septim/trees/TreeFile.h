@@ -92,7 +92,7 @@ struct LeafKind
 struct Leaves
 {
     float blossomsFrom = 0; // The place of a branch on its parent, 0 to 1, from which on it has blossoms.
-    std::uint32_t raw3001 = 0;
+    std::uint32_t lightFrom = 0;
     float blossomChance = 0; // Of a leaf there to be a blossom.
     std::uint8_t raw3003 = 0;
     float raw3004 = 0;
