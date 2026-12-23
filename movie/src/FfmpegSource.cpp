@@ -74,7 +74,10 @@ int ChannelsOf(const AVFrame& f)
 template <typename T> std::int16_t ToInt16(T v)
 {
     if constexpr (std::is_floating_point_v<T>)
-        return v == v ? static_cast<std::int16_t>(std::lrint(std::clamp<T>(v * 32768, -32768, 32767))) : std::int16_t{0};
+    {
+        const T scaled = v == v ? v * 32768 : T{0}; // a NaN is silence
+        return static_cast<std::int16_t>(std::lrint(std::clamp<T>(scaled, -32768, 32767)));
+    }
     else if constexpr (std::is_same_v<T, std::uint8_t>)
         return static_cast<std::int16_t>((v - 128) * 256);
     else
@@ -82,7 +85,8 @@ template <typename T> std::int16_t ToInt16(T v)
 }
 
 template <typename T>
-void CopySamples(const AVFrame& f, bool planar, int channels, int first, std::size_t frames, std::int16_t* out, int outs)
+void CopySamples(const AVFrame& f, bool planar, int channels, int first, std::size_t frames, std::int16_t* out,
+                 int outs)
 {
     for (int c = 0; c < outs; ++c)
     {
@@ -410,7 +414,9 @@ Read FfmpegSource::ReadPicture(Time& time)
     if (firstPts_ == AV_NOPTS_VALUE)
         firstPts_ = pts;
     const bool first = passPictures_++ == 0;
-    time = pts == AV_NOPTS_VALUE ? Time(-1) : Time(av_rescale_q(pts - firstPts_, pictures_.stream->time_base, kNanoseconds));
+    time = Time(-1);
+    if (pts != AV_NOPTS_VALUE)
+        time = Time(av_rescale_q(pts - firstPts_, pictures_.stream->time_base, kNanoseconds));
     if (first)
         time = std::max(time, Time(0));
     else if (time <= previous_)

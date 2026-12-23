@@ -91,7 +91,7 @@ class Movie
 {
 public:
     // Takes a source, such as OpenFile() gives. Without a picture to show there is no movie: the result is empty and
-    // `error` says why.
+    // `error` says why. Without a source it keeps what is in `error`, so OpenFile() can stand in the same call.
     static std::unique_ptr<Movie> Open(std::unique_ptr<Source> source, const Options& options, std::string& error);
 
     // Closes the movie. Good at any moment. The sound output is stopped and not used again.

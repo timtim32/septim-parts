@@ -69,12 +69,13 @@ std::unique_ptr<Movie> Movie::Open(std::unique_ptr<Source> source, const Options
 {
     try
     {
-        error.clear();
-        if (!source)
+        if (!source) // OpenFile failed, and `error` may hold its reason
         {
-            error = "no source";
+            if (error.empty())
+                error = "no source";
             return nullptr;
         }
+        error.clear();
         auto impl = std::make_unique<Impl>();
         impl->playback = Playback::Open(std::move(source), options, error);
         if (!impl->playback)

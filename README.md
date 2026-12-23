@@ -7,7 +7,7 @@ Everything here can be used under the [MIT licence](LICENSE), in Septim or anywh
 
 | Part | What it does | State |
 |---|---|---|
-| [movie](movie) | Plays the game's movies | Described, not built yet |
+| [movie](movie) | Plays the game's movies | Built, not yet used by the game |
 | trees | Reads tree files and grows the trees | Planned |
 | common | What more than one part needs, such as the test helper | Started |
 
@@ -24,7 +24,8 @@ file who wrote it and with which sources.
 
 ## Build and test
 
-You need CMake 3.21 and a C++17 compiler: MSVC, GCC or Clang.
+You need CMake 3.21, a C++17 compiler (MSVC, GCC or Clang) and FFmpeg 5 or later, with its `ffmpeg` program for the
+tests. `-DSEPTIM_MOVIE_FFMPEG=OFF` leaves out the only piece that needs FFmpeg.
 
     cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
     cmake --build build --config Release

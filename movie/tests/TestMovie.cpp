@@ -147,4 +147,7 @@ TEST_CASE("movie: what cannot be opened")
     std::string error;
     CHECK(!Movie::Open(nullptr, {}, error));
     CHECK(!error.empty());
+    error = "why the file did not open";
+    CHECK(!Movie::Open(nullptr, {}, error));
+    CHECK_EQ(error, std::string("why the file did not open"));
 }

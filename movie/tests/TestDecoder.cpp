@@ -118,6 +118,7 @@ TEST_CASE("decoder: sound, read apart from the pictures and twice")
         REQUIRE(source);
         const int channels = source->GetFacts().soundChannels;
         CHECK_EQ(channels, name[0] == 's' ? 2 : 1);
+        const std::size_t step = static_cast<std::size_t>(channels);
         const std::vector<std::int16_t> first = ReadSounds(*source);
         const Pass pictures = ReadPictures(*source);
         const std::vector<std::int16_t> second = ReadSounds(*source);
@@ -131,11 +132,11 @@ TEST_CASE("decoder: sound, read apart from the pictures and twice")
         int loudest = 0;
         int rises = 0; // through zero, once in each wave
         bool same = true;
-        for (std::size_t i = static_cast<std::size_t>(channels); i < first.size(); i += static_cast<std::size_t>(channels))
+        for (std::size_t i = step; i < first.size(); i += step)
         {
             loudest = std::max(loudest, std::abs(int{first[i]}));
-            rises += first[i - static_cast<std::size_t>(channels)] < 0 && first[i] >= 0;
-            same = same && first[i] == first[i + static_cast<std::size_t>(channels) - 1];
+            rises += first[i - step] < 0 && first[i] >= 0;
+            same = same && first[i] == first[i + step - 1];
         }
         CHECK(loudest > 1000);
         CHECK(Near(rises, 882, 3));
