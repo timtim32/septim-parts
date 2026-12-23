@@ -1,15 +1,13 @@
 # Questions about geometry
 
-For the describing side, which answers by making [BEHAVIOUR.md](BEHAVIOUR.md) clearer. What the part does until then
-stands behind each question.
+For the describing side, which answers by making [BEHAVIOUR.md](BEHAVIOUR.md) clearer.
 
-1. **Fewer vertices in use than there are: what about the triangles?** Particles then need fewer triangles too. The part
-   draws all triangle numbers it is given, so the caller hands over only those in use. It refuses a number past the last
-   vertex of the mesh, not one past the last in use.
-2. **A bone number past the last bone, with a weight of 0.** The part refuses the mesh, as the page says. Does that occur in
-   the files of mods?
-3. **Smaller rows of 88 bytes.** The page says they become 40. With the colour, normal, two tangents and weights in 4 bytes
-   each, and the place, picture and bone numbers as they are, it is 44. Is something left out in the 40?
-4. **How many meshes there are.** In the 9606 models that the game accepts we count 569 lists where the page says 576, and
-   1957 meshes with a skeleton in 2365 parts where it says 1959 in 2441. The strips are the same. Are the six models that
-   the game refuses among those counted? For the part it makes no difference.
+Nothing is open now. Answered on 2026-12-23:
+
+1. **Fewer vertices in use than there are: what about the triangles?** As the part does it: the caller hands over only the
+   triangles in use, and they may name any vertex of the mesh. See rule 9.
+2. **A bone number past the last bone, with a weight of 0.** The game lets it through and nothing of it is seen, so the part
+   must take the mesh too, with a 0 in the row. With another weight it stays refused. See rule 5. **The part does not do
+   this yet:** it refuses both. Whether it occurs in the files of mods is not known.
+3. **Smaller rows of 88 bytes** become 44, as the part has it. The 40 on the page was a mistake.
+4. **How many meshes there are.** The page counts all 9612 files, also the six that the game refuses. See "How much there is".
