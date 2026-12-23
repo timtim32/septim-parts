@@ -21,3 +21,18 @@ whole: some of its parts were checked against vendor source or against the games
 
 Using something from it means: the file names ByroRedux and the commit, `ORIGIN.md` says so, and its licence text is in
 `licenses/`.
+
+## niflib
+
+[niflib](https://github.com/niftools/niflib) is a library that reads and writes model files for many games, in C++, under
+the BSD licence with three clauses. Looked at on 2026-12-23, at commit `e29166183e23c3477fb7e08d4523dd111440947e`. No sign
+of vendor source or GPL code was found in it.
+
+| Folder | May a building side use it? | Why |
+|---|---|---|
+| `include`, `src` at that commit | Yes, code and notes | Released under BSD by its authors. Much of it was generated from their own description of the format |
+| `docsys` | No | It works with that description, which the project keeps elsewhere, now under the GPL |
+| `qhull`, `NvTriStrip`, `TriStripper` | No | Code of others, with licences of their own, and not needed |
+| The project's `nifxml` with `nif.xml`, and NifSkope | No | GPL or not looked at |
+
+Using something from it means the same as above, with its notice in `licenses/niflib.txt`.
