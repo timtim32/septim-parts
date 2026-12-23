@@ -216,9 +216,15 @@ template <class T> void RowReader<T>::Load(std::uint32_t four)
     {
         std::uint8_t points[16][4];
         UnpackBlock(m_format, block, points);
-        for (std::size_t i = 0; i < 16; ++i)
-            for (std::size_t c = 0; c < 4; ++c)
-                m_rows[i / 4 * stride + (b * 4 + i % 4) * 4 + c] = From<T>(points[i][c], 255);
+        // Sixteen numbers at once: four points beside each other.
+        for (std::size_t y = 0; y < 4; ++y)
+        {
+            std::uint8_t beside[16];
+            std::memcpy(beside, points[4 * y], sizeof(beside));
+            T* to = &m_rows[y * stride + b * 16];
+            for (std::size_t i = 0; i < 16; ++i)
+                to[i] = From<T>(beside[i], 255);
+        }
     }
 }
 

@@ -81,6 +81,7 @@ These are square means over the made levels. The simple packer takes the two cor
 three pictures with holes the solid part of a level is 1.0% off on average and 4.2% at most; with the rule "a hole when
 three of the four are" that is 1.5% and 4.6%. How the present levels themselves look was not measured.
 
-All of these together take 2.4 seconds on an Apple M-series, while other work was running, against 1.1 for the present reader.
+All of these together take 1.4 seconds on an Apple M5 Pro, reading included. The present reader took 1.1 seconds, on another
+day and while other work was running, so the two cannot be compared exactly.
 
 `picture_info FILE...` says in a line of JSON what is in a picture.
