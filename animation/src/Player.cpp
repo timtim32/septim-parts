@@ -160,10 +160,10 @@ template <typename Part> void ShareOut(Part* parts, std::size_t count)
             {
                 next = highest;
                 highest = priority;
-                high = 1;
+                high = parts[i].frozen ? 0 : 1; // A frozen pose and its animation are one together.
             }
             else if (priority == highest)
-                ++high;
+                high += parts[i].frozen ? 0 : 1;
             else
                 next = std::max(next, priority);
         }
@@ -246,6 +246,28 @@ bool Player::Rebind(Id id, std::shared_ptr<const Binding> binding) noexcept
     Slot* slot = Find(id);
     if (!slot || !binding || binding->animation != slot->binding->animation)
         return false;
+    if (!slot->frozen.empty())
+    {
+        // The frozen pose goes along to the new numbers of the bones. A track tells which bone is which.
+        const std::vector<std::int32_t>&before = slot->binding->trackOfBone, &now = binding->trackOfBone;
+        std::vector<Pose> frozen;
+        try
+        {
+            frozen.resize(now.size());
+        }
+        catch (const std::exception&)
+        {
+            return false;
+        }
+        for (std::size_t bone = 0; bone < now.size(); ++bone)
+        {
+            const auto same = std::find(before.begin(), before.end(), now[bone]);
+            const std::size_t old = static_cast<std::size_t>(same - before.begin());
+            if (now[bone] >= 0 && old < std::min(before.size(), slot->frozen.size()))
+                frozen[bone] = slot->frozen[old];
+        }
+        slot->frozen = std::move(frozen);
+    }
     slot->binding = std::move(binding);
     return true;
 }
@@ -254,9 +276,9 @@ bool Player::Rebind(Id id, std::shared_ptr<const Binding> binding) noexcept
 void Player::Weigh(Slot& slot) noexcept
 {
     const Playing& p = slot.playing;
-    double done = 0;
-    if (p.counting)
-        done = p.length > 0 ? std::min(p.passed / p.length, 1.0) : 1;
+    double done = p.counting ? 1 : 0;
+    if (p.length > 0)
+        done = std::min(p.passed / p.length, 1.0);
     const double in = p.from + (1 - p.from) * done, out = p.from * (1 - done);
     slot.weight = p.weight;
     slot.ease = 1;
@@ -272,6 +294,11 @@ void Player::Weigh(Slot& slot) noexcept
         break;
     case State::FadingOut:
         slot.ease = out;
+        if (p.standsAt) // It keeps its part of the mix with the frozen pose, and the two fade out together.
+        {
+            slot.weight *= p.from;
+            slot.ease = 1 - done;
+        }
         break;
     case State::ChangingTo:
         slot.weight *= in;
@@ -294,6 +321,8 @@ float FarIn(const Playing& p, double weight, double ease)
     case State::ChangingTo:
     case State::ChangingFrom:
         return p.weight > 0 ? static_cast<float>(std::min(weight / p.weight, 1.0)) : 0.0f;
+    case State::FadingOut:
+        return static_cast<float>(p.standsAt ? p.from * ease : ease);
     default:
         return static_cast<float>(ease);
     }
@@ -338,6 +367,19 @@ bool Player::Stop(Id id, double length) noexcept
     if (p.state == State::Off)
         return true;
     const bool atOnce = length == 0 || slot->waits;
+    if (!atOnce && p.standsAt)
+    {
+        // It has not begun to run, and does not do so any more: it fades out standing still, with its frozen pose.
+        const std::optional<double> stands = p.standsAt;
+        const bool fades = p.state == State::FadingOut;
+        const double left = fades ? slot->ease : 1;
+        const float from = fades ? p.from : FarIn(p, slot->weight, slot->ease);
+        Begin(p, State::FadingOut, left > 0 ? length / left : length, from);
+        p.standsAt = stands;
+        p.passed = p.length - length; // As far as it had faded already.
+        Weigh(*slot);
+        return true;
+    }
     Begin(p, atOnce ? State::Off : State::FadingOut, atOnce ? 0 : length, FarIn(p, slot->weight, slot->ease));
     slot->frozen.clear();
     if (atOnce)
@@ -443,7 +485,7 @@ void Player::Advance(Slot& slot, double clock, double passed) noexcept
 
     if (p.state != State::On)
     {
-        p.passed = p.counting ? p.passed + passed : 0;
+        p.passed += p.counting ? passed : 0;
         p.counting = true;
         if (p.passed >= p.length - NEARLY)
         {
@@ -456,7 +498,7 @@ void Player::Advance(Slot& slot, double clock, double passed) noexcept
                 slot.leaves = true;
                 slot.beyond = beyond;
                 slot.moved = slot.runs;
-                if (const double time = (clock - beyond + p.offset) * a.Speed(); std::isfinite(time))
+                if (const double time = (clock - beyond + p.offset) * a.Speed(); !p.standsAt && std::isfinite(time))
                     slot.time = time;
                 return;
             }
@@ -696,6 +738,15 @@ void Player::Step(double clock) noexcept
             slot.runs = false;
             Weigh(slot);
         }
+}
+
+void Player::ShiftClock(double by) noexcept
+{
+    if (!std::isfinite(by) || !std::isfinite(m_clock + by))
+        return;
+    m_clock += by;
+    for (Slot& slot : m_slots)
+        slot.playing.offset -= by;
 }
 
 RootMotion Player::TakeRoot() noexcept

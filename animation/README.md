@@ -50,9 +50,13 @@ if (inView)
   running, and `ChangeFromPose`. `ChangeLength` gives the length that the text keys ask for.
 - **A start counts from the next step.** In between, `Poses` says nothing about a bone where the new one counts most. To
   start exactly at a moment, step to the same moment again; otherwise a start is as late as the next picture.
+- **The root** is the bone that the file names, so fill `AnimationData::root` from the file. For a horse that is
+  `Bip02`, and `Bip01` is the place of the rider.
+- **Text keys of models:** the present program only tells them while an animation is fully on. For that, look at the
+  `state` that `Get` gives.
 - **Saves:** `Get` and `Set` hold everything about an animation, also in the middle of a change. After loading, step
   once to the moment of the save. Only the frozen pose itself is not in it.
-- **The clock may be set back** when all offsets are raised by the same amount.
+- **When the game sets its clock back,** call `ShiftClock` with the same amount. It changes all offsets.
 - **Threads:** share animations and bindings freely. A `Player` belongs to one thread at a time; its questions that are
   `const` may be asked by several at once.
 - **What a track does not say** is not the same as 0: look at `hasPlace`, `hasTurn` and `hasSize`. The number that the
@@ -91,6 +95,8 @@ if (inView)
   the way depends on the number of pictures a second: from walking to running about 2 units further at 60, and 4 at 30.
 - **What is stopped while it was still fading in** fades out from where it was. In the present program every fading
   out begins at fully in, which can show as a jump. `Set` with `from` at 1 gives the old way.
+- **What is stopped in a change from a frozen pose** keeps that pose in the mix while it fades out standing still, so
+  that nothing jumps.
 - **Text keys:** a key exactly at the moment of a step belongs to that step, for characters and for other models. An
   animation that fades out tells its keys up to the end of the change, also when that lies within a step.
 
