@@ -1,0 +1,156 @@
+#include "Check.h"
+#include "Exact.h"
+#include "septim/particles/Timeline.h"
+
+#include <cmath>
+#include <limits>
+#include <memory>
+#include <string>
+
+using namespace septim::particles;
+
+namespace
+{
+std::shared_ptr<const Timeline> Made(const Births& births)
+{
+    std::string error;
+    return Timeline::Make(births, error);
+}
+
+Births Fixed(float aSecond, double round)
+{
+    Births b;
+    b.aSecond = {{0, aSecond}};
+    b.end = round;
+    return b;
+}
+} // namespace
+
+TEST_CASE("exact: sine, cosine and fading are those of the standard library, but for the last digits")
+{
+    for (int i = -4000; i <= 4000; ++i)
+    {
+        const double a = i * 0.01237;
+        const detail::SinCos sc = detail::SinCosOf(a);
+        CHECK(std::fabs(sc.sin - std::sin(a)) < 1e-15);
+        CHECK(std::fabs(sc.cos - std::cos(a)) < 1e-15);
+        const double x = std::fabs(a);
+        CHECK(std::fabs(detail::Fading(x) / std::exp(-x) - 1) < 1e-11);
+    }
+    const double none = std::numeric_limits<double>::quiet_NaN();
+    CHECK_EQ(detail::SinCosOf(none).cos, 1);
+    CHECK_EQ(detail::SinCosOf(1e30).sin, 0);
+    CHECK_EQ(detail::Fading(none), 0);
+    CHECK_EQ(detail::Fading(1e30), 0);
+    CHECK_EQ(detail::Fading(0), 1);
+    CHECK_EQ(detail::Fading(-5), 1);
+}
+
+TEST_CASE("timeline: particle n is born n / rate after the begin of the round")
+{
+    const auto t = Made(Fixed(7.3f, 2));
+    REQUIRE(t);
+    CHECK_EQ(t->BornInRound(), 14); // Of 14.6: the rest of a round is lost.
+    for (int n = 1; n <= 14; ++n)
+        CHECK(std::fabs(t->MomentOf(n) - n / 7.3) < 1e-6);
+    CHECK_EQ(t->BornUntil(0), 0);
+    CHECK_EQ(t->BornUntil(0.13), 0);
+    CHECK_EQ(t->BornUntil(0.14), 1);
+    CHECK_EQ(t->BornUntil(-3), 0);
+    CHECK_EQ(t->BornUntil(9), 14);
+}
+
+TEST_CASE("timeline: a candle gives one particle in each round of 0.3 seconds")
+{
+    Births b = Fixed(5, 0.3);
+    b.birthSwitch = {{0, 1}, {0.3, 0}};
+    const auto t = Made(b);
+    REQUIRE(t);
+    CHECK_EQ(t->BornInRound(), 1);
+    CHECK(std::fabs(t->MomentOf(1) - 0.2) < 1e-9);
+    CHECK(t->Repeats());
+    CHECK(std::fabs(t->Wrap(1024.25) - std::fmod(1024.25, 0.3)) < 1e-9);
+}
+
+TEST_CASE("timeline: numbers that miss a whole one by a hair count as whole")
+{
+    // 29.99999 in a round, as in the game's files.
+    CHECK_EQ(Made(Fixed(29.999998f, 3.3333332538604736))->BornInRound(), 100);
+    CHECK_EQ(Made(Fixed(20, 0.9998))->BornInRound(), 19);
+}
+
+TEST_CASE("timeline: only what the switch lets through is born")
+{
+    Births b = Fixed(20, 1);
+    b.birthSwitch = {{0, 0}, {0.25, 1}, {0.5, 0}, {1, 0}};
+    const auto t = Made(b);
+    REQUIRE(t);
+    CHECK_EQ(t->BornInRound(), 5);
+    CHECK_EQ(t->BornUntil(0.25), 0);
+    CHECK(std::fabs(t->MomentOf(1) - 0.3) < 1e-9);
+    CHECK(std::fabs(t->MomentOf(5) - 0.5) < 1e-9);
+    b.birthSwitch = {{0, 0}};
+    CHECK_EQ(Made(b)->BornInRound(), 0);
+    CHECK(!Made(b)->Repeats());
+}
+
+TEST_CASE("timeline: along a line the surface under it counts, and only above 0")
+{
+    Births b = Fixed(0, 1);
+    b.aSecond = {{0, 0}, {1, 40}};
+    const auto up = Made(b);
+    REQUIRE(up);
+    CHECK_EQ(up->BornInRound(), 20);
+    CHECK(std::fabs(up->MomentOf(5) - 0.5) < 1e-9); // 20 t^2 = 5
+    b.aSecond = {{0, -40}, {1, 40}};
+    const auto across = Made(b);
+    REQUIRE(across);
+    CHECK_EQ(across->BornInRound(), 10);
+    CHECK_EQ(across->BornUntil(0.5), 0);
+    b.aSecond = {{0, 40}, {1, -40}};
+    CHECK_EQ(Made(b)->BornInRound(), 10);
+    CHECK_EQ(Made(b)->BornUntil(0.5), 10);
+    CHECK_EQ(Made(Fixed(-20, 1))->BornInRound(), 0);
+    // Every particle has its own moment, in order, and counting up to it finds it.
+    double last = 0;
+    for (int n = 1; n <= 20; ++n)
+    {
+        const double m = up->MomentOf(n);
+        CHECK(m > last);
+        CHECK(up->BornUntil(m) >= n);
+        CHECK(up->BornUntil(m - 1e-3) < n);
+        last = m;
+    }
+}
+
+TEST_CASE("timeline: what makes no sense gives an error")
+{
+    const float none = std::numeric_limits<float>::quiet_NaN();
+    const double endless = std::numeric_limits<double>::infinity();
+    std::string error;
+    const auto bad = [&](const Births& b)
+    {
+        error.clear();
+        return !Timeline::Make(b, error) && !error.empty();
+    };
+    CHECK(bad(Fixed(none, 1)));
+    CHECK(bad(Fixed(20, 0)));
+    CHECK(bad(Fixed(20, -1)));
+    CHECK(bad(Fixed(20, 1e-9)));
+    CHECK(bad(Fixed(20, endless)));
+    Births b = Fixed(20, 1);
+    b.aSecond = {{1, 1}, {0, 1}};
+    CHECK(bad(b));
+    b.aSecond = {{0, 20}};
+    b.birthSwitch = {{static_cast<double>(none), 1}};
+    CHECK(bad(b));
+    // No births at all, or a burst without a length, is no error.
+    CHECK(Made(Births()) && Made(Births())->BornInRound() == 0);
+    b = Fixed(20, 0);
+    b.once = true;
+    CHECK(Made(b) && Made(b)->BornInRound() == 0);
+    // Several values at the same moment: a jump.
+    b = Fixed(20, 1);
+    b.aSecond = {{0, 10}, {0.5, 10}, {0.5, 30}, {1, 30}};
+    CHECK_EQ(Made(b)->BornInRound(), 20);
+}

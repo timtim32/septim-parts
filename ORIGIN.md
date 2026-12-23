@@ -52,6 +52,22 @@ One row per source file. "Contact" is any earlier contact of the author with the
 | `trees/src/Stem.cpp` | timtim32, with Claude (the session of the movie part, in `~/Projects/septim-parts`) | Measurements of the describing side, and the trunk code before it; see `trees/GROWING.md` | None |
 | `trees/tests/TestBranches.cpp` | timtim32, with Claude (the session of the movie part, in `~/Projects/septim-parts`) | Own | None |
 | `trees/tests/TestTrunk.cpp` | timtim32, with Claude (the session of the movie part, in `~/Projects/septim-parts`) | Own, with `trees/measured/random-by-seed.csv` | None |
+| `particles/include/septim/particles/Description.h` | timtim32, with Claude (an agent for `particles`, started from the session of the movie part) | `particles/BEHAVIOUR.md`, and the measurement format of the describing side | None |
+| `particles/include/septim/particles/Effect.h` | timtim32, with Claude (an agent for `particles`, started from the session of the movie part) | `particles/BEHAVIOUR.md` | None |
+| `particles/include/septim/particles/Timeline.h` | timtim32, with Claude (an agent for `particles`, started from the session of the movie part) | `particles/BEHAVIOUR.md` | None |
+| `particles/src/Checks.h` | timtim32, with Claude (an agent for `particles`, started from the session of the movie part) | Own | None |
+| `particles/src/Copy.cpp` | timtim32, with Claude (an agent for `particles`, started from the session of the movie part) | `particles/BEHAVIOUR.md`; the midpoint (leapfrog) method is general mathematics | None |
+| `particles/src/Effect.cpp` | timtim32, with Claude (an agent for `particles`, started from the session of the movie part) | `particles/BEHAVIOUR.md` | None |
+| `particles/src/Exact.cpp` | timtim32, with Claude (an agent for `particles`, started from the session of the movie part) | Own, with the series of Taylor | None |
+| `particles/src/Exact.h` | timtim32, with Claude (an agent for `particles`, started from the session of the movie part) | Own | None |
+| `particles/src/Geometry.h` | timtim32, with Claude (an agent for `particles`, started from the session of the movie part) | Own | None |
+| `particles/src/Random.h` | timtim32, with Claude (an agent for `particles`, started from the session of the movie part) | SplitMix64, a published method (Steele, Lea and Flood, 2014; put in the public domain by Vigna), written anew | None |
+| `particles/src/Timeline.cpp` | timtim32, with Claude (an agent for `particles`, started from the session of the movie part) | `particles/BEHAVIOUR.md` | None |
+| `particles/tests/CountMemory.cpp` | timtim32, with Claude (an agent for `particles`, started from the session of the movie part) | Own | None |
+| `particles/tests/CountMemory.h` | timtim32, with Claude (an agent for `particles`, started from the session of the movie part) | Own | None |
+| `particles/tests/Made.h` | timtim32, with Claude (an agent for `particles`, started from the session of the movie part) | Own | None |
+| `particles/tests/TestParticles.cpp` | timtim32, with Claude (an agent for `particles`, started from the session of the movie part) | Own; the numbers it expects follow from `particles/BEHAVIOUR.md` | None |
+| `particles/tests/TestTimeline.cpp` | timtim32, with Claude (an agent for `particles`, started from the session of the movie part) | Own; the numbers it expects follow from `particles/BEHAVIOUR.md` | None |
 | `particles/measured/compare_particles.py` | timtim32, with Claude (the describing side) | From the describing side, with its measurements | Written by the describing side, not by a builder |
 
 **ByroRedux and the tree files.** `trees/` rests on the notes and the tag table in `crates/spt` of
