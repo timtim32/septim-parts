@@ -1,6 +1,9 @@
+# Linux and Windows on every pull request and on main. macOS only when started by hand (Actions > Tests > Run workflow),
+# because GitHub often has no Mac free and the run then fails after 15 minutes without having started.
 name: Tests
 
 on:
+  workflow_dispatch:
   pull_request:
   push:
     branches: [main]
@@ -13,7 +16,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        runner: [ubuntu-24.04, windows-2022, macos-15]
+        runner: ${{ fromJSON(github.event_name == 'workflow_dispatch'
+          && '["ubuntu-24.04", "windows-2022", "macos-15"]' || '["ubuntu-24.04", "windows-2022"]') }}
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 15
     steps:
@@ -24,7 +28,9 @@ jobs:
       # The movie part links to FFmpeg, and its tests make small movies with the ffmpeg program.
       - name: FFmpeg (Linux)
         if: runner.os == 'Linux'
+        timeout-minutes: 6
         run: |
+          printf 'Acquire::Retries "3";\nAcquire::http::Timeout "20";\n' | sudo tee /etc/apt/apt.conf.d/80-retry
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends ffmpeg libavformat-dev libavcodec-dev libswscale-dev
       - name: FFmpeg (macOS)
@@ -78,7 +84,9 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: FFmpeg for the movie part
+        timeout-minutes: 6
         run: |
+          printf 'Acquire::Retries "3";\nAcquire::http::Timeout "20";\n' | sudo tee /etc/apt/apt.conf.d/80-retry
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends ffmpeg libavformat-dev libavcodec-dev libswscale-dev
       - name: Configure with address and undefined behaviour checks
