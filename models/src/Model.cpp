@@ -4,6 +4,7 @@
 #include "Memory.h"
 #include "Reader.h"
 
+#include <algorithm>
 #include <cstring>
 #include <exception>
 #include <vector>
@@ -86,8 +87,8 @@ constexpr std::size_t LONGEST_NAME = 1024;
 class FileReader
 {
 public:
-    FileReader(const std::uint8_t* bytes, std::size_t size, Model& model)
-        : size_(size), model_(model), memory_(*model.memory), in_(bytes, size, memory_)
+    FileReader(const std::uint8_t* bytes, std::size_t size, const ReadSettings& settings, Model& model)
+        : size_(size), settings_(settings), model_(model), memory_(*model.memory), in_(bytes, size, memory_)
     {
     }
 
@@ -95,8 +96,9 @@ public:
     {
         if (Header() && ReadBlocks(0, 0) && NoLoops())
         {
-            FindNames();
-            return true;
+            Complete();
+            if (in_.Good())
+                return true;
         }
         error = "";
         const bool inBlock = block_ < kinds_.size();
@@ -130,9 +132,8 @@ private:
         while (line < size_ && line < 128 && bytes[line] != '\n')
             ++line;
         const Text text(reinterpret_cast<const char*>(bytes), line);
-        const Text starts[] = {"NetImmerse File Format, Version ", "Gamebryo File Format, Version "};
-        if (line == size_ || line == 128 ||
-            (text.substr(0, starts[0].size()) != starts[0] && text.substr(0, starts[1].size()) != starts[1]))
+        // The game asks for these words, and takes the version from the number that follows. [code]
+        if (line == size_ || line == 128 || text.find("File Format") == Text::npos)
         {
             in_.Fail("this is not a model file");
             return false;
@@ -141,9 +142,10 @@ private:
         std::uint8_t newLine = 0;
         in_(newLine, model_.version);
         const std::uint32_t v = in_.version = model_.version;
-        const bool old = v >= Version(3, 3, 0, 13) && v <= Version(4, 2, 2, 0);
-        if (in_.Good() && !old && (v < Version(10, 0, 1, 0) || v > Version(20, 0, 0, 5)))
-            in_.Fail("a version that the game does not use");
+        const bool old = v <= Version(4, 2, 2, 0);
+        in_.Refuse(v < Version(4, 2, 1, 0), "the version is too old for the game");
+        in_.Refuse(v > Version(20, 0, 0, 5), "the version is too new for the game");
+        in_.Refuse(!old && v < Version(10, 0, 1, 0), "a version that is not known");
         if (v >= Version(20, 0, 0, 4))
         {
             std::uint8_t littleEndian = 0;
@@ -153,16 +155,16 @@ private:
         if (v >= Version(10, 1, 0, 0))
             in_(model_.userVersion);
         in_.userVersion = model_.userVersion;
-        in_.Refuse(model_.userVersion != 0 && model_.userVersion != 10 && model_.userVersion != 11,
-                   "a file for another game");
+        in_.Refuse(model_.userVersion > 11, "a user version that is too new for the game");
         std::uint32_t count = 0;
         in_(count);
-        if (model_.userVersion >= 10)
+        const bool second = HasSecond(v, model_.userVersion);
+        if (second)
             in_(model_.userVersion2);
         in_.userVersion2 = model_.userVersion2;
         if (v == Version(10, 0, 1, 2))
             in_(model_.raw1);
-        if (v == Version(10, 0, 1, 2) || model_.userVersion >= 10)
+        if (v == Version(10, 0, 1, 2) || second)
         {
             for (Text& maker : model_.madeBy)
             {
@@ -175,10 +177,10 @@ private:
             in_.Fail("more blocks than fit in the file");
         if (!in_.Good())
             return false;
-        in_.Blocks(count);
         named_ = old;
         zeros_ = !old && v <= Version(10, 1, 0, 106);
         kinds_.assign(count, Kind::Unknown);
+        in_.Blocks(count, old ? nullptr : kinds_.data());
         names_.assign(count, Text());
         if (!old)
             Kinds(count);
@@ -234,6 +236,7 @@ private:
         for (; block < kinds_.size(); ++block)
         {
             block_ = block;
+            const std::size_t from = in_.Place(); // With the name or the zero that older blocks begin with.
             if (named_)
             {
                 Text name;
@@ -250,11 +253,14 @@ private:
             if (!in_.Good())
                 return false;
             if (kinds_[block] == Kind::Unknown)
-                return Search(block, guesses);
+                return settings_.guess ? Search(block, guesses) : NotKnown(block, "a kind that is not known");
             in_.Floats(kinds_[block] < Kind::bhkCollisionObject);
-            blocks_[block] = KINDS[static_cast<std::size_t>(kinds_[block])].read(in_, kinds_[block]);
+            Block* made = KINDS[static_cast<std::size_t>(kinds_[block])].read(in_, kinds_[block]);
             if (!in_.Good())
                 return false;
+            made->from = static_cast<std::uint32_t>(from);
+            made->size = static_cast<std::uint32_t>(in_.Place() - from);
+            blocks_[block] = made;
         }
         block_ = block;
         Counted(in_, model_.roots);
@@ -291,9 +297,15 @@ private:
             memory_.Back(mark);
         }
         // The message is about the first unknown block, not about the last guess.
+        in_.GoTo(start);
+        return NotKnown(block, "a kind that is not known, and the next block cannot be found");
+    }
+
+    bool NotKnown(std::size_t block, const char* reason)
+    {
         block_ = block;
-        place_ = start;
-        reason_ = "a kind that is not known, and the next block cannot be found";
+        place_ = in_.Place();
+        reason_ = reason;
         return false;
     }
 
@@ -315,7 +327,7 @@ private:
         const bool known = length && *length != NOWHERE;
         const std::uint64_t most = size_ * MOST_LOOKS + LOOKS_ANYWAY;
         const Memory::Mark mark = memory_.Now();
-        in_.Strict(true, named_ ? nullptr : kinds_.data());
+        in_.Strict(true);
         const Reader::Judgement judged = in_.Judged();
         for (std::size_t n = known ? *length : 0; looks_ < most; ++n)
         {
@@ -329,7 +341,7 @@ private:
             looks_ += in_.Place() - place + 16;
             if (found)
             {
-                in_.Strict(false, nullptr);
+                in_.Strict(false);
                 return Keep(block, next, start, place);
             }
             memory_.Back(mark);
@@ -353,6 +365,8 @@ private:
             new (unknown) UnknownBlock();
             in_.Characters(unknown->kindName, 0);
             unknown->kindName = names_[i];
+            unknown->from = static_cast<std::uint32_t>(i == block ? start : place);
+            unknown->size = static_cast<std::uint32_t>(i == block ? place - start : 0);
             if (i == block)
                 in_.Many(unknown->bytes, place - start);
             blocks_[i] = unknown;
@@ -441,39 +455,101 @@ private:
         return true;
     }
 
-    // Puts the names that stand in a palette with what they belong to.
-    void FindNames()
+    // What a file of the newest version has, and an older one says in another way. After this all versions look the
+    // same.
+    void Complete()
     {
-        if (in_.version < Version(10, 2, 0, 0))
-            return;
+        // The model is not finished, and nobody else has it yet, so its blocks may change.
         for (std::size_t i = 0; i < kinds_.size(); ++i)
         {
-            if (kinds_[i] != Kind::NiControllerSequence)
-                continue;
-            for (const SequenceTarget& target : As<Sequence>(blocks_[i])->targets)
-            {
-                const TextPalette* palette = model_.Get<TextPalette>(target.palette);
-                if (!palette)
-                    continue;
-                const auto text = [palette](std::uint32_t at)
-                {
-                    if (at >= palette->texts.size())
-                        return Text();
-                    const Text rest = palette->texts.substr(at, LONGEST_NAME);
-                    return rest.substr(0, rest.find('\0'));
-                };
-                // The model is not finished, and nobody else has it yet.
-                SequenceTarget& t = const_cast<SequenceTarget&>(target);
-                t.node = text(t.nodeAt);
-                t.property = text(t.propertyAt);
-                t.controllerKind = text(t.controllerAt);
-                t.variable1 = text(t.variable1At);
-                t.variable2 = text(t.variable2At);
-            }
+            Block* block = const_cast<Block*>(blocks_[i]);
+            if (block->kind == Kind::NiControllerSequence)
+                FindNames(*static_cast<Sequence*>(block));
+            else if (Holds<TransformData>(block->kind))
+                ShortWay(static_cast<TransformData*>(block)->rotations);
+            else if (block->kind == Kind::NiSkinInstance)
+                FindPartition(*static_cast<SkinInstance*>(block));
+            if (named_ && Holds<Named>(block->kind))
+                FindExtraData(*static_cast<Named*>(block));
         }
     }
 
-    std::size_t size_;
+    void FindExtraData(Named& named)
+    {
+        std::vector<LinkTo<ExtraData>> all;
+        // The chain ends: NoLoops saw to that.
+        for (LinkTo<ExtraData> link = named.chain; const ExtraData* extra = model_.Get(link); link = extra->next)
+            all.push_back(link);
+        if (all.empty())
+            return;
+        auto* links = in_.Take<LinkTo<ExtraData>>(all.size());
+        if (!links)
+            return;
+        std::copy(all.begin(), all.end(), links);
+        named.extraData = {links, static_cast<std::uint32_t>(all.size())};
+    }
+
+    void FindPartition(SkinInstance& skin)
+    {
+        if (in_.version <= Version(10, 1, 0, 0))
+        {
+            if (const SkinData* data = model_.Get(skin.data))
+                skin.partition = data->partition;
+        }
+        // The game says this about each such file, and shows it all the same. [code]
+        if (in_.version >= Version(10, 1, 0, 0) && model_.userVersion < 11)
+            model_.warning = "it has a skin from before user version 11";
+    }
+
+    // A turn and the same one with all signs turned round are equal, but the way between two of them is not.
+    static void ShortWay(Keys<4>& keys)
+    {
+        float* numbers = const_cast<float*>(keys.numbers.data);
+        for (std::size_t i = 0; i < keys.count; ++i)
+        {
+            float* turn = numbers + i * keys.stride + 1;
+            const float* before = turn - keys.stride;
+            if (i > 0 && turn[0] * before[0] + turn[1] * before[1] + turn[2] * before[2] + turn[3] * before[3] < 0)
+            {
+                for (int k = 0; k < 4; ++k)
+                    turn[k] = -turn[k];
+            }
+        }
+        for (std::size_t i = 0; i < keys.count; ++i)
+        {
+            float& real = numbers[i * keys.stride + 1];
+            real = std::clamp(real, -1.0f, 1.0f); // Leaves what is no number as it is.
+        }
+    }
+
+    // Puts the names that stand in a palette with what they belong to.
+    void FindNames(Sequence& sequence) const
+    {
+        if (in_.version < Version(10, 2, 0, 0))
+            return;
+        for (std::size_t i = 0; i < sequence.targets.size(); ++i)
+        {
+            SequenceTarget& t = const_cast<SequenceTarget&>(sequence.targets[i]);
+            const TextPalette* palette = model_.Get(t.palette);
+            if (!palette)
+                continue;
+            const auto text = [palette](std::uint32_t at)
+            {
+                if (at >= palette->texts.size())
+                    return Text();
+                const Text rest = palette->texts.substr(at, LONGEST_NAME);
+                return rest.substr(0, rest.find('\0'));
+            };
+            t.node = text(t.nodeAt);
+            t.property = text(t.propertyAt);
+            t.controllerKind = text(t.controllerAt);
+            t.variable1 = text(t.variable1At);
+            t.variable2 = text(t.variable2At);
+        }
+    }
+
+    const std::size_t size_;
+    const ReadSettings settings_;
     Model& model_;
     Memory& memory_;
     Reader in_;
@@ -501,7 +577,25 @@ Model::~Model() = default;
 
 Text NameOf(Kind kind) { return kind < Kind::Count ? KINDS[static_cast<std::size_t>(kind)].name : Text("Unknown"); }
 
-std::unique_ptr<const Model> ReadModel(const void* bytes, std::size_t size, std::string& error)
+std::vector<Triangle> TrianglesOf(const Array<std::uint16_t>& lengths, const Array<std::uint16_t>& points)
+{
+    std::vector<Triangle> triangles;
+    triangles.reserve(points.size());
+    std::size_t start = 0;
+    for (std::uint16_t length : lengths)
+    {
+        for (std::size_t i = 2; i < length && start + i < points.size(); ++i)
+        {
+            const std::uint16_t a = points[start + i - 2], b = points[start + i - 1], c = points[start + i];
+            triangles.push_back(i % 2 == 0 ? Triangle{a, b, c} : Triangle{b, a, c});
+        }
+        start += length;
+    }
+    return triangles;
+}
+
+std::unique_ptr<const Model> ReadModel(const void* bytes, std::size_t size, std::string& error,
+                                       const ReadSettings& settings)
 {
     try
     {
@@ -510,7 +604,7 @@ std::unique_ptr<const Model> ReadModel(const void* bytes, std::size_t size, std:
                                      ? static_cast<std::size_t>(-1)
                                      : size * MOST_PER_BYTE + MOST_ANYWAY;
         model->memory = std::make_unique<Memory>(size * 2, most);
-        FileReader reader(static_cast<const std::uint8_t*>(bytes), size, *model);
+        FileReader reader(static_cast<const std::uint8_t*>(bytes), size, settings, *model);
         if (reader.Read(error))
             return model;
     }
