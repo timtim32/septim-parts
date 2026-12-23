@@ -36,7 +36,8 @@ struct Curve
     std::vector<CurvePoint> points;
 };
 
-// Four corners in a texture: right top, left top, left bottom, right bottom for a picture that lies straight.
+// Four corners in a texture: right top, left top, left bottom, right bottom for a picture that lies straight. Across
+// counts from the left, and the height from below.
 struct TextureCorners
 {
     std::array<float, 8> uv{};
@@ -78,11 +79,11 @@ struct General
 
 struct LeafKind
 {
-    std::uint8_t raw4000 = 0;
-    Vec3 raw4001;
-    float raw4002 = 0;
+    std::uint8_t blossom = 0; // 1: only grows where Leaves::blossomsFrom lets it.
+    Vec3 colour;
+    float lightVariation = 0; // How much the direction it takes its light from varies.
     std::string picture; // With the path on the computer of whoever made it.
-    Vec3 raw4004;
+    Vec3 middle; // Of the card, from 0 to 1, across and up: the place that sits on the twig.
     Vec3 relativeSize; // Often `size` divided by the tree's size, but not always.
     Vec3 size;
     float raw4007 = 0;
@@ -90,17 +91,17 @@ struct LeafKind
 
 struct Leaves
 {
-    float raw3000 = 0;
+    float blossomsFrom = 0; // The place of a branch on its parent, 0 to 1, from which on it has blossoms.
     std::uint32_t raw3001 = 0;
-    float raw3002 = 0;
+    float blossomChance = 0; // Of a leaf there to be a blossom.
     std::uint8_t raw3003 = 0;
     float raw3004 = 0;
-    std::uint8_t raw3009 = 0;
-    float raw3010 = 0;
+    std::uint8_t darkened = 0;
+    float dimming = 0; // How dark leaves get inside the crown. A record of the game can give another.
     float raw3005 = 0;
     std::uint8_t raw3006 = 0;
-    float raw3007 = 0;
-    std::uint32_t raw3008 = 0;
+    float spacing = 0; // The least distance between two leaves, as a part of the card's width.
+    std::uint32_t spacingWithin = 0; // Between which leaves: 1 is on one branch, 2 in the whole tree.
     std::vector<LeafKind> kinds;
 };
 
@@ -129,19 +130,24 @@ struct Section8000
     Surface raw8009;
 };
 
+// Levels of detail.
 struct Section9000
 {
     std::uint32_t raw9002 = 0;
-    float raw9003 = 0, raw9004 = 0, raw9009 = 0;
-    std::uint32_t raw9007 = 0;
-    float raw9008 = 0, raw9010 = 0;
-    std::uint32_t raw9011 = 0;
-    float raw9012 = 0, raw9013 = 0, raw9014 = 0;
+    float fade = 0; // How near to a change of level the fading starts, as a part of the whole distance.
+    float raw9004 = 0;
+    float leafGrowth = 0; // How much larger the leaf cards are in each coarser level.
+    std::uint32_t branchLevels = 0;
+    float coarseBranches = 0; // The part of the branches' surface that is drawn in the coarsest level.
+    float fewerLeaves = 0;    // How many more leaves are left out in coarser levels.
+    std::uint32_t leafLevels = 0;
+    float fineBranches = 0; // The part of the branches' surface that is drawn in the finest level.
+    float raw9013 = 0, raw9014 = 0;
 };
 
 struct Section11000
 {
-    std::uint32_t raw11002 = 0;
+    std::uint32_t windLevel = 0; // The branch level from which on everything moves with the wind: 0 is the trunk.
 };
 
 // Where each picture lies in the texture that holds them all.
@@ -232,8 +238,8 @@ struct Section20000
 
 struct Ending
 {
-    float raw21000 = 0, raw21001 = 0;
-    std::uint8_t raw22000 = 0;
+    float rock = 0, rustle = 0;    // How strongly leaves move.
+    std::uint8_t branchesMove = 0; // 1: branches move by themselves too, not only with the trunk.
 };
 
 struct TreeFile

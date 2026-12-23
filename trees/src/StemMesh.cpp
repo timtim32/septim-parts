@@ -1,15 +1,13 @@
-// The points and triangles around a trunk, and the bulges at its foot.
+#include "StemMesh.h"
+
 #include "Stem.h"
 
 #include <algorithm>
-#include <new>
 
-namespace septim::trees
+namespace septim::trees::detail
 {
 namespace
 {
-using namespace detail;
-
 // The bulges do not follow the tree's seed but one of their own, in the row of numbers that the rand() of Microsoft's C
 // library gives. Its constants are public.
 class BulgeRandom
@@ -77,24 +75,37 @@ double Outward(const std::vector<Bulge>& bulges, const Level16000& l, double alo
 
 Vec3 ToVec3(const Place& p) { return {static_cast<float>(p.x), static_cast<float>(p.y), static_cast<float>(p.z)}; }
 
-Mesh Make(const TreeFile& file, const Trunk& trunk)
+} // namespace
+
+StemMeshes::StemMeshes(const TreeFile& file, double size, const Wind& wind) : m_file(file), m_size(size), m_wind(wind)
 {
-    Mesh mesh;
-    if (file.general.levels.empty() || trunk.rings.size() < 2)
-        return mesh;
-    const BranchLevel& level = file.general.levels.front();
-    const std::size_t sides = level.sides, rings = trunk.rings.size(), across = sides + 1;
-    if (sides < 1 || rings > MOST_POINTS / across)
-        return mesh;
-    const Level16000 shape = file.levels16000.empty() ? Level16000{} : file.levels16000.front();
-    const Level15000 picture = file.levels15000.empty() ? Level15000{} : file.levels15000.front();
-    const std::vector<Bulge> bulges = MakeBulges(shape, file.bulgeSeed);
-    const CurveTable windAlong(level.windAlong);
+}
+
+std::uint64_t StemMeshes::TrianglesOf(const Stem& stem) const
+{
+    return 2 * std::uint64_t{m_file.general.levels[stem.level].sides} * (stem.rings.size() - 1);
+}
+
+void StemMeshes::Add(const Stem& stem, Mesh& mesh) const
+{
+    const BranchLevel& level = m_file.general.levels[stem.level];
+    const std::size_t sides = level.sides, rings = stem.rings.size(), across = sides + 1;
+    if (sides < 1 || rings < 2)
+        return;
+    std::vector<Bulge> bulges;
+    Level16000 shape;
+    if (stem.level == 0 && !m_file.levels16000.empty())
+    {
+        shape = m_file.levels16000.front();
+        bulges = MakeBulges(shape, m_file.bulgeSeed);
+    }
+    const Level15000 picture =
+        stem.level < m_file.levels15000.size() ? m_file.levels15000[stem.level] : Level15000{};
 
     // The picture turns to the one side for an even seed and to the other for an odd one.
-    const double twist = trunk.seed % 2 == 0 ? picture.twist : -double{picture.twist};
-    const double repeat = level.repeatAlong * (level.repeatAlongWhole ? 1 : trunk.length / trunk.size);
-    const double shift = picture.shiftAlong ? level.repeatAlong * (-0.5 - trunk.direction) : 0;
+    const double twist = stem.seed % 2 == 0 ? picture.twist : -double{picture.twist};
+    const double repeat = level.repeatAlong * (level.repeatAlongWhole ? 1 : stem.length / m_size);
+    const double shift = picture.shiftAlong ? level.repeatAlong * (-0.5 - stem.direction) : 0;
 
     std::vector<SinCos> around(sides);
     for (std::size_t j = 0; j < sides; ++j)
@@ -102,7 +113,7 @@ Mesh Make(const TreeFile& file, const Trunk& trunk)
     std::vector<Place> places(rings * sides);
     for (std::size_t i = 0; i < rings; ++i)
     {
-        const Ring& r = trunk.rings[i];
+        const Ring& r = stem.rings[i];
         for (std::size_t j = 0; j < sides; ++j)
         {
             const double angle = 360 * static_cast<double>(j) / static_cast<double>(sides);
@@ -111,13 +122,12 @@ Mesh Make(const TreeFile& file, const Trunk& trunk)
         }
     }
 
-    mesh.windGroup = trunk.seed % 4;
-    mesh.points.reserve(rings * across);
+    const auto start = static_cast<std::uint32_t>(mesh.points.size());
     for (std::size_t i = 0; i < rings; ++i)
     {
-        const Ring& r = trunk.rings[i];
+        const Ring& r = stem.rings[i];
         const std::size_t below = i == 0 ? 0 : i - 1, above = i + 1 == rings ? i : i + 1;
-        const double wind = trunk.wind * Value(level.windAlong, windAlong, r.along) * r.along;
+        const double wind = m_wind.At(stem, r.along);
         // The last point is the first one again, with another place in the picture.
         for (std::size_t j = 0; j < across; ++j)
         {
@@ -135,30 +145,16 @@ Mesh Make(const TreeFile& file, const Trunk& trunk)
                                           twist * r.along);
             p.along = static_cast<float>(shift - repeat * r.along);
             p.windWeight = static_cast<float>(wind);
+            p.windGroup = stem.windGroup;
             mesh.points.push_back(p);
         }
     }
-    mesh.triangles.reserve((rings - 1) * sides * 6);
     for (std::size_t i = 0; i + 1 < rings; ++i)
         for (std::size_t j = 0; j < sides; ++j)
         {
-            const auto low = static_cast<std::uint32_t>(i * across + j);
+            const auto low = static_cast<std::uint32_t>(start + i * across + j);
             const auto high = static_cast<std::uint32_t>(low + across);
             mesh.triangles.insert(mesh.triangles.end(), {high, low, high + 1, high + 1, low, low + 1});
         }
-    return mesh;
 }
-} // namespace
-
-Mesh MakeTrunkMesh(const TreeFile& file, const Trunk& trunk) noexcept
-{
-    try
-    {
-        return Make(file, trunk);
-    }
-    catch (const std::bad_alloc&)
-    {
-        return {};
-    }
-}
-} // namespace septim::trees
+} // namespace septim::trees::detail

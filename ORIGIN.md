@@ -31,7 +31,6 @@ One row per source file. "Contact" is any earlier contact of the author with the
 | `trees/src/WriteBack.h` | timtim32, with Claude (session `tree-reader-9de358`) | The game's tree files | None in this session |
 | `trees/tests/TestTreeFile.cpp` | timtim32, with Claude (session `tree-reader-9de358`) | Own; the order of the tags as in `trees/FORMAT.md` | None in this session |
 | `trees/tools/TreeInfo.cpp` | timtim32, with Claude (session `tree-reader-9de358`) | Own | None in this session |
-| `trees/include/septim/trees/Trunk.h` | timtim32, with Claude (session `tree-reader-9de358`, then the session of the movie part) | Measurements of the describing side, the game's tree files, and public descriptions of the two methods; see `trees/GROWING.md` | None while writing; see "A note" below |
 | `trees/src/CurveTable.cpp` | timtim32, with Claude (session `tree-reader-9de358`) | Measurements of the describing side, the game's tree files, and public descriptions of the two methods; see `trees/GROWING.md` | None while writing; see "A note" below |
 | `trees/src/CurveTable.h` | timtim32, with Claude (session `tree-reader-9de358`) | Measurements of the describing side, the game's tree files, and public descriptions of the two methods; see `trees/GROWING.md` | None while writing; see "A note" below |
 | `trees/src/Exact.cpp` | timtim32, with Claude (session `tree-reader-9de358`, then the session of the movie part) | Own | None while writing; see "A note" below |
@@ -39,12 +38,18 @@ One row per source file. "Contact" is any earlier contact of the author with the
 | `trees/src/Random.cpp` | timtim32, with Claude (session `tree-reader-9de358`) | Measurements of the describing side, the game's tree files, and public descriptions of the two methods; see `trees/GROWING.md` | None while writing; see "A note" below |
 | `trees/src/Random.h` | timtim32, with Claude (session `tree-reader-9de358`) | Measurements of the describing side, the game's tree files, and public descriptions of the two methods; see `trees/GROWING.md` | None while writing; see "A note" below |
 | `trees/src/Trunk.cpp` | timtim32, with Claude (session `tree-reader-9de358`, then the session of the movie part) | Measurements of the describing side, the game's tree files, and public descriptions of the two methods; see `trees/GROWING.md` | None while writing; see "A note" below |
-| `trees/tools/TrunkInfo.cpp` | timtim32, with Claude (session `tree-reader-9de358`) | Own | None while writing; see "A note" below |
-| `trees/include/septim/trees/Branches.h` | timtim32, with Claude (the session of the movie part, in `~/Projects/septim-parts`) | Measurements of the describing side; see `trees/GROWING.md` | None |
 | `trees/src/Branches.cpp` | timtim32, with Claude (the session of the movie part, in `~/Projects/septim-parts`) | Measurements of the describing side; see `trees/GROWING.md` | None |
+| `trees/include/septim/trees/Tree.h` | timtim32, with Claude (the session of the movie part, in `~/Projects/septim-parts`) | `trees/BEHAVIOUR.md` | None |
+| `trees/src/Branches.h` | timtim32, with Claude (the session of the movie part, in `~/Projects/septim-parts`) | Measurements of the describing side; see `trees/GROWING.md` | None |
+| `trees/src/Rings.h` | timtim32, with Claude (the session of the movie part, in `~/Projects/septim-parts`) | Own | None |
+| `trees/src/StemMesh.h` | timtim32, with Claude (the session of the movie part, in `~/Projects/septim-parts`) | Own | None |
+| `trees/src/StemMesh.cpp` | timtim32, with Claude (the session of the movie part, in `~/Projects/septim-parts`) | Measurements of the describing side, and public descriptions of the `rand()` of Microsoft's C library; see `trees/GROWING.md` | None |
+| `trees/src/Tree.cpp` | timtim32, with Claude (the session of the movie part, in `~/Projects/septim-parts`) | Measurements of the describing side; see `trees/GROWING.md` | None |
+| `trees/src/Trunk.h` | timtim32, with Claude (the session of the movie part, in `~/Projects/septim-parts`) | Measurements of the describing side; see `trees/GROWING.md` | None |
+| `trees/tests/TestTree.cpp` | timtim32, with Claude (the session of the movie part, in `~/Projects/septim-parts`) | Own | None |
+| `trees/tools/TreeGrow.cpp` | timtim32, with Claude (the session of the movie part, in `~/Projects/septim-parts`) | Own | None |
 | `trees/src/Stem.h` | timtim32, with Claude (the session of the movie part, in `~/Projects/septim-parts`) | Measurements of the describing side, and the trunk code before it; see `trees/GROWING.md` | None |
 | `trees/src/Stem.cpp` | timtim32, with Claude (the session of the movie part, in `~/Projects/septim-parts`) | Measurements of the describing side, and the trunk code before it; see `trees/GROWING.md` | None |
-| `trees/src/TrunkMesh.cpp` | timtim32, with Claude (the session of the movie part, in `~/Projects/septim-parts`) | Measurements of the describing side, and public descriptions of the `rand()` of Microsoft's C library; see `trees/GROWING.md` | None |
 | `trees/tests/TestBranches.cpp` | timtim32, with Claude (the session of the movie part, in `~/Projects/septim-parts`) | Own | None |
 | `trees/tests/TestTrunk.cpp` | timtim32, with Claude (the session of the movie part, in `~/Projects/septim-parts`) | Own, with `trees/measured/random-by-seed.csv` | None |
 

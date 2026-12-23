@@ -6,9 +6,11 @@
 #include "CurveTable.h"
 #include "Exact.h"
 #include "Random.h"
-#include "septim/trees/Trunk.h"
+#include "Rings.h"
+#include "septim/trees/TreeFile.h"
 
 #include <cmath>
+#include <string>
 #include <vector>
 
 namespace septim::trees::detail
@@ -16,15 +18,6 @@ namespace septim::trees::detail
 constexpr double DEGREE = PI / 180;
 // More points than this in one level of detail are refused. [own], from BEHAVIOUR.md
 constexpr std::uint64_t MOST_POINTS = 100000;
-
-inline double Dot(const Place& a, const Place& b) { return a.x * b.x + a.y * b.y + a.z * b.z; }
-inline Place Cross(const Place& a, const Place& b)
-{
-    return {a.y * b.z - a.z * b.y, a.z * b.x - a.x * b.z, a.x * b.y - a.y * b.x};
-}
-inline Place operator+(const Place& a, const Place& b) { return {a.x + b.x, a.y + b.y, a.z + b.z}; }
-inline Place operator-(const Place& a, const Place& b) { return {a.x - b.x, a.y - b.y, a.z - b.z}; }
-inline Place operator*(const Place& a, double by) { return {a.x * by, a.y * by, a.z * by}; }
 
 // The direction in which it grows, with the two that go with it.
 struct Heading

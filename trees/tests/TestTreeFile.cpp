@@ -238,24 +238,24 @@ TEST_CASE("trees file: leaves")
     const std::optional<TreeFile> f = Read(Make());
     REQUIRE(f);
     const Leaves& l = f->leaves;
-    CHECK_EQ(l.raw3000, 3000.f);
+    CHECK_EQ(l.blossomsFrom, 3000.f);
     CHECK_EQ(l.raw3001, 3001u);
-    CHECK_EQ(l.raw3002, 3002.f);
+    CHECK_EQ(l.blossomChance, 3002.f);
     CHECK_EQ(static_cast<int>(l.raw3003), 3);
     CHECK_EQ(l.raw3004, 3004.f);
     CHECK_EQ(l.raw3005, 3005.f);
     CHECK_EQ(static_cast<int>(l.raw3006), 6);
-    CHECK_EQ(l.raw3007, 3007.f);
-    CHECK_EQ(l.raw3008, 3008u);
-    CHECK_EQ(static_cast<int>(l.raw3009), 9);
-    CHECK_EQ(l.raw3010, 3010.f);
+    CHECK_EQ(l.spacing, 3007.f);
+    CHECK_EQ(l.spacingWithin, 3008u);
+    CHECK_EQ(static_cast<int>(l.darkened), 9);
+    CHECK_EQ(l.dimming, 3010.f);
     REQUIRE(l.kinds.size() == 2);
     const LeafKind& k = l.kinds[1];
-    CHECK_EQ(static_cast<int>(k.raw4000), 1);
-    CHECK_EQ(k.raw4001.x, 41.f);
-    CHECK_EQ(k.raw4002, 4002.f);
+    CHECK_EQ(static_cast<int>(k.blossom), 1);
+    CHECK_EQ(k.colour.x, 41.f);
+    CHECK_EQ(k.lightVariation, 4002.f);
     CHECK_EQ(k.picture, std::string("Leaf1"));
-    CHECK_EQ(k.raw4004.x, 44.f);
+    CHECK_EQ(k.middle.x, 44.f);
     CHECK_EQ(k.relativeSize.x, 45.f);
     CHECK_EQ(k.size.y, 47.f);
     CHECK_EQ(k.size.z, 48.f);
@@ -283,13 +283,14 @@ TEST_CASE("trees file: the sections in the middle")
     CHECK_EQ(f->section8000.raw8009.values[1], 301.f);
     const Section9000& n = f->section9000;
     CHECK_EQ(n.raw9002, 9002u);
-    CHECK_EQ(n.raw9007, 9007u);
-    CHECK_EQ(n.raw9011, 9011u);
-    const float floats[] = {n.raw9003, n.raw9004, n.raw9008, n.raw9009, n.raw9010, n.raw9012, n.raw9013, n.raw9014};
+    CHECK_EQ(n.branchLevels, 9007u);
+    CHECK_EQ(n.leafLevels, 9011u);
+    const float floats[] = {n.fade,        n.raw9004,     n.coarseBranches, n.leafGrowth,
+                            n.fewerLeaves, n.fineBranches, n.raw9013,        n.raw9014};
     const float wanted[] = {9003, 9004, 9008, 9009, 9010, 9012, 9013, 9014};
     for (int i = 0; i < 8; ++i)
         CHECK_EQ(floats[i], wanted[i]);
-    CHECK_EQ(f->section11000.raw11002, 11002u);
+    CHECK_EQ(f->section11000.windLevel, 11002u);
     REQUIRE(f->texturePlaces.leaves.size() == 2);
     CHECK_EQ(f->texturePlaces.leaves[1].uv[7], 15.f);
     CHECK(f->texturePlaces.fronds.empty());
@@ -356,9 +357,9 @@ TEST_CASE("trees file: fronds and the last sections")
     CHECK_EQ(static_cast<int>(f->section20000.raw20004), 204);
     CHECK_EQ(f->section20000.raw20005.uv[7], 67.f);
     REQUIRE(f->ending);
-    CHECK_EQ(f->ending->raw21000, 21000.f);
-    CHECK_EQ(f->ending->raw21001, 21001.f);
-    CHECK_EQ(static_cast<int>(f->ending->raw22000), 220);
+    CHECK_EQ(f->ending->rock, 21000.f);
+    CHECK_EQ(f->ending->rustle, 21001.f);
+    CHECK_EQ(static_cast<int>(f->ending->branchesMove), 220);
 }
 
 TEST_CASE("trees file: written back it is the same, so nothing is lost")

@@ -1,8 +1,8 @@
 // The first level of branches, on made-up files. What the rules rest on is in trees/GROWING.md.
+#include "Branches.h"
 #include "Check.h"
 #include "Exact.h"
 #include "Random.h"
-#include "septim/trees/Branches.h"
 
 #include <cmath>
 #include <limits>
@@ -55,16 +55,16 @@ TreeFile Made()
     return f;
 }
 
-std::vector<Branch> Grown(const TreeFile& file, std::uint32_t seed)
+std::vector<Stem> Grown(const TreeFile& file, std::uint32_t seed)
 {
     std::string error;
     const std::optional<Trunk> trunk = GrowTrunk(file, seed, error);
     CHECK(trunk.has_value());
     if (!trunk)
         return {};
-    const std::optional<std::vector<Branch>> branches = GrowBranches(file, *trunk, error);
+    const std::optional<Growth> growth = GrowBranches(file, *trunk, Wind(file), error);
     CHECK_EQ(error, std::string());
-    return branches.value_or(std::vector<Branch>{});
+    return growth ? growth->branches : std::vector<Stem>{};
 }
 
 double AngleBetween(const Place& a, const Place& b)
@@ -92,11 +92,11 @@ TEST_CASE("branches: how many there are")
 
 TEST_CASE("branches: each has a seed of its own, which gives its place first")
 {
-    const std::vector<Branch> branches = Grown(Made(), 1000);
+    const std::vector<Stem> branches = Grown(Made(), 1000);
     REQUIRE(branches.size() == 10);
     for (std::uint32_t i = 0; i < 10; ++i)
     {
-        const Branch& b = branches[i];
+        const Stem& b = branches[i];
         CHECK_EQ(b.seed, 1003 + 3 * i);
         const double number = Random(b.seed).Next();
         const double between = i == 0 ? 0.85 + 0.1 * number : number;
@@ -112,7 +112,7 @@ TEST_CASE("branches: curves are read by the place between the first and the last
 {
     TreeFile f = Made();
     f.general.levels[1].length = Line(0, 1);
-    for (const Branch& b : Grown(f, 77))
+    for (const Stem& b : Grown(f, 77))
         CHECK(Near(b.length, 1000 * (b.onParent - 0.2) / 0.6, 2.1)); // A line in a table is off by 1 in 500.
 }
 
@@ -127,8 +127,8 @@ TEST_CASE("branches: they lean away from the trunk, in the direction of the thir
         std::string error;
         const std::optional<Trunk> trunk = GrowTrunk(f, 9, error);
         REQUIRE(trunk);
-        const Ring& ring = trunk->rings.front();
-        for (const Branch& b : Grown(f, 9))
+        const Ring& ring = trunk->stem.rings.front();
+        for (const Stem& b : Grown(f, 9))
         {
             const Place& d = b.rings.front().forward;
             CHECK(Near(AngleBetween(d, ring.forward), 60, 1e-4));
@@ -148,7 +148,7 @@ TEST_CASE("branches: never thicker than 0.85 of the trunk where they start")
     f.general.levels[0].radiusAlong = Line(1, 0);
     f.general.levels[1].radius = Flat(0.02f);
     f.general.levels[1].radiusAlong = Flat(0.5f);
-    for (const Branch& b : Grown(f, 21))
+    for (const Stem& b : Grown(f, 21))
         CHECK(Near(b.rings.front().radius, 0.5 * 0.85 * 10 * (1 - b.onParent), 0.02));
 }
 
@@ -168,16 +168,16 @@ TEST_CASE("branches: the same bits everywhere, with everything varying")
         l.startAngle.variation = 8;
         l.radiusAlong = Line(1, 0, 0.01f);
     }
-    const std::vector<Branch> branches = Grown(f, 4242);
+    const std::vector<Stem> branches = Grown(f, 4242);
     REQUIRE(branches.size() == 9);
     const Place &first = branches[0].rings.back().centre, &last = branches[8].rings.back().centre;
     // What our code gave when it fitted all measurements; one random number more or less changes them.
-    CHECK_EQ(first.x, -0x1.8f70308d6199p+5);
-    CHECK_EQ(first.y, 0x1.39ccb5d8c62c4p+3);
-    CHECK_EQ(first.z, 0x1.88a7993a2ed0bp+8);
-    CHECK_EQ(last.x, -0x1.080dfa07828ecp+6);
-    CHECK_EQ(last.y, 0x1.19b84626b2edep+3);
-    CHECK_EQ(last.z, 0x1.898120f780ca9p+8);
+    CHECK_EQ(first.x, -0x1.8f702fedbfa9cp+5);
+    CHECK_EQ(first.y, 0x1.39ccbb1e7b9d4p+3);
+    CHECK_EQ(first.z, 0x1.88a79a1039249p+8);
+    CHECK_EQ(last.x, -0x1.080dfaa84c1cap+6);
+    CHECK_EQ(last.y, 0x1.19b8471ee8218p+3);
+    CHECK_EQ(last.z, 0x1.898121f75d4ccp+8);
     CHECK_EQ(branches[8].wind, 0x1p-1);
 }
 
@@ -187,22 +187,22 @@ TEST_CASE("branches: what cannot be made is refused")
     TreeFile f = Made();
     const std::optional<Trunk> trunk = GrowTrunk(f, 1, error);
     REQUIRE(trunk);
-    CHECK(GrowBranches(f, Trunk{}, error)->empty());
+    CHECK(GrowBranches(f, Trunk{}, Wind(f), error)->branches.empty());
     f.general.levels[0].children = 1e30f;
-    CHECK(!GrowBranches(f, *trunk, error) && !error.empty());
+    CHECK(!GrowBranches(f, *trunk, Wind(f), error) && !error.empty());
     f = Made();
     f.general.levels[1].segments = 0;
-    CHECK(!GrowBranches(f, *trunk, error) && !error.empty());
+    CHECK(!GrowBranches(f, *trunk, Wind(f), error) && !error.empty());
     f = Made();
     f.levels16000[1].ringPower = std::numeric_limits<float>::quiet_NaN();
-    CHECK(!GrowBranches(f, *trunk, error) && !error.empty());
+    CHECK(!GrowBranches(f, *trunk, Wind(f), error) && !error.empty());
     f = Made();
     f.general.levels[1].length = Flat(std::numeric_limits<float>::max());
-    CHECK(!GrowBranches(f, *trunk, error) && !error.empty());
+    CHECK(!GrowBranches(f, *trunk, Wind(f), error) && !error.empty());
     f = Made();
     f.general.levels[0].childrenFrom = -1e30f; // They stay on the trunk.
-    const std::optional<std::vector<Branch>> kept = GrowBranches(f, *trunk, error);
+    const std::optional<Growth> kept = GrowBranches(f, *trunk, Wind(f), error);
     REQUIRE(kept);
-    for (const Branch& b : *kept)
+    for (const Stem& b : kept->branches)
         CHECK(b.onParent >= 0 && b.onParent <= 1);
 }
