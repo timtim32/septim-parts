@@ -134,6 +134,19 @@ One row per source file. "Contact" is any earlier contact of the author with the
 | `pictures/tests/Made.h` | timtim32, with Claude, session in `~/Projects/septim-parts` | Own; Microsoft's public pages on `DDS_HEADER`, `DDS_PIXELFORMAT` and `D3DFORMAT` | None |
 | `pictures/tests/TestDds.cpp` | timtim32, with Claude, session in `~/Projects/septim-parts` | Own; what it expects follows from `pictures/BEHAVIOUR.md` | None |
 | `pictures/tools/PictureInfo.cpp` | timtim32, with Claude, session in `~/Projects/septim-parts` | Own; CRC-32 from RFC 1952; the numbers of `D3DFORMAT` | None |
+| `pictures/include/septim/pictures/Points.h` | timtim32, with Claude, session in `~/Projects/septim-parts` | `pictures/BEHAVIOUR.md` | None |
+| `pictures/src/Points.cpp` | timtim32, with Claude, session in `~/Projects/septim-parts` | `pictures/BEHAVIOUR.md` | None |
+| `pictures/src/Rows.h` | timtim32, with Claude, session in `~/Projects/septim-parts` | `pictures/BEHAVIOUR.md` | None |
+| `pictures/src/Rows.cpp` | timtim32, with Claude, session in `~/Projects/septim-parts` | `pictures/BEHAVIOUR.md`; Microsoft's public pages on the formats; IEEE 754 for numbers of 16 bits | None |
+| `pictures/src/Dxt.h` | timtim32, with Claude, session in `~/Projects/septim-parts` | `pictures/BEHAVIOUR.md` | None |
+| `pictures/src/Dxt.cpp` | timtim32, with Claude, session in `~/Projects/septim-parts` | Microsoft's public pages on block compression (BC1, BC2, BC3); the packing is own, with principal component analysis and least squares from textbooks | None |
+| `pictures/src/Levels.h` | timtim32, with Claude, session in `~/Projects/septim-parts` | `pictures/BEHAVIOUR.md` | None |
+| `pictures/src/Levels.cpp` | timtim32, with Claude, session in `~/Projects/septim-parts` | `pictures/BEHAVIOUR.md`; keeping the solid part the same is own | None |
+| `pictures/src/Others.h` | timtim32, with Claude, session in `~/Projects/septim-parts` | `pictures/BEHAVIOUR.md` | None |
+| `pictures/src/Others.cpp` | timtim32, with Claude, session in `~/Projects/septim-parts` | `pictures/BEHAVIOUR.md`; Microsoft's public pages on `BITMAPFILEHEADER` and `BITMAPINFOHEADER`; Truevision's public TGA specification 2.0 | None |
+| `pictures/tests/TestPoints.cpp` | timtim32, with Claude, session in `~/Projects/septim-parts` | Own; what it expects follows from `pictures/BEHAVIOUR.md` and the public pages | None |
+| `pictures/tests/TestLevels.cpp` | timtim32, with Claude, session in `~/Projects/septim-parts` | Own; what it expects follows from `pictures/BEHAVIOUR.md` | None |
+| `pictures/tests/TestOthers.cpp` | timtim32, with Claude, session in `~/Projects/septim-parts` | Own; what it expects follows from `pictures/BEHAVIOUR.md` | None |
 
 **ByroRedux and the tree files.** `trees/` rests on the notes and the tag table in `crates/spt` of
 [ByroRedux](https://github.com/matiaszanolli/ByroRedux), as they were on 2026-11-18, commit

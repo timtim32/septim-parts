@@ -8,3 +8,5 @@ For the describing side, which answers by making its description clearer. What t
 2. **An alpha mask without the flag for alpha.** The part takes the picture as solid. Is that what the present reader does?
 3. **A cube whose sides are not square.** The part refuses it: no graphics card can take it.
 4. **Bits in both a cube and a volume.** The part takes the file as a cube.
+5. **A `.bmp` with masks.** Some programs write 32 bits with masks that say what is usual anyway. The part reads those, and
+   refuses other masks.

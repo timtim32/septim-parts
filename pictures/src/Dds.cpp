@@ -1,5 +1,7 @@
 #include "Dds.h"
 
+#include "Levels.h"
+
 #include <algorithm>
 
 namespace septim::pictures::detail
@@ -100,8 +102,6 @@ std::optional<Format> FormatOf(const std::uint8_t* file, std::string& error)
     error = "a format that is not known: " + std::to_string(bits) + " bits, of a kind that is not read";
     return std::nullopt;
 }
-
-std::uint32_t Smaller(std::uint32_t side, std::uint32_t level) { return std::max(side >> level, 1u); }
 } // namespace
 
 std::optional<Picture> ReadDds(const std::uint8_t* file, std::size_t size, const Setting& setting, std::string& error)
@@ -142,10 +142,7 @@ std::optional<Picture> ReadDds(const std::uint8_t* file, std::size_t size, const
     p.format = *format;
 
     const std::uint32_t said = Number(file, FLAGS) & HAS_LEVELS ? std::max(Number(file, LEVELS), 1u) : 1;
-    std::uint32_t fit = 1;
-    while (largest >> fit)
-        ++fit;
-    const std::uint32_t levels = std::min(said, fit);
+    const std::uint32_t levels = std::min(said, LevelsOf(largest));
 
     // From here on every side is at most MOST_SIDE, so that a sum of bytes stays far below what 64 bits can hold. The
     // levels that do not fit the size count as 1 by 1 for where the next face begins.
