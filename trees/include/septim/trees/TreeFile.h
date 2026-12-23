@@ -46,17 +46,19 @@ struct TextureCorners
 // what it is for is not known.
 struct BranchLevel
 {
-    Curve raw6000, raw6001, raw6002, raw6003;
-    Curve length; // As a part of the tree's size.
-    Curve radius; // As a part of the tree's size.
-    Curve raw6006, raw6007;
+    Curve bend; // How strongly it bends at random at each ring, along its length; `variation` is in degrees.
+    Curve raw6001, raw6002, raw6003;
+    Curve length;               // As a part of the tree's size.
+    Curve radius;               // As a part of the tree's size.
+    Curve radiusAlong;          // As a part of the radius at the foot, along its length.
+    Curve startAngle;           // In degrees; -90 for a trunk that stands upright.
     std::uint32_t sides = 0;    // Around the branch, 3 or more in the game.
     std::uint32_t segments = 0; // Along the branch, 1 or more in the game.
     float raw6010 = 0, raw6011 = 0;
     float children = 0; // Branches of the next level, or leaves.
     float raw6013 = 0, raw6014 = 0;
     std::uint8_t raw6015 = 0, raw6016 = 0;
-    Curve raw6017;
+    Curve straighten; // How strongly it turns up (above 0.5) or down (below), along its length.
 };
 
 struct General

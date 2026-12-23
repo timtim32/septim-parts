@@ -190,7 +190,7 @@ std::optional<Curve> ReadCurve(const std::string& text)
     Parts p;
     p.curve = text;
     const std::optional<TreeFile> file = Read(Make(p));
-    return file ? std::optional<Curve>(file->general.levels[0].raw6000) : std::nullopt;
+    return file ? std::optional<Curve>(file->general.levels[0].bend) : std::nullopt;
 }
 } // namespace
 
@@ -209,11 +209,11 @@ TEST_CASE("trees file: general section and branch levels")
     CHECK_EQ(g.sizeVariation, 10.f);
     REQUIRE(g.levels.size() == 2);
     const BranchLevel& b = g.levels[1];
-    const Curve* curves[] = {&b.raw6000, &b.raw6001, &b.raw6002, &b.raw6003,
-                             &b.length,  &b.radius,  &b.raw6006, &b.raw6007};
+    const Curve* curves[] = {&b.bend, &b.raw6001, &b.raw6002, &b.raw6003,
+                             &b.length,  &b.radius,  &b.radiusAlong, &b.startAngle};
     for (int i = 0; i < 8; ++i)
         CHECK_EQ(curves[i]->low, static_cast<float>(6001 + i));
-    CHECK_EQ(b.raw6017.low, 6017.f);
+    CHECK_EQ(b.straighten.low, 6017.f);
     CHECK_EQ(b.length.high, 0.5f);
     CHECK_EQ(b.length.variation, -0.00001f);
     REQUIRE(b.length.points.size() == 2);
@@ -431,7 +431,7 @@ TEST_CASE("trees curve: a wrong text is refused, with its place")
         p.curve = text;
         const Bytes bytes = Make(p);
         const ReadError e = Refused(bytes);
-        CHECK(Has(e, "raw6000"));
+        CHECK(Has(e, "bend"));
         const std::size_t start = Find(bytes, 6000) + 8;
         CHECK(e.offset >= start && e.offset <= start + p.curve.size());
     }
