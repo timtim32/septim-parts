@@ -21,6 +21,32 @@ jobs:
       - name: Origin
         if: runner.os == 'Linux'
         run: python3 -I tools/check_origin.py
+      # The movie part links to FFmpeg, and its tests make small movies with the ffmpeg program.
+      - name: FFmpeg (Linux)
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends ffmpeg libavformat-dev libavcodec-dev libswscale-dev
+      - name: FFmpeg (macOS)
+        if: runner.os == 'macOS'
+        run: brew install ffmpeg
+      # Windows has no package for it. This is the LGPL build of BtbN/FFmpeg-Builds, fixed by its checksum. They keep the
+      # last build of a month for two years: take a newer one, with its checksum, before November 2028.
+      - name: FFmpeg (Windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        env:
+          URL: https://github.com/BtbN/FFmpeg-Builds/releases/download/autobuild-2026-11-30-12-45/ffmpeg-n8.1.3-1018-g945159fc5b-win64-lgpl-shared-8.1.zip
+          SHA256: ee25bbe9f737686b2184ff119cada3f3db3371e73d9a5839c63feaee84537d4e
+        run: |
+          $zip = "$env:RUNNER_TEMP\ffmpeg.zip"
+          curl.exe --fail --location --retry 3 --output $zip $env:URL
+          if ($LASTEXITCODE -ne 0) { throw "download failed" }
+          if ((Get-FileHash $zip -Algorithm SHA256).Hash -ne $env:SHA256) { throw "wrong checksum" }
+          Expand-Archive $zip "$env:RUNNER_TEMP\ffmpeg"
+          $root = (Get-ChildItem "$env:RUNNER_TEMP\ffmpeg" -Directory)[0].FullName
+          "CMAKE_PREFIX_PATH=$root" >> $env:GITHUB_ENV
+          "$root\bin" >> $env:GITHUB_PATH
       - name: Configure
         run: cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
       - name: Build
@@ -28,11 +54,33 @@ jobs:
       - name: Test
         run: ctest --test-dir build -C Release --output-on-failure
 
+  # Debian 12 has FFmpeg 5.1, near the oldest version that the movie part promises to work with.
+  oldest-ffmpeg:
+    runs-on: ubuntu-24.04
+    container: debian:12
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Tools and FFmpeg
+        run: |
+          apt-get update
+          apt-get install -y --no-install-recommends cmake g++ make ffmpeg libavformat-dev libavcodec-dev libswscale-dev
+      - name: Configure
+        run: cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
+      - name: Build
+        run: cmake --build build --parallel
+      - name: Test
+        run: ctest --test-dir build --output-on-failure
+
   sanitizers:
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: FFmpeg for the movie part
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends ffmpeg libavformat-dev libavcodec-dev libswscale-dev
       - name: Configure with address and undefined behaviour checks
         run: >
           cmake -S . -B build -DCMAKE_BUILD_TYPE=RelWithDebInfo
