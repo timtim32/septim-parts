@@ -63,12 +63,17 @@ tangents), colours, picture places, extra lists, triangle numbers. `[code]`
 3. A list with more numbers than the layout asks: the last ones are dropped. With fewer: the rest is 0. `[code]` It did
    not occur in the game, apart from the weights. `[measured]`
 4. **Weights are always stored as 3 floats.** The fourth is not passed on. With one or two, the missing ones are 0. `[code]`
-5. **Bone numbers are 4 bytes in the order given**; missing ones are 0. `[code]`
+5. **Bone numbers are 4 bytes in the order given**; missing ones are 0. `[code]` The game does not check them: a number past
+   the last bone goes to the card, and with a weight of 0 nothing of it is seen. `[code]` So such a number is fine when its
+   own weight is 0, and becomes 0 in the row; with another weight the part is damaged and refused. `[own]` In the game's own
+   files it does not occur `[file]`; the files of mods were not looked at.
 6. In a body part, vertex *i* takes all its values from the body's vertex that the part names for *i*, except weights and
    bone numbers: those are the part's own, already in its order. `[code]`
 7. A body part has as many rows as vertices of its own. The parts of one body share nothing. `[code]`
 8. Triangle numbers are copied as they are. In a body part they already count the part's own vertices. `[file]`
-9. Only rows of the vertices in use are made. None in use: nothing to make and nothing to draw. `[code]`
+9. Only rows of the vertices in use are made. None in use: nothing to make and nothing to draw. `[code]` The triangles in
+   use are a number of their own, which the game knows: the caller hands over only those, and the part draws all it gets.
+   They may name any vertex of the mesh, not only those in use. `[code]`
 10. A mesh that never changes is made once. One that changes every frame is made each time it is asked for. For the third
     kind only the named groups are written; the other bytes of the row stay as they were. `[code]`
 11. The number of vertices grows, or the layout changes: everything is made again. `[own]`
@@ -84,6 +89,9 @@ tangents), colours, picture places, extra lists, triangle numbers. `[code]`
     both. `[measured]` The part says whether that is so. If not, the mesh gets a second set of rows. `[own]`
 
 ## How much there is `[file]`
+
+Counted in all 9612 files. The game refuses six of them. Five old marker models hold 7 of the lists, and an old minotaur
+holds 2 of the meshes with a skeleton, in 76 parts. For the part it makes no difference.
 
 | | |
 |---|---|
@@ -105,7 +113,8 @@ Mods go further: the part must take 65,535 vertices per mesh and refuse more wit
 - The caller gives the memory to write to, which may be slow to read back: write each byte once, in rising order, and
   never read it. `[own]`
 - The wished speed: at least 1 GB of rows per second on one core. `[own]`
-- Damaged input (a triangle number past the last vertex, a list shorter than the mesh, a bone number past the last bone)
+- Damaged input (a triangle number past the last vertex, a list shorter than the mesh, a bone number past the last bone that has a
+  weight)
   gives an error and no rows. Never a crash. `[own]`
 
 ## Shared buffers `[own]`
@@ -121,7 +130,8 @@ card's driver a change of buffer per draw, and are needed later to draw many cop
 ## May be better than now `[own]`
 
 - **Smaller vertices.** Most rows are 72 bytes, of which 16 for the colour. A second, optional way of storing: colour in
-  4 bytes, normals and tangents in 4 bytes each, weights in 4 bytes. That makes 72 into 36 and 88 into 40. It changes
+  4 bytes, normals and tangents in 4 bytes each, weights in 4 bytes. That makes 72 into 36 and 88 into 44
+  (place 12, weights 4, bone numbers 4, normal 4, colour 4, picture 8, two tangents 8). It changes
   the picture in the last bits, so it has its own switch, and comes after the exact way works.
 
 ## How it is checked
