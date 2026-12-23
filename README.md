@@ -9,6 +9,7 @@ Everything here can be used under the [MIT licence](LICENSE), in Septim or anywh
 |---|---|---|
 | [movie](movie) | Plays the game's movies | Built, not yet used by the game |
 | [trees](trees) | Reads tree files and grows the trees | Built, not yet used by the game |
+| [animation](animation) | Says where every bone is at a moment | Started |
 | common | What more than one part needs, such as the test helper | Started |
 
 More parts may follow: particles, physics, animation and models.

@@ -62,6 +62,9 @@ One row per source file. "Contact" is any earlier contact of the author with the
 | `animation/tests/TestCases.cpp` | timtim32, with Claude (an agent for `animation`, started from the session of the movie part) | Own, with the made-up tracks of the describing side in `animation/tests/cases/` | None |
 | `animation/tests/TestValues.cpp` | timtim32, with Claude (an agent for `animation`, started from the session of the movie part) | `animation/BEHAVIOUR.md`, own | None |
 | `animation/tests/TestHostile.cpp` | timtim32, with Claude (an agent for `animation`, started from the session of the movie part) | Own | None |
+| `animation/tools/Json.h` | timtim32, with Claude (an agent for `animation`, started from the session of the movie part) | Own | None |
+| `animation/tools/Measured.h` | timtim32, with Claude (an agent for `animation`, started from the session of the movie part) | Own; the layout of the measurements of the describing side | None |
+| `animation/tools/Compare.cpp` | timtim32, with Claude (an agent for `animation`, started from the session of the movie part) | `animation/BEHAVIOUR.md`, own | None |
 
 **ByroRedux and the tree files.** `trees/` rests on the notes and the tag table in `crates/spt` of
 [ByroRedux](https://github.com/matiaszanolli/ByroRedux), as they were on 2026-11-18, commit
