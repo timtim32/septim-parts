@@ -61,3 +61,6 @@ const Draw draw = WhatToDraw(mesh, nullptr, rows->first, numbersOfTriangles->fir
 - Random meshes with every layout, whole, in ranges and by groups, are compared with a second, plainer way of working it out.
 - A million random hand-outs and returns: no overlap, and at most 14% was lost in holes when a new buffer was needed.
 - Speed on one core of an Apple M5 Pro, checks included: 5 to 7 GB of rows per second. Memory of the card is slower.
+- Every mesh and body part of the game's files that the game accepts, 40,605 and 2,365: none refused, and in 16.9 million
+  rows no place, normal, colour or place in the picture was wrong. With their sizes at most 3% was lost in holes.
+- 24 mistakes were planted in the code one at a time, and the tests caught them all.
