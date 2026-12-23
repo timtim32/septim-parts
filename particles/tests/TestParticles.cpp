@@ -138,6 +138,22 @@ TEST_CASE("particles: the frame rate does not show, also with a pull toward a no
     }
 }
 
+TEST_CASE("particles: a step of a second goes where sixty short ones go")
+{
+    SystemDescription s = Lively();
+    s.births.once = true;
+    s.source.numbers.life = 5;
+    auto one = CopyOf({s}), many = CopyOf({s});
+    REQUIRE(one && many);
+    Run(*one, 1, 1);
+    Run(*one, 1, 1);
+    Run(*many, 2, 60);
+    REQUIRE(one->Living(0) == many->Living(0) && one->Living(0) > 15);
+    for (std::size_t i = 0; i < one->Living(0); ++i)
+        for (int k = 0; k < 3; ++k)
+            CHECK(Near(one->Look(0, i).place[k], many->Look(0, i).place[k], 2));
+}
+
 TEST_CASE("particles: what they start with lies between the ends that were measured")
 {
     SystemDescription s = Plain();
@@ -315,6 +331,23 @@ TEST_CASE("particles: a full system waits until one ends, however many are asked
         Run(*copy, 60, 10);
         CHECK_EQ(copy->Living(0), 10U);
     }
+}
+
+TEST_CASE("particles: a place that comes free within a step is taken from then on, not earlier")
+{
+    SystemDescription s = Plain();
+    s.room = 1;
+    s.births.aSecond = {{0, 100}};
+    s.births.birthSwitch.clear();
+    s.source.numbers.life = 1;
+    auto copy = CopyOf({s});
+    REQUIRE(copy);
+    copy->Step(For(0.9));
+    REQUIRE(copy->Living(0) == 1);
+    CHECK(Near(copy->Look(0, 0).age, 0.89, 1e-5));
+    copy->Step(For(0.5)); // The first ends at 1.01.
+    REQUIRE(copy->Living(0) == 1);
+    CHECK(Near(copy->Look(0, 0).age, 0.385, 0.0051));
 }
 
 TEST_CASE("particles: a full system keeps the time of its births at every frame rate")
@@ -624,6 +657,24 @@ TEST_CASE("extremes: a description that cannot be gives an error or stays empty"
     nothing->Step(For(1));
 }
 
+TEST_CASE("extremes: what the game sets to no number goes back to the description")
+{
+    const float none = std::numeric_limits<float>::quiet_NaN();
+    auto spoilt = CopyOf({Lively()}), whole = CopyOf({Lively()});
+    REQUIRE(spoilt && whole);
+    SystemNow& now = spoilt->Now(0);
+    now.place.at[0] = std::numeric_limits<double>::infinity();
+    now.sourcePlace.turned[3] = none;
+    now.source.life = none;
+    now.speedScale = now.sizeScale = now.lifeScale = none;
+    now.rules[4].strength = none;
+    now.rules[4].place.scale = none;
+    Run(*spoilt, 1, 60);
+    Run(*whole, 1, 60);
+    CHECK_EQ(Digest(All(*spoilt)), Digest(All(*whole)));
+    CHECK(whole->Living(0) > 10);
+}
+
 TEST_CASE("extremes: whatever the game hands over, the particles stay numbers and within their room")
 {
     const double odd[] = {0,
@@ -712,13 +763,13 @@ TEST_CASE("extremes: rounds of a millisecond, endless steps and lives without en
     for (int i = 0; i < 2000; ++i)
         copy->Step(For(59));
     CHECK(copy->Living(0) <= 5);
-    s.source.numbers.life = -1e6f;
-    s.source.numbers.lifeVariation = 2.0001e6f; // One in twenty thousand lives.
+    s.source.numbers.life = -1;
+    s.source.numbers.lifeVariation = 2.000001f; // Hardly any lives, and those that do end at once.
     auto hopeless = CopyOf({s});
     REQUIRE(hopeless);
     for (int i = 0; i < 2000; ++i)
         hopeless->Step(For(1.0 / 60));
-    CHECK(hopeless->Living(0) <= 5);
+    CHECK_EQ(hopeless->Living(0), 0U);
     s = Lively();
     s.births.once = true;
     s.source.numbers.life = 1e9f;
