@@ -283,19 +283,65 @@ TEST_CASE("playback: a stall over the end still shows the last picture")
     CHECK(r.Balanced());
 }
 
-TEST_CASE("playback: decoding that is always too slow still shows something")
+TEST_CASE("playback: decoding that is always too slow still shows two pictures a second")
 {
-    Rig r({300});
-    REQUIRE(r.playback);
-    r.working = false;
-    for (int i = 0; i < 80; ++i) // one picture in 60 ms, which is half the speed needed
+    for (const int soundFrames : {FramesOf(300), 0})
+        for (const Time slow : {60ms, 110ms, 199ms, 240ms, 450ms}) // for one picture, of 33 ms
+        {
+            Rig r({300, soundFrames}, false, kRate * 20);
+            REQUIRE(r.playback);
+            r.working = false;
+            Time last = r.clock.Now();
+            Time longest{};
+            for (Time t{}; t < 8s; t += slow)
+            {
+                const std::int64_t decoded = r.playback->GetNumbers().decoded;
+                r.looking = false; // the game looks only once a while, but it must still get the picture
+                r.Run(slow - 1ms);
+                r.looking = true;
+                const std::size_t before = r.shown.size();
+                r.Run(1ms);
+                if (r.shown.size() > before)
+                {
+                    longest = std::max(longest, r.clock.Now() - last);
+                    last = r.clock.Now();
+                }
+                while (r.playback->GetNumbers().decoded == decoded)
+                    r.playback->Step();
+            }
+            // One wait may be longer: the first late picture could also come from a single stall.
+            CHECK(r.shown.size() >= 14);
+            CHECK(longest <= 500ms + 2 * slow);
+            CHECK(r.playback->GetNumbers().largestDelay > 30ms);
+        }
+}
+
+TEST_CASE("playback: paused while it is behind, however long")
+{
+    for (const int soundFrames : {FramesOf(120), 0})
     {
-        r.Run(60ms);
-        r.playback->Step();
-        r.playback->Step();
+        Rig r({120, soundFrames}, false, kRate * 3 / 2);
+        REQUIRE(r.playback);
+        r.working = false;
+        r.Run(1s);
+        r.playback->Pause();
+        r.shown.clear();
+        // Reading goes on slowly during the pause: a picture in 100 ms, so it takes three seconds to get there.
+        for (int i = 0; i < 60; ++i)
+        {
+            r.Run(50ms);
+            r.playback->Step();
+        }
+        r.working = true;
+        r.Run(1s);
+        // Only the picture of the moment of the pause was due, and the time did not move.
+        REQUIRE(r.shown.size() == 1);
+        CHECK_EQ(r.shown[0].number, 29);
+        r.playback->Resume();
+        r.Run(5ms);
+        CHECK_EQ(r.shown.back().number, 30);
+        CHECK(Near(r.RunToEnd(8s), 120 * kPeriodMs + 4000, 5));
     }
-    CHECK(r.shown.size() >= 6);
-    CHECK(r.playback->GetNumbers().largestDelay > 100ms);
 }
 
 TEST_CASE("playback: pause and resume")

@@ -126,14 +126,20 @@ TEST_CASE("movie: a second one, open and paused, is left alone")
     REQUIRE(background.movie);
     background.Play(300ms);
     background.movie->Pause();
-    const std::int64_t shown = background.movie->GetNumbers().shown;
     {
         Opened front(kWithSound);
         front.Play(500ms);
         background.clock.Advance(500ms);
     }
+    // The first picture was taken after 4 ms, so 296 ms have passed: pictures 0 to 8 were due, the last one at 267 ms.
+    // The other thread may still have some of them to read. It stops with three more ahead, whatever the clock does.
+    CHECK(background.Until([&] { return background.movie->GetNumbers().decoded >= 12; }));
+    background.Play(1s);
+    const std::int64_t shown = background.movie->GetNumbers().shown;
+    CHECK_EQ(background.movie->GetNumbers().decoded, 12);
+    CHECK_EQ(shown + background.movie->GetNumbers().dropped, 9);
     CHECK(!background.movie->PictureDue());
-    CHECK_EQ(background.movie->GetNumbers().shown, shown);
+    CHECK_EQ(NumberOf(background.movie->TakePicture()), 8);
     background.movie->Resume();
     CHECK(background.Until([&] { return background.movie->GetNumbers().shown > shown + 100; }));
 }

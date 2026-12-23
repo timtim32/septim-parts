@@ -123,7 +123,7 @@ TEST_CASE("decoder: sound, read apart from the pictures and twice")
         const Pass pictures = ReadPictures(*source);
         const std::vector<std::int16_t> second = ReadSounds(*source);
         const Pass again = ReadPictures(*source);
-        CHECK(Near(static_cast<int>(first.size()) / channels, 88200, 200));
+        CHECK_EQ(first.size() / step, std::size_t{88200});
         CHECK(first == second);
         CHECK_EQ(pictures.pictures, kPictures);
         CHECK_EQ(again.pictures, kPictures);

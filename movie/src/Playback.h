@@ -119,6 +119,7 @@ private:
     bool soundEnded_ = false;
     std::int64_t soundEnd_ = 0;
     Time lateSince_{-1}; // on the clock: since when every picture read was too late
+    Time lastRead_{};    // on the clock: when the last picture was read
     bool newestDropped_ = false;
     Numbers numbers_;
     std::string problem_;

@@ -14,7 +14,7 @@ constexpr std::uintptr_t kAlign = 64;
 
 // A picture that comes later than this is not worth showing when a newer one is on its way.
 constexpr Time kTooLate = 100ms;
-// After this long with nothing but late pictures, one is shown all the same.
+// With nothing but late pictures, one is shown all the same before this much time has passed: two a second.
 constexpr Time kPatience = 500ms;
 // Sound and pictures of a loop may differ this much before the pictures decide.
 constexpr int kSeamPerSecond = 20; // 1/20 s
@@ -400,28 +400,34 @@ void Playback::PictureRead(Slot& slot, Time time)
         std::lock_guard lock(mutex_);
         ++numbers_.decoded;
         const Time now = MovieTime();
-        if (!started_ || time + period_ > now)
+        const Time wall = clock_.Now();
+        const Time took = wall - lastRead_;
+        lastRead_ = wall;
+        const bool late = started_ && time + period_ <= now;
+        if (!late || paused_) // while paused no time passes, so reading on always gets there
             lateSince_ = Time(-1);
-        else
+        if (late)
         {
-            const Time wall = clock_.Now();
-            if (lateSince_ < Time(0))
-                lateSince_ = wall;
-            if (wall - lateSince_ < kPatience)
+            // Is reading slow all the time, or was this one stall? A long wait before the first late picture is a stall,
+            // and then the right picture is not far.
+            const bool first = lateSince_ < Time(0);
+            if (first && !paused_)
+                lateSince_ = took <= kPatience / 2 ? wall - took : wall;
+            mustShow = !first && wall - lateSince_ + took > kPatience; // the next one would come after that
+            if (!mustShow)
             {
                 // The next one is due already, and so are those that wait in the queue.
-                while (queued_ > 0)
+                while (queued_ > 0 && !queue_[0]->mustShow)
                     DropFront();
                 ++numbers_.dropped;
                 newestDropped_ = true;
                 return;
             }
-            lateSince_ = Time(-1);
-            mustShow = true;
+            lateSince_ = wall;
             if (!sound_)
             {
                 numbers_.largestDelay = std::max(numbers_.largestDelay, now - time);
-                (paused_ ? held_ : timerBase_) += paused_ ? time - now : now - time;
+                timerBase_ += now - time;
             }
         }
     }
