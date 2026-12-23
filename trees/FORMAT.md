@@ -126,7 +126,7 @@ A value that is 0 in every file is called uint32, but could be a float.
 | 2002 | byte | 0 |  |
 | 2003 | float | 75 to 100 | 75 or 100, not exactly. |
 | 3000 | float | 0.1 to 0.9 | `blossomsFrom`, see [GROWING.md](GROWING.md) |
-| 3001 | uint32 | 0, 1 |  |
+| 3001 | uint32 | 0, 1 | `lightFrom`, see [GROWING.md](GROWING.md) |
 | 3002 | float | 0.1 to 0.9 | `blossomChance`, see [GROWING.md](GROWING.md) |
 | 3003 | byte | 0, 1 | 1 in the same 11 files as 3004 = 0.8, 3005 = 0.3, 3006 = 1, 5000 and 5003 not zero. |
 | 3004 | float | -1, 0.8 |  |
