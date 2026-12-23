@@ -8,6 +8,7 @@
 #include "septim/movie/Source.h"
 
 #include <array>
+#include <deque>
 #include <mutex>
 
 namespace septim::movie
@@ -68,6 +69,8 @@ private:
 
     // With mutex_ held.
     Time MovieTime();
+    void ReadPlayed();
+    void SkipSound();
     std::int64_t EndFrame() const;
     bool CheckEnd();
     void StartSound();
@@ -109,10 +112,26 @@ private:
     bool paused_ = false;
     bool finished_ = false;
     bool soundRunning_ = false;
-    Time timerBase_{};        // movie time 0 on the clock, without sound
-    Time held_{};             // the movie time while paused
-    std::int64_t played_ = 0; // frames
-    std::int64_t taken_ = 0;  // frames the output took
+    Time timerBase_{}; // movie time 0 on the clock, without sound
+    Time held_{};      // the movie time while paused
+
+    // The sound as a clock. `played_` and `taken_` count the frames of the output; a place in the movie's sound is that
+    // number and `skipped_`, the frames that were never offered because their time had passed.
+    std::int64_t played_ = 0;
+    std::int64_t taken_ = 0;
+    std::int64_t skipped_ = 0;
+    struct Skip
+    {
+        std::int64_t at; // counts once this many are played
+        std::int64_t frames;
+    };
+    std::deque<Skip> skips_;
+    Time movedAt_{};     // on the clock: when the output last played something
+    Time idle_{};        // while paused: how long that was ago
+    bool stuck_ = false; // the output stands still, and the timer goes on from stuckFrom_
+    Time stuckFrom_{};
+    Time reached_{}; // the movie time never goes back
+
     bool picturesEnded_ = false;
     bool broken_ = false;
     Time pictureEnd_{}; // the end of the last picture, once picturesEnded_

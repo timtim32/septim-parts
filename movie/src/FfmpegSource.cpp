@@ -468,7 +468,7 @@ void FfmpegSource::CopyPicture(std::uint8_t* pixels, int rowBytes)
     const int range = f.color_range == AVCOL_RANGE_JPEG ? 1 : 0;
     if (scaler_.get() != before || scalerSpace_ != f.colorspace || scalerRange_ != range)
     {
-        // Without a word about it in the file this gives BT.601 (QUESTIONS.md, 1).
+        // Without a word about it in the file this gives BT.601 (BEHAVIOUR.md, Details).
         const int* matrix = sws_getCoefficients(f.colorspace);
         sws_setColorspaceDetails(scaler_.get(), matrix, range, matrix, 1, 0, 1 << 16, 1 << 16);
         scalerSpace_ = f.colorspace;

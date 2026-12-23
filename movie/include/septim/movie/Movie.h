@@ -54,7 +54,8 @@ public:
     virtual std::size_t Take(const std::int16_t* samples, std::size_t frames) = 0;
 
     // Frames heard since Open. This is the movie's clock, so it counts only frames that were taken, not the silence of
-    // a device that ran dry, and it reaches the number taken once all are played.
+    // a device that ran dry, and it reaches the number taken once all are played. When it stands still for a second
+    // while the movie plays, the movie goes on by timer until it moves again.
     virtual std::int64_t Played() = 0;
 
     // Stopped at first. Stop keeps what is not played yet, and Start goes on from there. A device that ran dry goes on
@@ -118,7 +119,8 @@ public:
 
     Numbers GetNumbers();
 
-    // What went wrong while playing, for the log: a file that breaks off, no sound device. Empty if nothing did.
+    // What went wrong while playing, for the log: a file that breaks off, a sound device that is not there or
+    // stood still. Empty if nothing did.
     std::string Problem();
 
 private:

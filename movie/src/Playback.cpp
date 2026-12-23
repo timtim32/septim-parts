@@ -16,6 +16,8 @@ constexpr std::uintptr_t kAlign = 64;
 constexpr Time kTooLate = 100ms;
 // With nothing but late pictures, one is shown all the same before this much time has passed: two a second.
 constexpr Time kPatience = 500ms;
+// A sound output that plays nothing for this long does not hold the movie up any more.
+constexpr Time kStuck = 1s;
 // Sound and pictures of a loop may differ this much before the pictures decide.
 constexpr int kSeamPerSecond = 20; // 1/20 s
 
@@ -150,7 +152,7 @@ Picture Playback::TakePicture()
         else
         {
             started_ = true;
-            timerBase_ = clock_.Now();
+            timerBase_ = movedAt_ = clock_.Now();
             if (!paused_)
                 StartSound();
         }
@@ -166,6 +168,7 @@ void Playback::Pause()
     if (paused_)
         return;
     held_ = MovieTime();
+    idle_ = clock_.Now() - movedAt_;
     paused_ = true;
     StopSound();
 }
@@ -177,6 +180,7 @@ void Playback::Resume()
         return;
     paused_ = false;
     timerBase_ = clock_.Now() - held_;
+    movedAt_ = clock_.Now() - idle_;
     lateSince_ = Time(-1);
     if (started_ && !finished_)
         StartSound();
@@ -208,12 +212,60 @@ std::string Playback::Problem()
 Time Playback::MovieTime()
 {
     if (sound_)
-        played_ = std::max(played_, std::min(sound_->Played(), taken_));
+        ReadPlayed();
     if (!started_)
         return Time(0);
     if (paused_)
         return held_;
-    return sound_ ? FramesToTime(played_) : clock_.Now() - timerBase_;
+    const Time wall = clock_.Now();
+    if (!sound_)
+        return wall - timerBase_;
+
+    // After standing still the output first plays what it still had. The movie waits for it, and does not go back.
+    reached_ = std::max(reached_, FramesToTime(played_ + skipped_));
+    if (wall - movedAt_ >= kStuck)
+    {
+        if (!stuck_)
+        {
+            stuck_ = true;
+            stuckFrom_ = reached_;
+            Note("the sound output stood still, went on by timer");
+        }
+        reached_ = std::max(reached_, stuckFrom_ + (wall - movedAt_ - kStuck));
+    }
+    return reached_;
+}
+
+void Playback::ReadPlayed()
+{
+    const std::int64_t played = std::min(sound_->Played(), taken_);
+    if (played > played_)
+    {
+        played_ = played;
+        movedAt_ = clock_.Now();
+        stuck_ = false;
+    }
+    while (!skips_.empty() && skips_.front().at <= played_)
+    {
+        skipped_ += skips_.front().frames;
+        skips_.pop_front();
+    }
+}
+
+// While the output stands still, the sound of the time that passes is left out. So it is with the picture again as soon
+// as the output goes on.
+void Playback::SkipSound()
+{
+    if (!stuck_ || paused_)
+        return;
+    const std::int64_t size = static_cast<std::int64_t>(samples_.Size());
+    const std::int64_t n = std::min(size, TimeToFrames(reached_) - (soundRead_ - size));
+    if (n <= 0)
+        return;
+    samples_.RemoveOldest(static_cast<std::size_t>(n));
+    if (skips_.empty() || skips_.back().at != taken_)
+        skips_.push_back({taken_, 0});
+    skips_.back().frames += n;
 }
 
 // Where a movie with sound ends that does not loop, once the pictures ended.
@@ -229,8 +281,9 @@ bool Playback::CheckEnd()
         return true;
     if (!started_ || !picturesEnded_ || queued_ > 0)
         return false;
-    const Time now = MovieTime();
-    if (sound_ ? (!soundEnded_ && !broken_) || played_ < EndFrame() : now < pictureEnd_)
+    if (sound_ && !soundEnded_ && !broken_)
+        return false;
+    if (MovieTime() < (sound_ ? FramesToTime(EndFrame()) : pictureEnd_))
         return false;
     finished_ = true;
     StopSound();
@@ -319,7 +372,11 @@ Playback::Work Playback::Step()
         if (CheckEnd())
             return Work::Wait;
         if (sound_)
+        {
+            MovieTime();
+            SkipSound();
             WriteSound();
+        }
     }
     // The sound first: a late picture is seen less than a hole in the sound is heard.
     const bool soundRead = sound_ && ReadSound();
@@ -408,8 +465,8 @@ void Playback::PictureRead(Slot& slot, Time time)
             lateSince_ = Time(-1);
         if (late)
         {
-            // Is reading slow all the time, or was this one stall? A long wait before the first late picture is a stall,
-            // and then the right picture is not far.
+            // Is reading slow all the time, or was this one stall? A long wait before the first late picture is a
+            // stall, and then the right picture is not far.
             const bool first = lateSince_ < Time(0);
             if (first && !paused_)
                 lateSince_ = took <= kPatience / 2 ? wall - took : wall;

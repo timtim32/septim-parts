@@ -173,7 +173,7 @@ public:
     void Advance(Time t)
     {
         std::lock_guard lock(mutex_);
-        if (!running)
+        if (!running || stuck)
             return;
         rest_ += t.count() * rate_;
         const std::size_t want = static_cast<std::size_t>(rest_ / 1'000'000'000);
@@ -193,6 +193,7 @@ public:
     bool works = true;
     bool taking = true;
     bool running = false;
+    bool stuck = false; // plays nothing, whatever it has
     int opened = 0;
     int starts = 0;
     int stops = 0;

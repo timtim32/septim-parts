@@ -44,6 +44,7 @@ When `OpenFile` fails, `Movie::Open` gives nothing as well and keeps the reason 
   waits for the picture being decoded.
 - The calls to a `SoundOutput` come from the game thread and from the movie's thread, never two at a time. `Played()` is
   the movie's clock: the finer its steps, the smoother the picture.
+- When the output plays nothing for a second, the movie goes on by timer. When it moves again, the sound leads again.
 - After the end, `GetNumbers()` and `Problem()` give what belongs in the log.
 
 ## Build

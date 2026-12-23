@@ -63,6 +63,15 @@ struct Rig
             }
     }
 
+    // Slow reading: only the next picture, if there is room for one.
+    void ReadOne()
+    {
+        const std::int64_t decoded = playback->GetNumbers().decoded;
+        while (playback->Step() == Playback::Work::Again && playback->GetNumbers().decoded == decoded)
+        {
+        }
+    }
+
     void Look()
     {
         if (!playback->PictureDue())
@@ -295,7 +304,6 @@ TEST_CASE("playback: decoding that is always too slow still shows two pictures a
             Time longest{};
             for (Time t{}; t < 8s; t += slow)
             {
-                const std::int64_t decoded = r.playback->GetNumbers().decoded;
                 r.looking = false; // the game looks only once a while, but it must still get the picture
                 r.Run(slow - 1ms);
                 r.looking = true;
@@ -306,14 +314,28 @@ TEST_CASE("playback: decoding that is always too slow still shows two pictures a
                     longest = std::max(longest, r.clock.Now() - last);
                     last = r.clock.Now();
                 }
-                while (r.playback->GetNumbers().decoded == decoded)
-                    r.playback->Step();
+                r.ReadOne();
             }
             // One wait may be longer: the first late picture could also come from a single stall.
             CHECK(r.shown.size() >= 14);
             CHECK(longest <= 500ms + 2 * slow);
             CHECK(r.playback->GetNumbers().largestDelay > 30ms);
         }
+}
+
+TEST_CASE("playback: a late picture that is kept waits until the game looks")
+{
+    Rig r({300, FramesOf(300)}, false, kRate * 20);
+    REQUIRE(r.playback);
+    r.working = r.looking = false;
+    for (int i = 1; i <= 130; ++i) // a picture is read in 60 ms, and the game looks every 240 ms
+    {
+        r.Run(60ms);
+        r.ReadOne();
+        if (i % 4 == 0)
+            r.Look();
+    }
+    CHECK(r.shown.size() >= 14); // in 7.8 seconds
 }
 
 TEST_CASE("playback: paused while it is behind, however long")
@@ -524,16 +546,124 @@ TEST_CASE("playback: a sound output that takes nothing for a while")
     REQUIRE(r.playback);
     r.Run(500ms);
     r.sound.taking = false;
-    r.Run(2s);
+    r.Run(200ms); // it still had 93 ms
     const std::size_t before = r.shown.size();
-    r.Run(1s);
+    r.Run(800ms);
     CHECK_EQ(r.shown.size(), before); // the picture waits with the sound
     CHECK(!r.playback->Finished());
     r.sound.taking = true;
     CHECK(r.RunToEnd(5s) > 0);
     CHECK_EQ(r.shown.size(), std::size_t{60});
     CHECK(r.OnTime(2));
+    CHECK_EQ(r.playback->Problem(), std::string());
     CHECK(!r.spun);
+}
+
+TEST_CASE("playback: a sound output that stops for good")
+{
+    for (const bool taking : {true, false}) // it still takes samples, or not even that
+        for (const bool loop : {false, true})
+        {
+            Rig r({90, FramesOf(90)}, loop);
+            REQUIRE(r.playback);
+            r.Run(1s);
+            r.sound.stuck = true;
+            r.sound.taking = taking;
+            const std::size_t before = r.shown.size();
+            r.Run(990ms);
+            CHECK(r.shown.size() <= before + 1);
+            r.Run(1s); // a second later it goes on where it was, at its own speed
+            CHECK(r.shown.size() >= before + 28);
+            CHECK(r.shown.size() <= before + 31);
+            CHECK(r.NoneLeftOut(90));
+            CHECK(!r.playback->Problem().empty());
+            if (loop)
+            {
+                r.Run(6s);
+                CHECK(r.NoneLeftOut(90));
+                CHECK(r.shown.size() >= 230);
+                CHECK(!r.playback->Finished());
+            }
+            else
+            {
+                CHECK(Near(r.RunToEnd(5s), 90 * kPeriodMs + 1000, 5));
+                CHECK_EQ(r.shown.size(), std::size_t{90});
+            }
+            CHECK_EQ(r.playback->GetNumbers().dropped, 0);
+            CHECK(!r.spun);
+        }
+}
+
+TEST_CASE("playback: a sound output that never starts")
+{
+    Rig r({60, FramesOf(60)});
+    REQUIRE(r.playback);
+    r.sound.stuck = true;
+    CHECK(Near(r.RunToEnd(5s), 60 * kPeriodMs + 1000, 5));
+    CHECK_EQ(r.shown.size(), std::size_t{60});
+    CHECK(r.playback->GetNumbers().soundSeconds == 0);
+}
+
+TEST_CASE("playback: the sound leads again when a stopped output moves")
+{
+    for (const bool taking : {true, false})
+    {
+        Rig r({300, FramesOf(300)});
+        REQUIRE(r.playback);
+        r.Run(1s);
+        for (int round = 0; round < 2; ++round) // also a second time
+        {
+            r.sound.stuck = true;
+            r.sound.taking = taking;
+            r.Run(3s);
+            r.sound.stuck = false;
+            r.sound.taking = true;
+            const std::size_t before = r.shown.size();
+            // At most what the output still had, 93 ms, before the picture goes on.
+            r.Run(200ms);
+            CHECK(r.shown.size() >= before + 2);
+            CHECK(r.shown.size() <= before + 7);
+        }
+        // What is heard now belongs to the picture that is seen now.
+        r.Run(300ms);
+        const std::vector<std::int16_t> heard = r.sound.Heard();
+        REQUIRE(!heard.empty());
+        std::int64_t at = heard.back() - 1;
+        while (at + 15000 < r.shown.back().time.count() * kRate / 1'000'000'000)
+            at += 30000; // the numbers of the samples start again after that many
+        const double off = static_cast<double>(at) * 1000 / kRate - Ms(r.shown.back().time);
+        CHECK(off >= -2 && off <= kPeriodMs + 2);
+        CHECK_EQ(r.playback->GetNumbers().dropped, 0);
+        CHECK(r.NoneLeftOut(300));
+        // Each stop of three seconds held the movie up for one.
+        CHECK(Near(r.RunToEnd(10s), 300 * kPeriodMs + 2000, 200));
+        CHECK(!r.spun);
+    }
+}
+
+TEST_CASE("playback: a pause does not count for a sound output that stands still")
+{
+    Rig r({90, FramesOf(90)});
+    REQUIRE(r.playback);
+    r.Run(500ms);
+    r.sound.stuck = true;
+    r.Run(600ms);
+    r.playback->Pause();
+    const std::size_t before = r.shown.size();
+    r.Run(5s);
+    CHECK_EQ(r.shown.size(), before);
+    r.playback->Resume();
+    r.Run(390ms);
+    CHECK_EQ(r.shown.size(), before);
+    r.Run(100ms); // now it stood still for a second
+    CHECK(r.shown.size() >= before + 2);
+    r.playback->Pause();
+    const std::size_t later = r.shown.size();
+    r.Run(5s);
+    CHECK_EQ(r.shown.size(), later);
+    r.playback->Resume();
+    CHECK(Near(r.RunToEnd(5s), 90 * kPeriodMs + 11000, 5));
+    CHECK(r.NoneLeftOut(90));
 }
 
 TEST_CASE("playback: a sound output that takes nothing at first")
@@ -555,4 +685,6 @@ TEST_CASE("playback: a sound output that takes nothing at first")
     CHECK(steps < 1000);
     clock.Advance(1s);
     CHECK(!p->PictureDue());
+    clock.Advance(40ms); // and then the timer takes over
+    CHECK(p->PictureDue());
 }
