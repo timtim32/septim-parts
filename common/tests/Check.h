@@ -33,6 +33,8 @@ template <typename A, typename B> std::string Values(const A& a, const B& b)
     static check::Registrar CHECK_CAT(testReg, __LINE__)(name, &CHECK_CAT(testFn, __LINE__));                          \
     static void CHECK_CAT(testFn, __LINE__)()
 
+// CHECK_EQ works out both values twice, in an order that differs between compilers: give it nothing that changes
+// anything.
 #define CHECK(expr) check::Report(static_cast<bool>(expr), #expr, __FILE__, __LINE__, std::string())
 #define CHECK_EQ(a, b) check::Report((a) == (b), #a " == " #b, __FILE__, __LINE__, check::Values((a), (b)))
 #define REQUIRE(expr)                                                                                                  \

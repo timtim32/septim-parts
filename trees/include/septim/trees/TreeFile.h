@@ -36,7 +36,8 @@ struct Curve
     std::vector<CurvePoint> points;
 };
 
-// Four corners in a texture: right top, left top, left bottom, right bottom for a picture that lies straight.
+// Four corners in a texture: right top, left top, left bottom, right bottom for a picture that lies straight. Across
+// counts from the left, and the height from below.
 struct TextureCorners
 {
     std::array<float, 8> uv{};
@@ -47,17 +48,20 @@ struct TextureCorners
 struct BranchLevel
 {
     Curve bend; // How strongly it bends at random at each ring, along its length; `variation` is in degrees.
-    Curve raw6001, raw6002, raw6003;
+    Curve straightenStrength; // How much of `straighten` counts, one number for a branch; 0 is nothing.
+    Curve wind;      // How strongly it follows the wind.
+    Curve windAlong; // How that runs along its length.
     Curve length;               // As a part of the tree's size.
     Curve radius;               // As a part of the tree's size.
     Curve radiusAlong;          // As a part of the radius at the foot, along its length.
     Curve startAngle;           // In degrees; -90 for a trunk that stands upright.
     std::uint32_t sides = 0;    // Around the branch, 3 or more in the game.
     std::uint32_t segments = 0; // Along the branch, 1 or more in the game.
-    float raw6010 = 0, raw6011 = 0;
+    float childrenFrom = 0, childrenTo = 0; // Where they start, from 0 at its foot to 1 at its end.
     float children = 0; // Branches of the next level, or leaves.
-    float raw6013 = 0, raw6014 = 0;
-    std::uint8_t raw6015 = 0, raw6016 = 0;
+    float repeatAcross = 0, repeatAlong = 0; // How often the bark picture repeats.
+    std::uint8_t raw6015 = 0;
+    std::uint8_t repeatAlongWhole = 0; // 1: over its length, whatever that is. 0: over the size of the tree.
     Curve straighten; // How strongly it turns up (above 0.5) or down (below), along its length.
 };
 
@@ -75,11 +79,11 @@ struct General
 
 struct LeafKind
 {
-    std::uint8_t raw4000 = 0;
-    Vec3 raw4001;
-    float raw4002 = 0;
+    std::uint8_t blossom = 0; // 1: only grows where Leaves::blossomsFrom lets it.
+    Vec3 colour;
+    float lightVariation = 0; // How much the direction it takes its light from varies.
     std::string picture; // With the path on the computer of whoever made it.
-    Vec3 raw4004;
+    Vec3 middle; // Of the card, from 0 to 1, across and up: the place that sits on the twig.
     Vec3 relativeSize; // Often `size` divided by the tree's size, but not always.
     Vec3 size;
     float raw4007 = 0;
@@ -87,17 +91,17 @@ struct LeafKind
 
 struct Leaves
 {
-    float raw3000 = 0;
+    float blossomsFrom = 0; // The place of a branch on its parent, 0 to 1, from which on it has blossoms.
     std::uint32_t raw3001 = 0;
-    float raw3002 = 0;
+    float blossomChance = 0; // Of a leaf there to be a blossom.
     std::uint8_t raw3003 = 0;
     float raw3004 = 0;
-    std::uint8_t raw3009 = 0;
-    float raw3010 = 0;
+    std::uint8_t darkened = 0;
+    float dimming = 0; // How dark leaves get inside the crown. A record of the game can give another.
     float raw3005 = 0;
     std::uint8_t raw3006 = 0;
-    float raw3007 = 0;
-    std::uint32_t raw3008 = 0;
+    float spacing = 0; // The least distance between two leaves, as a part of the card's width.
+    std::uint32_t spacingWithin = 0; // Between which leaves: 1 is on one branch, 2 in the whole tree.
     std::vector<LeafKind> kinds;
 };
 
@@ -126,19 +130,24 @@ struct Section8000
     Surface raw8009;
 };
 
+// Levels of detail.
 struct Section9000
 {
     std::uint32_t raw9002 = 0;
-    float raw9003 = 0, raw9004 = 0, raw9009 = 0;
-    std::uint32_t raw9007 = 0;
-    float raw9008 = 0, raw9010 = 0;
-    std::uint32_t raw9011 = 0;
-    float raw9012 = 0, raw9013 = 0, raw9014 = 0;
+    float fade = 0; // How near to a change of level the fading starts, as a part of the whole distance.
+    float raw9004 = 0;
+    float leafGrowth = 0; // How much larger the leaf cards are in each coarser level.
+    std::uint32_t branchLevels = 0;
+    float coarseBranches = 0; // The part of the branches' surface that is drawn in the coarsest level.
+    float fewerLeaves = 0;    // How many more leaves are left out in coarser levels.
+    std::uint32_t leafLevels = 0;
+    float fineBranches = 0; // The part of the branches' surface that is drawn in the finest level.
+    float raw9013 = 0, raw9014 = 0;
 };
 
 struct Section11000
 {
-    std::uint32_t raw11002 = 0;
+    std::uint32_t windLevel = 0; // The branch level from which on everything moves with the wind: 0 is the trunk.
 };
 
 // Where each picture lies in the texture that holds them all.
@@ -192,16 +201,21 @@ struct Fronds
 // More about each branch level, in the order of General::levels and as many.
 struct Level15000
 {
-    std::uint8_t raw15002 = 0;
-    float raw15003 = 0;
+    std::uint8_t shiftAlong = 0; // Does the bark picture start at another height in each tree?
+    float twist = 0;             // How often the picture goes around on its way up.
 };
 
 struct Level16000
 {
-    float raw16002 = 0;
-    std::uint32_t raw16003 = 0;
-    float raw16004 = 0, raw16005 = 0, raw16006 = 0, raw16007 = 0, raw16008 = 0;
-    float raw16009 = 0, raw16010 = 0, raw16011 = 0, raw16012 = 0;
+    float ringPower = 0; // Ring i of n stands at (i / n) to this power: above 1 the rings are closer at the foot.
+    // The bulges at the foot of the trunk, which run up along it.
+    std::uint32_t bulges = 0;
+    float bulgeSpread = 0; // 1: evenly around the trunk.
+    float bulgeWidth = 0, bulgeWidthVariation = 0; // In degrees, to one side.
+    float bulgeRoundness = 0;                      // A power: how its height falls off to the side.
+    float bulgeHeight = 0, bulgeHeightVariation = 0; // As a part of the radius.
+    float bulgeLength = 0, bulgeLengthVariation = 0; // As a part of the trunk's length.
+    float bulgeSlope = 0;                            // A power: how its height falls off along the trunk.
 };
 
 struct Section18000
@@ -224,8 +238,8 @@ struct Section20000
 
 struct Ending
 {
-    float raw21000 = 0, raw21001 = 0;
-    std::uint8_t raw22000 = 0;
+    float rock = 0, rustle = 0;    // How strongly leaves move.
+    std::uint8_t branchesMove = 0; // 1: branches move by themselves too, not only with the trunk.
 };
 
 struct TreeFile
@@ -242,7 +256,7 @@ struct TreeFile
     Fronds fronds;
     std::vector<Level15000> levels15000;
     std::vector<Level16000> levels16000;
-    std::uint32_t raw16013 = 0; // Looks like a second seed: 444 in most files, never above 32767.
+    std::uint32_t bulgeSeed = 0; // The same bulges in every tree of a kind. 444 in most files.
     float raw16014 = 0;
     Section18000 section18000;
     Section19000 section19000;

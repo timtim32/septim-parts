@@ -25,22 +25,22 @@ template <class T, class Wanted> constexpr bool Is = std::is_same_v<std::remove_
 template <class V, class T> std::enable_if_t<Is<T, BranchLevel>> Fields(V& v, T& s)
 {
     v.Value(6000, "bend", s.bend);
-    v.Value(6001, "raw6001", s.raw6001);
-    v.Value(6002, "raw6002", s.raw6002);
-    v.Value(6003, "raw6003", s.raw6003);
+    v.Value(6001, "straightenStrength", s.straightenStrength);
+    v.Value(6002, "wind", s.wind);
+    v.Value(6003, "windAlong", s.windAlong);
     v.Value(6004, "length", s.length);
     v.Value(6005, "radius", s.radius);
     v.Value(6006, "radiusAlong", s.radiusAlong);
     v.Value(6007, "startAngle", s.startAngle);
     v.Value(6008, "sides", s.sides);
     v.Value(6009, "segments", s.segments);
-    v.Value(6010, "raw6010", s.raw6010);
-    v.Value(6011, "raw6011", s.raw6011);
+    v.Value(6010, "childrenFrom", s.childrenFrom);
+    v.Value(6011, "childrenTo", s.childrenTo);
     v.Value(6012, "children", s.children);
-    v.Value(6013, "raw6013", s.raw6013);
-    v.Value(6014, "raw6014", s.raw6014);
+    v.Value(6013, "repeatAcross", s.repeatAcross);
+    v.Value(6014, "repeatAlong", s.repeatAlong);
     v.Value(6015, "raw6015", s.raw6015);
-    v.Value(6016, "raw6016", s.raw6016);
+    v.Value(6016, "repeatAlongWhole", s.repeatAlongWhole);
     v.Value(6017, "straighten", s.straighten);
 }
 
@@ -59,11 +59,11 @@ template <class V, class T> std::enable_if_t<Is<T, General>> Fields(V& v, T& s)
 
 template <class V, class T> std::enable_if_t<Is<T, LeafKind>> Fields(V& v, T& s)
 {
-    v.Value(4000, "raw4000", s.raw4000);
-    v.Value(4001, "raw4001", s.raw4001);
-    v.Value(4002, "raw4002", s.raw4002);
+    v.Value(4000, "blossom", s.blossom);
+    v.Value(4001, "colour", s.colour);
+    v.Value(4002, "lightVariation", s.lightVariation);
     v.Value(4003, "picture", s.picture);
-    v.Value(4004, "raw4004", s.raw4004);
+    v.Value(4004, "middle", s.middle);
     v.Value(4005, "relativeSize", s.relativeSize);
     v.Value(4006, "size", s.size);
     v.Value(4007, "raw4007", s.raw4007);
@@ -71,17 +71,17 @@ template <class V, class T> std::enable_if_t<Is<T, LeafKind>> Fields(V& v, T& s)
 
 template <class V, class T> std::enable_if_t<Is<T, Leaves>> Fields(V& v, T& s)
 {
-    v.Value(3000, "raw3000", s.raw3000);
+    v.Value(3000, "blossomsFrom", s.blossomsFrom);
     v.Value(3001, "raw3001", s.raw3001);
-    v.Value(3002, "raw3002", s.raw3002);
+    v.Value(3002, "blossomChance", s.blossomChance);
     v.Value(3003, "raw3003", s.raw3003);
     v.Value(3004, "raw3004", s.raw3004);
-    v.Value(3009, "raw3009", s.raw3009);
-    v.Value(3010, "raw3010", s.raw3010);
+    v.Value(3009, "darkened", s.darkened);
+    v.Value(3010, "dimming", s.dimming);
     v.Value(3005, "raw3005", s.raw3005);
     v.Value(3006, "raw3006", s.raw3006);
-    v.Value(3007, "raw3007", s.raw3007);
-    v.Value(3008, "raw3008", s.raw3008);
+    v.Value(3007, "spacing", s.spacing);
+    v.Value(3008, "spacingWithin", s.spacingWithin);
     v.Marker(1009);
     v.List(1006, 1007, 1008, "kinds", s.kinds);
     v.Marker(1010);
@@ -113,15 +113,15 @@ template <class V, class T> std::enable_if_t<Is<T, Section8000>> Fields(V& v, T&
 template <class V, class T> std::enable_if_t<Is<T, Section9000>> Fields(V& v, T& s)
 {
     v.Value(9002, "raw9002", s.raw9002);
-    v.Value(9003, "raw9003", s.raw9003);
+    v.Value(9003, "fade", s.fade);
     v.Value(9004, "raw9004", s.raw9004);
-    v.Value(9009, "raw9009", s.raw9009);
+    v.Value(9009, "leafGrowth", s.leafGrowth);
     v.Marker(9005);
-    v.Value(9007, "raw9007", s.raw9007);
-    v.Value(9008, "raw9008", s.raw9008);
-    v.Value(9010, "raw9010", s.raw9010);
-    v.Value(9011, "raw9011", s.raw9011);
-    v.Value(9012, "raw9012", s.raw9012);
+    v.Value(9007, "branchLevels", s.branchLevels);
+    v.Value(9008, "coarseBranches", s.coarseBranches);
+    v.Value(9010, "fewerLeaves", s.fewerLeaves);
+    v.Value(9011, "leafLevels", s.leafLevels);
+    v.Value(9012, "fineBranches", s.fineBranches);
     v.Value(9013, "raw9013", s.raw9013);
     v.Value(9014, "raw9014", s.raw9014);
     v.Marker(9006);
@@ -129,7 +129,7 @@ template <class V, class T> std::enable_if_t<Is<T, Section9000>> Fields(V& v, T&
 
 template <class V, class T> std::enable_if_t<Is<T, Section11000>> Fields(V& v, T& s)
 {
-    v.Value(11002, "raw11002", s.raw11002);
+    v.Value(11002, "windLevel", s.windLevel);
 }
 
 template <class V, class T> std::enable_if_t<Is<T, TexturePlaces>> Fields(V& v, T& s)
@@ -174,23 +174,23 @@ template <class V, class T> std::enable_if_t<Is<T, Fronds>> Fields(V& v, T& s)
 
 template <class V, class T> std::enable_if_t<Is<T, Level15000>> Fields(V& v, T& s)
 {
-    v.Value(15002, "raw15002", s.raw15002);
-    v.Value(15003, "raw15003", s.raw15003);
+    v.Value(15002, "shiftAlong", s.shiftAlong);
+    v.Value(15003, "twist", s.twist);
 }
 
 template <class V, class T> std::enable_if_t<Is<T, Level16000>> Fields(V& v, T& s)
 {
-    v.Value(16002, "raw16002", s.raw16002);
-    v.Value(16003, "raw16003", s.raw16003);
-    v.Value(16004, "raw16004", s.raw16004);
-    v.Value(16005, "raw16005", s.raw16005);
-    v.Value(16006, "raw16006", s.raw16006);
-    v.Value(16007, "raw16007", s.raw16007);
-    v.Value(16008, "raw16008", s.raw16008);
-    v.Value(16009, "raw16009", s.raw16009);
-    v.Value(16010, "raw16010", s.raw16010);
-    v.Value(16011, "raw16011", s.raw16011);
-    v.Value(16012, "raw16012", s.raw16012);
+    v.Value(16002, "ringPower", s.ringPower);
+    v.Value(16003, "bulges", s.bulges);
+    v.Value(16004, "bulgeSpread", s.bulgeSpread);
+    v.Value(16005, "bulgeWidth", s.bulgeWidth);
+    v.Value(16006, "bulgeWidthVariation", s.bulgeWidthVariation);
+    v.Value(16007, "bulgeRoundness", s.bulgeRoundness);
+    v.Value(16008, "bulgeHeight", s.bulgeHeight);
+    v.Value(16009, "bulgeHeightVariation", s.bulgeHeightVariation);
+    v.Value(16010, "bulgeLength", s.bulgeLength);
+    v.Value(16011, "bulgeLengthVariation", s.bulgeLengthVariation);
+    v.Value(16012, "bulgeSlope", s.bulgeSlope);
 }
 
 template <class V, class T> std::enable_if_t<Is<T, Section18000>> Fields(V& v, T& s)
@@ -216,9 +216,9 @@ template <class V, class T> std::enable_if_t<Is<T, Section20000>> Fields(V& v, T
 
 template <class V, class T> std::enable_if_t<Is<T, Ending>> Fields(V& v, T& s)
 {
-    v.Value(21000, "raw21000", s.raw21000);
-    v.Value(21001, "raw21001", s.raw21001);
-    v.Value(22000, "raw22000", s.raw22000);
+    v.Value(21000, "rock", s.rock);
+    v.Value(21001, "rustle", s.rustle);
+    v.Value(22000, "branchesMove", s.branchesMove);
 }
 
 template <class V, class T> std::enable_if_t<Is<T, TreeFile>> Fields(V& v, T& s)
@@ -240,7 +240,7 @@ template <class V, class T> std::enable_if_t<Is<T, TreeFile>> Fields(V& v, T& s)
     v.Marker(16000);
     v.PerLevel(16002, "levels16000", s.levels16000, s.general.levels.size());
     v.Marker(16001);
-    v.Value(16013, "raw16013", s.raw16013);
+    v.Value(16013, "bulgeSeed", s.bulgeSeed);
     v.Value(16014, "raw16014", s.raw16014);
     v.Section(18000, 18001, "section18000", s.section18000);
     v.Section(19000, 19001, "section19000", s.section19000);

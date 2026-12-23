@@ -25,21 +25,33 @@ One row per source file. "Contact" is any earlier contact of the author with the
 | `movie/src/FfmpegSource.cpp` | timtim32, with Claude, session in `~/Projects/septim-parts` | `movie/BEHAVIOUR.md`, FFmpeg's public headers and API documentation, the nine movies of the game to try it on | None |
 | `movie/tests/TestDecoder.cpp` | timtim32, with Claude, session in `~/Projects/septim-parts` | Own, files made with the `ffmpeg` program | None |
 | `movie/tools/PlayFiles.cpp` | timtim32, with Claude, session in `~/Projects/septim-parts` | Own, FFmpeg's public headers | None |
-| `trees/include/septim/trees/TreeFile.h` | timtim32, with Claude (session `tree-reader-9de358`) | The game's tree files, and ByroRedux `crates/spt` (MIT) at `9bbc76bc`, see below | None in this session |
-| `trees/src/Fields.h` | timtim32, with Claude (session `tree-reader-9de358`) | The game's tree files, and ByroRedux `crates/spt` (MIT) at `9bbc76bc`, see below | None in this session |
+| `trees/include/septim/trees/TreeFile.h` | timtim32, with Claude (session `tree-reader-9de358`, then the session of the movie part) | The game's tree files, and ByroRedux `crates/spt` (MIT) at `9bbc76bc`, see below | None in this session |
+| `trees/src/Fields.h` | timtim32, with Claude (session `tree-reader-9de358`, then the session of the movie part) | The game's tree files, and ByroRedux `crates/spt` (MIT) at `9bbc76bc`, see below | None in this session |
 | `trees/src/TreeFile.cpp` | timtim32, with Claude (session `tree-reader-9de358`) | The game's tree files, and ByroRedux `crates/spt` (MIT) at `9bbc76bc`, see below | None in this session |
 | `trees/src/WriteBack.h` | timtim32, with Claude (session `tree-reader-9de358`) | The game's tree files | None in this session |
 | `trees/tests/TestTreeFile.cpp` | timtim32, with Claude (session `tree-reader-9de358`) | Own; the order of the tags as in `trees/FORMAT.md` | None in this session |
 | `trees/tools/TreeInfo.cpp` | timtim32, with Claude (session `tree-reader-9de358`) | Own | None in this session |
-| `trees/include/septim/trees/Trunk.h` | timtim32, with Claude (session `tree-reader-9de358`) | Measurements of the describing side, the game's tree files, and public descriptions of the two methods; see `trees/GROWING.md` | None while writing; see "A note" below |
 | `trees/src/CurveTable.cpp` | timtim32, with Claude (session `tree-reader-9de358`) | Measurements of the describing side, the game's tree files, and public descriptions of the two methods; see `trees/GROWING.md` | None while writing; see "A note" below |
 | `trees/src/CurveTable.h` | timtim32, with Claude (session `tree-reader-9de358`) | Measurements of the describing side, the game's tree files, and public descriptions of the two methods; see `trees/GROWING.md` | None while writing; see "A note" below |
-| `trees/src/Exact.cpp` | timtim32, with Claude (session `tree-reader-9de358`) | Own | None while writing; see "A note" below |
-| `trees/src/Exact.h` | timtim32, with Claude (session `tree-reader-9de358`) | Own | None while writing; see "A note" below |
+| `trees/src/Exact.cpp` | timtim32, with Claude (session `tree-reader-9de358`, then the session of the movie part) | Own | None while writing; see "A note" below |
+| `trees/src/Exact.h` | timtim32, with Claude (session `tree-reader-9de358`, then the session of the movie part) | Own | None while writing; see "A note" below |
 | `trees/src/Random.cpp` | timtim32, with Claude (session `tree-reader-9de358`) | Measurements of the describing side, the game's tree files, and public descriptions of the two methods; see `trees/GROWING.md` | None while writing; see "A note" below |
 | `trees/src/Random.h` | timtim32, with Claude (session `tree-reader-9de358`) | Measurements of the describing side, the game's tree files, and public descriptions of the two methods; see `trees/GROWING.md` | None while writing; see "A note" below |
-| `trees/src/Trunk.cpp` | timtim32, with Claude (session `tree-reader-9de358`) | Measurements of the describing side, the game's tree files, and public descriptions of the two methods; see `trees/GROWING.md` | None while writing; see "A note" below |
-| `trees/tools/TrunkInfo.cpp` | timtim32, with Claude (session `tree-reader-9de358`) | Own | None while writing; see "A note" below |
+| `trees/src/Trunk.cpp` | timtim32, with Claude (session `tree-reader-9de358`, then the session of the movie part) | Measurements of the describing side, the game's tree files, and public descriptions of the two methods; see `trees/GROWING.md` | None while writing; see "A note" below |
+| `trees/src/Branches.cpp` | timtim32, with Claude (the session of the movie part, in `~/Projects/septim-parts`) | Measurements of the describing side; see `trees/GROWING.md` | None |
+| `trees/include/septim/trees/Tree.h` | timtim32, with Claude (the session of the movie part, in `~/Projects/septim-parts`) | `trees/BEHAVIOUR.md` | None |
+| `trees/src/Branches.h` | timtim32, with Claude (the session of the movie part, in `~/Projects/septim-parts`) | Measurements of the describing side; see `trees/GROWING.md` | None |
+| `trees/src/Rings.h` | timtim32, with Claude (the session of the movie part, in `~/Projects/septim-parts`) | Own | None |
+| `trees/src/StemMesh.h` | timtim32, with Claude (the session of the movie part, in `~/Projects/septim-parts`) | Own | None |
+| `trees/src/StemMesh.cpp` | timtim32, with Claude (the session of the movie part, in `~/Projects/septim-parts`) | Measurements of the describing side, and public descriptions of the `rand()` of Microsoft's C library; see `trees/GROWING.md` | None |
+| `trees/src/Tree.cpp` | timtim32, with Claude (the session of the movie part, in `~/Projects/septim-parts`) | Measurements of the describing side; see `trees/GROWING.md` | None |
+| `trees/src/Trunk.h` | timtim32, with Claude (the session of the movie part, in `~/Projects/septim-parts`) | Measurements of the describing side; see `trees/GROWING.md` | None |
+| `trees/tests/TestTree.cpp` | timtim32, with Claude (the session of the movie part, in `~/Projects/septim-parts`) | Own | None |
+| `trees/tools/TreeGrow.cpp` | timtim32, with Claude (the session of the movie part, in `~/Projects/septim-parts`) | Own | None |
+| `trees/src/Stem.h` | timtim32, with Claude (the session of the movie part, in `~/Projects/septim-parts`) | Measurements of the describing side, and the trunk code before it; see `trees/GROWING.md` | None |
+| `trees/src/Stem.cpp` | timtim32, with Claude (the session of the movie part, in `~/Projects/septim-parts`) | Measurements of the describing side, and the trunk code before it; see `trees/GROWING.md` | None |
+| `trees/tests/TestBranches.cpp` | timtim32, with Claude (the session of the movie part, in `~/Projects/septim-parts`) | Own | None |
+| `trees/tests/TestTrunk.cpp` | timtim32, with Claude (the session of the movie part, in `~/Projects/septim-parts`) | Own, with `trees/measured/random-by-seed.csv` | None |
 
 **ByroRedux and the tree files.** `trees/` rests on the notes and the tag table in `crates/spt` of
 [ByroRedux](https://github.com/matiaszanolli/ByroRedux), as they were on 2026-11-18, commit

@@ -17,6 +17,9 @@ struct SinCos
 // For angles in radians up to a million turns; larger ones and those that are no number give the angle 0.
 SinCos SinCosOf(double angle);
 
+// x to the power y, for an x from 0 to 1 and a y from 0 to 100.
+double Power(double x, double y);
+
 // The angle of the point (x, y), from -PI to PI; 0 for the point (0, 0).
 double AngleOf(double y, double x);
 } // namespace septim::trees::detail
