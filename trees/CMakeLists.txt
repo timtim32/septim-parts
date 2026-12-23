@@ -18,10 +18,13 @@ if(PROJECT_IS_TOP_LEVEL)
 endif()
 
 if(SEPTIM_PARTS_TESTS)
-    add_executable(trees_tests tests/TestTreeFile.cpp)
+    add_executable(trees_tests tests/TestTreeFile.cpp tests/TestTrunk.cpp)
     target_include_directories(trees_tests PRIVATE src)
     target_link_libraries(trees_tests PRIVATE septim_trees septim_test)
-    # Two tests, so that the random one, which takes 20 seconds, can run beside the others.
+    target_compile_definitions(trees_tests
+                               PRIVATE SEPTIM_RANDOM_BY_SEED="${CMAKE_CURRENT_SOURCE_DIR}/measured/random-by-seed.csv")
+    # Tests of their own, so that the random one, which takes 20 seconds, can run beside the others.
     add_test(NAME trees COMMAND trees_tests "trees ")
+    add_test(NAME trees_trunk COMMAND trees_tests "trunk: ")
     add_test(NAME trees_random COMMAND trees_tests "random: ")
 endif()

@@ -1,0 +1,91 @@
+# Growing a tree: what is known
+
+How the present program grows a tree from a file and a seed, as far as we found it, what each fact rests on and how
+close our code comes. Everything here was found by comparing: measurements of the describing side (numbers that came
+out of the present program), the game's tree files, and public descriptions of methods. Nothing was looked up in a
+program's source.
+
+Tags are the numbers in [FORMAT.md](FORMAT.md). Random numbers are counted from the first one that a seed gives.
+
+- **[exact]**: it fits all measurements we have to about the last digit that the present program keeps.
+- **[fits]**: it fits, but was tried on little, or not on all that the files hold.
+- **Open** means what it says.
+
+## How close the trunk is
+
+| Compared | Largest distance of a ring | Middle case | Radius |
+|---|---|---|---|
+| Pine `treescotchpineforest`, 6 seeds | 0.002 | 0.001 | 0.0001 |
+| Bush `shrubboxwood`, 5 seeds | 0.0001 | 0.0001 | 0.0001 |
+| Oak `treeenglishoakforestsu`, 5 seeds, above its bulges | 0.003 | 0.001 | 0.0001 |
+| Dead tree `dtree01`, 1 seed, above its bulges | 0.03 | | 0.0001 |
+| A bare pine trunk, 200 seeds, with the variations of its file | 0.02 | 0.0004 | 0.0001 |
+| The same, one value varying at a time, 200 seeds each | 0.04, see below | 0.0003 | 0.0001 |
+| The same with other values of 6001, 90 trunks | 0.05 | 0.001 | 0.0001 |
+
+In units of the game, for trunks of 40 to 1450 units. Two rows of the one-at-a-time series are worse: up to 0.3 when
+only the start angle varies and 1.8 when only 6001 does. Those trunks stand almost exactly upright. There the
+direction in which they lean is made from rounding, and the present program rounds to about seven digits where we keep
+sixteen. A trunk that bends as in the files does not have this.
+
+The oak and the dead tree have bulges at the foot. Those are not built yet, so there the radius is 19 to 26 units too
+small, and the centre of a ring 3 units off.
+
+## The random numbers [exact]
+
+- The "minimal standard" generator of Park and Miller, `x = x * 16807 mod (2^31 - 1)`, shuffled through a table of 128
+  numbers. The table is filled first, with 128 steps from the seed. For each number one step chooses a place in the
+  table; what stands there comes out, divided by `2^31 - 1`, and one more step fills the place.
+- Seed 1 gives the tree of seed 1200. That a seed of 0 does the same is our own choice.
+- The size of the tree and the trunk each start from the seed, so they use the same first number.
+- "Varies" below always means: plus the variation times a number from -1 to 1.
+
+## Curves [exact]
+
+- A curve is a row of Bezier pieces from point to point. The handles have the direction of the file, and its weight is
+  their length.
+- It is worked out in 500 places: place `i` holds the height at `i / 500`. When it is read, `x` is multiplied by 499,
+  not 500, and the height between two places lies on a straight line. So a straight line from 0 to 1 gives 0.00998 at
+  0.01.
+- At 1 and above it is the height of the last point.
+- The value is `low + height * (high - low)`. The bend (6000) uses the height itself, of the nearest place.
+
+## The trunk
+
+The trunk takes `high` of a curve that a branch reads by its place on its parent, because it has no parent.
+
+| Number | For | How | |
+|---|---|---|---|
+| 1 | length | size times (6004 varies) | [exact] |
+| 2 | direction | a whole turn times the number | [exact] |
+| 3 | start angle | 6007 varies, in degrees; -90 is upright | [exact] |
+| 4 | strength of straightening | 6001 varies; one number for the whole trunk | [exact] |
+| 5 | radius at the foot | size times (6005 varies) | [exact] |
+| 6, 7 | **open** | drawn, no effect on the path or the radius | |
+| 8, 9 | the bend at the foot | added to the direction and to the start angle, as large as the bend there | [exact] |
+| 10 | radius of the first ring | see below | [exact] |
+| 11, 12, then 5 further each time | bend at each next ring | two turns; 11 and 12 themselves are drawn and do nothing | [exact] |
+| 13, then 5 further | radius of the next ring | 6006 varies, times the radius at the foot | [exact] |
+| 14, 15, then 5 further | **open** | drawn, no effect on the path or the radius | |
+
+- **Size:** ten times (2006 varies by 2007). [exact]
+- **Rings:** 6009 pieces. Ring `i` of `n` stands at `(i / n)` to the power of 16002, as a part of the length. All
+  curves are read at that part. [fits] for the powers 1, 1.65 and 2; 0 is in 12 files and was not tried.
+- **Straightening,** at each ring before its bend. With `a` the angle from upright, the trunk turns toward upright by
+  `strength * 2 * (2 * v - 1) * b * (1 - a / 180)`, where `v` is the value of 6017 there, and `b` is `a` itself, or
+  `180 - a` when the trunk points down. Below a half it turns away. More than `a` is possible, and then it swings to
+  the other side. [exact]
+- **Bend,** at each ring but the first: around the trunk's own two side axes, one after the other. The most is the
+  variation of 6000, in degrees, times the height of its curve there. The axes turn along with every turn of the
+  trunk, so nothing twists by itself. [exact]
+- The first point of a ring lies opposite to the second side axis. [exact]
+- **The trunk's height for collision** is its length times 6010. [fits] The width is that of the first ring, without
+  its bulges. [exact]
+
+## Open
+
+1. The numbers 6 and 7, and 14 and 15 at each ring. Four curves have a variation without a place yet: 6002, 6003 and
+   6017, and one of them is probably drawn per ring.
+2. What the variation of 6017 does. It is not 0 in the trunk of 6 files.
+3. The bulges at the foot (16003 to 16012), and the points around a ring.
+4. All branches and leaves.

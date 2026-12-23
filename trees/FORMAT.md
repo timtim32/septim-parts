@@ -116,7 +116,8 @@ variants, except for `length`, with 40 variants, and 6014, with 3. `[file]`
 
 ## Values without a meaning yet
 
-The reader keeps them under the name `raw` and the tag. "Seen" is what the 139 files hold; larger numbers are rounded.
+What is known of how they are used in growing is in [GROWING.md](GROWING.md). The reader keeps most of them under the
+name `raw` and the tag. "Seen" is what the 139 files hold; larger numbers are rounded.
 A value that is 0 in every file is called uint32, but could be a float.
 
 | Tag | Kind | Seen | Remarks |
@@ -148,7 +149,7 @@ A value that is 0 in every file is called uint32, but could be a float.
 | 5005 | float | 0, 0.05, 0.1, 0.15, 0.25 |  |
 | 5006 | byte | 1 |  |
 | 6000 | curve | low 0 to 0, high 1 to 100, variation 0 to 90 | Guess: the variation is an angle. |
-| 6001 | curve | low 0 to 90, high 0 to 90, variation 0 to 1 |  |
+| 6001 | curve | low 0 to 90, high 0 to 90, variation 0 to 1 | `straightenStrength`, see [GROWING.md](GROWING.md) |
 | 6002 | curve | low 0 to 3.5, high 0 to 3.5, variation 0 to 0.15 |  |
 | 6003 | curve | low 0 to 0, high 1 to 1, variation 0 to 0.06 |  |
 | 6006 | curve | low 0 to 0, high 1 to 1, variation 0 to 0.01 |  |
@@ -200,7 +201,7 @@ A value that is 0 in every file is called uint32, but could be a float.
 | 14008 | uint32 | 1 |  |
 | 15002 | byte | 0, 1 | Always 0 in the last block. |
 | 15003 | float | 0 to 6 |  |
-| 16002 | float | 0 to 4 |  |
+| 16002 | float | 0 to 4 | `ringPower`, see [GROWING.md](GROWING.md) |
 | 16003 | uint32 | 0 to 38 | A number, not zero in 73 files and then only in block 0. |
 | 16004 | float | 0.7 to 4 |  |
 | 16005 | float | 20 to 60 | Guess: an angle in degrees. |
@@ -245,7 +246,6 @@ number from 0 to 128. **Guess:** four colours and a strength of the shine, for b
 ## Still unknown
 
 - The meaning of the values in the table above.
-- How a curve bends between its points, and how `variation` is used.
 - What the last branch level is for.
 - Which leaf size counts, 4005 or 4006, where they do not agree.
 - How a file looks that has a box, or several balls. No file of the game has them.
