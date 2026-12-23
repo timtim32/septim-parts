@@ -17,6 +17,9 @@ constexpr std::uint32_t MOST_DETAIL = 8; // Levels of detail. The game's files h
 // The part of the leaves that a coarser level keeps, before what the file takes off. [own], from the numbers of leaves
 // that were measured.
 constexpr double KEPT_LEAVES = 0.63;
+// What one mesh of the game can hold: it counts points and triangles in 16 bits, and a leaf has 4 points. [code] A level
+// with more is thinned out; no tree of the game comes near.
+constexpr std::size_t MOST_SHOWN = 65535, MOST_SHOWN_LEAVES = 16383;
 
 Vec3 ToVec3(const Place& p) { return {static_cast<float>(p.x), static_cast<float>(p.y), static_cast<float>(p.z)}; }
 Place ToPlace(const Vec3& v) { return {v.x, v.y, v.z}; }
@@ -120,8 +123,18 @@ void MakeBranches(const TreeFile& file, const Trunk& trunk, const Growth& growth
         // The one that goes over the limit still counts.
         while (count < stems.size() && (part >= 1 || sum <= part * whole))
             sum += surfaces[count++];
+        // The thinnest ones are left out when there are more than fit.
         for (std::size_t s = 0; s < count; ++s)
+        {
+            const std::size_t points = mesh.points.size(), corners = mesh.triangles.size();
             meshes.Add(*stems[s], mesh);
+            if (mesh.points.size() > MOST_SHOWN || mesh.triangles.size() / 3 > MOST_SHOWN)
+            {
+                mesh.points.resize(points);
+                mesh.triangles.resize(corners);
+                break;
+            }
+        }
         for (MeshPoint& p : mesh.points)
             p.shade = static_cast<float>(BranchShade(p.shade, dimming));
     }
@@ -189,6 +202,15 @@ std::vector<std::size_t> LeafOrder(const TreeFile& file, const std::vector<LeafP
     std::vector<std::size_t> kept(leaves.size());
     for (std::size_t i = 0; i < kept.size(); ++i)
         kept[i] = curve[i].second;
+
+    if (kept.size() > MOST_SHOWN_LEAVES)
+    {
+        // Evenly over the crown, as for a coarser level.
+        const std::size_t all = kept.size();
+        for (std::size_t i = 0; i < MOST_SHOWN_LEAVES; ++i)
+            kept[i] = kept[i * all / MOST_SHOWN_LEAVES];
+        kept.resize(MOST_SHOWN_LEAVES);
+    }
 
     const std::uint32_t count = std::clamp(file.section9000.leafLevels, 1u, MOST_DETAIL);
     const double part = KEPT_LEAVES * (1 - Part(file.section9000.fewerLeaves));
@@ -321,6 +343,11 @@ std::optional<Tree> Grow(const TreeFile& file, std::uint32_t seed, const GrowSet
             larger(b.centre);
             b.radius *= 10;
         }
+        for (Box& b : tree.crown.boxes)
+        {
+            larger(b.position);
+            larger(b.size);
+        }
         for (Cylinder& c : tree.crown.cylinders)
         {
             larger(c.position);
@@ -328,11 +355,10 @@ std::optional<Tree> Grow(const TreeFile& file, std::uint32_t seed, const GrowSet
             c.height *= 10;
         }
     }
-    if (file.ending)
-    {
-        tree.rock = file.ending->rock;
-        tree.rustle = file.ending->rustle;
-    }
+    const Ending ending = file.ending.value_or(Ending{1, 1, 0}); // What the game takes without it. [code, seen]
+    tree.rock = ending.rock;
+    tree.rustle = ending.rustle;
+    tree.crownText = file.section19000.crownText;
     return tree;
 }
 } // namespace
