@@ -8,7 +8,7 @@ Everything here can be used under the [MIT licence](LICENSE), in Septim or anywh
 | Part | What it does | State |
 |---|---|---|
 | [movie](movie) | Plays the game's movies | Built, not yet used by the game |
-| trees | Reads tree files and grows the trees | Planned |
+| [trees](trees) | Reads tree files and grows the trees | Described, not built yet |
 | common | What more than one part needs, such as the test helper | Started |
 
 More parts may follow: particles, physics, animation and models.

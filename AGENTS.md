@@ -17,7 +17,8 @@ For everyone who writes here, person or coding agent.
   made from them, such as meshes or pictures.
 - Public documentation, and experiments of your own.
 - Code under a licence that allows a release under MIT: MIT, BSD, zlib and the like. Keep its notice, and name it in
-  ORIGIN.md and in `licenses/`.
+  ORIGIN.md and in `licenses/`. [SOURCES.md](SOURCES.md) lists the projects that were
+  looked at, and which of their folders may be used.
 
 Not allowed, not even to look something up: code under the GPL, code without a licence, vendor sources and SDKs with
 their documentation, and the output of a decompiler.
