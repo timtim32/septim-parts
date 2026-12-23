@@ -1,7 +1,7 @@
 # Questions about the animations
 
-For the describing side, which answers by making [BEHAVIOUR.md](BEHAVIOUR.md) clearer. Each has the choice that the
-code makes meanwhile, marked `[own]`.
+For the describing side, which answers by making [BEHAVIOUR.md](BEHAVIOUR.md) clearer. What is open has
+the choice that the code makes meanwhile, marked `[own]`.
 
 1. **Keys that are not in order of time.** Does a file of a mod have them, and what does the present program do then?
    The part refuses the whole animation, with an error that names the track. `[own]`
@@ -16,15 +16,14 @@ code makes meanwhile, marked `[own]`.
 7. **A yes that was held back.** `NiBoolTimelineInterpolator` answers no once, because a no came and went, while it is
    yes at that moment. If it is no again at the next question, is the yes told or lost? The part tells it, because
    nothing should be missed. `[own]`
-8. **Capitals in the names of bones.** The part finds a bone without regard to them, as with text keys. `[own]`
-9. **The bone of the root.** The pose never says a place or a turn for it, because the caller gets both as the root's
-   way. Is there an animation whose root has a fixed turn that should be seen? The part gives it nowhere. `[own]`
-10. **A second root,** as a horse has: for the part it is a bone like all others. Should its way count too? `[own]`
-11. **Marks that match only in part.** `CanMatch` asks that every mark of the old animation occurs in the new one. After
-    the first step the marks are counted, not compared again, so two animations whose marks come in another order would
-    drift apart in their feet. Does that occur? `[own]`
-12. **A key exactly at the moment of a step** belongs to that step, also for models other than persons and creatures,
-    where chapter 8 gives it to the next one. That way one rule serves both, and a key at the end of a clamped
-    animation is told too. Does anything in the game depend on it? `[own]`
-13. **A controller that loops, exactly at its end.** The test set has it at its begin there (8 times in `rare-path` and
-    `flame`), while an animation is at its end. The part does both as measured. Chapter 5 says it is the same loop.
+
+Answered on 2026-12-23, and the part stays as it was built:
+
+8. **Capitals in the names of bones** do not count. In the game's files no name differs in capitals only.
+9. **A fixed turn of the root** does not occur: no animation of the game has a turn on its root at all.
+10. **The second root of a horse** is a bone like all others. Only the root that the file names counts.
+11. **Marks that match only in part.** 22 of the 17,672 pairs of the game have marks in another order, all with
+    `stagger` in them. Two marks at most come by during such a change, and at its begin both programs do the same.
+12. **A key exactly at the moment of a step** belongs to that step, one rule for all. Nothing in the game depends on it.
+13. **A controller that loops, exactly at its end,** is at its begin, and an animation at its end. Chapter 5
+    now says so.

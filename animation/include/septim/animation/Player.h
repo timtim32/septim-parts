@@ -56,7 +56,8 @@ struct Playing
     bool counting = false;         // It counts from the first step after the start or stop.
     float from = 0;                // How far it was in, from 0 to 1, when the change began.
 
-    // A change from a frozen pose: it stands still here until the change is over.
+    // A change from a frozen pose: it stands still here until the change is over. Stopped before that, it fades out
+    // standing still.
     std::optional<double> standsAt;
 
     // A matched change: this one follows the foot marks of another, so many marks ahead of it.
@@ -94,7 +95,8 @@ public:
     // An animation that was added does nothing until it is started. Gives NOBODY when there is no room or no binding.
     Id Add(std::shared_ptr<const Binding> binding) noexcept;
     void Remove(Id id) noexcept;
-    // The same animation on other bones, for a character that puts something on. It plays on.
+    // The same animation on other bones, for a character that puts something on. It plays on. False also without
+    // memory.
     bool Rebind(Id id, std::shared_ptr<const Binding> binding) noexcept;
 
     // Each gives false, and does nothing, for an animation that is not there or a number that makes no sense. What was
@@ -112,9 +114,11 @@ public:
     bool ChangeFromPose(Id to, const Pose* now, std::size_t bones, const StartSettings& settings,
                         std::optional<double> standsAt = std::nullopt) noexcept;
 
-    // Once for each picture, with the game's clock in seconds. When the clock is set back, change the offsets by the
-    // same amount.
+    // Once for each picture, with the game's clock in seconds.
     void Step(double clock) noexcept;
+    // For when the game sets its clock back, with an amount below 0, or forward. Everything plays on as if nothing had
+    // happened, also what is in the middle of a change. All offsets change by the same amount.
+    void ShiftClock(double by) noexcept;
 
     // How far the root went since the last call of TakeRoot. The way of each step is the average of the animations that
     // count for the root.

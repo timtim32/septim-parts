@@ -792,6 +792,98 @@ TEST_CASE("frozen pose: the new one stands still until the change is over")
     CHECK(player.Get(id)->state == State::On);
 }
 
+TEST_CASE("frozen pose: stopped before the change is over, it fades out standing still")
+{
+    AnimationData data = Clocked(2, true), low = Plain(2, 0, 500, 1);
+    data.tracks[ROOT].values = Plain(2, 8, 0).tracks[ROOT].values;
+    data.textKeys = {{0, "start"}, {1.1f, "Hit"}};
+    const auto binding = Made(data), below = Made(low);
+    std::array<Pose, 5> now;
+    now[ARM].place = {100, 0, 0};
+    now[ARM].hasPlace = true;
+
+    Player player;
+    const Id under = player.Add(below), id = player.Add(binding);
+    CHECK(player.Start(under));
+    CHECK(player.ChangeFromPose(id, now.data(), now.size(), Over(1), 1));
+    player.Step(10);
+    player.Step(10.25);
+    CHECK(Near(PlaceOf(player, ARM), 75.25));
+    CHECK(player.Stop(id, 0.5));
+    CHECK(Near(PlaceOf(player, ARM), 75.25)); // Nothing jumps, not now and not at the next step.
+    player.Step(10.5);
+    CHECK(Near(PlaceOf(player, ARM), 75.25));
+    CHECK_EQ(TimeOf(player, id), 1.0);
+    double before = PlaceOf(player, ARM);
+    for (double clock = 10.55; clock < 10.74; clock += 0.05)
+    {
+        player.Step(clock);
+        CHECK_EQ(TimeOf(player, id), 1.0);
+        CHECK(PlaceOf(player, ARM) > before && PlaceOf(player, ARM) < 500);
+        CHECK(KeysOf(player, id, *binding).empty());
+        before = PlaceOf(player, ARM);
+    }
+
+    // It can be saved there, and stopped again without a jump.
+    player.Step(10.75);
+    const Playing saved = *player.Get(id);
+    CHECK(saved.state == State::FadingOut && saved.standsAt == 1.0);
+    CHECK(player.Set(id, saved));
+    before = PlaceOf(player, ARM);
+    CHECK(player.Stop(id, 1));
+    CHECK(Near(PlaceOf(player, ARM), before));
+    player.Step(10.8);
+    CHECK(Near(PlaceOf(player, ARM), before));
+    player.Step(11.7);
+    CHECK(player.Get(id)->state == State::FadingOut);
+    CHECK_EQ(TimeOf(player, id), 1.0);
+    player.Step(11.85);
+    CHECK(player.Get(id)->state == State::Off);
+    CHECK(KeysOf(player, id, *binding).empty());
+    CHECK_EQ(PlaceOf(player, ARM), 500.0);
+    CHECK_EQ(player.Root().x, 0.0); // What stands still goes nowhere.
+
+    // A later start is a start like any other.
+    CHECK(player.Start(id));
+    player.Step(12);
+    player.Step(12.25);
+    CHECK_EQ(PlaceOf(player, ARM), 0.25);
+
+    // Stopped at once it is off, and started again it runs, also from where it stood.
+    CHECK(player.ChangeFromPose(id, now.data(), now.size(), Over(1), 1));
+    player.Step(13);
+    player.Step(13.25);
+    CHECK(player.Stop(id));
+    player.Step(13.5);
+    CHECK_EQ(PlaceOf(player, ARM), 500.0);
+    StartSettings on;
+    on.afresh = false;
+    CHECK(player.Start(id, on));
+    player.Step(14);
+    player.Step(14.25);
+    CHECK_EQ(PlaceOf(player, ARM), 1.25);
+}
+
+TEST_CASE("frozen pose: it goes along to other numbers of the bones")
+{
+    const auto binding = Made(Clocked(2, true));
+    std::array<Pose, 5> now;
+    now[ARM].place = {100, 0, 0};
+    now[LEG].place = {50, 0, 0};
+    now[ARM].hasPlace = now[LEG].hasPlace = true;
+    Player player;
+    const Id id = player.Add(binding);
+    CHECK(player.ChangeFromPose(id, now.data(), now.size(), Over(1)));
+    player.Step(1);
+    player.Step(1.25);
+    CHECK(player.Rebind(id, Bind(binding->animation, {{"Leg", "Hat", "Root", "Arm"}, {}})));
+    CHECK(Near(PlaceOf(player, 0), 37.5));
+    CHECK(!PoseOf(player, 1).hasPlace);
+    CHECK(Near(PlaceOf(player, 3), 75));
+    player.Step(1.5);
+    CHECK(Near(PlaceOf(player, 3), 50));
+}
+
 TEST_CASE("player: a save in the middle of a change goes on as if nothing had happened")
 {
     const auto walk = Feet(1, 100, {{0.2f, "m:R"}, {0.6f, "m:L"}});
@@ -869,6 +961,29 @@ TEST_CASE("player: the clock may be set back when the offsets go along")
     player.Step(2);
     CHECK(player.Get(b)->state == State::On);
     CHECK(Near(TimeOf(player, b), 1));
+}
+
+TEST_CASE("player: when the clock is shifted, everything goes on as if it was not")
+{
+    const auto one = Made(Clocked(7, true)), other = Made(Clocked(5, true));
+    std::array<Player, 2> players;
+    for (std::size_t i = 0; i < 2; ++i)
+    {
+        Player& player = players[i];
+        const Id a = player.Add(one), b = player.Add(other);
+        player.Start(a);
+        player.Step(1024);
+        player.CrossFade(a, b, Over(1));
+        player.Step(1025);
+        player.Step(1025.25);
+        player.ShiftClock(std::nan(""));
+        const double shift = i == 1 ? -1024 : 0;
+        player.ShiftClock(shift);
+        player.Step(1025.5 + shift);
+    }
+    CHECK(Near(players[1].ShareOf(1, ARM), 0.5));
+    CHECK_EQ(PlaceOf(players[0], ARM), PlaceOf(players[1], ARM));
+    CHECK_EQ(TimeOf(players[1], 0), 1.5);
 }
 
 TEST_CASE("player: values other than bones are mixed in the same way")

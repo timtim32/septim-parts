@@ -215,7 +215,8 @@ played again on their own, give the same poses within 0.000005 units and 0.009 d
   game sets its clock back now and then and then shifts all offsets by the same amount.
 
 **Controllers that run by themselves** (flames, water, flags; no sequence): own time is `clock · speed + phase`, brought
-between begin and end by the same loop and clamp. The phase matters, it keeps torches from flickering together. With
+between begin and end by the same loop and clamp, with one difference: in a loop, exactly at the end, it is at its **begin**,
+where an animation is at its end `[seen]`. The phase matters, it keeps torches from flickering together. With
 `since: start` in the file such a controller is off until the game starts it, and its clock then counts from that moment.
 A file may ask for "there and back" or for backwards; no file of the game does. `[code]` for this paragraph's last half
 
@@ -233,7 +234,8 @@ A file may ask for "there and back" or for backwards; no file of the game does. 
 
 All go in a straight line over the given length, counted from the first step after the call. A step at or past the end
 is the first with the new state; a step within 0.0001 s of the end counts as past it, so that rounding does not decide. Length
-0 means at once.
+0 means at once. The present program has no such margin, so there the last digit decides in which of two steps a change ends.
+Nothing may hang on that: a comparison leaves that one step out, and from the next step on both must be at the same place. `[seen]`
 
 `e` and the weight are two different things: 6.2 counts them differently.
 
@@ -283,7 +285,8 @@ The game uses four:
    over the seam. Used when both have marks with the same first letter behind `m:` and the same number of tracks; 739 such keys
    in the game's files.
 4. **From a frozen pose:** the pose as it is now, frozen, changes to the new animation, which **stands still at its begin until
-   the change is over** and then starts to run. Used when nothing was playing in that part of the body, or when a change
+   the change is over** and then starts to run. If it is stopped with a length before that, it fades out **standing still**; it
+   does not begin to run. Stopped at once, it is off, and a later start is a start like any other `[seen]`. Used when nothing was playing in that part of the body, or when a change
    comes in the middle of another.
 
 The usual length is 0.1 s. A text key `Blend: N` in one of the two gives N pictures of 1/30 s instead; the larger of the two
