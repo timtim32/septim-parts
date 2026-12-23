@@ -2,9 +2,11 @@
 // and helpers of the keys worked out.
 #include "Channels.h"
 #include "Numbers.h"
+#include "Text.h"
 #include "Turns.h"
 #include "septim/animation/Animation.h"
 
+#include <algorithm>
 #include <cmath>
 #include <exception>
 #include <limits>
@@ -118,7 +120,10 @@ public:
             steps.keys[i].time = track.keys[i].time;
             steps.keys[i].value = track.keys[i].value ? 1.0f : 0.0f;
         }
-        return Add(steps, Sort::YesNo);
+        if (!Add(steps, Sort::YesNo))
+            return false;
+        m_to.m_tracks.back().missesNothing = track.missesNothing;
+        return true;
     }
 
     bool Add(const PathTrack& track)
@@ -130,6 +135,58 @@ public:
         Start(Sort::Path);
         m_to.m_tracks.back().followAxis = static_cast<std::uint8_t>(track.followAxis);
         return Add(track.curve) && Add(track.share) && AddLengths();
+    }
+
+    // Everything but the tracks.
+    bool AddFrame(const AnimationData& data)
+    {
+        if (!std::isfinite(data.begin) || !std::isfinite(data.end) || data.end < data.begin)
+            return Fail("no good begin and end");
+        if (!std::isfinite(data.speed) || !(data.speed > 0))
+            return Fail("a speed that does not go forward");
+        m_to.m_name = data.name;
+        m_to.m_begin = data.begin;
+        m_to.m_end = data.end;
+        m_to.m_speed = data.speed;
+        m_to.m_loops = data.loops;
+        for (const TextKey& key : data.textKeys)
+        {
+            if (!std::isfinite(key.time))
+                return Fail("a text key at a moment that is not a finite number");
+            // Outside the animation it would never be told.
+            const float time = std::min(std::max(key.time, data.begin), data.end);
+            for (std::size_t from = 0; from < key.text.size();)
+            {
+                const std::size_t to = std::min(key.text.find_first_of("\r\n", from), key.text.size());
+                if (to > from)
+                    m_to.m_textKeys.push_back({time, key.text.substr(from, to - from)});
+                from = to + 1;
+            }
+        }
+        std::stable_sort(m_to.m_textKeys.begin(), m_to.m_textKeys.end(),
+                         [](const TextKey& a, const TextKey& b) { return a.time < b.time; });
+        for (std::size_t i = 0; i < m_to.m_textKeys.size(); ++i)
+            if (BeginsWith(m_to.m_textKeys[i].text, "m:"))
+                m_to.m_marks.push_back(static_cast<std::uint32_t>(i));
+        return true;
+    }
+
+    // Whose track is the root, and the rule that its child, which has the up and down of walking, goes along with it.
+    void AddTargets(const AnimationData& data)
+    {
+        for (const TrackData& track : data.tracks)
+        {
+            m_to.m_targets.push_back(track.target);
+            m_to.m_priorities.push_back(track.priority);
+        }
+        if (data.root.empty())
+            return;
+        for (std::size_t i = 0; i < data.tracks.size() && !m_to.m_rootTrack; ++i)
+            if (m_to.MovesBone(i) && SameText(data.tracks[i].target.node, data.root))
+                m_to.m_rootTrack = i;
+        for (std::size_t i = 0; i < data.tracks.size() && m_to.m_rootTrack; ++i)
+            if (m_to.MovesBone(i) && SameText(data.tracks[i].target.node, data.root + " NonAccum"))
+                m_to.m_priorities[i] = m_to.m_priorities[*m_to.m_rootTrack];
     }
 
 private:
@@ -364,6 +421,11 @@ std::optional<Animation> Animation::Make(const AnimationData& data, std::string&
         Animation made;
         made.m_tracks.reserve(data.tracks.size());
         Builder builder(made);
+        if (!builder.AddFrame(data))
+        {
+            error = builder.Error();
+            return std::nullopt;
+        }
         for (std::size_t i = 0; i < data.tracks.size(); ++i)
         {
             const bool good = std::visit(
@@ -377,13 +439,14 @@ std::optional<Animation> Animation::Make(const AnimationData& data, std::string&
                     else
                         return builder.Add(track);
                 },
-                data.tracks[i]);
+                data.tracks[i].values);
             if (!good)
             {
                 error = "track " + std::to_string(i) + ": " + builder.Error();
                 return std::nullopt;
             }
         }
+        builder.AddTargets(data);
         made.m_channels.shrink_to_fit();
         made.m_numbers.shrink_to_fit();
         made.m_packed.shrink_to_fit();

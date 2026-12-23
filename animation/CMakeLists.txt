@@ -1,10 +1,13 @@
-# septim_animation: the value of an animation's tracks at any moment.
-add_library(septim_animation STATIC src/Animation.cpp src/Make.cpp)
+# septim_animation: the values of an animation at any moment, and playing several animations at once.
+add_library(septim_animation STATIC src/Animation.cpp src/Binding.cpp src/Clock.cpp src/Make.cpp src/Player.cpp)
 target_include_directories(septim_animation PUBLIC include)
 
 if(PROJECT_IS_TOP_LEVEL)
     add_executable(animation_compare tools/Compare.cpp)
     target_link_libraries(animation_compare PRIVATE septim_animation)
+
+    add_executable(animation_plays tools/ComparePlays.cpp)
+    target_link_libraries(animation_plays PRIVATE septim_animation)
 endif()
 
 if(SEPTIM_PARTS_TESTS)

@@ -1,0 +1,943 @@
+#include "septim/animation/Player.h"
+
+#include "Channels.h"
+#include "Text.h"
+#include "Turns.h"
+#include "septim/animation/Clock.h"
+
+#include <algorithm>
+#include <array>
+#include <cmath>
+#include <exception>
+
+namespace septim::animation
+{
+using namespace detail;
+
+namespace
+{
+// So close to the end of a change counts as past it, so that rounding does not decide.
+constexpr double NEARLY = 0.0001;
+
+// A priority in a file that means: the one given at the start.
+constexpr std::uint8_t GIVEN = 255;
+
+AtEnd EndOf(const Animation& a) { return a.Loops() ? AtEnd::StartAgain : AtEnd::Stay; }
+double OwnTime(const Animation& a, double time) { return Within(a.Begin(), a.End(), EndOf(a), time); }
+bool GoesRound(const Animation& a) { return a.Loops() && a.End() > a.Begin(); }
+
+// Which round of a loop a time is in. From the own time, so that both always agree about the seam.
+double RoundOf(const Animation& a, double time, double own)
+{
+    return GoesRound(a) ? std::nearbyint((time - own) / (a.End() - a.Begin())) : 0;
+}
+
+bool Good(double v) { return std::isfinite(v) && v >= 0; }
+
+// The foot marks of an animation as a scale: the first mark is at 0, the next at 1, and so on over the rounds. Between
+// two marks it goes in a straight line.
+double MarkTime(const Animation& a, std::size_t mark) { return a.TextKeys()[a.Marks()[mark]].time - a.Begin(); }
+double MarksAt(const Animation& a, double time)
+{
+    const std::size_t count = a.Marks().size();
+    const double length = a.End() - a.Begin();
+    const double past = (a.Loops() ? time : std::min(time, a.End())) - a.Begin();
+    const double round = std::floor(past / length);
+    const double x = past - round * length;
+    std::size_t after = 0; // How many marks of this round have been passed.
+    while (after < count && MarkTime(a, after) <= x)
+        ++after;
+    const double from = after > 0 ? MarkTime(a, after - 1) : MarkTime(a, count - 1) - length;
+    const double to = after < count ? MarkTime(a, after) : MarkTime(a, 0) + length;
+    const double share = to > from ? (x - from) / (to - from) : 0;
+    return round * static_cast<double>(count) + static_cast<double>(after) - 1 + share;
+}
+double TimeAtMarks(const Animation& a, double marks)
+{
+    const std::size_t count = a.Marks().size();
+    const double length = a.End() - a.Begin();
+    const double whole = std::floor(marks);
+    const double round = std::floor(whole / static_cast<double>(count));
+    const double left = std::max(whole - round * static_cast<double>(count), 0.0);
+    const std::size_t mark = std::min(static_cast<std::size_t>(left), count - 1);
+    const double from = MarkTime(a, mark);
+    const double to = mark + 1 < count ? MarkTime(a, mark + 1) : MarkTime(a, 0) + length;
+    return a.Begin() + round * length + from + (to - from) * (marks - whole);
+}
+const std::string& MarkText(const Animation& a, std::size_t mark)
+{
+    return a.TextKeys()[a.Marks()[mark % a.Marks().size()]].text;
+}
+
+// The mark of `to` that is the same as `mark` of `from`: if possible one whose next is the same as well.
+std::optional<std::size_t> SameMark(const Animation& from, std::size_t mark, const Animation& to)
+{
+    std::optional<std::size_t> found;
+    for (std::size_t i = 0; i < to.Marks().size(); ++i)
+    {
+        if (!SameText(MarkText(to, i), MarkText(from, mark)))
+            continue;
+        if (SameText(MarkText(to, i + 1), MarkText(from, mark + 1)))
+            return i;
+        if (!found)
+            found = i;
+    }
+    return found;
+}
+
+Quat ToQuat(const Turn& t) { return {t.w, t.x, t.y, t.z}; }
+
+// Turns are added up by share, each with the sign that brings it nearest to the sum so far.
+struct TurnSum
+{
+    Quat sum{0, 0, 0, 0};
+    void Add(const Quat& turn, double share) { sum = Mix(sum, 1, turn, Dot(sum, turn) < 0 ? -share : share); }
+};
+} // namespace
+
+// One of those that count for a bone: an animation, or the frozen pose that it comes from.
+struct Player::Part
+{
+    const Slot* slot = nullptr;
+    std::int32_t track = -1;
+    bool frozen = false;
+    std::uint8_t priority = 0;
+    double weight = 0, ease = 0;
+    double share = 0;
+};
+
+// How the root goes from one moment to another, seen from the direction it has at the first.
+struct Player::Way
+{
+    std::array<double, 3> go{};
+    Quat turn;
+
+    Way Then(const Way& next) const
+    {
+        Way both;
+        const std::array<double, 3> turned = Rotate(turn, next.go);
+        for (std::size_t i = 0; i < 3; ++i)
+            both.go[i] = go[i] + turned[i];
+        both.turn = Normalized(turn * next.turn);
+        return both;
+    }
+    Way Back() const
+    {
+        Way back;
+        back.turn = detail::Back(turn);
+        back.go = Rotate(back.turn, {-go[0], -go[1], -go[2]});
+        return back;
+    }
+    static std::array<double, 3> Rotate(const Quat& turn, const std::array<double, 3>& v)
+    {
+        const Quat q = turn * Quat{0, v[0], v[1], v[2]} * detail::Back(turn);
+        return {q.x, q.y, q.z};
+    }
+};
+
+namespace
+{
+// Chapter 6.2: the highest priority counts first, and what it leaves goes to the next one. When the parts so far have no
+// share at all, because they are only about to begin, the ones below them count as if they were alone.
+template <typename Part> void ShareOut(Part* parts, std::size_t count)
+{
+    int below = 256; // The parts of this priority and above have been looked at.
+    for (;;)
+    {
+        int highest = -1, next = -1;
+        std::size_t left = 0, high = 0;
+        for (std::size_t i = 0; i < count; ++i)
+        {
+            const int priority = parts[i].priority;
+            if (priority >= below)
+                continue;
+            ++left;
+            if (priority > highest)
+            {
+                next = highest;
+                highest = priority;
+                high = 1;
+            }
+            else if (priority == highest)
+                ++high;
+            else
+                next = std::max(next, priority);
+        }
+        if (left == 0)
+            break;
+        double most = 0;
+        for (std::size_t i = 0; i < count; ++i)
+            if (parts[i].priority == highest)
+                most = std::max(most, parts[i].ease);
+        double sum = 0;
+        for (std::size_t i = 0; i < count; ++i)
+        {
+            Part& part = parts[i];
+            const double counts = part.priority == highest               ? most
+                                  : part.priority == next && high == 1 ? 1 - most
+                                                                       : 0;
+            part.share = left == 1 && part.priority == highest ? 1 : counts * part.weight * part.ease;
+            sum += part.share;
+        }
+        if (sum > 1e-12)
+        {
+            for (std::size_t i = 0; i < count; ++i)
+                parts[i].share /= sum;
+            return;
+        }
+        below = highest;
+    }
+    // Nothing has any weight. The first is as good as any.
+    for (std::size_t i = 0; i < count; ++i)
+        parts[i].share = i == 0 ? 1 : 0;
+}
+} // namespace
+
+Player::Slot* Player::Find(Id id) noexcept
+{
+    return id < m_slots.size() && m_slots[id].binding ? &m_slots[id] : nullptr;
+}
+const Player::Slot* Player::Find(Id id) const noexcept
+{
+    return id < m_slots.size() && m_slots[id].binding ? &m_slots[id] : nullptr;
+}
+
+Id Player::Add(std::shared_ptr<const Binding> binding) noexcept
+{
+    if (!binding || !binding->animation)
+        return NOBODY;
+    try
+    {
+        const auto free =
+            std::find_if(m_slots.begin(), m_slots.end(), [](const Slot& slot) { return slot.binding == nullptr; });
+        const std::size_t id = static_cast<std::size_t>(free - m_slots.begin());
+        if (id >= MOST)
+            return NOBODY;
+        Slot slot;
+        const Animation& a = *binding->animation;
+        for (std::size_t i = 0; i < a.TrackCount(); ++i)
+            if (a.m_tracks[i].missesNothing)
+                slot.memories.push_back({static_cast<std::uint32_t>(i), {}});
+        slot.binding = std::move(binding);
+        if (free == m_slots.end())
+            m_slots.push_back(std::move(slot));
+        else
+            *free = std::move(slot);
+        return static_cast<Id>(id);
+    }
+    catch (const std::exception&)
+    {
+        return NOBODY;
+    }
+}
+
+void Player::Remove(Id id) noexcept
+{
+    if (Slot* slot = Find(id))
+        *slot = Slot();
+}
+
+bool Player::Rebind(Id id, std::shared_ptr<const Binding> binding) noexcept
+{
+    Slot* slot = Find(id);
+    if (!slot || !binding || binding->animation != slot->binding->animation)
+        return false;
+    slot->binding = std::move(binding);
+    return true;
+}
+
+// From what is playing to how much it counts.
+void Player::Weigh(Slot& slot) noexcept
+{
+    const Playing& p = slot.playing;
+    double done = 0;
+    if (p.counting)
+        done = p.length > 0 ? std::min(p.passed / p.length, 1.0) : 1;
+    const double in = p.from + (1 - p.from) * done, out = p.from * (1 - done);
+    slot.weight = p.weight;
+    slot.ease = 1;
+    switch (p.state)
+    {
+    case State::Off:
+        slot.weight = slot.ease = 0;
+        break;
+    case State::On:
+        break;
+    case State::FadingIn:
+        slot.ease = in;
+        break;
+    case State::FadingOut:
+        slot.ease = out;
+        break;
+    case State::ChangingTo:
+        slot.weight *= in;
+        break;
+    case State::ChangingFrom:
+        slot.weight *= out;
+        break;
+    }
+}
+
+namespace
+{
+// How far in an animation is, from 0 to 1, whatever sort of change brought it there.
+float FarIn(const Playing& p, double weight, double ease)
+{
+    switch (p.state)
+    {
+    case State::Off:
+        return 0;
+    case State::ChangingTo:
+    case State::ChangingFrom:
+        return p.weight > 0 ? static_cast<float>(std::min(weight / p.weight, 1.0)) : 0.0f;
+    default:
+        return static_cast<float>(ease);
+    }
+}
+
+void Begin(Playing& p, State state, double length, float from)
+{
+    p.state = state;
+    p.length = length;
+    p.passed = 0;
+    p.counting = false;
+    p.from = from;
+    p.standsAt.reset();
+    p.follows = NOBODY;
+    p.marksAhead = 0;
+}
+} // namespace
+
+bool Player::Start(Id id, const StartSettings& settings) noexcept
+{
+    Slot* slot = Find(id);
+    if (!slot || !Good(settings.weight) || !Good(settings.length))
+        return false;
+    Playing& p = slot->playing;
+    const float from = FarIn(p, slot->weight, slot->ease);
+    if (p.state == State::Off)
+        slot->runs = false;
+    Begin(p, settings.length > 0 ? State::FadingIn : State::On, settings.length, from);
+    p.weight = settings.weight;
+    p.priority = settings.priority;
+    p.afresh = settings.afresh || !p.time;
+    slot->frozen.clear();
+    slot->waits = true;
+    Weigh(*slot);
+    return true;
+}
+
+bool Player::Stop(Id id, double length) noexcept
+{
+    Slot* slot = Find(id);
+    if (!slot || !Good(length))
+        return false;
+    Playing& p = slot->playing;
+    if (p.state == State::Off)
+        return true;
+    const bool atOnce = length == 0 || slot->waits;
+    Begin(p, atOnce ? State::Off : State::FadingOut, atOnce ? 0 : length, FarIn(p, slot->weight, slot->ease));
+    slot->frozen.clear();
+    if (atOnce)
+        slot->runs = slot->waits = false;
+    Weigh(*slot);
+    return true;
+}
+
+bool Player::CrossFade(Id from, Id to, const StartSettings& settings) noexcept
+{
+    if (from == to || !Find(from) || !Find(to) || !Good(settings.weight) || !Good(settings.length))
+        return false;
+    return Stop(from, settings.length) && Start(to, settings);
+}
+
+bool Player::CanMatch(Id from, Id to) const noexcept
+{
+    const Slot *one = Find(from), *other = Find(to);
+    if (!one || !other || from == to)
+        return false;
+    const Animation &a = *one->binding->animation, &b = *other->binding->animation;
+    if (a.Marks().empty() || b.Marks().empty() || !(a.End() > a.Begin()) || !(b.End() > b.Begin()) ||
+        a.TrackCount() != b.TrackCount())
+        return false;
+    // The first letter behind `m:`.
+    const std::string &textA = MarkText(a, 0), &textB = MarkText(b, 0);
+    if (!SameText(textA.substr(0, 3), textB.substr(0, 3)))
+        return false;
+    for (std::size_t i = 0; i < a.Marks().size(); ++i)
+        if (!SameMark(a, i, b))
+            return false;
+    return true;
+}
+
+bool Player::MatchedChange(Id from, Id to, const StartSettings& settings) noexcept
+{
+    if (!CanMatch(from, to) || !Good(settings.weight) || !Good(settings.length) || !(settings.length > 0))
+        return false;
+    Slot &old = *Find(from), &fresh = *Find(to);
+    if (old.playing.state == State::Off)
+        return false;
+    Begin(old.playing, State::ChangingFrom, settings.length, FarIn(old.playing, old.weight, old.ease));
+    old.playing.follows = to;
+    old.frozen.clear();
+    Weigh(old);
+
+    Begin(fresh.playing, State::ChangingTo, settings.length, 0);
+    fresh.playing.weight = settings.weight;
+    fresh.playing.priority = settings.priority;
+    fresh.playing.afresh = true;
+    fresh.frozen.clear();
+    fresh.waits = true;
+    Weigh(fresh);
+    return true;
+}
+
+bool Player::ChangeFromPose(Id to, const Pose* now, std::size_t bones, const StartSettings& settings,
+                            std::optional<double> standsAt) noexcept
+{
+    Slot* slot = Find(to);
+    if (!slot || (!now && bones > 0) || !Good(settings.weight) || !Good(settings.length) ||
+        (standsAt && !std::isfinite(*standsAt)))
+        return false;
+    try
+    {
+        // First, because it is the only thing that can fail.
+        std::vector<Pose> frozen(now, now + bones);
+        Begin(slot->playing, State::ChangingTo, settings.length, 0);
+        slot->frozen = std::move(frozen);
+    }
+    catch (const std::exception&)
+    {
+        return false;
+    }
+    const Animation& a = *slot->binding->animation;
+    slot->playing.weight = settings.weight;
+    slot->playing.priority = settings.priority;
+    slot->playing.afresh = true;
+    slot->playing.standsAt = Within(a.Begin(), a.End(), AtEnd::Stay, standsAt.value_or(a.Begin()));
+    slot->waits = true;
+    Weigh(*slot);
+    return true;
+}
+
+// One animation by itself, one step on.
+void Player::Advance(Slot& slot, double clock, double passed) noexcept
+{
+    Playing& p = slot.playing;
+    const Animation& a = *slot.binding->animation;
+    slot.weightBefore = slot.weight;
+    slot.easeBefore = slot.ease;
+    slot.timeBefore = slot.time;
+    slot.began = slot.moved = slot.waits = slot.leaves = false;
+    if (p.state == State::Off)
+        return;
+
+    if (p.state != State::On)
+    {
+        p.passed = p.counting ? p.passed + passed : 0;
+        p.counting = true;
+        if (p.passed >= p.length - NEARLY)
+        {
+            const double beyond = std::max(p.passed - p.length, 0.0); // How long ago that was.
+            if (p.state == State::FadingOut || p.state == State::ChangingFrom)
+            {
+                // It still goes on to the moment the change was over, for the root and the text keys. Its own time as
+                // others see it stays that of the last step at which it was there.
+                Weigh(slot);
+                slot.leaves = true;
+                slot.beyond = beyond;
+                slot.moved = slot.runs;
+                if (const double time = (clock - beyond + p.offset) * a.Speed(); std::isfinite(time))
+                    slot.time = time;
+                return;
+            }
+            const std::optional<double> stood = p.standsAt;
+            Begin(p, State::On, 0, 1);
+            slot.frozen.clear();
+            if (stood) // It runs from the moment the change was over.
+                p.offset = (*stood / a.Speed()) + beyond - clock;
+        }
+    }
+    Weigh(slot);
+
+    const auto runFrom = [&](double time)
+    {
+        slot.time = time;
+        p.offset = time / a.Speed() - clock;
+    };
+    if (p.afresh)
+    {
+        runFrom(p.standsAt.value_or(a.Begin()));
+        slot.began = true;
+    }
+    else if (p.standsAt)
+        runFrom(*p.standsAt);
+    else if (!slot.runs)
+        runFrom(p.time.value_or(a.Begin()));
+    else if (const double time = (clock + p.offset) * a.Speed(); std::isfinite(time))
+        slot.time = time;
+
+    slot.moved = slot.runs && !p.afresh;
+    if (slot.wasSet && slot.moved && p.time)
+    {
+        // The latest moment before now at which it was at the time that was set.
+        double back = OwnTime(a, slot.time) - *p.time;
+        if (GoesRound(a))
+            slot.timeBefore = slot.time - (back < 0 ? back + (a.End() - a.Begin()) : back);
+        else
+            slot.timeBefore = *p.time;
+    }
+    slot.wasSet = false;
+    slot.runs = true;
+    p.afresh = false;
+    p.time = OwnTime(a, slot.time);
+}
+
+// After both have advanced: at the first step the new one is put where the old one is, and from then on the old one goes
+// where the new one is.
+void Player::Follow(Slot& follower, double clock) noexcept
+{
+    Playing& p = follower.playing;
+    Slot* leader = Find(p.follows);
+    // Both have their last step together: then the new one is already on.
+    if (!leader || leader == &follower || (leader->playing.state != State::ChangingTo && !follower.leaves))
+    {
+        p.follows = NOBODY;
+        return;
+    }
+    const Animation &a = *follower.binding->animation, &b = *leader->binding->animation;
+    if (a.Marks().empty() || b.Marks().empty() || GoesRound(a) != GoesRound(b) || !(a.End() > a.Begin()) ||
+        !(b.End() > b.Begin()))
+    {
+        p.follows = NOBODY;
+        return;
+    }
+    const auto put = [clock](Slot& slot, const Animation& animation, double time)
+    {
+        slot.time = time;
+        slot.playing.offset = time / animation.Speed() - clock;
+        slot.playing.time = OwnTime(animation, time);
+    };
+    if (leader->began)
+    {
+        const double marks = MarksAt(a, OwnTime(a, follower.time));
+        const double count = static_cast<double>(a.Marks().size());
+        const double whole = std::floor(marks);
+        const std::size_t mark = static_cast<std::size_t>(whole < 0 ? whole + count : whole) % a.Marks().size();
+        const double same = static_cast<double>(SameMark(a, mark, b).value_or(0)) + (marks - whole);
+        double time = TimeAtMarks(b, same);
+        double ahead = MarksAt(a, follower.time) - same;
+        if (time > b.End())
+        {
+            // Over the seam: the same moment, but in the first round.
+            time -= b.End() - b.Begin();
+            ahead += static_cast<double>(b.Marks().size());
+        }
+        put(*leader, b, time);
+        p.marksAhead = ahead;
+        return;
+    }
+    if (follower.leaves)
+        follower.time = TimeAtMarks(a, MarksAt(b, leader->time - follower.beyond * b.Speed()) + p.marksAhead);
+    else
+        put(follower, a, TimeAtMarks(a, MarksAt(b, leader->time) + p.marksAhead));
+}
+
+Player::Way Player::WayOf(const Slot& slot) noexcept
+{
+    const Animation& a = *slot.binding->animation;
+    const std::size_t track = *a.RootTrack();
+    const Quat first = ToQuat(a.PoseAt(track, a.Begin()).turn);
+    const auto between = [&](double from, double to)
+    {
+        const Pose one = a.PoseAt(track, from), other = a.PoseAt(track, to);
+        const Quat back = detail::Back(Normalized(ToQuat(one.turn) * detail::Back(first)));
+        Way way;
+        way.go = Way::Rotate(back, {static_cast<double>(other.place.x) - one.place.x,
+                                    static_cast<double>(other.place.y) - one.place.y,
+                                    static_cast<double>(other.place.z) - one.place.z});
+        way.turn = Normalized(back * ToQuat(other.turn) * detail::Back(first));
+        return way;
+    };
+    double from = OwnTime(a, slot.timeBefore), to = OwnTime(a, slot.time);
+    double rounds = RoundOf(a, slot.time, to) - RoundOf(a, slot.timeBefore, from);
+    if (rounds == 0)
+        return between(from, to);
+    const bool backwards = rounds < 0;
+    if (backwards)
+    {
+        std::swap(from, to);
+        rounds = -rounds;
+    }
+    Way way = between(from, a.End());
+    // Whole rounds in between, by doubling: also for a step of many years.
+    Way whole = between(a.Begin(), a.End());
+    for (std::uint32_t left = static_cast<std::uint32_t>(std::min(rounds - 1, 1e9)); left > 0; left /= 2)
+    {
+        if (left % 2 == 1)
+            way = way.Then(whole);
+        whole = whole.Then(whole);
+    }
+    way = way.Then(between(a.Begin(), to));
+    return backwards ? way.Back() : way;
+}
+
+// Everyone who has a track for something. `onTheWay` is for the root: only those that came from somewhere in the last
+// step, as one that joins starts to count its way at that step and does not hold up the others.
+template <typename TrackOf>
+std::size_t Player::Gather(Part* parts, TrackOf trackOf, std::size_t bone, bool onTheWay) const noexcept
+{
+    std::size_t count = 0;
+    int waits = -1, highest = -1;
+    for (const Slot& slot : m_slots)
+    {
+        if (!slot.binding || slot.playing.state == State::Off || (onTheWay && !slot.moved))
+            continue;
+        const std::int32_t track = trackOf(slot);
+        if (track < 0)
+            continue;
+        Part part;
+        part.slot = &slot;
+        part.track = track;
+        part.priority = slot.binding->animation->PriorityOf(static_cast<std::size_t>(track));
+        if (part.priority == GIVEN)
+            part.priority = slot.playing.priority;
+        if (slot.waits)
+        {
+            waits = std::max(waits, static_cast<int>(part.priority));
+            continue;
+        }
+        highest = std::max(highest, static_cast<int>(part.priority));
+        part.weight = slot.weight;
+        part.ease = slot.ease;
+        parts[count++] = part;
+        if (bone < slot.frozen.size())
+        {
+            part.frozen = true;
+            part.weight = slot.playing.weight - slot.weight;
+            parts[count++] = part;
+        }
+    }
+    if (waits >= highest)
+        return 0; // The one that counts most has not begun: leave the bone as it is.
+    ShareOut(parts, count);
+    return count;
+}
+
+void Player::MoveRoot() noexcept
+{
+    std::array<Part, 2 * MOST> parts;
+    const auto root = [](const Slot& slot)
+    {
+        const std::optional<std::size_t> track = slot.binding->animation->RootTrack();
+        return track ? static_cast<std::int32_t>(*track) : -1;
+    };
+    // The frozen pose does not go anywhere, but holds the others up by its share.
+    const std::size_t count = Gather(parts.data(), root, 0, true);
+    if (count == 0)
+        return;
+    std::array<double, 2 * MOST> shares{};
+    for (std::size_t i = 0; i < count; ++i)
+    {
+        Part& part = parts[i];
+        shares[i] = part.share;
+        part.weight = part.frozen ? part.slot->playing.weight - part.slot->weightBefore : part.slot->weightBefore;
+        part.ease = part.slot->easeBefore;
+        part.share = 0;
+    }
+    // During a change the shares move while the step lasts, so take the middle of both ends. With one end alone the root
+    // would go less far at more pictures a second.
+    ShareOut(parts.data(), count);
+    Way step;
+    TurnSum turn;
+    for (std::size_t i = 0; i < count; ++i)
+    {
+        const double share = (shares[i] + parts[i].share) / 2;
+        if (share == 0)
+            continue;
+        const Way way = parts[i].frozen ? Way() : WayOf(*parts[i].slot);
+        for (std::size_t axis = 0; axis < 3; ++axis)
+            step.go[axis] += way.go[axis] * share;
+        turn.Add(way.turn, share);
+    }
+    step.turn = Normalized(turn.sum);
+
+    Way all;
+    all.go = {m_root.x, m_root.y, m_root.z};
+    all.turn = Normalized(ToQuat(m_root.turn));
+    all = all.Then(step);
+    m_root = {all.go[0], all.go[1], all.go[2], ToTurn(all.turn)};
+}
+
+void Player::Step(double clock) noexcept
+{
+    if (!std::isfinite(clock))
+        return;
+    const double passed = m_hasClock ? std::max(clock - m_clock, 0.0) : 0;
+    m_clock = clock;
+    m_hasClock = true;
+    for (Slot& slot : m_slots)
+        if (slot.binding)
+            Advance(slot, clock, passed);
+    for (Slot& slot : m_slots)
+        if (slot.binding && slot.playing.follows != NOBODY)
+            Follow(slot, clock);
+    MoveRoot();
+    for (Slot& slot : m_slots)
+        if (slot.binding && slot.leaves)
+        {
+            Begin(slot.playing, State::Off, 0, 0);
+            slot.frozen.clear();
+            slot.runs = false;
+            Weigh(slot);
+        }
+}
+
+RootMotion Player::TakeRoot() noexcept
+{
+    const RootMotion taken = m_root;
+    m_root = {};
+    return taken;
+}
+
+void Player::Poses(Pose* bones, std::size_t count) const noexcept
+{
+    std::array<Part, 2 * MOST> parts;
+    std::array<SplineWeights, MOST> weights;
+    for (std::size_t bone = 0; bone < count; ++bone)
+    {
+        Pose& to = bones[bone];
+        to = {};
+        const auto trackOf = [bone](const Slot& slot)
+        { return bone < slot.binding->trackOfBone.size() ? slot.binding->trackOfBone[bone] : -1; };
+        const std::size_t all = Gather(parts.data(), trackOf, bone, false);
+
+        std::array<double, 3> place{};
+        TurnSum turn;
+        double size = 0, sharePlace = 0, shareSize = 0;
+        for (std::size_t i = 0; i < all; ++i)
+        {
+            const Part& part = parts[i];
+            if (part.share == 0)
+                continue;
+            const Animation& a = *part.slot->binding->animation;
+            const std::size_t track = static_cast<std::size_t>(part.track);
+            Pose pose = part.frozen ? part.slot->frozen[bone]
+                                    : a.PoseWith(track, *part.slot->playing.time,
+                                                 weights[static_cast<std::size_t>(part.slot - m_slots.data())]);
+            if (a.RootTrack() == track)
+                pose.hasPlace = pose.hasTurn = false;
+            if (part.share == 1)
+            {
+                to = pose;
+                break;
+            }
+            if (pose.hasPlace)
+            {
+                place[0] += pose.place.x * part.share;
+                place[1] += pose.place.y * part.share;
+                place[2] += pose.place.z * part.share;
+                sharePlace += part.share;
+                to.hasPlace = true;
+            }
+            if (pose.hasTurn)
+            {
+                turn.Add(Normalized(ToQuat(pose.turn)), part.share);
+                to.hasTurn = true;
+            }
+            if (pose.hasSize)
+            {
+                size += pose.size * part.share;
+                shareSize += part.share;
+                to.hasSize = true;
+            }
+        }
+        if (sharePlace > 0)
+            to.place = {ToFloat(place[0] / sharePlace), ToFloat(place[1] / sharePlace), ToFloat(place[2] / sharePlace)};
+        if (Dot(turn.sum, turn.sum) > 0)
+            to.turn = ToTurn(Normalized(turn.sum));
+        if (shareSize > 0)
+            to.size = ToFloat(size / shareSize);
+    }
+}
+
+void Player::Values(Value* values, std::size_t count) noexcept
+{
+    std::array<Part, 2 * MOST> parts;
+    for (std::size_t at = 0; at < count; ++at)
+    {
+        Value& to = values[at];
+        to = {};
+        const auto trackOf = [at](const Slot& slot)
+        { return at < slot.binding->trackOfValue.size() ? slot.binding->trackOfValue[at] : -1; };
+        // A frozen pose has no values: there is no bone of this number.
+        const std::size_t all = Gather(parts.data(), trackOf, static_cast<std::size_t>(-1), false);
+
+        std::array<double, 3> sum{};
+        double shares = 0, largest = 0;
+        for (std::size_t i = 0; i < all; ++i)
+        {
+            const Part& part = parts[i];
+            if (part.share == 0)
+                continue;
+            Slot& slot = m_slots[static_cast<std::size_t>(part.slot - m_slots.data())];
+            const Animation& a = *slot.binding->animation;
+            const std::size_t track = static_cast<std::size_t>(part.track);
+            const double time = *slot.playing.time;
+            // Tracks of different sorts for one value do not mix: the first one says what it is.
+            const auto isA = [&to](Value::Sort sort)
+            {
+                if (to.sort == Value::Sort::Nothing)
+                    to.sort = sort;
+                return to.sort == sort;
+            };
+            if (const std::optional<float> number = a.NumberAt(track, time); number && isA(Value::Sort::Number))
+            {
+                sum[0] += *number * part.share;
+                shares += part.share;
+            }
+            if (const std::optional<Vec3> point = a.PointAt(track, time); point && isA(Value::Sort::Point))
+            {
+                sum[0] += point->x * part.share;
+                sum[1] += point->y * part.share;
+                sum[2] += point->z * part.share;
+                shares += part.share;
+            }
+            std::optional<bool> yes = a.YesNoAt(track, time);
+            for (auto& [remembered, memory] : slot.memories)
+                if (remembered == track)
+                    yes = a.YesNoSeen(track, memory, time,
+                                      GoesRound(a) && slot.moved && slot.time - slot.timeBefore >= a.End() - a.Begin());
+            if (yes && isA(Value::Sort::YesNo) && part.share > largest)
+            {
+                to.yes = *yes;
+                largest = part.share;
+            }
+        }
+        if (shares > 0)
+        {
+            to.number = ToFloat(sum[0] / shares);
+            to.point = {ToFloat(sum[0] / shares), ToFloat(sum[1] / shares), ToFloat(sum[2] / shares)};
+        }
+    }
+}
+
+double Player::ShareOf(Id id, std::size_t bone) const noexcept
+{
+    const Slot* slot = Find(id);
+    if (!slot)
+        return 0;
+    std::array<Part, 2 * MOST> parts;
+    const auto trackOf = [bone](const Slot& one)
+    { return bone < one.binding->trackOfBone.size() ? one.binding->trackOfBone[bone] : -1; };
+    const std::size_t all = Gather(parts.data(), trackOf, bone, false);
+    for (std::size_t i = 0; i < all; ++i)
+        if (parts[i].slot == slot && !parts[i].frozen)
+            return parts[i].share;
+    return 0;
+}
+
+std::size_t Player::Passed(Id id, std::uint32_t* keys, std::size_t most) const noexcept
+{
+    const Slot* slot = Find(id);
+    if (!slot || (slot->playing.state == State::Off && !slot->leaves) || slot->waits || !slot->playing.time)
+        return 0;
+    const Animation& a = *slot->binding->animation;
+    const std::vector<TextKey>& texts = a.TextKeys();
+    std::size_t count = 0;
+    const auto tell = [&](std::size_t key)
+    {
+        if (count < most)
+            keys[count] = static_cast<std::uint32_t>(key);
+        ++count;
+    };
+    if (!slot->moved)
+    {
+        // The step in which it began has no way behind it, only the moment itself.
+        for (std::size_t i = 0; i < texts.size() && slot->began; ++i)
+            if (static_cast<double>(texts[i].time) == *slot->playing.time)
+                tell(i);
+        return count;
+    }
+    // In a loop a key comes by again and again. Counting how often it did, at the step before and now, tells it once for
+    // each round and never twice, however the steps fall.
+    const double length = a.End() - a.Begin();
+    const double before = slot->timeBefore, now = slot->time, ownBefore = OwnTime(a, before);
+    const auto passed = [&](double key)
+    {
+        if (GoesRound(a))
+            return std::floor((now - key) / length) > std::floor((before - key) / length);
+        return before < key && key <= now;
+    };
+    for (const bool overTheSeam : {false, true})
+        for (std::size_t i = 0; i < texts.size(); ++i)
+            if ((texts[i].time <= ownBefore) == overTheSeam && passed(texts[i].time))
+                tell(i);
+    return count;
+}
+
+std::optional<Playing> Player::Get(Id id) const noexcept
+{
+    const Slot* slot = Find(id);
+    if (!slot)
+        return std::nullopt;
+    return slot->playing;
+}
+
+bool Player::Set(Id id, const Playing& playing) noexcept
+{
+    Slot* slot = Find(id);
+    const bool isBad = !Good(playing.weight) || !Good(playing.length) || !Good(playing.passed) ||
+                       !std::isfinite(playing.offset) || !std::isfinite(playing.marksAhead) ||
+                       (playing.time && !std::isfinite(*playing.time)) || !(playing.from >= 0 && playing.from <= 1) ||
+                       (playing.standsAt && !std::isfinite(*playing.standsAt)) || playing.state > State::ChangingFrom;
+    if (!slot || isBad)
+        return false;
+    const Animation& a = *slot->binding->animation;
+    Playing& p = slot->playing;
+    p = playing;
+    if (p.time)
+        p.time = OwnTime(a, *p.time);
+    if (p.standsAt)
+        p.standsAt = Within(a.Begin(), a.End(), AtEnd::Stay, *p.standsAt);
+    const bool changes = p.state != State::Off && p.state != State::On;
+    slot->time = slot->timeBefore = p.time.value_or(a.Begin());
+    slot->waits = p.state != State::Off && (p.afresh || !p.time);
+    slot->runs = p.state != State::Off && !slot->waits;
+    slot->moved = slot->began = false;
+    slot->wasSet = true;
+    if (!changes || !p.standsAt)
+        slot->frozen.clear();
+    Weigh(*slot);
+    slot->weightBefore = slot->weight;
+    slot->easeBefore = slot->ease;
+    return true;
+}
+
+bool Player::SetOffset(Id id, double offset) noexcept
+{
+    Slot* slot = Find(id);
+    if (!slot || !std::isfinite(offset))
+        return false;
+    slot->playing.offset = offset;
+    return true;
+}
+
+double ChangeLength(const Animation& from, const Animation& to) noexcept
+{
+    double pictures = 0;
+    for (const Animation* a : {&from, &to})
+        for (const TextKey& key : a->TextKeys())
+        {
+            constexpr std::size_t WORD = 6;
+            if (!BeginsWith(key.text, "blend:"))
+                continue;
+            double number = 0;
+            std::size_t at = key.text.find_first_not_of(' ', WORD);
+            for (; at < key.text.size() && key.text[at] >= '0' && key.text[at] <= '9'; ++at)
+                number = std::min(number * 10 + (key.text[at] - '0'), 3000.0);
+            pictures = std::max(pictures, number);
+        }
+    return pictures > 0 ? pictures / 30 : 0.1;
+}
+} // namespace septim::animation

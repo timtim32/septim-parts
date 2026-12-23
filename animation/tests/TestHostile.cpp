@@ -24,7 +24,7 @@ constexpr float ENDLESS = std::numeric_limits<float>::infinity();
 std::optional<Animation> Try(Track track)
 {
     AnimationData data;
-    data.tracks.push_back(std::move(track));
+    data.tracks.push_back({std::move(track), {}, 0});
     std::string error;
     std::optional<Animation> made = Animation::Make(data, error);
     CHECK_EQ(made.has_value(), error.empty());
@@ -155,7 +155,8 @@ TEST_CASE("hostile: damaged keys are refused, and say which track")
     }
 
     AnimationData data;
-    data.tracks = {Two(), Two(), keys};
+    for (Track track : {Track(Two()), Track(Two()), Track(keys)})
+        data.tracks.push_back({std::move(track), {}, 0});
     std::string error;
     CHECK(!Animation::Make(data, error));
     CHECK(error.find("track 2") != std::string::npos);
@@ -214,7 +215,9 @@ TEST_CASE("hostile: an empty animation, and one of empty tracks")
     CHECK(!none->PoseAt(0, 0).hasPlace);
     CHECK(!Animation().NumberAt(0, 0));
 
-    data.tracks = {PoseTrack(), Channel<float>(), Channel<Vec3>(), YesNoTrack(), PathTrack()};
+    for (Track track : {Track(PoseTrack()), Track(Channel<float>()), Track(Channel<Vec3>()), Track(YesNoTrack()),
+                        Track(PathTrack())})
+        data.tracks.push_back({std::move(track), {}, 0});
     const std::optional<Animation> empty = Animation::Make(data, error);
     REQUIRE(empty.has_value());
     YesNoMemory memory;
@@ -281,7 +284,8 @@ TEST_CASE("hostile: wild numbers at wild moments give finite answers")
             yesNo.keys.push_back({key.time, key.value > 0});
 
         AnimationData data;
-        data.tracks = {pose, dice.Any<float>(), dice.Any<Vec3>(), path, yesNo};
+        for (Track track : {Track(pose), Track(dice.Any<float>()), Track(dice.Any<Vec3>()), Track(path), Track(yesNo)})
+            data.tracks.push_back({std::move(track), {}, 0});
         std::string error;
         const std::optional<Animation> a = Animation::Make(data, error);
         if (!a)

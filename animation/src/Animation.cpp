@@ -3,6 +3,7 @@
 
 #include "Channels.h"
 #include "Numbers.h"
+#include "Text.h"
 #include "Turns.h"
 
 #include <algorithm>
@@ -134,7 +135,38 @@ Pose PathAt(const ChannelPlace* channels, int followAxis, const Memory& memory, 
 }
 } // namespace
 
+bool Animation::MovesBone(std::size_t track) const noexcept
+{
+    if (track >= m_tracks.size())
+        return false;
+    const Sort sort = m_tracks[track].sort;
+    return sort == Sort::Pose || sort == Sort::PoseAngles || sort == Sort::Path;
+}
+
+std::optional<std::size_t> Animation::FindText(const char* text, std::size_t from) const noexcept
+{
+    for (std::size_t i = from; i < m_textKeys.size(); ++i)
+        if (SameText(m_textKeys[i].text, text))
+            return i;
+    return std::nullopt;
+}
+
+Vec3 Animation::RootWay() const noexcept
+{
+    if (!m_rootTrack)
+        return {};
+    const Vec3 from = PoseAt(*m_rootTrack, m_begin).place, to = PoseAt(*m_rootTrack, m_end).place;
+    return ToVec3({static_cast<double>(to.x) - from.x, static_cast<double>(to.y) - from.y,
+                   static_cast<double>(to.z) - from.z});
+}
+
 Pose Animation::PoseAt(std::size_t track, double time) const noexcept
+{
+    SplineWeights weights;
+    return PoseWith(track, time, weights);
+}
+
+Pose Animation::PoseWith(std::size_t track, double time, SplineWeights& weights) const noexcept
 {
     Pose pose;
     if (track >= m_tracks.size())
@@ -142,7 +174,6 @@ Pose Animation::PoseAt(std::size_t track, double time) const noexcept
     const TrackPlace& at = m_tracks[track];
     const ChannelPlace* channels = m_channels.data() + at.firstChannel;
     const Memory memory{m_numbers.data(), m_packed.data()};
-    SplineWeights weights;
     if (at.sort == Sort::Path)
         return PathAt(channels, at.followAxis, memory, time, weights);
     if (at.sort != Sort::Pose && at.sort != Sort::PoseAngles)

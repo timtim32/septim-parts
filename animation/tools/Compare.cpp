@@ -125,7 +125,7 @@ bool ReadKeys(const std::filesystem::path& path, std::map<std::string, Known>& t
             return false;
         }
         AnimationData data;
-        data.tracks.push_back(measured::ReadTrack(line));
+        data.tracks.push_back({measured::ReadTrack(line), {}, 0});
         std::string error;
         std::optional<Animation> made = Animation::Make(data, error);
         if (!made)

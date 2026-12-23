@@ -78,6 +78,7 @@ struct YesNoTrack
 {
     std::optional<bool> fixed;
     std::vector<YesNoKey> keys;
+    bool missesNothing = false; // For a Player: ask as Animation::YesNoSeen does, not as YesNoAt.
 };
 
 struct PathTrack
@@ -90,9 +91,35 @@ struct PathTrack
 // The place, turn and size of a bone; a number; a point or a colour; yes or no; a way along a curve.
 using Track = std::variant<PoseTrack, Channel<float>, Channel<Vec3>, YesNoTrack, PathTrack>;
 
+// What a track steers. The part only compares these names, without regard to capitals.
+struct Target
+{
+    std::string node; // For a bone this is all.
+    std::string property, controller, which, part;
+};
+
+struct TrackData
+{
+    Track values;
+    Target target;
+    std::uint8_t priority = 0; // 0 to 127, or 255 for the one that is given at the start.
+};
+
+struct TextKey
+{
+    float time = 0;
+    std::string text;
+};
+
 struct AnimationData
 {
-    std::vector<Track> tracks;
+    std::string name;
+    float begin = 0, end = 0; // In seconds.
+    float speed = 1;
+    bool loops = false; // At the end it starts again; otherwise it stays there.
+    std::string root;   // The bone that moves the whole thing through the world, such as `Bip01`.
+    std::vector<TextKey> textKeys;
+    std::vector<TrackData> tracks;
 };
 } // namespace septim::animation
 

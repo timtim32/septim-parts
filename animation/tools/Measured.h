@@ -9,6 +9,8 @@
 #include <cstdint>
 #include <optional>
 #include <string>
+#include <utility>
+#include <vector>
 
 namespace measured
 {
@@ -121,6 +123,36 @@ inline Track ReadTrack(const json::Value& line)
     for (const Key<float>& key : number.keys)
         track.keys.push_back({key.time, key.value != 0});
     return track;
+}
+// One sequence of a file. `keys` are its lines of NAME.keys.jsonl, in the order of its tracks.
+inline AnimationData ReadSequence(const json::Value& sequence, const std::vector<json::Value>& keys)
+{
+    const auto text = [](const json::Value& from, const char* name)
+    {
+        const json::Value* found = from.Find(name);
+        return found ? found->text : std::string();
+    };
+    AnimationData data;
+    data.name = text(sequence, "name");
+    data.root = text(sequence, "root");
+    data.begin = sequence.Find("begin")->Float();
+    data.end = sequence.Find("end")->Float();
+    data.speed = sequence.Find("frequency")->Float();
+    data.loops = text(sequence, "cycle") == "loop";
+    for (const json::Value& key : sequence.Find("text")->list)
+        data.textKeys.push_back({key.list[0].Float(), key.list[1].text});
+    const std::vector<json::Value>& tracks = sequence.Find("tracks")->list;
+    for (std::size_t i = 0; i < tracks.size() && i < keys.size(); ++i)
+    {
+        const json::Value& from = tracks[i];
+        TrackData track;
+        track.values = ReadTrack(keys[i]);
+        track.target = {text(from, "node"), text(from, "property"), text(from, "controller"), text(from, "which"),
+                        text(from, "part")};
+        track.priority = static_cast<std::uint8_t>(from.Find("priority")->number);
+        data.tracks.push_back(std::move(track));
+    }
+    return data;
 }
 } // namespace measured
 
