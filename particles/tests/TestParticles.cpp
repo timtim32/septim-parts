@@ -581,7 +581,8 @@ TEST_CASE("particles: stepping and writing ask for no memory")
         if (i == 300)
             copy->Reset();
     }
-    CHECK_EQ(MemoryAsked() - before, 0);
+    const long asked = MemoryAsked() - before; // Not inside the check, which asks for memory itself.
+    CHECK_EQ(asked, 0);
 }
 
 TEST_CASE("extremes: a description that cannot be gives an error or stays empty")
