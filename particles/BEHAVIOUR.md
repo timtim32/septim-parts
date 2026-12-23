@@ -110,7 +110,7 @@ from particles. `[file]` Report them once in the log and leave them out. `[own]`
 Odd values that must work:
 
 - **Birth rates of 100,000 to 10 million** (9 models, nearly all spells). They mean: fill up at once, as far as particles
-  fit. `[own]` The present program makes 15 per step, so at 60 steps a second it takes 0.2 s to fill room for 200.
+  fit. `[own]` At once, or within 0.2 s, are both good. The present program makes 15 per step, so at 60 steps a second it takes 0.2 s to fill room for 200.
   `[measured]`
 - **Negative birth rates** (4 models) give no births at all. A negative size is kept as it is: the picture is then turned
   half around, which nobody sees. `[measured]`
@@ -148,12 +148,14 @@ says how it is drawn: `[file]`
 - **Start and stop by name.** The game plays a named sequence of the model, and that sequence turns systems on and off.
   Stopping ends the births; living particles finish their life. `[measured]`
 - **From the start, now.** Effects start in the middle of a frame. A fire ball with the game's fire damage asks for a full
-  reset of all its systems when it hits. All particles are then gone at once, and a repeating source begins again. A
-  source that runs once and has finished stays silent, until its sequence starts it. `[measured]`
+  reset of all its systems when it hits. All particles are then gone at once. **Births go on where they are:** a repeating
+  source with the rest of its round, a burst that is halfway with its other half, and one that has finished stays silent
+  until a timeline starts it. `[measured]`
 - **Catching up after loading.** A saved effect is run again from the start of its sequence, at most 300 seconds, in
   about 20 steps of at least 1/60 s. So a step may be 15 seconds long and must stay stable.
-- **Changing one copy.** The game multiplies speed, speed variation, size and life of one copy, without touching other
-  copies of the same model.
+- **Changing one copy.** The game multiplies values of one copy, without touching other copies of the same model: for a cloud
+  speed, size and life, for a hit speed, speed variation and size. It leaves the variations of size and life as they are, so a
+  life that is halved keeps its whole variation.
 - **Scale and turning.** Any node above a system may be scaled, 0.02 to 10 in the world's placed effects. 30% of the
   effects are scaled. Path, speed and picture all grow with it; life does not. `[measured]`
 - **Gravity stays down.** For short effects that are placed at an angle, the game turns the nodes that pulls hang on
@@ -221,12 +223,22 @@ that looks like a mistake, the last chapter says what we do instead.
   with a switch that repeats every 0.3 s: 1 per round, so 3.3 a second and 4.1 particles alive instead of 6.2. 16 of the 135 systems with
   such a switch and a fixed rate lose more than a tenth; the small torch and one of the smoking torches lose almost half of
   their sparks. **Keep this**, or those flames get fuller than they were.
-- A switch that is off gives no births. A round of 0.33 s at 20 a second gives 6, not 6.6.
-- **At most 15 per step per system.** At 60 steps a second that is 900 a second, at 30 only 450.
+- A switch that is off gives no births. The number in a round is births a second x the time that the switch is on, rounded
+  **down, always**: 6.6 gives 6, and 8.9999991 gives 8. The files are full of the second kind (2.6999998 a second for
+  3.3333333 s), and the game has always shown 8.
+- **At most 15 per step per system.** At 60 steps a second that is 900 a second, at 30 only 450. It shows in the blood sprays
+  (1900 a second asked, 91 drops at 60 steps instead of 190) and in the water splash (3500 and 3000 asked: 91 and 61 drops
+  instead of 350 and 200). `sky-snow` asks for 1202, but the game never runs that model: it builds its snow from the numbers, see
+  the top of this page. `[measured]`
+- **A stray particle when a round starts over.** In 126 systems of 46 models the file names two lengths for the round: that of the
+  sequence, which counts, and another one. A particle born in the very step in which the round starts over then gets an age that
+  is wrong by the difference, mostly below 0 (-3.0 s, -3.3 s). It starts far from its source and lives that much longer.
 - A rate that changes over time: the rate of the moment counts. The rounding to whole particles is then done anew in every
   step, so at low rates the present number depends on the frame rate: a line from 0 to 40 a second asks for 20 per round
   and gives 15 to 22.
-- **A full system** gives no births until a particle ends. Nothing is pushed out.
+- **A full system** gives no births; the births of that moment are lost, and nothing is pushed out. Within a step births come
+  before ends, so a place that becomes free counts from the next step on. In a system that is always full this costs up to a
+  tenth of the particles.
 
 ### What a particle starts with
 
@@ -242,11 +254,21 @@ that looks like a mistake, the last chapter says what we do instead.
 | Box | evenly in the box, its middle on the node |
 | Cylinder | evenly over the height, middle on the node; the distance from the axis is even from 0 to the radius, so it is denser near the axis |
 | Ball | the distance from the middle is even from 0 to the radius, and both angles are even from 0 to a full turn; so denser in the middle and toward the upper and lower pole |
-| Mesh | every triangle has the same chance, whatever its size. On its face evenly, in its middle, on one of its edges or in the middle of one, or on a point |
+| Mesh | every triangle has the same chance, whatever its size. A triangle that names a point twice (strips are full of them) passes its chance on to the next one in the list. On its face evenly, in its middle, on one of its edges or in the middle of one, or on a point |
 | Nodes (the fire ball's) | one of the nodes below the source by chance, and there a point on the straight line to the node above it. The direction is that of the emitter, not of the line |
 
 A mesh gives the direction by its normals, the mean of the triangle's or edge's points. Two more ways exist in the format:
 any direction by chance, and along a fixed axis.
+
+### Which scale counts
+
+A system has a scale of its own (`place`), and so has its source. They can differ: a street light has 0.75 and 1.
+
+- **The scale of the system** counts for all that happens to a particle: speed, size, pulls, pushes, wind, and the distances
+  in decay, range and falloff. Work it out in the space of the system and scale at the end.
+- **The scale of the source** only stretches where in it particles are born, not their speed or size. The turn of the source
+  turns the direction.
+- The scale of a rule's node does nothing, but for a rectangle: that is as much larger.
 
 ### Over its life
 
@@ -257,6 +279,8 @@ any direction by chance, and along a fixed axis.
   of the two counts; so when both do not fit in the life, a particle never reaches its full size. The least is 0.001.
   Growing and shrinking only touch the generation they name: 0 in every file.
 - **Turning:** at the speed it was born with.
+- **Rules switched on and off while particles live:** in the game only drag, the push and the carrier's speed. What the others
+  would do then is free to choose.
 - **Speed that changes at the source** (also life, size, angle) counts for particles born from then on.
 
 ### Forces
@@ -282,10 +306,10 @@ Units are units of the model, per second. "Strength" is the number in the file.
 | What happens | What shows |
 |---|---|
 | The clock stands still (menu) | nothing moves, and it goes on as if nothing had happened |
-| No updates for longer than the life, births that repeat | the particles stand where they were and go on from there, as if no time had passed. So a flame is never empty when the player looks back |
+| No updates for longer than the life of the source, without its variation, births that repeat | the particles stand where they were and go on from there, as if no time had passed. So a flame is never empty when the player looks back |
 | No updates for less than the life | the particles are that much older and further. Births are made up, but at most 15, and whole rounds of the birth switch are lost: after 1.3 s a source with a round of 1 s makes up 0.3 s |
 | Births that do not repeat (a burst) | time goes on, however long: particles whose life has passed are gone |
-| The clock goes back | all particles are gone; a repeating source starts anew |
+| The clock goes back | all particles are gone, and births go on from the earlier moment. The game does not notice this itself and does not ask for a reset: a step below 0 is all there is to see. It hardly happens |
 | 20 long steps after a load | steps longer than the life change nothing; shorter ones leave the effect thin for a moment |
 
 ### Frame rate
@@ -307,10 +331,11 @@ In the first second or so after a start the old one is a little uneven, because 
 
 | The present program | The new part |
 |---|---|
-| At most 15 births per step | As many as the time asks for. A burst that fills in 0.2 s at 60 steps does so at every frame rate |
+| At most 15 births per step | As many as the description asks for, at every frame rate. The game's side hands over at most 900 a second, so that blood and splashes stay as they were; that is no rule of the part |
+| A stray particle when a round starts over, see "Birth" | Born at its source, with age 0 |
 | A new particle is aged twice for the step it is born in, so it ends up to one step early | Age and movement start at the same moment |
 | Turbulence depends on the length of the step | The spread it has at 60 steps a second, at every frame rate |
-| Turbulence toward a node without decay pulls harder with the distance; with decay it pulls along the axis instead of toward the node (6 systems in the files) | To decide with pictures: these six effects look the way they do because of it |
+| A pull toward a node with turbulence is not what it should be: without decay it pulls harder with the distance, with decay it pulls along the axis instead of toward the node | The rule of the table under "Forces". Nothing of the game changes: only six systems have both, and in two of them the strength is 0, in the other four the decay is 512, so that the pull is gone at a hundredth of a unit. `[measured]` A mod could show a difference |
 | A changing birth rate is rounded in every step | The surface under the line, in whole particles |
 | Whole rounds of the birth switch are lost in a gap | After a gap shorter than the life, births as if the effect had run on |
 

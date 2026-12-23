@@ -19,6 +19,11 @@
 
 namespace septim::particles
 {
+namespace detail
+{
+struct System;
+}
+
 constexpr int MOST_ROOM = 100000;           // In one system.
 constexpr int MOST_ROOM_TOGETHER = 1000000; // In one effect.
 constexpr std::size_t MOST_SYSTEMS = 1000;
@@ -68,8 +73,10 @@ struct Particle
 
 struct StepInput
 {
-    double seconds = 0; // Below 0: the clock went back, so everything starts anew.
-    Place model;        // Where the model is now. It moved there in a straight line since the last step.
+    // Below 0 the clock went back: all particles are gone, and births go on from the earlier moment.
+    double seconds = 0;
+    Place model; // Where the model is now. It moved there in a straight line since the last step.
+    Vec3 wind;   // Of the weather: its direction in the world, with its strength from 0 to 1 as the length.
 };
 
 // What the game may change of one system before any step. It starts as in the description.
@@ -78,6 +85,7 @@ struct SystemNow
     Place place, sourcePlace; // In the space of the model.
     SourceNumbers source;
     std::vector<RuleNow> rules; // As many as in the description, in the same order.
+    std::vector<Line> lines;    // Of a source of lines, in the same way.
     // For this copy alone, on top of the numbers above.
     float speedScale = 1, sizeScale = 1, lifeScale = 1;
 };
@@ -99,7 +107,8 @@ public:
     void Play(std::size_t system, std::shared_ptr<const Timeline> births, double moment);
     void Stop(std::size_t system) { Play(system, nullptr, 0); }
 
-    // All particles are gone. Births that repeat begin again; those that have finished stay so.
+    // All particles are gone. Births go on where they are: a burst that is halfway gives its other half, and one that
+    // has finished stays silent until Play.
     void Reset();
 
     void Step(const StepInput& input) noexcept;
@@ -109,18 +118,17 @@ public:
     std::size_t Living(std::size_t system) const;
     // Nothing when no particle lives.
     std::optional<Bounds> BoundsOf(std::size_t system) const;
-    // Writes Living(system) entries, the oldest particle first, into memory of the game's own. So a frame that is still
-    // being drawn stays as it is while the next one is made. `origin` is taken off every place: near the camera,
-    // numbers of 32 bits are finer than at the edge of the world.
+    // Writes Living(system) entries, in the order in which the particles were born, into memory of the game's own. So a
+    // frame that is still being drawn stays as it is while the next one is made. `origin` is taken off every place:
+    // near the camera, numbers of 32 bits are finer than at the edge of the world.
     void Write(std::size_t system, Drawn* out, const double (&origin)[3]) const noexcept;
     void Write(std::size_t system, Drawn* out) const noexcept;
     Particle Look(std::size_t system, std::size_t particle) const;
 
 private:
-    struct System;
     Copy();
     std::shared_ptr<const Effect> effect;
-    std::vector<System> systems;
+    std::vector<detail::System> systems;
 };
 } // namespace septim::particles
 

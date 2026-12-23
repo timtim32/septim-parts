@@ -12,8 +12,9 @@ constexpr double LONGEST = 1e6;         // Seconds from 0 to any moment.
 constexpr double SHORTEST_ROUND = 1e-3; // A shorter one would mean thousands of rounds in a frame.
 constexpr double MOST_A_SECOND = 1e9;   // The game's files go to ten million.
 constexpr std::size_t MOST_MOMENTS = 100000;
-// 20 a second in rounds of a second is 20 in each, also when the numbers come out as 19.9999. The files hold many such.
-constexpr double NEARLY = 1e-3;
+// The number in a round is always rounded down: 8.9999998 is 8, and the files hold many such. This is only for what the
+// sums here lose.
+constexpr double NEARLY = 1e-9;
 
 bool InOrder(const std::vector<TimedValue>& values)
 {
@@ -50,7 +51,7 @@ double RateOn(const std::vector<TimedValue>& values, double lineFrom, double mom
         const double part = (moment - a.moment) / (b.moment - a.moment);
         rate = a.value + (static_cast<double>(b.value) - a.value) * part;
     }
-    return std::clamp(rate, -MOST_A_SECOND, MOST_A_SECOND);
+    return rate;
 }
 
 bool IsOn(const std::vector<TimedValue>& values, double moment)
@@ -73,6 +74,8 @@ std::shared_ptr<const Timeline> Timeline::Make(const Births& births, std::string
             error = "the moments of the births are not in order, or not numbers";
         else if (!(std::fabs(births.begin) <= LONGEST && std::fabs(births.end) <= LONGEST))
             error = "the round of the births is not a number, or too long";
+        else if (std::isnan(births.mostASecond))
+            error = "the limit of the births is not a number";
         else if (births.end - births.begin < (births.once ? 0 : SHORTEST_ROUND))
             error = "the round of the births has no length";
         if (!error.empty())
@@ -92,33 +95,36 @@ std::shared_ptr<const Timeline> Timeline::Make(const Births& births, std::string
                     moments.push_back(v.moment);
         std::sort(moments.begin(), moments.end());
 
+        const double most =
+            births.mostASecond > 0 ? std::min(MOST_A_SECOND, static_cast<double>(births.mostASecond)) : MOST_A_SECOND;
         double born = 0;
         for (std::size_t i = 0; i + 1 < moments.size(); ++i)
         {
-            double from = moments[i];
-            double to = moments[i + 1];
+            const double from = moments[i];
+            const double to = moments[i + 1];
             if (to <= from || !IsOn(births.birthSwitch, from))
                 continue;
-            double first = RateOn(births.aSecond, from, from);
-            double last = RateOn(births.aSecond, from, to);
-            if (first <= 0 && last <= 0)
-                continue;
-            // A line that crosses 0: only the part above it counts.
-            const double slope = (last - first) / (to - from);
-            if (first < 0)
+            const double first = RateOn(births.aSecond, from, from);
+            const double last = RateOn(births.aSecond, from, to);
+            // The line may cross 0 or the most there can be. Between those moments it is straight, also when it is cut
+            // off there.
+            double cuts[4] = {from, to, to, to};
+            int count = 1;
+            for (const double level : {0.0, most})
+                if ((first < level && last > level) || (first > level && last < level))
+                    cuts[count++] = std::clamp(from + (level - first) / (last - first) * (to - from), from, to);
+            std::sort(cuts, cuts + 4);
+            for (int k = 0; k < 3; ++k)
             {
-                from = std::min(to, from - first / slope);
-                first = 0;
+                const double length = cuts[k + 1] - cuts[k];
+                const auto rate = [&](double moment)
+                { return std::clamp(first + (last - first) * ((moment - from) / (to - from)), 0.0, most); };
+                const double a = rate(cuts[k]), b = rate(cuts[k + 1]);
+                if (!(length > 0) || (a <= 0 && b <= 0))
+                    continue;
+                line->stretches.push_back({cuts[k], length, a, (b - a) / length, born});
+                born += (a + b) / 2 * length;
             }
-            else if (last < 0)
-            {
-                to = std::max(from, from - first / slope);
-                last = 0;
-            }
-            if (to <= from)
-                continue;
-            line->stretches.push_back({from, to - from, first, slope, born});
-            born += (first + last) / 2 * (to - from);
         }
         line->total = std::floor(born + NEARLY);
         return line;

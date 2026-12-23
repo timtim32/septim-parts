@@ -39,6 +39,7 @@ private:
     };
     std::vector<Stretch> stretches; // Only those with births.
     double begin = 0, end = 0, total = 0;
+
     bool once = false;
 };
 } // namespace septim::particles

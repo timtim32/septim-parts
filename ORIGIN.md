@@ -66,20 +66,27 @@ One row per source file. "Contact" is any earlier contact of the author with the
 | `particles/include/septim/particles/Effect.h` | timtim32, with Claude (an agent for `particles`, started from the session of the movie part) | `particles/BEHAVIOUR.md` | None |
 | `particles/include/septim/particles/Timeline.h` | timtim32, with Claude (an agent for `particles`, started from the session of the movie part) | `particles/BEHAVIOUR.md` | None |
 | `particles/src/Checks.h` | timtim32, with Claude (an agent for `particles`, started from the session of the movie part) | Own | None |
-| `particles/src/Copy.cpp` | timtim32, with Claude (an agent for `particles`, started from the session of the movie part) | `particles/BEHAVIOUR.md`; the midpoint (leapfrog) method is general mathematics | None |
+| `particles/src/Births.cpp` | timtim32, with Claude (an agent for `particles`, started from the session of the movie part) | `particles/BEHAVIOUR.md` and the measurements of the describing side | None |
+| `particles/src/Copy.cpp` | timtim32, with Claude (an agent for `particles`, started from the session of the movie part) | `particles/BEHAVIOUR.md` | None |
 | `particles/src/Effect.cpp` | timtim32, with Claude (an agent for `particles`, started from the session of the movie part) | `particles/BEHAVIOUR.md` | None |
 | `particles/src/Exact.cpp` | timtim32, with Claude (an agent for `particles`, started from the session of the movie part) | Own, with the series of Taylor | None |
 | `particles/src/Exact.h` | timtim32, with Claude (an agent for `particles`, started from the session of the movie part) | Own | None |
+| `particles/src/Forces.cpp` | timtim32, with Claude (an agent for `particles`, started from the session of the movie part) | `particles/BEHAVIOUR.md` and the measurements of the describing side; the midpoint (leapfrog) method is general mathematics | None |
 | `particles/src/Geometry.h` | timtim32, with Claude (an agent for `particles`, started from the session of the movie part) | Own | None |
 | `particles/src/Random.h` | timtim32, with Claude (an agent for `particles`, started from the session of the movie part) | SplitMix64, a published method (Steele, Lea and Flood, 2014; put in the public domain by Vigna), written anew | None |
+| `particles/src/System.cpp` | timtim32, with Claude (an agent for `particles`, started from the session of the movie part) | `particles/BEHAVIOUR.md` and the measurements of the describing side | None |
+| `particles/src/System.h` | timtim32, with Claude (an agent for `particles`, started from the session of the movie part) | `particles/BEHAVIOUR.md` | None |
 | `particles/src/Timeline.cpp` | timtim32, with Claude (an agent for `particles`, started from the session of the movie part) | `particles/BEHAVIOUR.md` | None |
 | `particles/tests/CountMemory.cpp` | timtim32, with Claude (an agent for `particles`, started from the session of the movie part) | Own | None |
 | `particles/tests/CountMemory.h` | timtim32, with Claude (an agent for `particles`, started from the session of the movie part) | Own | None |
 | `particles/tests/Made.h` | timtim32, with Claude (an agent for `particles`, started from the session of the movie part) | Own | None |
+| `particles/tests/TestCases.cpp` | timtim32, with Claude (an agent for `particles`, started from the session of the movie part) | Own, with `particles/measured/cases.json` | None |
 | `particles/tests/TestParticles.cpp` | timtim32, with Claude (an agent for `particles`, started from the session of the movie part) | Own; the numbers it expects follow from `particles/BEHAVIOUR.md` | None |
+| `particles/tests/TestRules.cpp` | timtim32, with Claude (an agent for `particles`, started from the session of the movie part) | Own; the numbers it expects follow from `particles/BEHAVIOUR.md` and the made-up cases of the describing side | None |
 | `particles/tests/TestTimeline.cpp` | timtim32, with Claude (an agent for `particles`, started from the session of the movie part) | Own; the numbers it expects follow from `particles/BEHAVIOUR.md` | None |
 | `particles/tools/EffectFile.h` | timtim32, with Claude (an agent for `particles`, started from the session of the movie part) | The measurement format of the describing side | None |
 | `particles/tools/Json.h` | timtim32, with Claude (an agent for `particles`, started from the session of the movie part) | Own | None |
+| `particles/tools/Measure.h` | timtim32, with Claude (an agent for `particles`, started from the session of the movie part) | The measurement format of the describing side | None |
 | `particles/tools/ParticleMeasure.cpp` | timtim32, with Claude (an agent for `particles`, started from the session of the movie part) | The measurement format of the describing side | None |
 | `particles/measured/compare_particles.py` | timtim32, with Claude (the describing side) | From the describing side, with its measurements | Written by the describing side, not by a builder |
 

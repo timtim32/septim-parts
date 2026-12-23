@@ -71,7 +71,7 @@ TEST_CASE("particles: each is born at its own moment and flies from there, at an
     }
 }
 
-TEST_CASE("particles: a pull along an axis gives 1.6 times its strength, to the digit at every step")
+TEST_CASE("particles: a pull along an axis gives 1.6 times its strength, at every length of step")
 {
     for (const int rate : {4, 60, 144})
     {
@@ -85,7 +85,7 @@ TEST_CASE("particles: a pull along an axis gives 1.6 times its strength, to the 
         const Particle p = copy->Look(0, 0);
         CHECK(Near(p.age, 0.95, 1e-5));
         CHECK(Near(p.velocity.x, 160 * 0.95, 1e-2));
-        CHECK(Near(p.place[0], 80 * 0.95 * 0.95, 1e-2));
+        CHECK(Near(p.place[0], 80 * 0.95 * 0.95 + 160 * 0.95 / 120, 1e-2)); // Half a step ahead.
         CHECK(Near(p.place[2], 95, 1e-2));
     }
 }
@@ -96,7 +96,7 @@ TEST_CASE("particles: decay weakens a pull by e to the power of the distance tim
     for (const bool toward : {false, true})
     {
         SystemDescription s = Plain();
-        s.births.aSecond = {{0, 1000}};
+        s.births.aSecond = {{0, 500}};
         s.source.numbers.speed = 0;
         Rule pull{Pull{{0, 0, 1}, 0.02f, toward}, {}};
         pull.start.strength = 1;
@@ -106,8 +106,8 @@ TEST_CASE("particles: decay weakens a pull by e to the power of the distance tim
         auto copy = CopyOf({s});
         REQUIRE(copy);
         copy->Step(For(0.01));
-        const Particle p = copy->Look(0, 0); // 0.009 s old.
-        const double speed = 1.6 * 0.009 * std::exp(-0.02 * (toward ? 50 : 40));
+        const Particle p = copy->Look(0, 0); // 0.008 s old.
+        const double speed = 1.6 * 0.008 * std::exp(-0.02 * (toward ? 50 : 40));
         CHECK(Near(p.velocity.z, speed * (toward ? 0.8 : 1), 1e-6));
         CHECK(Near(p.velocity.x, speed * (toward ? 0.6 : 0), 1e-6));
     }
@@ -158,14 +158,17 @@ TEST_CASE("particles: what they start with lies between the ends that were measu
 {
     SystemDescription s = Plain();
     s.room = 20000;
-    s.births.aSecond = {{0, 20000}};
+    s.births.aSecond = {{0, 900}};
+    s.births.birthSwitch.clear();
+    s.births.end = 30;
     s.births.once = true;
     s.source.shape = Cylinder{20, 40};
-    s.source.numbers = {100, 40, 0.5f, 0.2f, 1, 0.3f, 10, 4, 2, 1};
+    s.source.numbers = {100, 40, 0.5f, 0.2f, 1, 0.3f, 10, 4, 40, 1};
     s.rules.push_back({Turn{2, 0.5f, 1, 0.25f, true}, {}});
     auto copy = CopyOf({s});
     REQUIRE(copy);
-    copy->Step(For(1));
+    for (int i = 0; i < 25; ++i)
+        copy->Step(For(1));
     REQUIRE(copy->Living(0) > 19000);
     const auto check = [&](double middle, double spread, auto value)
     {
@@ -184,7 +187,7 @@ TEST_CASE("particles: what they start with lies between the ends that were measu
     const auto length = [](const Vec3& v) { return std::sqrt(v.x * v.x + v.y * v.y + v.z * v.z); };
     check(100, 20, [&](const Particle& p) { return length(p.velocity); });
     check(10, 4, [](const Particle& p) { return p.halfSide; });
-    check(2, 0.5, [](const Particle& p) { return p.life; });
+    check(40, 0.5, [](const Particle& p) { return p.life; });
     check(0.5, 0.2, [&](const Particle& p) { return std::acos(p.velocity.z / length(p.velocity)); });
     check(1, 0.3, [](const Particle& p) { return std::atan2(p.velocity.y, p.velocity.x); });
     check(2, 0.5, [](const Particle& p) { return std::fabs(p.turning); });
@@ -367,7 +370,27 @@ TEST_CASE("particles: a full system keeps the time of its births at every frame 
             copy->Step(For(1.0 / rate));
             sum += i >= 2 * rate ? static_cast<double>(copy->Living(0)) : 0;
         }
-        CHECK(Near(sum / (38 * rate), 10, 0.35));
+        CHECK(Near(sum / (38 * rate), 9.5, 0.3)); // Each place is empty for 1/30 s after a life of half a second.
+    }
+}
+
+TEST_CASE("particles: a limit of births gives the same number at every frame rate")
+{
+    for (const int rate : {30, 60, 144})
+    {
+        SystemDescription s = Plain();
+        s.room = 2000;
+        s.births.aSecond = {{0, 1200}};
+        s.births.birthSwitch.clear();
+        auto all = CopyOf({s});
+        s.births.mostASecond = 900;
+        auto some = CopyOf({s});
+        REQUIRE(all && some);
+        Run(*all, 0.5, rate);
+        Run(*some, 0.5, rate);
+        CHECK(Near(static_cast<double>(all->Living(0)), 600, 1));
+        CHECK(Near(static_cast<double>(some->Living(0)), 450, 1));
+        CHECK(Near(some->Look(0, 0).age, 0.5 - 1.0 / 900, 1e-4));
     }
 }
 
@@ -404,7 +427,7 @@ TEST_CASE("particles: gaps, menus and a clock that goes back")
     CHECK_EQ(Digest(All(*flame)), still);
     // The clock goes back.
     flame->Step(For(-1));
-    CHECK_EQ(flame->Living(0), 0U);
+    CHECK_EQ(flame->Living(0), 0U); // And births go on from a second earlier, here at the same place in the round.
     Run(*flame, 0.51, 60);
     CHECK_EQ(flame->Living(0), 10U);
     // Births that do not repeat: time goes on.
@@ -431,7 +454,7 @@ TEST_CASE("particles: from the start, stopping, and another timeline")
     CHECK(!copy->BoundsOf(0));
     Run(*copy, 0.51, 100);
     REQUIRE(copy->Living(0) == 10);
-    CHECK(Near(copy->Look(0, 0).age, 0.46, 1e-5)); // The round began anew too.
+    CHECK(Near(copy->Look(0, 0).age, 0.49, 1e-5)); // At 1.3 s, as if nothing had happened.
     copy->Stop(0);
     Run(*copy, 1, 60);
     CHECK_EQ(copy->Living(0), 10U);
@@ -445,6 +468,12 @@ TEST_CASE("particles: from the start, stopping, and another timeline")
     const auto burst = Timeline::Make(births, error);
     REQUIRE(burst);
     copy->Play(0, burst, 0.5); // Half of it is over.
+    Run(*copy, 1, 60);
+    CHECK_EQ(copy->Living(0), 50U);
+    copy->Play(0, burst, 0);
+    Run(*copy, 0.505, 60);
+    copy->Reset(); // Halfway: the other half still comes.
+    CHECK_EQ(copy->Living(0), 0U);
     Run(*copy, 1, 60);
     CHECK_EQ(copy->Living(0), 50U);
     copy->Reset(); // It has finished, so it stays silent,
@@ -557,7 +586,7 @@ TEST_CASE("particles: the same seed gives the same bits, on every computer and a
     CHECK_EQ(digest(2), one);
     CHECK_EQ(digest(4), one);
     CHECK_EQ(one,
-             std::uint64_t{1801201839654368920U}); // Change this number only when the particles are meant to change.
+             std::uint64_t{7867152517563818879U}); // Change this number only when the particles are meant to change.
     auto a = CopyOf({Lively()}, 1), b = CopyOf({Lively()}, 2);
     REQUIRE(a && b);
     Run(*a, 1, 60);
