@@ -268,6 +268,14 @@ One row per source file. "Contact" is any earlier contact of the author with the
 | `ground/tests/TestCard.cpp` | timtim32, with Claude, session `tree-part` | Own; what it expects follows from `ground/BEHAVIOUR.md` | None |
 | `ground/tools/GroundCase.cpp` | timtim32, with Claude, session `tree-part` | Own, begun as `things/tools/ThingsCase.cpp`; the layout of the recordings of the describing side | None |
 | `ground/tools/compare_cases.py` | timtim32, with Claude, session `tree-part` | Own, begun as `things/tools/compare_cases.py`; calls the `compare.py` of the describing side, nothing copied from it | None |
+| `ground/include/septim/ground/Grass.h` | timtim32, with Claude, session `tree-part` | `ground/BEHAVIOUR.md`; how a turn is written as four numbers is common mathematics | None |
+| `ground/shaders/grass_numbers.glsl` | timtim32, with Claude, session `tree-part` | `ground/BEHAVIOUR.md`; the public specification of GLSL | None |
+| `ground/shaders/grass_wind.glsl` | timtim32, with Claude, session `tree-part` | `ground/BEHAVIOUR.md`; the public specification of GLSL | None |
+| `ground/shaders/grass.vert` | timtim32, with Claude, session `tree-part` | `ground/BEHAVIOUR.md`; the public specification of GLSL | None |
+| `ground/shaders/grass.frag` | timtim32, with Claude, session `tree-part` | `ground/BEHAVIOUR.md`; the public specification of GLSL | None |
+| `ground/tests/TestGrass.cpp` | timtim32, with Claude, session `tree-part` | Own; what it expects follows from `ground/BEHAVIOUR.md` | None |
+| `ground/tools/GrassCase.cpp` | timtim32, with Claude, session `tree-part` | Own; the layout of the recordings of the describing side | None |
+| `ground/tools/compare_grass.py` | timtim32, with Claude, session `tree-part` | Own, begun as `ground/tools/compare_cases.py`; calls the `compare.py` of the describing side, nothing copied from it | None |
 | `sky/include/septim/sky/Sky.h` | timtim32, with Claude, session `render-part` | `sky/BEHAVIOUR.md` | None |
 | `sky/src/Sky.cpp` | timtim32, with Claude, session `render-part` | `sky/BEHAVIOUR.md` | None |
 | `sky/shaders/at_far_end.glsl` | timtim32, with Claude, session `render-part` | `sky/BEHAVIOUR.md`; the public specification of GLSL | None |
