@@ -47,15 +47,19 @@ std::vector<T> Next(std::uint32_t width, std::uint32_t height, RowOf&& rowOf, bo
     if constexpr (std::is_same_v<T, std::uint16_t>)
         if (width % 2 == 0 && height % 2 == 0 && !holes)
         {
-            // Both rows are of the same four, so they are there together.
+            // Both rows are of the same four, so they are there together. First these two are added up and then the
+            // points beside each other, in plain loops that a compiler can make wide.
+            std::vector<std::uint32_t> both(std::size_t{width} * 4);
             for (std::uint32_t y = 0; y < newHeight; ++y)
             {
                 const T *a = rowOf(2 * y), *b = rowOf(2 * y + 1);
                 T* to = &made[std::size_t{y} * newWidth * 4];
-                for (std::size_t x = 0; x < newWidth; ++x)
+                std::uint32_t* sums = both.data();
+                for (std::size_t i = 0; i < both.size(); ++i)
+                    sums[i] = std::uint32_t{a[i]} + b[i];
+                for (std::size_t x = 0; x < newWidth; ++x, sums += 8, to += 4)
                     for (std::size_t c = 0; c < 4; ++c)
-                        to[4 * x + c] = static_cast<T>(
-                            (std::uint32_t{a[8 * x + c]} + a[8 * x + 4 + c] + b[8 * x + c] + b[8 * x + 4 + c] + 2) / 4);
+                        to[c] = static_cast<T>((sums[c] + sums[4 + c] + 2) / 4);
             }
             return made;
         }
@@ -158,7 +162,18 @@ void Make(Format from, const std::uint8_t* bytes, std::uint32_t width, std::uint
         }
     }
 
-    std::vector<T> level = Next<T>(width, height, [&](std::uint32_t y) { return reader.Row(y); }, holes);
+    std::vector<T> level;
+    if constexpr (std::is_same_v<T, std::uint16_t>)
+        if (IsDxt(from) && width % 4 == 0 && height % 4 == 0 && !holes)
+        {
+            // Straight from the blocks: most pictures of the game go this way.
+            const std::size_t across = width / 4, stride = across * 8;
+            level.resize(stride * (height / 2));
+            for (std::uint32_t y = 0; y < height / 4; ++y)
+                HalveBlocks(from, bytes + y * (across * UnitBytes(from)), across, &level[2 * y * stride], stride);
+        }
+    if (level.empty())
+        level = Next<T>(width, height, [&](std::uint32_t y) { return reader.Row(y); }, holes);
     for (;;)
     {
         width = Smaller(width, 1);
