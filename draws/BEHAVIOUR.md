@@ -28,7 +28,8 @@ cards work, `[own]` a choice.
   - without mixing its factors do not count;
   - without the depth test its comparison does not count, and no depth is written either `[card]`;
   - without cut-out its comparison and the cut-off do not count;
-  - without stencil nothing of it counts.
+  - without stencil nothing of it counts;
+  - how a channel mixes that is not written does not count.
 - The cut-off is no part of the settings, because it differs so often. It is a number for the shader: a pixel is held to
   cut-off / 255, and its alpha is not rounded first. `[counted]`
 - A draw that writes nothing at all is a good order. The game lets the card count its pixels, to know how much of the sun is
@@ -40,7 +41,10 @@ cards work, `[own]` a choice.
 - Depth goes from 0 near to 1 far. The usual test is "nearer or same", because things are drawn twice in the same place. `[counted]`
 - The front of a triangle is where its corners run against the clock on the screen. In a strip every second one turns round,
   which changes nothing. A mirrored object has its sides the other way round; the order says so. `[code]`
-- Moving depth, lines and several samples per pixel are never used, and left out. `[counted]`
+- Depth can be moved a little, by a fixed part of its range and by the slope of the triangle. Both can be below 0; both 0 is not moved.
+  The game does it for one kind of draw: a surface that gets the shadow which a lamp throws of a person is drawn once more on top
+  of itself, cut by the planes of the lamp, and has to win from the first time. `[code]`
+- Lines and several samples per pixel are never used, and left out. `[counted]`
 
 ## Pictures
 

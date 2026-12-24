@@ -47,6 +47,8 @@ if (draws.Add(leaf, told, error))
 
 - **Settings are made plain.** Those that do the same have one number, and `AllSettings` holds them without what does not count. A
   mirrored object without its back is there as one without its front.
+- **Moving depth:** `movesDepth` is a part of the range from 0 to 1, so that it does not hang on the kind of depth picture. A card that
+  counts in smallest steps wants it times 2 to the number of bits.
 - **`anew` and `newPictures`** are held to all that the card was told in this pass. When a place is not read by one draw and has the
   same picture again in the next, it is not told twice.
 - **Strip or list, how many corners and where they start** go with each draw; `MESH` only says that it is another mesh. Where a card wants
@@ -57,7 +59,8 @@ if (draws.Add(leaf, told, error))
 ## Checked
 
 - The recorded draws of the game, with `draws_compare FOLDER`: 4,560 in nine places. The number of different looks, of different settings,
-  and of changes is that of the description in each. A pretend card that takes only what is called new holds every order, and in another
+  and of changes is that of the description in each, with one difference: two pairs of the recorded sets differ only in how alpha
+  mixes, while alpha is not written. They have one number here and two there. A pretend card that takes only what is called new holds every order, and in another
   order each draw gets the same.
 - Random draws against a pretend card, in the tests.
 - The time, with `draws_compare`, on an Apple M5 Pro: 26 ns a draw over those recorded draws.
