@@ -1,6 +1,6 @@
-"""python3 -I foliage/tools/compare_cases.py PROGRAM SHADOWS TREES: draws the recorded leaves and trunks of the describing side on the graphics
-card, and lets its compare.py judge them. PROGRAM is foliage_case, SHADOWS and TREES the folders of the
-shadows and of the picture, each with compare.py, cases and pictures. The recordings come from the game and are not in this repository."""
+"""python3 -I foliage/tools/compare_cases.py PROGRAM SHADOWS TREES FLAT: draws the recorded leaves, trunks and flat trees of the describing side
+on the graphics card, and lets its compare.py judge them. PROGRAM is foliage_case; SHADOWS, TREES and FLAT are the folders of the shadows, of the
+picture, and of trees that are one flat picture, each with compare.py, cases and pictures. The recordings come from the game and are not in this repository."""
 import os
 import sys
 
@@ -91,11 +91,43 @@ def points(program, folder, path):
     return [('light', *leaves), ('light', good or int(text.split(' points, ')[1].split()[0]) <= 4, text)]
 
 
-def main(program, shadows, trees):
+def flat(case, compare):
+    """The pixel half of trees that are one flat picture."""
+    n, picture = case['numbers'], compare.pictures(case)['colour']
+
+    def shade(at, right, below):
+        colour = compare.read(picture, at, right, below)
+        if not colour[3] > at[6]:
+            return None
+        far = comparing.held(at[2])
+        return tuple(colour[k] * (n['sky light'][k] + at[3 + k]) * (1 - far) + n['fog']['colour'][k] * far for k in range(3))
+    return shade
+
+
+def flat_seen(program, folder, path):
+    compare = comparing.load(folder)
+    case, colours, places, values, _ = comparing.draw(program, path)
+    return [('card', *compare.judge(case, dots(case, colours))),
+            ('worked out', *compare.judge(case, compare.draw(case, places, values, flat(case, compare)))),
+            ('corners', *compare.corners(case, places))]
+
+
+def flat_points(program, folder, path):
+    compare, each = comparing.load(folder), iter(cut(run(program, 'light', path)[0], 8))
+
+    def give(_):
+        point = next(each)
+        return point[:4], point[4], point[5:]
+    return [('light', *compare.light(group, give)) for group in ('far trees', 'tree card')]
+
+
+def main(program, shadows, trees, flats):
     work = [(shadow, program, shadows, p) for p in comparing.cases(shadows, 'leaves-')]
     work += [(seen, program, trees, p) for p in comparing.cases(trees)]
     work.append((points, program, trees, os.path.join(trees, 'light.json')))
-    return comparing.judge(work, '%d draws and light.json' % (len(work) - 1))
+    work += [(flat_seen, program, flats, p) for p in comparing.cases(flats)]
+    work.append((flat_points, program, flats, os.path.join(flats, 'light.json')))
+    return comparing.judge(work, '%d draws and two times light.json' % (len(work) - 2))
 
 
 if __name__ == '__main__':
