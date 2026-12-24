@@ -89,7 +89,7 @@ What the comparison says now of 1014 tracks. "Same" means within the difference 
 |---|---|---|---|---|
 | Flat, gaps, ceilings, walls, corners | 180 | 175 | 5 | 0 |
 | Steps, stairs, slopes | 258 | 152 | 105 | 1 |
-| Edges, holes, jumps, ledges, falls | 360 | 215 | 143 | 2 |
+| Edges, holes, jumps, ledges, falls | 354 | 209 | 143 | 2 |
 | Doors, knocks, persons, animals | 216 | 120 | 96 | 0 |
 
 - Most stairs and steps differ because he does not hop at the top.

@@ -58,6 +58,8 @@ struct Parts
 
 void StartJolt()
 {
+    if (JPH::Factory::sInstance != nullptr)
+        return; // Once is enough.
     JPH::RegisterDefaultAllocator();
     JPH::Factory::sInstance = new JPH::Factory();
     JPH::RegisterTypes();
