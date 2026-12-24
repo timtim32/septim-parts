@@ -66,7 +66,9 @@ struct Square
     std::vector<float> bones; // A body when there are any.
     std::vector<Lamp> lamps;
     Four glow{0, 0, 0, 1};
-    int slots = 0; // For lamps in the vertex half.
+    const card::Picture* picture = nullptr; // In place of `colour`.
+    const card::Picture* bumps = nullptr;   // In place of `bump`.
+    int slots = 0;                          // For lamps in the vertex half.
     std::string pixel = "thing_0.frag";
     card::Laid laid = card::Laid::Covers;
     bool backs = false;
@@ -139,6 +141,7 @@ struct Square
         draw.numbers.resize(sizeof(numbers));
         std::memcpy(draw.numbers.data(), &numbers, sizeof(numbers));
         draw.vertex = (bones.empty() ? "thing_" : "body_") + std::to_string(slots) +
+                      (pixel.find("_depth") != std::string::npos ? "_depth" : "") +
                       (pixel.find("_matt") != std::string::npos ? "_matt.vert" : ".vert");
         draw.pixel = pixel;
         draw.mesh = &mesh;
@@ -165,7 +168,7 @@ Four Seen(card::Card& card, Square square, std::size_t x = SIDE / 2, std::size_t
     card::Draw draw;
     const card::Picture colour = OneDot(square.colour), bump = OneDot(square.bump), glow = OneDot(square.glow);
     CHECK(square.Give(mesh, draw));
-    draw.pictures = {&colour, &bump, &glow};
+    draw.pictures = {square.picture ? square.picture : &colour, square.bumps ? square.bumps : &bump, &glow};
     std::vector<float> seen, depth, alpha;
     std::string error;
     if (!card.Render(SIDE, SIDE, {0, 0, SIDE, SIDE}, {draw}, &seen, depth, error, &alpha))
@@ -182,6 +185,39 @@ bool Near(float a, float b, float room = 0.006f) { return std::fabs(a - b) <= ro
 bool Near(const Four& a, float r, float g, float b, float room = 0.006f)
 {
     return Near(a[0], r, room) && Near(a[1], g, room) && Near(a[2], b, room);
+}
+
+// A picture that tells its own place: red grows to the right and green down. Its alpha is one height. Of floats,
+// because a card may smooth a picture of bytes in whole steps of a byte.
+card::Picture Places(float height)
+{
+    card::Picture p;
+    p.kind = card::Kind::Floats;
+    p.smooth = true;
+    p.width = p.height = 64;
+    std::vector<float> dots;
+    for (int y = 0; y < 64; ++y)
+        for (int x = 0; x < 64; ++x)
+            for (const float part : {static_cast<float>(x) / 64, static_cast<float>(y) / 64, 0.0f, height})
+                dots.push_back(part);
+    p.bytes.resize(dots.size() * 4);
+    std::memcpy(p.bytes.data(), dots.data(), p.bytes.size());
+    return p;
+}
+
+// The place that such a colour stands for.
+float PlaceOf(float part) { return part + 0.5f / 64; }
+
+// Everywhere the middle of its pictures, in white light from all sides.
+Square Stone(int lamps, const char* kind = "_depth")
+{
+    Square s;
+    s.Room(lamps, kind);
+    for (Row& row : s.rows)
+        row.picture[0] = row.picture[1] = 0.5f;
+    Set(s.light.sky, {1, 1, 1});
+    s.Sun({0, 0, 1}, {0, 0, 0});
+    return s;
 }
 } // namespace
 
@@ -819,10 +855,11 @@ TEST_CASE("a second draw with other shaders hits the same pixels at the same dep
             row.bones[1] = row.bones[3] = 1;
         }
         std::vector<float> first;
-        for (const char* kind : {"", "_matt"})
+        for (const char* kind : {"", "_matt", "_depth", "_depth_matt"})
             for (const int room : {0, 1, 2, 4, 8})
             {
-                if (room == 0 && *kind)
+                const bool matt = std::strstr(kind, "_matt") != nullptr;
+                if ((matt && room == 0) || (std::strcmp(kind, "_depth_matt") == 0 && room != 4))
                     continue;
                 s.Room(room, kind);
                 s.lamps.clear();
@@ -915,6 +952,116 @@ TEST_CASE("a matt thing gets the same light from its lamps, and no shine of thei
             s.Shine({0, 0, 5000}, 1e4f, {1, 1, 1});
             s.Look({0, 0, 1});
             CHECK(Near(Seen(*card, s)[0], 0));
+        }
+}
+
+TEST_CASE("the picture of a stone with depth moves by its height and the way to the eye")
+{
+    card::Card* card = Here();
+    if (!card)
+        return;
+    const float angles[7] = {0, 15, 30, 45, 60, 75, 89.9f};
+    // In hundredths of the picture.
+    const float table[3][7] = {
+        {0, 0.52f, 1, 1.41f, 1.73f, 1.93f, 2}, {0, 0.26f, 0.5f, 0.71f, 0.87f, 0.97f, 1}, {0, 0, 0, 0, 0, 0, 0}};
+    for (const bool body : {false, true})
+        for (int i = 0; i < 5; ++i)
+        {
+            const card::Picture places = Places(1 - 0.25f * static_cast<float>(i));
+            Square s = Stone(0);
+            s.picture = &places;
+            if (body)
+                s.bones = {1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0};
+            for (std::size_t k = 0; k < 7; ++k)
+            {
+                const float far = i < 2 ? table[i][k] : i > 2 ? -table[4 - i][k] : 0;
+                s.Look(Right(angles[k]));
+                Four seen = Seen(*card, s);
+                CHECK(Near(PlaceOf(seen[0]), 0.5f + far / 100, 0.0002f));
+                CHECK(Near(PlaceOf(seen[1]), 0.5f, 0.0002f));
+                s.Look(Up(angles[k]));
+                seen = Seen(*card, s);
+                CHECK(Near(PlaceOf(seen[0]), 0.5f, 0.0002f));
+                CHECK(Near(PlaceOf(seen[1]), 0.5f + far / 100, 0.0002f));
+            }
+        }
+}
+
+TEST_CASE("bumps and shine of a stone with depth move along, and its height is no alpha")
+{
+    card::Card* card = Here();
+    if (!card)
+        return;
+    // Left of the middle one half of each picture, right of it the other. The move goes to the right or to the left.
+    const auto halves = [](const std::array<int, 4>& left, const std::array<int, 4>& right)
+    {
+        card::Picture p;
+        p.width = 64;
+        p.height = 1;
+        for (int x = 0; x < 64; ++x)
+            for (const int part : x < 32 ? left : right)
+                p.bytes.push_back(static_cast<std::uint8_t>(part));
+        return p;
+    };
+    // The front of the stone. The right half faces the sun and shines, the left half faces away.
+    const card::Picture colour = halves({255, 0, 0, 255}, {0, 255, 0, 255});
+    const card::Picture bumps = halves({0, 128, 128, 0}, {255, 128, 128, 255});
+    Square s = Stone(0);
+    s.picture = &colour;
+    s.bumps = &bumps;
+    s.thing.solid = 0.5f;
+    s.thing.shinePower = 0; // Every way shines alike.
+    s.numbers.has = SHINE;
+    Set(s.light.sky, {0.25f, 0.25f, 0.25f});
+    s.Sun(Right(90), {0.5f, 0.5f, 0.5f});
+    s.Look(Right(60));
+    Four seen = Seen(*card, s);
+    CHECK(Near(seen, 0.5f, 1.25f, 0.5f));
+    CHECK(Near(seen[3], 0.5f));
+    s.Look(Right(-60));
+    seen = Seen(*card, s);
+    CHECK(Near(seen, 0.25f, 0, 0));
+    CHECK(Near(seen[3], 0.5f));
+    // The bottom of a joint is seen whole too.
+    s.picture = nullptr;
+    s.bumps = nullptr;
+    s.numbers.has = 0;
+    s.colour = {1, 1, 1, 0};
+    seen = Seen(*card, s);
+    CHECK(Near(seen, 0.25f, 0.25f, 0.25f));
+    CHECK(Near(seen[3], 0.5f));
+}
+
+TEST_CASE("a stone of middle height looks as a plain thing, with lamps, shine and fog")
+{
+    card::Card* card = Here();
+    if (!card)
+        return;
+    for (const bool body : {false, true})
+        for (const int room : {0, 1, 2, 4, 8})
+        {
+            Square s = Stone(room, "");
+            if (body)
+                s.bones = {1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0};
+            s.numbers.has = SHINE | FOG | CORNER_COLOURS;
+            SetFog(s.light, 0, 5);
+            Set(s.light.fog, {0.1f, 0.2f, 0.3f});
+            s.colour = {0.3f, 0.6f, 0.9f, 0.5f};
+            s.bump = {0.6f, 0.45f, 0.9f, 0.7f};
+            s.Sun(Right(30), {0.5f, 0.4f, 0.3f});
+            s.Look(Up(30));
+            for (int i = 0; i < room; ++i)
+                s.Shine({3000.0f * static_cast<float>(i % 3), -900.0f * static_cast<float>(i), 4000}, 1e4f,
+                        {0.2f, 0.3f, 1});
+            const Four want = Seen(*card, s);
+            s.Room(room, "_depth");
+            CHECK(Near(Seen(*card, s), want[0], want[1], want[2], 1e-4f));
+            if (room != 4)
+                continue;
+            s.numbers.has = FOG;
+            const Four matt = Seen(*card, s);
+            s.Room(room, "_depth_matt");
+            CHECK(Near(Seen(*card, s), matt[0], matt[1], matt[2], 1e-4f));
         }
 }
 

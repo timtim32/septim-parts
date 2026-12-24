@@ -13,7 +13,7 @@ Walls, houses, stones, furniture, weapons, animals, people and what they wear: m
 all of it, in one draw for a thing. `[own]`
 
 Not its work: trunks and leaves (`foliage`), shadow maps (`shadows`), the rows of a mesh (`geometry`), ground, water, skin, hair and
-eyes, stones with depth, and what reads the shadow maps.
+eyes, and what reads the shadow maps.
 
 ## Light
 
@@ -53,6 +53,19 @@ light, to a power that belongs to the material. `[point]`
 - Where the light goes down it ends: all of it up to about 73 degrees, half at 90, nothing from 120. The game has a step at 78; here
   it is smooth. `[point]` `[own]`
 
+## Stone with depth
+
+Walls and paving whose holes seem deep. The alpha of the colour picture is a height: 1 is the front of the stone, 0 the bottom of a joint.
+
+- Before all else the place in the pictures moves: (height - 0.5) x 0.04 of the picture, times how far the way to the eye points to the
+  right of the surface, and up for the other direction. So never more than 2 hundredths, and nothing for the middle height. `[point]`
+- Eye to the right: larger across. Eye to the up side: larger down. `[point]`
+- The height is read once, where nothing has moved. `[card]` The way to the eye comes from the corners and is made 1 long again. `[card]`
+- Colour, bumps, shine and glow are read at the moved place. `[point]` For glow that is our choice. `[own]`
+- The corner has not moved: lamps, fog and shadows are those of the flat surface. `[point]`
+- The height makes no holes and is no alpha: what comes out is "solid" alone. `[point]`
+- All else is as for a plain thing, on bodies too. `[own]`
+
 ## Fog
 
 From its near to its far end the thing gives way to the colour of the fog, light, shine and glow alike. Alpha does not change. The distance
@@ -74,7 +87,7 @@ in `foliage`, there is a call before everything else and one after it, and a sha
 
 - **Alpha:** that of the picture times "solid", which is 1 for a normal thing and less while it fades. Neither changes the colour; the card
   mixes. The alpha of the corner colour does not count. `[point]`
-- **Holes:** a pixel counts when the alpha of the picture times 255 is above the cut-off. `[point]` "Solid" does not count for that, so a
+- **Holes:** a pixel counts when the alpha of the picture times 255, rounded to the nearest whole number, is above the cut-off. `[point]` `[code]` "Solid" does not count for that, so a
   thing that fades keeps its holes as they are. In the game it does count, and a thing with a cut-off of 128 is gone at half. `[code]` `[own]`
 - **The back** of a triangle is the side whose corners run with the clock, turned round for every second triangle of a strip. It is only
   drawn when the draw asks for it. `[card]`

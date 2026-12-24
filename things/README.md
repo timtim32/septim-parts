@@ -32,10 +32,12 @@ lies behind something else, but not when the shader may throw pixels away.
 | `-DHOLES`, pixel half | the cut-off |
 | `-DGLOW`, pixel half | a glow picture, at binding 2 |
 | `-DADDED`, pixel half | a draw that is added on top of another one of the same thing. See "Use" |
+| `-DDEPTH`, the same for both halves | stone with depth: the alpha of the picture is a height. Not with `-DHOLES`. It always needs the eye |
 | `-DMATT`, the same for both halves | no shine from the lamps; the sun still shines. Quicker for a thing without shine and with many lamps |
 
-**Room for lamps costs room between the two halves:** 22 locations for 8 lamps, 88 numbers, or 14 with `-DMATT`. Every card of a normal computer has 124 or more,
-but Vulkan only promises 64, enough for 5, and with `-DMATT` for 8: look at `maxVertexOutputComponents` and `maxFragmentInputComponents`.
+**Room for lamps costs room between the two halves:** 22 locations for 8 lamps, 88 numbers, or 14 with `-DMATT`; `-DDEPTH` takes one more.
+Every card of a normal computer has 124 or more, but Vulkan only promises 64, enough for 5, and with `-DMATT` for 8: look at
+`maxVertexOutputComponents` and `maxFragmentInputComponents`.
 
 - **The numbers of a draw are push constants,** 84 bytes; every card takes 128. What a thing has, such as fog or shine, is a number too,
   so one pipeline serves things with and without.
@@ -107,6 +109,7 @@ own, such as one for what `End` is given, goes to location 1 or later.
 - **One draw for a thing.** Light, shine and fog are in one shader; what a thing has not is skipped.
 - **The ways of the light come from the corners** and are not made 1 long in between, except the one for the shine. So a round thing with
   few corners looks as it does in the game.
+- **Depth is one read of the picture more,** and no search along the way to the eye, as in the game.
 - **A smooth end of the shine** where the light goes down, in place of a step.
 - **`precise` and `invariant` places.** Every shader puts a corner on the same spot to the last bit, so a second draw of a thing with other
   shaders hits it. A test looks at that for all of them.
@@ -128,8 +131,13 @@ the card drew it, and worked out slowly from what the vertex half gives.
 The 30th case, `shine-alone-sun`, has only 495 pixels and wider limits, and is 3.7 % off as a whole, where 5 % is allowed. Worked out instead
 of drawn it is 0.1 % off.
 
-The 340 single points of light, put through both halves on the card, are all right. The worst are 6.3 % off, where the shine ends; 20 % is
-allowed there.
+**Stone with depth,** 15 recorded draws: all right on the card, at most 0.7 % off as a whole and in blocks of pixels, and 0.8 % in single
+pixels. Only `fading-fog`, of 272 pixels, is 1.5 % off, where 5 % is allowed. Worked out slowly one case is a little too far off,
+`shine-near`: 3.6 % as a whole where 3.5 % is allowed. The slow way takes another size of its very fine pictures; on the card it is 0.0 % off. The
+210 single points are right in light, and in how far the picture moves: at most 0.00003 of its width off.
+
+The 340 single points of light of plain things, put through both halves on the card, are all right. The worst are 6.3 % off, where the shine
+ends; 20 % is allowed there.
 
 | Time on the card for one draw | Microseconds | Corners | Pixels |
 |---|---:|---:|---:|
@@ -138,6 +146,9 @@ allowed there.
 | A stone close by (`plain-stone-near`) | 2.5 | 80 | 23,637 |
 | A body (`plain-body`) | 1.2 | 410 | 744 |
 | A body with shine (`shine-body`) | 4.2 | 962 | 20,643 |
+| A wall with depth (`stone-wall`) | 2.6 | 185 | 7,138 |
+| Stone with depth and shine that fills much of the picture (`shine-near`) | 8.2 | 292 | 134,732 |
+| Stone with depth, shine and a lamp (`lamp-near`) | 1.4 | 51 | 2,318 |
 | A body with shine and a lamp (`shine-lamp-body`) | 6.4 | 1,075 | 82,310 |
 
 | Microseconds, by the number of lamps that reach the whole thing | 0 | 1 | 2 | 4 | 8 |
@@ -168,7 +179,8 @@ So take the shaders with the least room that is enough, and those for matt thing
 `things_case time`, `things_case lamps` for the second table, and `things_case many` for the third draw a case 200 times, or the 500 things once,
 in one pass and take the quickest of the passes, while other programs use the card too.
 
-**No recording has** three lamps or more, glow with a lamp or on a body, or shine alone on a body. `things_card_tests` has made-up ones of
-each: they follow the rules of the description, not a picture of the game.
+**No recording has** a stone with depth that is a body, has a lamp without shine, more than one lamp, or glow; and none has three lamps or
+more, glow with a lamp or on a body, or shine alone on a body. `things_card_tests` has made-up ones of each, except a stone with glow: they
+follow the rules of the description, not a picture of the game.
 
 **Not checked:** in the game, on another real card, and next to the old shaders for time.

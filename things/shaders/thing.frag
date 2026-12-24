@@ -2,9 +2,12 @@
 #extension GL_GOOGLE_include_directive : require
 // A thing or a body in the picture: light with bumps, shine, lamps, glow and fog, all in one draw. Compile it with -DHOLES for
 // a draw with a cut-off, and without for all others, so that the card can leave out early what lies behind. With -DGLOW it has
-// a glow picture. For -DLAMPS see numbers.glsl.
+// a glow picture. For -DLAMPS, -DMATT and -DDEPTH see numbers.glsl.
 // With -DADDED it is for a draw that is added on top of another one of the same thing: with more lamps, or with shine alone. It
 // leaves out all that must count once for a pixel, so the light of the sky, and fades out in the fog.
+#if defined(HOLES) && defined(DEPTH)
+#error "The alpha of a stone with depth is a height and makes no holes."
+#endif
 #include "numbers.glsl"
 #include "../../common/shaders/light.glsl"
 
@@ -22,8 +25,24 @@ layout(location = 5) in vec3 sunMiddle;
 #if LAMPS > 0
 layout(location = 6) in vec3 lampWays[WAYS * LAMPS];
 #endif
+#ifdef DEPTH
+layout(location = 6 + WAYS * LAMPS) in vec3 eyeWay;
+#endif
 layout(location = 0) out vec4 colour; // Its alpha counts only for a thing that mixes.
 #include <openings.glsl>
+
+// Where the pictures are read.
+vec2 PicturePlace()
+{
+    vec2 at = atAndFog.xy;
+#ifdef DEPTH
+    // The front of the stone slides toward the eye and the bottom of a joint away from it, at most 2 hundredths of the picture.
+    // The height is read once, where nothing has moved yet.
+    const float height = texture(picture, at).a;
+    at += (height - 0.5) * 0.04 * inversesqrt(max(dot(eyeWay, eyeWay), 1e-12)) * eyeWay.xy;
+#endif
+    return at;
+}
 
 struct Spot
 {
@@ -55,12 +74,16 @@ Shed ShedOn(Spot s, vec3 way, vec3 middle, vec3 strength, bool shines)
 void main()
 {
     Begin();
-    const vec4 seen = texture(picture, atAndFog.xy);
+    const vec2 at = PicturePlace();
+    vec4 seen = texture(picture, at);
+#ifdef DEPTH
+    seen.a = 1.0;
+#endif
 #ifdef HOLES
     if (!(seen.a > cutOff))
         discard;
 #endif
-    const vec4 bump = texture(bumps, atAndFog.xy);
+    const vec4 bump = texture(bumps, at);
     const vec3 leans = bump.xyz * 2.0 - 1.0;
     const Spot s = Spot(leans * inversesqrt(max(dot(leans, leans), 1e-8)), bump.a);
 
@@ -92,7 +115,7 @@ void main()
 #endif
     light = max(light, 0.0); // The sky can take away in a dark place, but never more than there is.
 #ifdef GLOW
-    light += OwnLight() * texture(glow, atAndFog.xy).rgb;
+    light += OwnLight() * texture(glow, at).rgb;
 #endif
     const vec3 all = seen.rgb * tint * light + shine; // Shine takes neither the colour nor the tint.
 #ifdef ADDED

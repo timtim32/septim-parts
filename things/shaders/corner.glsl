@@ -16,6 +16,9 @@ layout(location = 5) out vec3 sunMiddle;
 #if LAMPS > 0
 layout(location = 6) out vec3 lampWays[WAYS * LAMPS]; // For each lamp the same two, or with MATT the first.
 #endif
+#ifdef DEPTH
+layout(location = 6 + WAYS * LAMPS) out vec3 eyeWay; // Toward the eye, as this surface sees it.
+#endif
 
 struct Surface
 {
@@ -38,6 +41,9 @@ void Give(vec3 place, Surface surface)
     facingThere = surface.facing;
     sunWay = SeenFrom(surface, SunWay());
     const vec3 toEye = OneLong(Eye() - place);
+#ifdef DEPTH
+    eyeWay = SeenFrom(surface, toEye);
+#endif
     sunMiddle = Has(SHINE) ? SeenFrom(surface, SunWay() + toEye) : vec3(0.0);
 #if LAMPS > 0
     for (int i = 0; i < LAMPS; ++i)

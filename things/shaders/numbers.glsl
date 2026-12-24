@@ -10,6 +10,7 @@ const int WAYS = 1;
 #else
 const int WAYS = 2;
 #endif
+// With -DDEPTH, for both halves too, it is stone with depth: the alpha of its picture is a height.
 #include "../../common/shaders/rows.glsl"
 
 layout(push_constant, row_major) uniform Numbers
