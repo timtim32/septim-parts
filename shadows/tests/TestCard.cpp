@@ -80,6 +80,18 @@ card::Picture Alpha(std::uint32_t width, std::uint32_t height, const std::vector
     return p;
 }
 
+// A number from 0 to 1 in 16 bits: five for the power of two, ten for the share.
+std::uint16_t Half(float number)
+{
+    if (!(number > 0))
+        return 0;
+    int power = 0;
+    const float share = std::frexp(number, &power); // From 0.5 to 1, times 2 to that power.
+    const int small = std::max(0, -13 - power);     // Below 2 to the power -14 the numbers lie evenly.
+    const int steps = static_cast<int>(std::lround(std::ldexp(share, 11 - small)));
+    return static_cast<std::uint16_t>(small > 0 ? steps : steps + ((power + 13) << 10));
+}
+
 std::size_t Drawn(const std::vector<float>& depth)
 {
     std::size_t n = 0;
@@ -181,22 +193,37 @@ TEST_CASE("holes are where the alpha says, and the picture repeats")
             CHECK_EQ(depth[3 * 32 + x] < 1, x % 8 < 4);
 }
 
-TEST_CASE("an alpha beside the cut-off is judged right, with every test")
+TEST_CASE("an alpha beside the border is judged right, with every test")
 {
     card::Card* card = Here();
     if (!card)
         return;
     const card::Mesh mesh = Flat(-1, -1, 5, 5);
-    for (const int alpha : {0, 1, 84, 128, 200, 254, 255})
-    {
-        const card::Picture picture = Alpha(3, 3, std::vector<std::uint8_t>(9, static_cast<std::uint8_t>(alpha)));
-        for (const Test test : {Test::Above, Test::AtOrAbove, Test::Same})
-            for (int cut = std::max(0, alpha - 1); cut <= std::min(255, alpha + 1); ++cut)
+    for (const int cut : {0, 1, 84, 128, 200, 254, 255})
+        for (const float beside : {-1.0f, -0.6f, -0.4f, 0.0f, 0.4f, 0.6f, 1.0f})
+        {
+            const float alpha = static_cast<float>(cut) + beside;
+            if (alpha < 0 || alpha > 255)
+                continue;
+            const int whole = static_cast<int>(alpha + 0.5f);
+            card::Picture picture;
+            picture.kind = card::Kind::AlphaHalf;
+            picture.width = picture.height = 3;
+            for (int i = 0; i < 9; ++i)
+            {
+                const std::uint16_t half = Half(alpha / 255); // At most 0.07 of a step off.
+                picture.bytes.push_back(static_cast<std::uint8_t>(half & 255));
+                picture.bytes.push_back(static_cast<std::uint8_t>(half >> 8));
+            }
+            for (const Test test :
+                 {Test::Above, Test::AtOrAbove, Test::Same, Test::NotSame, Test::Below, Test::AtOrBelow})
             {
                 const CutOff off = CutOffFor(test, static_cast<std::uint8_t>(cut));
+                if (off.kept == Kept::Nothing || off.kept == Kept::Everything)
+                    continue; // Nothing is drawn with holes then.
                 card::Draw draw;
                 draw.shape = Shape::Holes;
-                draw.onlyTheSame = off.kept == Kept::HolesSame;
+                draw.test = TestNumber(off.kept);
                 draw.mesh = &mesh;
                 draw.picture = &picture;
                 Pixels(draw.numbers, 4, 4);
@@ -204,12 +231,15 @@ TEST_CASE("an alpha beside the cut-off is judged right, with every test")
                 std::vector<float> depth;
                 std::string error;
                 REQUIRE(card->Depth(4, 4, {0, 0, 4, 4}, {draw}, depth, error));
-                const bool stays = test == Test::Above       ? alpha > cut
-                                   : test == Test::AtOrAbove ? alpha >= cut
-                                                             : alpha == cut;
+                const bool stays = test == Test::Above       ? whole > cut
+                                   : test == Test::AtOrAbove ? whole >= cut
+                                   : test == Test::Same      ? whole == cut
+                                   : test == Test::NotSame   ? whole != cut
+                                   : test == Test::Below     ? whole < cut
+                                                             : whole <= cut;
                 CHECK_EQ(Drawn(depth), stays ? std::size_t{16} : std::size_t{0});
             }
-    }
+        }
 }
 
 TEST_CASE("corners land where a slow calculation puts them, in every shape")

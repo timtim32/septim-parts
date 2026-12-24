@@ -1,6 +1,6 @@
 """python3 -I shadows/tools/compare_cases.py PROGRAM FOLDER: draws the recorded draws of the describing side on the graphics
 card, and lets its compare.py judge them. PROGRAM is shadows_case, FOLDER holds compare.py, cases and pictures. Leaves are
-left out: there is no shader for them yet. The recordings come from the game and are not in this repository."""
+left out: those are in the part foliage. The recordings come from the game and are not in this repository."""
 import glob
 import importlib.util
 import json

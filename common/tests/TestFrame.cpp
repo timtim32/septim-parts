@@ -1,6 +1,7 @@
 #include "Check.h"
 #include "septim/common/Frame.h"
 
+#include <cmath>
 #include <vector>
 
 using namespace septim::common;
@@ -15,6 +16,19 @@ TEST_CASE("frame: fog rises from its near to its far end")
     CHECK((101 - light.fogStart) * light.fogRise >= 1);
     CHECK_EQ(LampFade(4), 1.0f / 16);
     CHECK_EQ(LampFade(0), 0.0f);
+}
+
+TEST_CASE("frame: an alpha counts when its nearest whole step is above the cut-off")
+{
+    for (int cut = 0; cut < 256; ++cut)
+    {
+        const float number = CutOffFor(static_cast<std::uint8_t>(cut));
+        bool good = true;
+        for (int tenths = 0; tenths <= 2550; ++tenths)
+            if (tenths % 10 != 5) // On the border itself rounding decides.
+                good &= (static_cast<float>(tenths) / 2550 > number) == ((tenths + 5) / 10 > cut);
+        CHECK(good);
+    }
 }
 
 TEST_CASE("frame: light and bones stand behind each other, and nothing is written that does not fit")

@@ -7,12 +7,12 @@ One row per source file. "Contact" is any earlier contact of the author with the
 | `common/tests/Check.h` | timtim32, with Claude | Project Septim's own test helper (`tests/Check.h`, MIT), made smaller | Not a replacement |
 | `common/tests/Main.cpp` | timtim32, with Claude | Project Septim's own test helper (`tests/TestMain.cpp`, MIT), made smaller | Not a replacement |
 | `common/tests/TestCheck.cpp` | timtim32, with Claude | Own | Not a replacement |
-| `common/include/septim/common/Frame.h` | timtim32, with Claude, session `tree-part` | `foliage/BEHAVIOUR.md`; begun in `foliage` and `shadows` | None |
+| `common/include/septim/common/Frame.h` | timtim32, with Claude, session `tree-part`, then `render-part` | `foliage/BEHAVIOUR.md`; begun in `foliage` and `shadows` | None |
 | `common/shaders/rows.glsl` | timtim32, with Claude, session `tree-part` | Own; begun in `foliage` | None |
 | `common/shaders/to_screen.glsl` | timtim32, with Claude, session `render-part`, then `tree-part` | Own; begun in `shadows` | None |
 | `common/shaders/bones.glsl` | timtim32, with Claude, session `render-part`, then `tree-part` | `shadows/BEHAVIOUR.md`; begun in `shadows`; the public specification of GLSL | None |
 | `common/shaders/light.glsl` | timtim32, with Claude, session `tree-part` | `foliage/BEHAVIOUR.md`; begun in `foliage`; the public specification of GLSL | None |
-| `common/tests/TestFrame.cpp` | timtim32, with Claude, session `tree-part` | Own; what it expects follows from `things/BEHAVIOUR.md` | None |
+| `common/tests/TestFrame.cpp` | timtim32, with Claude, session `tree-part`, then `render-part` | Own; what it expects follows from `things/BEHAVIOUR.md` | None |
 | `common/tests/card/Card.h` | timtim32, with Claude, session `tree-part` | Own; begun as `shadows/tests/Card.h`, then in `foliage` | None |
 | `common/tests/card/Card.cpp` | timtim32, with Claude, session `tree-part` | Own; begun as `shadows/tests/Card.cpp`, then in `foliage`; the public specification of Vulkan | None |
 | `common/tests/card/Recording.h` | timtim32, with Claude, session `tree-part` | Own; begun in `foliage`; the layout of the recordings of the describing side; the public description of DDS files | None |

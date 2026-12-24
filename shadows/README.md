@@ -37,7 +37,7 @@ stands in [common/shaders](../common/shaders); they find it by themselves, as lo
 using namespace septim::shadows;
 
 BoneRows bones(memoryOfThisFrame, size); // Mapped memory of the card.
-const std::uint32_t firstRow = bones.Put(rows, 18); // Once for a body; the same number in every map.
+const std::uint32_t firstRow = bones.Put(rows, 18); // Once for each piece of a body; the same number in every map.
 if (firstRow == NONE)
     ... // The buffer is too small: the caller must know, or the body has no shadow.
 
@@ -45,7 +45,7 @@ const Viewport viewport = ViewportFor(x, y, width, height); // With x, y, width,
 
 const CutOff cut = CutOffFor(Test::Above, 84);
 if (cut.kept == Kept::Nothing)
-    return; // Everything: draw it as a solid thing.
+    return; // Everything: draw it as a solid thing. Otherwise take the pipeline for TestNumber(cut.kept).
 
 Numbers numbers;
 std::memcpy(numbers.toScreen, toScreen, 64);
@@ -55,7 +55,8 @@ vkCmdPushConstants(commands, layout, VERTEX | FRAGMENT, 0, BytesOf(Shape::BodyHo
 ```
 
 The settings of a pipeline: depth test "less or equal", depth written, no bias, no stencil, no colour, both sides drawn
-(or as the player chose). For the rare test "the same", make `holes.frag` with its constant 0 set to true.
+(or as the player chose). Nearly every draw with holes has the test "above". For the others make `holes.frag` once more
+with its constant 0 set to what `TestNumber` says: 1 the same, 2 below, 3 not the same.
 
 ## Design
 
@@ -63,6 +64,9 @@ The settings of a pipeline: depth test "less or equal", depth written, no bias, 
   floats would lose the last bits.
 - **One function for "to screen"** in all shapes, marked `precise`, so that a compiler does not work it out in two ways.
 - **The sun needs only three rows,** 48 bytes. The fourth goes along all the same: then lamps use the same shaders.
+- **Nothing is rounded in the shader.** An alpha counts as its nearest whole step, and the cut-off that the shader gets
+  lies halfway between two of those: then a plain comparison says the same. `foliage` and `things` take that number from
+  the same place, [Frame.h](../common/include/septim/common/Frame.h).
 - **The half pixel is in the viewport.** The scissor keeps it inside the rectangle, so a kept picture beside it is not
   touched.
 
@@ -76,11 +80,12 @@ On an Apple M5 Pro, through MoltenVK. `shadows_card_tests` draws made-up things,
 | Corners | 0.002 pixel, 0.000001 of depth | 0.0003 pixel, 0.00000014 |
 | Pixels without holes, 13,067 in 10 draws | 1 in 200 | none missing, none extra |
 | Their depth | 0.00003 | 0.0000008 |
-| Pixels with holes, 1,471 in 4 draws | 1 in 10 | 1 extra, and 2 with another depth |
+| Pixels with holes, 1,471 in 4 draws | 1 in 10 | none missing, none extra, none with another depth |
 
 The same corners, put through the slow calculation of `compare.py` instead of the card, are good too.
 
-- Made up, because no recording has them: bodies with holes, the tests "at or above" and "the same", a rectangle inside
-  a larger picture, and a corner that must be equal to the last bit with and without holes.
+- Made up, because no recording has them: bodies with holes, every test with alphas at both sides of its border (0.4 and
+  0.6 of a step from a whole one), a rectangle inside a larger picture, and a corner that must be equal to the last bit
+  with and without holes.
 - GitHub runs the made-up draws on Linux, on a graphics card in software.
 - **Not checked:** in the game, on another real card, lamps with holes, and how much time it saves.
