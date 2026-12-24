@@ -9,6 +9,10 @@ layout(location = 0) out vec3 atAndFog; // The place in the pictures, and the sh
 layout(location = 1) out vec3 tint;
 layout(location = 2) out vec3 spot;
 layout(location = 3) out vec3 facingThere;
+#ifdef FINE
+layout(location = 4) out vec3 rightThere;
+layout(location = 5) out vec3 upThere;
+#else
 // The way toward the sun, and the one in the middle between the sun and the eye, as this surface sees them: how far to its
 // right, up, and straight out of it. Each is 1 long here and gets shorter in between.
 layout(location = 4) out vec3 sunWay;
@@ -16,16 +20,15 @@ layout(location = 5) out vec3 sunMiddle;
 #if LAMPS > 0
 layout(location = 6) out vec3 lampWays[WAYS * LAMPS]; // For each lamp the same two, or with MATT the first.
 #endif
-#ifdef DEPTH
+#ifdef EYE_WAY
 layout(location = 6 + WAYS * LAMPS) out vec3 eyeWay; // Toward the eye, as this surface sees it.
+#endif
 #endif
 
 struct Surface
 {
     vec3 right, up, facing; // Not always square to each other, and it must stay so: the bump picture was made for them.
 };
-
-vec3 OneLong(vec3 way) { return way * inversesqrt(max(dot(way, way), 1e-12)); }
 
 vec3 SeenFrom(Surface surface, vec3 way)
 {
@@ -39,21 +42,26 @@ void Give(vec3 place, Surface surface)
     tint = Has(CORNER_COLOURS) ? cornerColour : vec3(1.0);
     spot = place;
     facingThere = surface.facing;
+#ifdef FINE
+    rightThere = surface.right;
+    upThere = surface.up;
+#else
     sunWay = SeenFrom(surface, SunWay());
     const vec3 toEye = OneLong(Eye() - place);
-#ifdef DEPTH
+#ifdef EYE_WAY
     eyeWay = SeenFrom(surface, toEye);
 #endif
-    sunMiddle = Has(SHINE) ? SeenFrom(surface, SunWay() + toEye) : vec3(0.0);
+    sunMiddle = Shines() ? SeenFrom(surface, SunWay() + toEye) : vec3(0.0);
 #if LAMPS > 0
     for (int i = 0; i < LAMPS; ++i)
     {
         const bool there = i < LampCount();
         const vec3 way = there ? OneLong(LampPlace(i).xyz - place) : vec3(0.0);
         lampWays[WAYS * i] = there ? SeenFrom(surface, way) : vec3(0.0);
-#ifndef MATT
-        lampWays[WAYS * i + 1] = there && Has(SHINE) ? SeenFrom(surface, way + toEye) : vec3(0.0);
+#if !defined(MATT) && !defined(SKIN)
+        lampWays[WAYS * i + 1] = there && Shines() ? SeenFrom(surface, way + toEye) : vec3(0.0);
 #endif
     }
+#endif
 #endif
 }
