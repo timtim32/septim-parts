@@ -1,42 +1,17 @@
 """python3 -I overlays/tools/compare_cases.py PROGRAM FOLDER: draws the recorded overlays of the describing side on the graphics card,
 puts the single points of light.json through the shaders, and lets the compare.py there judge them. PROGRAM is overlays_case, FOLDER the one
 with compare.py, light.json, cases and pictures. The recordings come from the game and are not in this repository."""
-import glob
-import importlib.util
-import json
 import math
 import os
-import struct
-import subprocess
 import sys
-import tempfile
 
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '../../common/tools'))
+import comparing
+from comparing import cut, read, run
 
 # In the order in which overlays_case gives them.
 GROUPS = ('small thing', 'glow', 'glow, fog', 'blood on a body', 'blood on a wall', 'blood on a wall, more stains',
           'blood on a wall, holes', 'mirror', 'bending, thing', 'bending, air')
-
-
-def load(folder):
-    spec = importlib.util.spec_from_file_location('overlays', os.path.join(folder, 'compare.py'))
-    module = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(module)
-    return module
-
-
-def run(program, what, path, results):
-    """-> what the program wrote, as lists of floats"""
-    with tempfile.TemporaryDirectory() as temporary:
-        out = [os.path.join(temporary, str(i)) for i in range(results)]
-        done = subprocess.run([program, what, path] + out, capture_output=True, text=True)
-        if done.returncode:
-            sys.exit('%s: %s' % (path, done.stderr.strip()))
-        lists = []
-        for name in out:
-            with open(name, 'rb') as f:
-                data = f.read()
-            lists.append(struct.unpack('<%df' % (len(data) // 4), data))
-        return lists
 
 
 def small(case, compare):
@@ -48,14 +23,12 @@ def small(case, compare):
     return shade
 
 
-def draw(program, compare, path, case):
-    piece, seen = run(program, 'draw', path, 2)
-    width, each = case['colours']['width'], len(seen) // case['vertices']
+def draw(program, folder, path):
+    compare = comparing.load(folder)
+    case, piece, places, values, _ = comparing.draw(program, path)
+    width = case['colours']['width']
     # What is seen in the end is not below 0. -1 is where nothing was drawn, so a pixel that is dark in all three is told by that.
-    pixels = {(i % width, i // width): [max(x, 0) for x in piece[3 * i:3 * i + 3]]
-              for i in range(len(piece) // 3) if tuple(piece[3 * i:3 * i + 3]) != (-1, -1, -1)}
-    corners = [seen[i:i + each] for i in range(0, len(seen), each)]
-    places, values = [c[:4] for c in corners], [c[4:] for c in corners]
+    pixels = {(i % width, i // width): [max(x, 0) for x in c] for i, c in enumerate(piece) if c != (-1, -1, -1)}
     results = [('card', *compare.judge(case, pixels)), ('corners', *compare.corners(case, places))]
     if case['kind'] == 'small thing':
         results.insert(1, ('worked out', *compare.judge(case, compare.draw(case, places, values, small(case, compare)))))
@@ -76,12 +49,9 @@ def way_of(side, across, down):
     return [q / math.sqrt(sum(k * k for k in way)) for q in way]
 
 
-def points(program, compare, path):
-    with open(path, encoding='utf-8') as f:
-        light = json.load(f)
-    values, = run(program, 'points', path, 1)
-    places, = run(program, 'places', path, 1)
-    values, places = (iter([v[i:i + 4] for i in range(0, len(v), 4)]) for v in (values, places))
+def points(program, folder, path):
+    compare, light = comparing.load(folder), read(path)
+    values, places = (iter(cut(run(program, what, path)[0], 4)) for what in ('points', 'places'))
     results = []
     for group in GROUPS:
         # In the order of the group: `compare.light` asks for each point once.
@@ -109,23 +79,10 @@ def points(program, compare, path):
 
 
 def main(program, folder):
-    compare = load(folder)
-    results = points(program, compare, os.path.join(folder, 'light.json'))
-    draws = 0
-    for path in sorted(glob.glob(os.path.join(folder, 'cases', '*.json'))):
-        with open(path, encoding='utf-8') as f:
-            case = json.load(f)
-        results += draw(program, compare, path, case)
-        draws += 1
-    bad = 0
-    for what, good, text in results:
-        bad += not good
-        print('good ' if good else 'WRONG', '%-10s' % what, text)
-    print('%d draws and light.json, %d wrong' % (draws, bad))
-    return 1 if bad or not draws else 0
+    draws = comparing.cases(folder)
+    return comparing.judge([(points, program, folder, os.path.join(folder, 'light.json'))] + [(draw, program, folder, p) for p in draws],
+                           '%d draws and light.json' % len(draws))
 
 
 if __name__ == '__main__':
-    if len(sys.argv) != 3:
-        sys.exit(__doc__)
-    sys.exit(main(*(os.path.abspath(a) for a in sys.argv[1:])))
+    sys.exit(main(*comparing.words(__doc__)))
