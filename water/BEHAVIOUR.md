@@ -48,3 +48,5 @@ A sheet of 256 by 256 heights. In each step a dot is pulled towards its four nei
 - **Who wades** presses a line from their last place to the new one. It is 3.8 dots wide, 15 units, for every kind of water; who
   stands still presses nothing. `[code]` Their sheet is 1024 units wide and goes along with them, while the rings stay where they
   are in the world. Towards its edge, from 0.4 to 0.5 of its width from the middle, it is held flat.
+  Fresh rings are steep, more than 80 degrees at the line itself; a second after somebody stops in the sea at most about 30 to 50 are left. `[own]` How much
+  of it is seen is up to the surface.

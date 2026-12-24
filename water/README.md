@@ -87,5 +87,5 @@ Of twelve sets of chance numbers seven pass in every wind; set 12 is the best.
 | One step of rain with 7 drops, and its picture | RAINT |
 
 - One drop gives the numbers of all four tables.
-- **Not checked:** in the game, on another real card, the swamp, and how the rings of who wades look. With the numbers of the description they lean far more than in the one
-  recording; see [QUESTIONS.md](QUESTIONS.md).
+- **Not checked:** in the game, on another real card, the swamp, and fresh rings of who wades: the one recording has old ones, about a second
+  after somebody stopped.
