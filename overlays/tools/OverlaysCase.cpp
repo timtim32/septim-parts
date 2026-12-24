@@ -99,7 +99,7 @@ struct Case
             return false;
         }
         picture.repeats = c["repeats"]["colour"].number != 0;
-        draw.pictures = {&picture};
+        draw.pictures.push_back(&picture);
         return true;
     }
 
@@ -194,7 +194,7 @@ int AllPoints(card::Card& card, const char* from, const char* to)
         draw.pixel = "small.frag";
         draw.points = true;
         draw.mesh = &mesh;
-        draw.pictures = {&pictures[i]};
+        draw.pictures.push_back(&pictures[i]);
     }
     std::vector<float> colour, depth, alpha, result;
     std::string error;

@@ -102,7 +102,7 @@ card::Draw DrawOf(const card::Mesh& mesh, const card::Picture& picture, std::uin
     d.vertex = "small.vert";
     d.pixel = "small.frag";
     d.mesh = &mesh;
-    d.pictures = {&picture};
+    d.pictures.push_back(&picture);
     return d;
 }
 
