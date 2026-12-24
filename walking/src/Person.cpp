@@ -394,7 +394,7 @@ public:
         const float go = std::max(Length(wanted), SLOW) * seconds;
         // What he meets pushes him aside, and so he often comes round it. Where he comes hardly nearer that way, it
         // stops.
-        person.straight = !begins && (person.straight || length > person.toGo);
+        person.forces = !begins && (person.forces || length > person.toGo);
         person.toGo = length - go / 10;
         person.returns = go < length;
         person.feet = person.returns ? person.feet + way * (go / length) : person.stood;
@@ -1176,7 +1176,7 @@ const Outcome& Person::Step(const World& world, const Ask& ask, float seconds)
     }
     move.Carry();
     move.Turn(ask.heading);
-    inside = (returns && straight) || move.Free() || returns || through ? 0 : inside + seconds;
+    inside = (returns && forces) || move.Free() || returns || through ? 0 : inside + seconds;
     if (inside > HELD && (!inWater || held > HELD))
     {
         move.LetOut(false);

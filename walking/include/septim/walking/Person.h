@@ -191,7 +191,7 @@ private:
     float held = 0;        // Seconds that he stands and wants to go, but does not move,
     bool returns = false;  // and so now he goes back there.
     float toGo = 0;        // So near he should be by the next step,
-    bool straight = false; // and because he was not, he goes through whatever is in the way.
+    bool forces = false;   // and because he was not, he goes through whatever is in the way.
     bool isNew = false;    // Just set down: nobody has looked yet whether there is room.
     float inside = 0;      // Seconds that he is in something and cannot get out sideways.
     WayOut wayOut;
