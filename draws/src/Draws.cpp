@@ -44,6 +44,11 @@ bool ChangesNothing(const Mix& m)
 Settings Plain(Settings s)
 {
     const Settings first;
+    // How a channel mixes that is not written.
+    if ((s.channels & COLOUR) == 0)
+        s.colour = first.colour;
+    if ((s.channels & ALPHA) == 0)
+        s.alpha = first.alpha;
     if (!s.mixes || (ChangesNothing(s.colour) && ChangesNothing(s.alpha)))
     {
         s.mixes = false;
@@ -55,6 +60,10 @@ Settings Plain(Settings s)
         s.testsDepth = s.writesDepth = false;
         s.depth = first.depth;
     }
+    if (!s.testsDepth)
+        s.movesDepth = s.movesBySlope = 0;
+    s.movesDepth += 0.0f; // -0 is 0.
+    s.movesBySlope += 0.0f;
     if (s.mirrored && s.drawn != Sides::Both)
         s.drawn = s.drawn == Sides::Front ? Sides::Back : Sides::Front;
     s.mirrored = false;
@@ -66,6 +75,13 @@ Settings Plain(Settings s)
     if (!s.stencil.on)
         s.stencil = first.stencil;
     return s;
+}
+
+std::uint64_t BitsOf(float v)
+{
+    std::uint32_t bits;
+    std::memcpy(&bits, &v, sizeof(bits));
+    return bits;
 }
 
 bool Fail(std::string& error, const std::string& text)
@@ -88,7 +104,7 @@ View ViewOf(const Rectangle& window) noexcept
 
 std::size_t Draws::Mixed::operator()(const Key& key) const noexcept
 {
-    std::uint64_t h = (key.a ^ (key.b * 0x9E3779B97F4A7C15U)) * 0xBF58476D1CE4E5B9U;
+    std::uint64_t h = (key.a ^ ((key.b ^ (key.c * 0x94D049BB133111EBU)) * 0x9E3779B97F4A7C15U)) * 0xBF58476D1CE4E5B9U;
     h ^= h >> 32;
     return static_cast<std::size_t>(h);
 }
@@ -175,6 +191,8 @@ try
     rest.Add(plain.stencil.behind);
     if (!mixing.good || !rest.good)
         return Fail(error, "a setting with a value that does not exist");
+    if (!std::isfinite(plain.movesDepth) || !std::isfinite(plain.movesBySlope))
+        return Fail(error, "depth is moved by what is no number");
     if (plain.cutsOut && order.cutOff > 255)
         return Fail(error, "a cut-off of " + std::to_string(order.cutOff) + ", and 255 is the highest");
 
@@ -214,16 +232,14 @@ try
         packer.Add(way.between, Filter::Linear, 2);
         if (!packer.good || way.larger == Filter::Off || way.smaller == Filter::Off || !std::isfinite(way.shift))
             return Fail(error, "the picture" + at() + " is read in a way that does not exist");
-        std::uint32_t shift;
-        std::memcpy(&shift, &way.shift, sizeof(shift));
-        keys[p.place] = {packer.packed, shift};
+        keys[p.place] = {packer.packed, BitsOf(way.shift), 0};
     }
     const std::uint32_t missing = order.reads & ~seen;
     for (std::uint32_t place = 0; missing != 0 && place < PLACES; ++place)
         if ((missing >> place & 1) != 0)
             return Fail(error, "no picture at place " + std::to_string(place) + ", where the shader reads one");
 
-    told.settings = NumberOf(plain, {mixing.packed, rest.packed});
+    told.settings = NumberOf(plain, {mixing.packed, rest.packed, BitsOf(plain.movesDepth) << 32 | BitsOf(plain.movesBySlope)});
     for (std::uint32_t i = 0; i < order.pictureCount; ++i)
     {
         const Picture& p = order.pictures[i];

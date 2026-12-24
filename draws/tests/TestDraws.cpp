@@ -5,6 +5,7 @@
 #include <limits>
 #include <map>
 #include <random>
+#include <utility>
 
 using namespace septim::draws;
 
@@ -175,6 +176,78 @@ TEST_CASE("draws: settings that do the same have one number")
     CHECK_EQ(d.AllSettings().size(), std::size_t{8});
 }
 
+TEST_CASE("draws: how a channel mixes that is not written does not count")
+{
+    Draws d;
+    d.Begin(World());
+    Settings s;
+    s.mixes = true;
+    s.colour = s.alpha = {Factor::NewAlpha, Factor::OneMinusNewAlpha, Join::Add};
+    CHECK_EQ(NumberOf(d, s), 0U);
+    s.channels = COLOUR;
+    CHECK_EQ(NumberOf(d, s), 1U);
+    s.alpha.forNew = Factor::Zero;
+    CHECK_EQ(NumberOf(d, s), 1U);
+    CHECK(d.AllSettings()[1].mixes && d.AllSettings()[1].colour.forNew == Factor::NewAlpha);
+    s.channels = ALPHA;
+    CHECK_EQ(NumberOf(d, s), 2U);
+    s.colour.forNew = Factor::Zero;
+    CHECK_EQ(NumberOf(d, s), 2U);
+    s.channels = 0;
+    CHECK_EQ(NumberOf(d, s), 3U);
+    CHECK(!d.AllSettings()[3].mixes);
+    s.mixes = false;
+    CHECK_EQ(NumberOf(d, s), 3U);
+}
+
+TEST_CASE("draws: a surface that is drawn once more on top of itself, with its depth moved")
+{
+    Draws d;
+    d.Begin(World());
+    Settings s;
+    CHECK_EQ(NumberOf(d, s), 0U);
+    s.writesDepth = false;
+    s.cutByPlane = true;
+    CHECK_EQ(NumberOf(d, s), 1U);
+    s.movesDepth = -0.00001f;
+    CHECK_EQ(NumberOf(d, s), 2U);
+    s.movesBySlope = -0.5f;
+    CHECK_EQ(NumberOf(d, s), 3U);
+    CHECK(d.AllSettings()[3].movesDepth == -0.00001f && d.AllSettings()[3].movesBySlope == -0.5f);
+    std::swap(s.movesDepth, s.movesBySlope);
+    CHECK_EQ(NumberOf(d, s), 4U);
+    s.movesDepth = 0.5f;
+    CHECK_EQ(NumberOf(d, s), 5U);
+    // No move, whatever its sign.
+    s.movesDepth = -0.0f;
+    s.movesBySlope = 0;
+    CHECK_EQ(NumberOf(d, s), 1U);
+    // Without the test nothing is held to it.
+    s.testsDepth = false;
+    CHECK_EQ(NumberOf(d, s), 6U);
+    s.movesDepth = 1;
+    s.movesBySlope = 2;
+    CHECK_EQ(NumberOf(d, s), 6U);
+
+    // The surface, then the same mesh again: only the settings are told anew.
+    Order o = Simple();
+    Told t;
+    std::string error;
+    REQUIRE(d.Add(o, t, error));
+    o.settings.writesDepth = false;
+    o.settings.movesDepth = -0.00001f;
+    REQUIRE(d.Add(o, t, error));
+    CHECK_EQ(int{t.anew}, int{SETTINGS});
+
+    const std::size_t before = d.AllSettings().size();
+    o.settings.movesDepth = std::numeric_limits<float>::infinity();
+    CHECK(ErrorOf(d, o).find("no number") != std::string::npos);
+    o.settings.movesDepth = 0;
+    o.settings.movesBySlope = std::numeric_limits<float>::quiet_NaN();
+    CHECK(ErrorOf(d, o).find("no number") != std::string::npos);
+    CHECK_EQ(d.AllSettings().size(), before);
+}
+
 TEST_CASE("draws: every single setting counts")
 {
     Settings on;
@@ -196,6 +269,8 @@ TEST_CASE("draws: every single setting counts")
     with([](Settings& s) { s.testsDepth = false; });
     with([](Settings& s) { s.depth = Compare::Same; });
     with([](Settings& s) { s.writesDepth = false; });
+    with([](Settings& s) { s.movesDepth = 1; });
+    with([](Settings& s) { s.movesBySlope = 1; });
     with([](Settings& s) { s.drawn = Sides::Back; });
     with([](Settings& s) { s.cutsOut = false; });
     with([](Settings& s) { s.alphaStays = Compare::Same; });
