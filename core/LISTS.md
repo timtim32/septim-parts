@@ -27,7 +27,7 @@ Places with numbers, that may be empty. A place is empty when it holds zero or n
 - Taking out leaves a hole. When it was the last place, the size goes down by one, and never by more.
 - Filling the first hole gives no place for an empty value.
 - "Compact" closes the holes, keeps the order, and makes the room fit. Without holes it does nothing at all.
-- Clearing keeps the room. A room below the size lets go of what does not fit.
+- Clearing keeps the room. A room below the size lets go of what does not fit. In both cases the first goes first. `[own]`
 - Places that were never set are empty. `[own]`
 - There is no largest number of places, so the large array is the same type. `[own]`
 

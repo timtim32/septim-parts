@@ -99,15 +99,14 @@ inline Point3 Direction(const Point3& p)
 // A direction of length 1 that is square to both, or zeros when they are parallel or have no length.
 inline Point3 CrossDirection(const Point3& a, const Point3& b)
 {
-    // In doubles, because two that are nearly parallel leave only the last digits. Without a branch, so that a loop can
-    // do several at once.
+    // In doubles, because two that are nearly parallel leave only the last digits.
     const double x = double{a.y} * b.z - double{a.z} * b.y, y = double{a.z} * b.x - double{a.x} * b.z,
                  z = double{a.x} * b.y - double{a.y} * b.x;
     const double length = std::sqrt(x * x + y * y + z * z);
-    const bool counts = length > SHORTEST && length <= LONGEST;
+    if (!(length > SHORTEST && length <= LONGEST))
+        return {0, 0, 0};
     const double scale = 1 / length;
-    return {counts ? static_cast<float>(x * scale) : 0, counts ? static_cast<float>(y * scale) : 0,
-            counts ? static_cast<float>(z * scale) : 0};
+    return {static_cast<float>(x * scale), static_cast<float>(y * scale), static_cast<float>(z * scale)};
 }
 
 // Some direction of length 1 that is square to this one. Zeros for zeros.
