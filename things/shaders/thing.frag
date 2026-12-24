@@ -196,8 +196,11 @@ void main()
 #endif
     vec3 shine = sun.shine * left;
 #if LAMPS > 0
-    for (int i = 0; i < LAMPS && i < LampCount(); ++i)
+    // Over all that there is room for: a loop of a fixed length is written out by the compiler, and is much quicker on some cards.
+    for (int i = 0; i < LAMPS; ++i)
     {
+        if (i >= LampCount())
+            continue;
         vec3 unused;
         const float part = LampPartOf(LampPlace(i), spot, unused);
         if (part > 0.0)
