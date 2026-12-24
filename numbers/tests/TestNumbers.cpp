@@ -68,7 +68,7 @@ TEST_CASE("numbers: a matrix with a row that is not read")
     CHECK_EQ(BytesChanged(b), 64U);
     m[2].x = 0;
     CHECK(n.Set(V, toScreen, m, 4));
-    CHECK_EQ(n.Draw(half).changes, 0U);
+    CHECK(n.Draw(half).changes == 0U);
     m[3].x = 0;
     CHECK(n.Set(V, toScreen, m, 4));
     b = n.Draw(half);
@@ -112,7 +112,7 @@ TEST_CASE("numbers: a register without a name holds what was put there last")
     n.Draw(c);
     CHECK(Holds(s, b, n.Draw(b), 21, leaves));
     // Nothing is set, and still `a` puts its own number back.
-    CHECK_EQ(n.Draw(a).changes, 0U);
+    CHECK(n.Draw(a).changes == 0U);
     CHECK(Holds(s, b, n.Draw(b), 21, wind[1]));
     CHECK(Holds(s, pixel, n.Draw(pixel), 21, zeros)); // The other stage has registers of its own.
     CHECK(n.SetRegisters(V, 21, &leaves, 1));
@@ -159,7 +159,7 @@ TEST_CASE("numbers: the same means the same bits")
     CHECK(SetOne(n, P, a, {0, 0, 0, 0}) && SetOne(n, P, b, {odd, 1, 2, 3}));
     CHECK(Holds(s, half, n.Draw(half), 1, {odd, 1, 2, 3}));
     CHECK(SetOne(n, P, b, {odd, 1, 2, 3}));
-    CHECK_EQ(n.Draw(half).changes, 0U);
+    CHECK(n.Draw(half).changes == 0U);
     CHECK(SetOne(n, P, a, {-0.0f, 0, 0, 0}));
     const Block out = n.Draw(half);
     CHECK_EQ(BytesChanged(out), 16U);
@@ -179,16 +179,16 @@ TEST_CASE("numbers: each register at its own place, one number in two places, an
     CHECK(Holds(s, half, b, 8, fog) && Holds(s, half, b, 9, eye) && Holds(s, half, b, 23, fog));
     REQUIRE(b.changes == 2); // 8 and 9 beside each other, and 23. Never what is not read.
     CHECK(b.changed[0].at == 128 && b.changed[0].bytes == 32 && b.changed[1].at == 368 && b.changed[1].bytes == 16);
-    CHECK_EQ(n.Draw(half).changes, 0U);
+    CHECK(n.Draw(half).changes == 0U);
     n.Forget(half);
-    CHECK_EQ(BytesChanged(n.Draw(half)), 48U);
+    CHECK(BytesChanged(n.Draw(half)) == 48U);
     n.ForgetAll();
-    CHECK_EQ(BytesChanged(n.Draw(half)), 48U);
+    CHECK(BytesChanged(n.Draw(half)) == 48U);
     // A copy goes on by itself.
     Numbers copy = n;
     CHECK(SetOne(copy, V, s.Name(V, "eye"), fog));
-    CHECK_EQ(BytesChanged(copy.Draw(half)), 16U);
-    CHECK_EQ(n.Draw(half).changes, 0U);
+    CHECK(BytesChanged(copy.Draw(half)) == 16U);
+    CHECK(n.Draw(half).changes == 0U);
 }
 
 TEST_CASE("numbers: what cannot be is refused")
@@ -208,7 +208,7 @@ TEST_CASE("numbers: what cannot be is refused")
     Numbers n(s);
     const Four f{1, 2, 3, 4};
     CHECK(n.Draw(NONE).data == nullptr && n.Draw(2).data == nullptr);
-    CHECK_EQ(n.Draw(nothing).bytes, 0U);
+    CHECK(n.Draw(nothing).bytes == 0U);
     CHECK_EQ(s.Name(V, ""), NONE);
     CHECK(!SetOne(n, V, NONE, f) && !SetOne(n, P, s.Name(V, "a"), f));
     CHECK(!n.Set(V, s.Name(V, "a"), &f, 257) && !n.Set(V, s.Name(V, "a"), &f, 1, 256));
