@@ -1,4 +1,5 @@
-build*/
+build/
+/build*/
 __pycache__/
 # Game files never belong here.
 *.bik
