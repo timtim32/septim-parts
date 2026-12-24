@@ -63,5 +63,5 @@ if (draws.Add(leaf, told, error))
   mixes, while alpha is not written. They have one number here and two there. A pretend card that takes only what is called new holds every order, and in another
   order each draw gets the same.
 - Random draws against a pretend card, in the tests.
-- The time, with `draws_compare`, on an Apple M5 Pro: 26 ns a draw over those recorded draws.
+- The time, with `draws_compare`, on an Apple M5 Pro: 30 ns a draw over those recorded draws.
 - Not checked: in the game.
