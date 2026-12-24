@@ -46,6 +46,7 @@ enum class Who
     Standing, // Who gives no way.
     Everybody,
     GivesWay, // Only those, and no things.
+    Firm,     // Only who gives no way.
 };
 
 class Queries
@@ -68,12 +69,14 @@ public:
     // where it comes out.
     void Through(const Vec& from, const Vec& way, std::vector<Crossing>& all) const;
     // How to move sideways out of everything that the shape is in. False when that is not possible.
-    bool PushOut(const JPH::Shape& shape, const Vec& middle, float most, Vec& out, float gap = 0) const;
+    bool PushOut(const JPH::Shape& shape, const Vec& middle, float most, Vec& out, float gap = 0,
+                 Who who = Who::Standing) const;
     // How deep the shape is in anything.
     float Depth(const JPH::Shape& shape, const Vec& middle, Who who) const;
     // Is it in anything at all?
     bool Touches(const JPH::Shape& shape, const Vec& middle, Who who) const;
 
+    bool HasOthers() const { return world.others != nullptr; }
     Meets What(const JPH::BodyID& body) const { return world.others ? world.others->What(body) : Meets::Thing; }
     // A point that goes along with a body. False when the body is gone.
     bool OnBody(const JPH::BodyID& body, const Vec& point, JPH::Vec3& there) const;

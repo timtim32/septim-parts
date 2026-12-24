@@ -69,6 +69,14 @@ nowhere. He is inside such a skin when lines to all sides and up come out of it 
 would look the same. One step looks at a limited number of places, and the next one goes on from there. Who was set down behind the wall of a room or under the ground sees most surfaces from behind, and comes back through the one that is nearest. Who swims
 is only let out when he cannot move.
 
+**Nobody stays on somebody else.** Who comes down on somebody who stands, or is squeezed between that one and a wall, looks for the nearest place beside him with room, and
+rather where he wants to go. He slides there at 200 a second, or as fast as he wants to go that way; meanwhile only things stop him, and for 0.3 s that one's back holds him up. After 0.8 s he
+goes where he wants again, through everybody, until he is out. The same happens to who stands for a second in a corner that somebody closes. Where one side is
+open, somebody who stands is as firm as a wall.
+
+Out of somebody who came to stand in him he goes at most 240 a second, and with what he runs himself no more than 14 units in a frame of a 30th. Out of a thing, such as a
+door, he goes at once.
+
 Jolt's own classes for characters are not used. They hold a person up in another way at edges and on steps, and those are what the
 limits are about.
 
@@ -151,6 +159,15 @@ With `set-down` at the end the same tool sets persons down where there is no roo
 | Steps until he is out | 1 or 2 in the middle, 4 to 20 in the slowest of a hundred, 34 at most |
 | Such a step | 0.2 to 0.4 ms in the middle, 0.7 to 2.5 in the slowest of a hundred, 4.1 at most |
 | A step after it | 0.004 to 0.010 ms |
+
+Two more trials were done with others, at 30, 60, 144 and uneven frames:
+
+| | Before | Now |
+|---|---|---|
+| 6,912 falls on somebody beside a wall: hung over the floor for more than half a second | 356, up to 4.2 s | 0, at most 0.33 s |
+| 240 fights of 25 s in a closed room with one to six others: the same | 138, up to 2.3 s | 0, at most 0.42 s |
+| The furthest he went aside in a 30th of a second in those fights | 58.7 | 14.1 |
+| A step in those fights | 0.011 ms, 0.46 at most | 0.007 ms, 0.51 at most |
 
 These times were taken while the machine did other work. Out of a rock of some 30 triangles it takes 0.3 ms.
 

@@ -5,6 +5,8 @@
 #include "septim/jolt/Start.h"
 
 #include <Jolt/Physics/Body/BodyFilter.h>
+#include <Jolt/Physics/Collision/Shape/CapsuleShape.h>
+#include <Jolt/Physics/Collision/Shape/RotatedTranslatedShape.h>
 
 #include <chrono>
 #include <cmath>
@@ -647,6 +649,139 @@ TEST_CASE("Somebody in a narrow door does not lock him in")
         while (stage.time < 4)
             person.Step(world, Asks({0, RUN, 0}), stage.Frame());
         CHECK(person.Now().place.y > 100);
+    }
+}
+
+namespace
+{
+// An animal that lies on the floor: a capsule 70 long between its ends, along y when `turned` is 0.
+JPH::RefConst<JPH::Shape> Lying(float radius, float turned)
+{
+    constexpr float UNIT = 1.0f / 70;
+    return JPH::RotatedTranslatedShapeSettings(JPH::Vec3::sZero(), JPH::Quat::sRotation(JPH::Vec3::sAxisZ(), turned),
+                                               new JPH::CapsuleShape(35 * UNIT, radius * UNIT))
+        .Create()
+        .Get();
+}
+
+// Walks him for so many seconds beside somebody, and looks that nothing holds him over the ground, that he makes no
+// leap, and that he gets somewhere.
+struct Watched
+{
+    Watched(Stage& s, const JPH::BodyID& one, Meets meets) : stage(s)
+    {
+        known.who = {{one, meets}};
+        world = stage.scene.World();
+        world.others = &known;
+    }
+    void Goes(Person& person, float seconds, const Wish& wish)
+    {
+        const Vec from = person.Now().place;
+        for (const float end = stage.time + seconds; stage.time < end;)
+        {
+            const Vec was = person.Now().place;
+            const float frame = stage.Frame();
+            const Vec now = person.Step(world, wish(stage.time), frame).place;
+            const bool hangs = now.z > ON + 1 && std::fabs(now.z - was.z) < 20 * frame;
+            time = hangs ? time + frame : 0;
+            hung = std::max(hung, time);
+            // 14 in a frame of a 30th.
+            leap = std::max(leap, (std::hypot(now.x - was.x, now.y - was.y) - 0.4f) / frame / 30);
+            far = std::max(far, std::hypot(now.x - from.x, now.y - from.y));
+            if (lands < 0 && person.Now().state == State::Ground && now.z < ON + 0.1f)
+                lands = stage.time;
+        }
+    }
+    Stage& stage;
+    Known known;
+    World world;
+    float time = 0, hung = 0, leap = 0, far = 0, lands = -1;
+};
+
+constexpr float EIGHTH = 0.7853982f;
+} // namespace
+
+TEST_CASE("Down on somebody by a wall he slides off")
+{
+    for (int rate : RATES)
+        for (const float radius : {20.0f, 30.0f, 40.0f})
+            for (const int kind :
+                 {0, 1, 2, 3}) // Along the wall, at 45 degrees, across it, and somebody who is upright.
+                for (const float beside : {30.0f, 45.0f, 60.0f, 75.0f})
+                    for (const Meets meets : {Meets::Stands, Meets::GivesWay})
+                        for (const bool corner : {false, true})
+                        {
+                            Stage stage(Box({10, 0, 200}, {10, 900, 200}) +
+                                            (corner ? Box({-200, 110, 200}, {200, 10, 200}) : ""),
+                                        rate);
+                            const bool upright = kind == 3;
+                            const float turned = static_cast<float>(kind) * EIGHTH;
+                            const float middle = radius + (upright ? 0 : 35 * std::sin(turned));
+                            const float height = upright ? TALL : 2 * radius;
+                            const JPH::BodyID one =
+                                stage.scene.Add(upright ? Person::BodyForOthers(radius, TALL) : Lying(radius, turned),
+                                                height, {-middle, 0, 0});
+                            Watched watched(stage, one, meets);
+                            Person person;
+                            person.SetDown({std::min(-24.5f, beside - middle), 0, upright ? 160.0f : 130.0f}, false, 0,
+                                           {0, 0, -1});
+                            watched.Goes(person, 5,
+                                         [](float time)
+                                         {
+                                             const float to = std::floor(time * 2) * EIGHTH;
+                                             return Asks({RUN * std::cos(to), RUN * std::sin(to), 0});
+                                         });
+                            CHECK(watched.hung < 0.5f);
+                            CHECK(watched.lands > 0 && watched.lands < 1.7f); // The fall alone takes 0.7 and 0.8.
+                            CHECK(watched.leap < 14);
+                            CHECK(watched.far > 50);
+                        }
+}
+
+TEST_CASE("Out of somebody he gets without a leap")
+{
+    for (int rate : RATES)
+        for (const float x : {0.0f, 10.0f, 30.0f, 50.0f})
+            for (const float speed : {0.0f, RUN})
+                for (const bool wall : {false, true})
+                {
+                    Stage stage(wall ? Box({x + 35, 0, 200}, {10, 900, 200}) : "", rate);
+                    // Somebody appears where he is.
+                    const JPH::BodyID one = stage.scene.Add(Person::BodyForOthers(51, 80), 80, {0, 0, 200});
+                    Watched watched(stage, one, Meets::Stands);
+                    Person person;
+                    person.SetDown({x, 0, ON});
+                    watched.Goes(person, 0.2f, [](float) { return Asks({}); });
+                    stage.scene.Move(one, 80, {0, 0, ON});
+                    watched.Goes(person, 1, [=](float) { return Asks({0, speed, 0}); });
+                    const Vec now = person.Now().place;
+                    CHECK(watched.leap < 14);
+                    CHECK(std::hypot(now.x, now.y) > 74);
+                    CHECK(!wall || now.x < x + 1.5f);
+                    CHECK(std::fabs(now.z - ON) < 0.1f);
+                }
+}
+
+TEST_CASE("An animal shuts nobody in, but it stands firm in a door")
+{
+    for (int rate : RATES)
+    {
+        // A corner in which he has room, with an animal before it.
+        Stage corner(Box({10, 0, 200}, {10, 900, 200}) + Box({-200, 110, 200}, {200, 10, 200}), rate);
+        const JPH::BodyID one = corner.scene.Add(Lying(40, 0), 80, {-80, 10, 0});
+        Watched shut(corner, one, Meets::Stands);
+        Person person;
+        person.SetDown({-26, 74, ON});
+        shut.Goes(person, 2.5f, [](float) { return Asks({0, -RUN, 0}); });
+        CHECK(person.Now().place.y < -40);
+        CHECK(shut.leap < 14);
+
+        Stage door(Box({-240, 0, 200}, {200, 10, 200}) + Box({240, 0, 200}, {200, 10, 200}), rate);
+        Watched stops(door, door.scene.Add(Person::BodyForOthers(39, 80), 80, {0, 0, ON}), Meets::Stands);
+        Person other;
+        other.SetDown({0, -150, ON});
+        stops.Goes(other, 4, [](float) { return Asks({0, RUN, 0}); });
+        CHECK(other.Now().place.y < -60);
     }
 }
 

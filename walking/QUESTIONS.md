@@ -11,11 +11,11 @@ For the describing side, which answers by making its description clearer.
    have the same margin. That is no proof: see question 13.
 6. **Two who meet in a narrow door.** Here who is held up for a second goes slowly through the other. Is there something better in the game?
 7. (Answered: a wolf gets up 28 to 36 where it comes from aside. Here it takes 30 everywhere.)
-8. **A knock upwards.** The measured ones go sideways. Must a blast also lift somebody?
+8. (Answered: no. The blows of an ogre and a swinging mace send him sideways only, and a ball of fire does not lift him.)
 9. (Answered: today's game does nothing for him while he plays. Bringing him back to where he last stood well is wanted.)
 10. (Answered: who is set down inside a rock is let out at the first step, at a side near him or on top.)
 11. (Answered: he can be set down with a speed.)
-12. **Out of the water.** He can jump there now while his place is at most 35 under the surface. How near must it be today, and does he rise as high as on land?
+12. (Answered: today with his feet at most 101 under the surface, and he rises as high as on land. The 35 may stay: the game itself asks only near the surface.)
 13. **How big are the animals that were not measured?** One radius of 51 gave the measured limits of the rat, the wolf and the ogre, although the boxes in
    the skeleton files of the rat (48 broad, 112 long) and the ogre (80 and 127) differ `[file]`. Do all animals have the same, or from what does the
    game take it? The boxes go from 20 broad (a slaughterfish) to 341 (Mehrunes Dagon).
