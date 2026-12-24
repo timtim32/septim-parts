@@ -12,9 +12,6 @@ layout(location = 3) out vec3 facingThere;
 #ifdef FINE
 layout(location = 4) out vec3 rightThere;
 layout(location = 5) out vec3 upThere;
-#ifdef REST_PLACE
-layout(location = 6) out vec3 restPlace; // Where the corner is in the mesh, before any bones have moved it.
-#endif
 #else
 // The way toward the sun, and the one in the middle between the sun and the eye, as this surface sees them: how far to its
 // right, up, and straight out of it. Each is 1 long here and gets shorter in between.
@@ -26,10 +23,6 @@ layout(location = 6) out vec3 lampWays[WAYS * LAMPS]; // For each lamp the same 
 #ifdef EYE_WAY
 layout(location = 6 + WAYS * LAMPS) out vec3 eyeWay; // Toward the eye, as this surface sees it.
 #endif
-#endif
-
-#if defined(REST_PLACE) && !defined(FINE)
-#error "REST_PLACE goes with FINE: without it the ways of the light take its place between the halves."
 #endif
 
 struct Surface

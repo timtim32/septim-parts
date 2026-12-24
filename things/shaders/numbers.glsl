@@ -12,8 +12,6 @@ const int WAYS = 2;
 #endif
 // With -DDEPTH, for both halves too, it is stone with depth: the alpha of its picture is a height.
 // With -DFINE, not together with -DMATT, for both halves too, the ways of the light are worked out at each pixel instead of at the corners.
-// With -DREST_PLACE, only together with -DFINE, a vertex half also gives where the corner is before the bones, for a pixel half of
-// somebody else that lays a pattern over the thing.
 // With -DHAIR, for the pixel half alone, it is hair; its vertex half is one with -DFINE.
 // With -DSKIN, for both halves too, it is skin: light along its edges, two pictures more, and no shine.
 #ifdef HAIR

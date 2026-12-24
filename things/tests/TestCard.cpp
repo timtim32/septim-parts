@@ -905,14 +905,12 @@ TEST_CASE("every shader puts a corner on the same spot to the last bit")
         }
         s.Room(0, "_fine");
         look("", 0, 22);
-        look(body ? "body_rest.vert" : "thing_rest.vert", 0, 25);
         if (!body)
             look("mirror.vert", 0, 16);
     }
 }
 
-TEST_CASE(
-    "with fine light a vertex half can say where a corner was before the bones, and leaves the row of the thing alone")
+TEST_CASE("with fine light a vertex half reads nothing from the row of the thing")
 {
     card::Card* card = Here();
     if (!card)
@@ -929,21 +927,20 @@ TEST_CASE(
         card::Mesh mesh;
         card::Draw draw;
         REQUIRE(s.Give(mesh, draw));
-        draw.vertex = body ? "seen_body_rest.vert" : "seen_thing_rest.vert";
+        draw.vertex = "seen_" + draw.vertex;
         std::vector<float> seen, other;
         std::string error;
-        REQUIRE(card->Corners(draw, 25, seen, error));
+        REQUIRE(card->Corners(draw, 22, seen, error));
         for (std::size_t i = 0; i < 4; ++i)
         {
             const Three& place = s.rows[i].place;
-            CHECK(std::memcmp(&seen[25 * i + 22], place.data(), sizeof(place)) == 0);
-            CHECK(Near(seen[25 * i + 10], body ? place[1] + 7 : place[0])); // The place that counts for the light.
+            CHECK(Near(seen[22 * i + 10], body ? place[1] + 7 : place[0])); // The place that counts for the light.
         }
         // Another row, with other numbers in it.
         Numbers numbers = s.numbers;
         numbers.thing = numbers.light;
         std::memcpy(draw.numbers.data(), &numbers, sizeof(numbers));
-        REQUIRE(card->Corners(draw, 25, other, error));
+        REQUIRE(card->Corners(draw, 22, other, error));
         CHECK(seen == other);
     }
 }
