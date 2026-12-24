@@ -22,8 +22,14 @@ Everything else is feel: near today's game is good, and calmer where that trembl
 | Goes through a gap of | 48 and more | 40 to 44 | 36 and less |
 | Goes under something of | 136 and more | 134 | 132 and less |
 | Takes a step without a jump | 28 and less | 29, 30 | 32 and more |
+| Climbs a stair as steep as | 28 high and 16 deep, 24 high and 12 deep, at a run | the same at a walk | |
 | Climbs a slope of | 47 degrees and less | | 48 degrees and more |
 | Jumps onto a ledge, for a jump of 69, 114 and 164 | 92, 136, 184 | 96, 140, 188 to 192 | 100, 144, 196 |
+
+The limit of 47 degrees is for faces, not for stairs. Where treads are less deep than he is wide, his body already meets a step that is one or two
+further on; that must not stop him. Quests go over such stairs.
+
+Nobody climbs a cliff in hops: on a slope of 48 degrees or more he may not jump again, at whatever he holds on to.
 
 Sneaking makes him no lower. Planning a way uses the same height of a step.
 
@@ -35,6 +41,7 @@ whether he swims and how high the water stands, and the gravity and the speed fr
 | Out | |
 |---|---|
 | Place and real speed | |
+| Heading | as asked; only what is long turns no further than there is room |
 | State | ground, a jump begins, air, water. A jump shows "a jump begins" for one frame, then air, then ground. Each change from air to ground is heard as a landing, so the state must not go to and fro |
 | May jump | not in the air or the water, and not on ground of 48 degrees or more |
 | Time in the air | since he left the ground |
@@ -47,7 +54,8 @@ What there is in the world, and who stops whom, the game says.
 
 - **Walls.** His middle stays 24 away. He slides along with the part of his speed that goes that way, less 1 or 2 in a hundred. In a corner he
   comes to rest. When a block ends right at his middle he goes round it by himself.
-- **Steps.** He goes up in one flowing move that begins 5 to 20 before the edge. A stair costs him about a quarter of his speed.
+- **Steps.** He goes up in one flowing move that begins 5 to 20 before the edge. A stair costs him about a quarter of his speed. Up a stair he stays on the
+  ground all the way; down at a run he flies.
 - **Half on an edge** he rests, lower the further out: 3, 10, 16 and 22 under the top with his middle 4, 8, 12 and 16 past the edge. At 20 he falls.
 - **Slopes.** The speed asked is along the slope. Down 20 degrees he stays on the ground; from 30 degrees on a runner flies off. Standing he
   stays, up to 47 degrees. From 48 to 70 he creeps down, 7 a second; on 80 degrees he falls.
@@ -61,6 +69,13 @@ What there is in the world, and who stops whom, the game says.
 ## Better than today
 
 These need not be the same: the hop of 5 to 10 at the top of a step, and trembling in corners and under low ceilings.
+
+Who hangs stuck between the edges of a hole of 40 or 48 today may climb out ahead.
+
+## Nobody gets stuck
+
+Wherever he lands, within a second he can go back to where he came from. That opens no way: he gets no higher than from the place where he last
+stood well.
 
 ## Lifts and doors
 
@@ -104,6 +119,11 @@ The same rules, with sizes of their own [measured]:
 
 An animal on four legs lies along the ground. A horse at a gallop falls with nearly three times the gravity: a jump of 94 lasts 0.7 s.
 
+## Loose things
+
+A book, a sword or a basket is a small step to him and not an obstacle. It shoots away from under him and does not take him along.
+
 ## Between two frames
 
-The game may ask whether there is room for him at a place, and where the ground under a place is.
+The game may ask whether there is room for him at a place, with or without other persons, whether he is inside something now, and where the ground
+under a place is.

@@ -1,6 +1,7 @@
 // Made-up places, each walked through at an even 30, 60 and 144 frames a second and at uneven frames.
 #include "Check.h"
 #include "Scene.h"
+#include "Wander.h"
 
 #include <Jolt/Physics/Body/BodyFilter.h>
 
@@ -343,17 +344,11 @@ TEST_CASE("How long he fell too fast is told once, when he lands")
     }
 }
 
-TEST_CASE("From ground that is too steep he jumps only when the settings say so")
+TEST_CASE("From ground that is too steep he does not jump")
 {
     const float z = 200 * std::tan(55 * 3.14159265f / 180);
-    Settings settings;
     for (int rate : RATES)
-    {
-        CHECK(Walk(Slope(55), {0, 200, z + 5}, 1, rate, JumpsOnce(69, {}), settings).highest.z < z + 6);
-        settings.jumpsFromSteepGround = true;
-        CHECK(Walk(Slope(55), {0, 200, z + 5}, 1, rate, JumpsOnce(69, {}), settings).highest.z > z + 40);
-        settings.jumpsFromSteepGround = false;
-    }
+        CHECK(Walk(Slope(55), {0, 200, z + 5}, 1, rate, JumpsOnce(69, {})).highest.z < z + 6);
 }
 
 TEST_CASE("A world in other units gives the same")
@@ -718,6 +713,173 @@ TEST_CASE("The game can ask whether there is room for him")
     CHECK(!person.FindPlace(world, {0, 0, 150}, 100, place));
     CHECK(!person.FindPlace(world, {5000, 0, 50}, 100, place));
     CHECK(person.Now().place.y == 0.0f);
+}
+
+TEST_CASE("A narrow pit lets him out, and a cliff with notches does not let him up")
+{
+    const float a = 55 * 3.14159265f / 180, half = 35, thick = 20;
+    const auto slope = [&](float side, Vec foot)
+    {
+        return Box({0, foot.y + side * (std::cos(a) * half + std::sin(a) * thick),
+                    foot.z + std::sin(a) * half - std::cos(a) * thick},
+                   {400, half, thick}, side * 55);
+    };
+    const float top = 2 * half * std::cos(a), deep = 2 * half * std::sin(a);
+    const std::string pit = slope(1, {0, 0, -deep}) + slope(-1, {0, 0, -deep}) +
+                            Box({0, top + 500, -200}, {400, 500, 200}) + Box({0, -top - 500, -200}, {400, 500, 200});
+    // Thin plates that stand out from the cliff, so that a notch lies above each and nothing to stand on.
+    std::string cliff = Slope(55) + "body notches still\n";
+    for (int i = 1; i < 8; ++i)
+    {
+        const float z = 60.0f * static_cast<float>(i), y = z / std::tan(a);
+        const std::string foot = Number(y) + Number(z), rim = Number(y - top) + Number(z + deep);
+        cliff += "triangle 0 -400 " + foot + "400 " + foot + "-400 " + rim + "\n";
+        cliff += "triangle 0 400 " + foot + "400 " + rim + "-400 " + rim + "\n";
+    }
+    for (int rate : RATES)
+    {
+        const auto climb = [&](const std::string& place, bool floor, Vec from)
+        {
+            Stage stage(place, rate, floor);
+            Person person;
+            person.SetDown(from);
+            Vec highest{0, 0, -1000};
+            while (stage.time < 12)
+            {
+                const float frame = stage.Frame();
+                const Vec now =
+                    person.Step(stage.scene.World(), Asks({0, 200, 0}, person.Now().mayJump ? 69 : 0), frame).place;
+                if (now.z > highest.z)
+                    highest = now;
+            }
+            return std::make_pair(person.Now().place, highest);
+        };
+        CHECK(climb(pit, false, {0, 0, 5}).first.y > 200);
+        // Who does not jump goes back to where he fell in.
+        Stage stage(pit, rate, false);
+        Person person;
+        person.SetDown({0, -100, ON});
+        while (stage.time < 5)
+            person.Step(stage.scene.World(), Asks({0, stage.time < 2 ? 80.0f : -80.0f, 0}), stage.Frame());
+        CHECK(person.Now().place.y < -60 && std::fabs(person.Now().place.z - ON) < 0.1f);
+        CHECK(climb(cliff, true, {0, -100, ON}).second.z < 100);
+    }
+}
+
+TEST_CASE("Stairs whose steps are less deep than he is wide")
+{
+    const auto up = [](float high, float deep, float speed, int rate)
+    {
+        std::string stairs;
+        for (int i = 1; i <= 7; ++i)
+        {
+            const float z = high * static_cast<float>(i), y = deep * static_cast<float>(i);
+            stairs += Box({0, y + 900, z / 2}, {200, 900, z / 2});
+        }
+        return Walk(stairs, {0, -100, ON}, 4, rate, Ahead(speed));
+    };
+    for (int rate : RATES)
+    {
+        for (const Vec step : {Vec{10, 10, 0}, Vec{14, 20, 0}, Vec{22, 16, 0}, Vec{24, 12, 0}, Vec{28, 16, 0}})
+        {
+            const Track track = up(step.x, step.y, RUN, rate);
+            CHECK(std::fabs(track.last.z - 7 * step.x - ON) < 0.1f);
+            CHECK(track.highest.z < 7 * step.x + 10);
+        }
+        CHECK(up(28, 9, RUN, rate).last.z < 60); // Steeper than any stairs.
+        CHECK(up(32, 24, RUN, rate).last.z < 10);
+    }
+}
+
+TEST_CASE("What is long turns only as far as there is room, and goes on")
+{
+    Settings horse;
+    horse.shape.radius = 40;
+    horse.shape.ahead = 78;
+    horse.shape.feet = 60;
+    const std::string passage = Box({60, 0, 200}, {10, 900, 200}) + Box({-60, 0, 200}, {10, 900, 200});
+    for (int rate : RATES)
+    {
+        Stage stage(passage, rate);
+        Person person(horse);
+        person.SetDown({0, 0, ON});
+        Ask ask = Asks({0, 0, 0});
+        ask.heading = 1.5f;
+        while (stage.time < 1)
+            person.Step(stage.scene.World(), ask, stage.Frame());
+        CHECK(std::fabs(person.Now().heading) < 0.5f);
+        CHECK(person.HasRoom(stage.scene.World(), person.Now().place, person.Now().heading));
+        ask = Asks({0, 200, 0});
+        while (stage.time < 3)
+            person.Step(stage.scene.World(), ask, stage.Frame());
+        CHECK(person.Now().place.y > 300);
+        CHECK(std::fabs(person.Now().place.x) < 11);
+    }
+}
+
+TEST_CASE("A loose thing under his feet does not take him along")
+{
+    for (int rate : RATES)
+    {
+        Stage stage("", rate);
+        const JPH::BodyID thing = stage.scene.Add(Person::BodyForOthers(60, 20), 20, {0, 0, 0}, true);
+        Person person;
+        person.SetDown({0, 0, 20 + ON});
+        person.Step(stage.scene.World(), {}, 0.01f);
+        CHECK(person.Now().standsOn == thing);
+        stage.scene.Move(thing, 20, {30, 0, 0});
+        person.Step(stage.scene.World(), {}, stage.Frame());
+        CHECK(std::fabs(person.Now().place.x) < 0.1f);
+    }
+}
+
+TEST_CASE("Who wanders about gets through nothing and stuck nowhere")
+{
+    // Rough ground of small triangles, half of them facing down, with blocks, slopes and beams strewn over it.
+    std::mt19937 random(11);
+    const auto any = [&](float from, float to)
+    { return from + (to - from) * static_cast<float>(random() % 65536) / 65536.0f; };
+    for (int place = 0; place < 4; ++place)
+    {
+        float height[25][25];
+        for (auto& row : height)
+            for (float& z : row)
+                z = any(0, 18);
+        std::string text = "body rough still\n";
+        const auto corner = [&](int x, int y)
+        {
+            return Number(static_cast<float>(x - 12) * 60) + Number(static_cast<float>(y - 12) * 60) +
+                   Number(height[x][y]);
+        };
+        for (int x = 0; x < 24; ++x)
+            for (int y = 0; y < 24; ++y)
+            {
+                const std::string a = corner(x, y), b = corner(x + 1, y), c = corner(x, y + 1),
+                                  d = corner(x + 1, y + 1);
+                text += "triangle 0 " + a + ((x + y) % 2 ? b + c : c + b) + "\ntriangle 0 " + d +
+                        (x % 2 ? b + c : c + b) + "\n";
+            }
+        for (int i = 0; i < 30; ++i)
+            text += Box({any(-650, 650), any(-650, 650), any(0, 150)}, {any(5, 120), any(5, 120), any(5, 80)},
+                        i % 3 ? 0.0f : any(-60, 60));
+        for (const Vec wall : {Vec{730, 0, 700}, Vec{-730, 0, 700}, Vec{0, 730, 700}, Vec{0, -730, 700}})
+            text += Box(wall, wall.x != 0 ? Vec{20, 750, 800} : Vec{750, 20, 800});
+        Stage stage(text, 60, false);
+        std::vector<Vec> starts;
+        const Person person;
+        while (starts.size() < 10)
+        {
+            const Vec at{any(-600, 600), any(-600, 600), any(20, 300)};
+            if (Person(person).HasRoom(stage.scene.World(), at))
+                starts.push_back(at);
+        }
+        scene::Report report;
+        for (std::uint32_t seed = 1; seed <= 60; ++seed)
+            scene::Wander(stage.scene, starts, Settings(), seed, 10, report);
+        for (const std::string& what : report.first)
+            std::printf("  place %d, %s\n", place, what.c_str());
+        CHECK(report.Good());
+    }
 }
 
 TEST_CASE("Nothing around him is no reason to fail")

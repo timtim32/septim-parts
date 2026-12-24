@@ -72,10 +72,9 @@ struct Settings
 {
     Shape shape;
 
-    float settle = 17.0f;              // Who asks nothing comes to rest at this speed.
-    float creep = 8.0f;                // Down ground that is too steep to climb.
-    bool leans = false;                // An animal on four legs lies along the ground.
-    bool jumpsFromSteepGround = false; // Still being measured, so easy to change.
+    float settle = 17.0f; // Who asks nothing comes to rest at this speed.
+    float creep = 8.0f;   // Down ground that is too steep to climb.
+    bool leans = false;   // An animal on four legs lies along the ground.
 };
 
 struct Ask
@@ -103,7 +102,8 @@ enum class State
 struct Outcome
 {
     Vec place;
-    Vec speed; // What came of the wish.
+    Vec speed;         // What came of the wish.
+    float heading = 0; // As asked, but what is long turns only as far as there is room.
     State state = State::Ground;
     bool mayJump = false;
     float airTime = 0;            // Since he left the ground.
@@ -122,7 +122,7 @@ public:
 
     // At once and to the unit. He stands or falls from there in the next step.
     // For who swims there it is the place of a swimmer.
-    void SetDown(const Vec& place, bool swims = false);
+    void SetDown(const Vec& place, bool swims = false, float heading = 0);
 
     // `seconds` is the time of this frame; 0 changes nothing.
     const Outcome& Step(const World& world, const Ask& ask, float seconds);
@@ -130,8 +130,9 @@ public:
     const Outcome& Now() const { return outcome; }
     const Settings& Rules() const { return settings; }
 
-    // Between two steps. Is there room for him at that place, on his feet?
-    bool HasRoom(const World& world, const Vec& place, float heading = 0);
+    // Between two steps. Is there room for him at that place, on his feet? Where he is now it says whether he is inside
+    // something. Others in the way count, or only things.
+    bool HasRoom(const World& world, const Vec& place, float heading = 0, bool others = true);
     // The place where he would stand, at most so far under this one. False when there is no ground.
     bool FindPlace(const World& world, const Vec& from, float deepest, Vec& place, float heading = 0);
 
@@ -163,7 +164,14 @@ private:
     float steer = 0.1f; // In the air: how slowly his speed follows the wish.
     float airTime = 0, hardTime = 0;
     bool inWater = false;
-    JPH::Vec3 onBody = JPH::Vec3::sZero(); // Where he stands on what carries him, seen from that.
+    bool stairs = false;                   // A step further up holds him by his body, higher than his foot does:
+    Vec stair, stairAhead;                 // a point of its edge, and which way it goes up.
+    Vec stood;                             // Where he last could walk on, on ground that is not steep.
+    float held = 0;                        // Seconds that he stands and wants to go, but does not move,
+    bool returns = false;                  // and so now he goes back there.
+    bool wedged = false;                   // On steep ground, but something else holds him there.
+    bool carried = false;                  // What he stands on takes him along,
+    JPH::Vec3 onBody = JPH::Vec3::sZero(); // and this is where he stands on it, seen from that.
     Vec knock;
     float knockTime = 0, knockLeft = 0;
     float blocked = 0;    // Seconds that somebody who gives way has held him up.

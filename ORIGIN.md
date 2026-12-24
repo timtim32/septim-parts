@@ -207,6 +207,9 @@ One row per source file. "Contact" is any earlier contact of the author with the
 | `walking/tools/Scene.h` | timtim32, with Claude, session in `~/Projects/septim-parts` | The describing side's page about its files; calls Jolt Physics (MIT), nothing copied from it | None |
 | `walking/tools/Scene.cpp` | timtim32, with Claude, session in `~/Projects/septim-parts` | The describing side's page about its files; calls Jolt Physics (MIT), nothing copied from it | None |
 | `walking/tools/Routes.cpp` | timtim32, with Claude, session in `~/Projects/septim-parts` | The describing side's page about its files | None |
+| `walking/tools/Wander.h` | timtim32, with Claude, session in `~/Projects/septim-parts` | Own work; calls Jolt Physics (MIT), nothing copied from it | None |
+| `walking/tools/Wander.cpp` | timtim32, with Claude, session in `~/Projects/septim-parts` | Own work; calls Jolt Physics (MIT), nothing copied from it | None |
+| `walking/tools/WanderMain.cpp` | timtim32, with Claude, session in `~/Projects/septim-parts` | Own work; calls Jolt Physics (MIT), nothing copied from it | None |
 | `walking/tools/compare.py` | timtim32, with Claude, session in `~/Projects/septim-parts` | The describing side's page about its files | None |
 | `walking/tests/TestWalking.cpp` | timtim32, with Claude, session in `~/Projects/septim-parts` | `walking/BEHAVIOUR.md`; the places are made up | None |
 

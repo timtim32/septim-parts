@@ -241,11 +241,12 @@ void Scene::Place(const std::string& reference, const float place[3], const floa
                                                           JPH::EActivation::DontActivate);
 }
 
-JPH::BodyID Scene::Add(const JPH::Shape* shape, float height, const septim::walking::Vec& place)
+JPH::BodyID Scene::Add(const JPH::Shape* shape, float height, const septim::walking::Vec& place, bool loose)
 {
     const float at[3] = {place.x, place.y, place.z + height / 2};
     return system->GetBodyInterface().CreateAndAddBody(
-        JPH::BodyCreationSettings(shape, JPH::RVec3(At(at)), JPH::Quat::sIdentity(), JPH::EMotionType::Kinematic, 0),
+        JPH::BodyCreationSettings(shape, JPH::RVec3(At(at)), JPH::Quat::sIdentity(),
+                                  loose ? JPH::EMotionType::Dynamic : JPH::EMotionType::Kinematic, 0),
         JPH::EActivation::DontActivate);
 }
 
@@ -253,5 +254,11 @@ void Scene::Move(JPH::BodyID body, float height, const septim::walking::Vec& pla
 {
     const float at[3] = {place.x, place.y, place.z + height / 2};
     system->GetBodyInterface().SetPosition(body, JPH::RVec3(At(at)), JPH::EActivation::DontActivate);
+}
+
+void Scene::Remove(JPH::BodyID body)
+{
+    system->GetBodyInterface().RemoveBody(body);
+    system->GetBodyInterface().DestroyBody(body);
 }
 } // namespace scene
