@@ -44,7 +44,7 @@ constexpr std::uint32_t MIRROR = 1; // Of mirror.frag, in place of BUMPS: a cube
 // What a thing has; add them up. What it has not, costs next to nothing.
 constexpr std::uint32_t CORNER_COLOURS = 1;
 constexpr std::uint32_t FOG = 2;
-constexpr std::uint32_t SHINE = 4;
+constexpr std::uint32_t SHINE = 4; // A shader with -DSKIN looks at it only with -DSHINY too.
 
 // Lamps in one draw. A shader has room for as many as its -DLAMPS says, and skips what is not there.
 constexpr std::uint32_t MOST_LAMPS = 8;
@@ -75,7 +75,7 @@ struct Thing
 {
     float sunWay[3];     // Toward the sun, 1 long.
     float solid = 1;     // Less while it fades in or out: the alpha that comes out.
-    float eye[3];        // Only with SHINE, or for a stone with depth.
+    float eye[3];        // Only with SHINE, for skin, or for a stone with depth.
     float shinePower;    // Only with SHINE.
     float ownLight[3];   // Only with a glow picture. Own light without one belongs in the light of the sky.
                          // With HAIR: the hair colour, where 0.5 changes nothing.

@@ -248,17 +248,17 @@ One row per source file. "Contact" is any earlier contact of the author with the
 | `foliage/tools/compare_cases.py` | timtim32, with Claude, session `tree-part`, then `render-part` | Own; calls the `compare.py` of the describing side, nothing copied from it | None |
 | `things/include/septim/things/Things.h` | timtim32, with Claude, session `tree-part`, then `render-part` | `things/BEHAVIOUR.md` | None |
 | `ground/BEHAVIOUR.md` | None |
-| `things/shaders/numbers.glsl` | timtim32, with Claude, session `tree-part` | `things/BEHAVIOUR.md`; the public specification of GLSL | None |
-| `things/shaders/corner.glsl` | timtim32, with Claude, session `tree-part` | `things/BEHAVIOUR.md`; the public specification of GLSL | None |
+| `things/shaders/numbers.glsl` | timtim32, with Claude, session `tree-part`, then `render-part` | `things/BEHAVIOUR.md`; the public specification of GLSL | None |
+| `things/shaders/corner.glsl` | timtim32, with Claude, session `tree-part`, then `render-part` | `things/BEHAVIOUR.md`; the public specification of GLSL | None |
 | `things/shaders/thing.vert` | timtim32, with Claude, session `tree-part` | `things/BEHAVIOUR.md`; the public specification of GLSL | None |
 | `things/shaders/body.vert` | timtim32, with Claude, session `tree-part` | `things/BEHAVIOUR.md`; the public specification of GLSL | None |
-| `things/shaders/thing.frag` | timtim32, with Claude, session `tree-part` | `things/BEHAVIOUR.md`; the public specification of GLSL | None |
+| `things/shaders/thing.frag` | timtim32, with Claude, session `tree-part`, then `render-part` | `things/BEHAVIOUR.md`; the public specification of GLSL | None |
 | `things/shaders/eye.glsl` | timtim32, with Claude, session `tree-part` | `things/BEHAVIOUR.md`; the public specification of GLSL | None |
 | `things/shaders/mirror.vert` | timtim32, with Claude, session `tree-part` | `things/BEHAVIOUR.md`; the public specification of GLSL | None |
 | `things/shaders/mirror.frag` | timtim32, with Claude, session `tree-part` | `things/BEHAVIOUR.md`; the public specification of GLSL | None |
 | `things/shaders/openings.glsl` | timtim32, with Claude, session `tree-part` | Own | None |
 | `things/tests/openings/openings.glsl` | timtim32, with Claude, session `tree-part` | Own | None |
-| `things/tests/TestCard.cpp` | timtim32, with Claude, session `tree-part` | Own; what it expects follows from `things/BEHAVIOUR.md` | None |
+| `things/tests/TestCard.cpp` | timtim32, with Claude, session `tree-part`, then `render-part` | Own; what it expects follows from `things/BEHAVIOUR.md` | None |
 | `things/tools/ThingsCase.cpp` | timtim32, with Claude, session `tree-part` | Own, begun as `foliage/tools/FoliageCase.cpp`; the layout of the recordings of the describing side | None |
 | `things/tools/compare_cases.py` | timtim32, with Claude, session `tree-part`, then `render-part` | Own, begun as `foliage/tools/compare_cases.py`; calls the `compare.py` of the describing side, nothing copied from it | None |
 | `ground/include/septim/ground/Ground.h` | timtim32, with Claude, session `tree-part`, then `render-part` | `ground/BEHAVIOUR.md`; begun as `things/include/septim/things/Things.h` | None |

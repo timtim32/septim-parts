@@ -2,7 +2,7 @@
 #extension GL_GOOGLE_include_directive : require
 // A thing or a body in the picture: light with bumps, shine, lamps, glow and fog, all in one draw. Compile it with -DHOLES for
 // a draw with a cut-off, and without for all others, so that the card can leave out early what lies behind. With -DGLOW it has
-// a glow picture. For -DLAMPS, -DMATT, -DDEPTH, -DFINE, -DSKIN and -DHAIR see numbers.glsl.
+// a glow picture. For -DLAMPS, -DMATT, -DDEPTH, -DFINE, -DSKIN, -DSHINY and -DHAIR see numbers.glsl.
 // With -DADDED it is for a draw that is added on top of another one of the same thing: with more lamps, or with shine alone. It
 // leaves out all that must count once for a pixel, so the light of the sky, and fades out in the fog.
 #if defined(DEPTH) && (defined(HOLES) || defined(SKIN))
@@ -10,6 +10,9 @@
 #endif
 #if defined(HAIR) && (defined(FINE) || defined(DEPTH) || defined(SKIN) || defined(GLOW) || defined(MATT))
 #error "Hair goes with LAMPS, HOLES and ADDED alone."
+#endif
+#if defined(SHINY) && (!defined(SKIN) || defined(MATT))
+#error "SHINY is for skin alone, and not with MATT: any other thing can shine without it."
 #endif
 #if defined(FINE) && defined(MATT)
 #error "Leave out MATT: with FINE a thing without shine takes no less room."
@@ -72,10 +75,10 @@ Ways LampWays(int lamp) { return WaysTo(LampPlace(lamp).xyz - spot); }
 // corners would be dark right under a lamp.
 Ways SunWays() { return Ways(sunWay, sunMiddle); }
 #if LAMPS > 0
-#if defined(MATT) || defined(SKIN)
-Ways LampWays(int lamp) { return Ways(OneLong(lampWays[lamp]), vec3(0.0)); }
-#else
+#ifdef LAMPS_SHINE
 Ways LampWays(int lamp) { return Ways(OneLong(lampWays[2 * lamp]), lampWays[2 * lamp + 1]); }
+#else
+Ways LampWays(int lamp) { return Ways(OneLong(lampWays[lamp]), vec3(0.0)); }
 #endif
 #endif
 #ifdef EYE_WAY
