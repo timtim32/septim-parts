@@ -59,7 +59,7 @@ card::Mesh MeshOf(const std::vector<Row>& rows, Shape shape)
 {
     card::Mesh m;
     m.rowBytes = sizeof(Row);
-    m.values = {{PLACE, 3, offsetof(Row, place)}};
+    m.values.push_back({PLACE, 3, offsetof(Row, place)});
     if (shape != Shape::Dome)
         m.values.push_back({PICTURE_PLACE, 2, offsetof(Row, picturePlace)});
     m.values.push_back(shape == Shape::Drops ? card::Value{START, 3, offsetof(Row, start)}

@@ -246,7 +246,7 @@ int AllPoints(card::Card& card, const char* from, const char* to)
         card::Mesh& mesh = meshes[i];
         mesh.rowBytes = sizeof(row);
         mesh.rows = BytesOf(row);
-        mesh.values = {{PLACE, 3, offsetof(Row, place)}};
+        mesh.values.push_back({PLACE, 3, offsetof(Row, place)});
         if (!dome)
             mesh.values.push_back({PICTURE_PLACE, 2, offsetof(Row, picturePlace)});
         mesh.values.push_back(drop ? card::Value{START, 3, offsetof(Row, start)}
