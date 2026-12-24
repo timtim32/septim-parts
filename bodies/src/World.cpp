@@ -145,7 +145,6 @@ BodyId World::Add(const Body& body, std::string* wrong)
         settings.mCollideKinematicVsNonDynamic = true; // A person against a trap that moves.
     }
     settings.mIsSensor = body.zone;
-    settings.mNumVelocityStepsOverride = body.rounds;
     settings.mFriction = body.friction;
     settings.mRestitution = body.bounce;
     settings.mUserData = body.user;
@@ -160,6 +159,8 @@ BodyId World::Add(const Body& body, std::string* wrong)
     its.zone = body.zone;
     its.canFall = canFall;
     its.rounds = body.rounds;
+    if (canFall)
+        made->GetMotionPropertiesUnchecked()->SetNumVelocityStepsOverride(Inside::RoundsOf(its));
     its.shape = shape;
     its.name = {Id(made->GetID()), body.user, body.layer};
     made->SetCollisionGroup(JPH::CollisionGroup(inside->asking, made->GetID().GetIndex(), 0));
@@ -283,6 +284,7 @@ bool World::Step(JPH::JobSystem* workers)
     }
     in.touching.Watch();
     in.touching.Tell(touches);
+    in.touching.CountUnder();
     return error == JPH::EPhysicsUpdateError::None;
 }
 

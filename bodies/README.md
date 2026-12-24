@@ -113,9 +113,10 @@ world.AddJoint(knee);
   pushes it on. With the millimetre of Jolt everything round ended up rolling at 8 units a second for ever.
 - **Everything has a skin on its inside**, 0.2 units, also what has no rounding in the files. While two things are less deep in each other than their skins,
   Jolt knows the way out for sure. Without it two flat faces that just touched were now and then pushed 8 units sideways in one step.
-- **The solver goes round 50 times**, and what puts joints back 4 times. With tiny differences at the start, ten boxes or hulls on each other, let
-  down from 0.3, then go 0.23 units aside at most in 90 tries; with 20 rounds it was 1.2. Let down from 1 or 2 units they go up to 0.65 or 2.1 aside. Cylinders are weaker:
-  ten of them went up to 0.7 aside. Whoever gives a body its own `rounds` decides for it.
+- **The solver goes round more often for a high pile**: 10 times for what lies on the ground, 20 more for each loose thing under it, and 50 at most. All that touches goes along with the
+  highest. What puts joints back goes round 4 times. Of 90 stacks of ten things, each with tiny differences at the start and let down from 0.3, boxes and hulls go 0.20 units aside at
+  most and cylinders 0.48. Let down from 1 unit it is 0.59, 0.47 and 0.66. From 2 units boxes and hulls go up to 0.91 aside, and some
+  stacks of cylinders fall; with 50 rounds for all more of them did. Whoever gives a body its own `rounds` decides for it.
 - **Slow things are braked**, as in the game: what is slower than 5.2 units and one radian a second loses 12% of both in each step, unless it is held or
   in water. Without it a roll that hangs on an arrow for a moment rolls off again.
 - **Touches are seen ahead as far as a thing turns.** Jolt looks along the way of its middle, but the point of a
