@@ -75,8 +75,8 @@ On an Apple M5 Pro, through MoltenVK. `water_card_tests` holds the waves, the ri
 | Day | 0.55 | 0.59 | 0.60 |
 | Caves | 0.41 | 0.58 | 0.44 |
 | Lava | 0.51 | 0.52 | 0.53 |
-| Full rain on the sea, 266 drops a second, 5 seconds after it began | RAINA | | |
-| The recorded rain, 1200 drops a second | RAINB | | |
+| Full rain on the sea, 266 drops a second, 5 seconds after it began | 0.12 | | |
+| The recorded rain, 1200 drops a second | 0.21 | | |
 
 Of twelve sets of chance numbers seven pass in every wind; set 12 is the best.
 
@@ -84,7 +84,7 @@ Of twelve sets of chance numbers seven pass in every wind; set 12 is the best.
 |---|---:|
 | Waves of 128 dots, both passes | 54 |
 | Waves of 256 dots | 105 |
-| One step of rain with 7 drops, and its picture | RAINT |
+| One step of rain with 7 drops, and its picture | 10 |
 
 - One drop gives the numbers of all four tables.
 - **Not checked:** in the game, on another real card, the swamp, and fresh rings of who wades: the one recording has old ones, about a second

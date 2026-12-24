@@ -31,7 +31,11 @@ def main():
     for chance in chances or ['12']:
         for kind, wind in WINDS.items():
             for time in TIMES:
-                for kind, drops in (('rain, sea, nobody in the water', '266'), ('rain, sea', '1200')):
+                fine, text = judge(kind, 128, 'waves', *wind, time, '128', chance)
+                good &= fine
+                print('good ' if fine else 'WRONG', 'set', chance, 'after', time, 's', text if not chances else text.split(';')[0])
+    if not chances:
+        for kind, drops in (('rain, sea, nobody in the water', '266'), ('rain, sea', '1200')):
             fine, text = judge(kind, 256, 'rain', '0.2', '0.5', '0.97', '0.6', drops)
             good &= fine
             print('good ' if fine else 'WRONG', drops, 'drops a second,', text)
