@@ -14,9 +14,6 @@ constexpr double MOST_A_SECOND = 1e9;   // The game's files go to ten million.
 constexpr std::size_t MOST_MOMENTS = 100000;
 // For what the sums here lose.
 constexpr double NEARLY = 1e-9;
-// The number in a round is rounded down: 8.9999991 is 8. But what lies so little below a whole number, as a part of it,
-// counts as that one: 29.9999995 is 30. The files hold many of both. Measured: 2.4 of 100 million is little, 10 is not.
-constexpr double LITTLE = 4.5e-8;
 
 bool InOrder(const std::vector<TimedValue>& values)
 {
@@ -54,6 +51,16 @@ double RateOn(const std::vector<TimedValue>& values, double lineFrom, double mom
         rate = a.value + (static_cast<double>(b.value) - a.value) * part;
     }
     return rate;
+}
+
+// The number in a round is rounded down: 8.9999991 is 8. But below a whole number, less than half of the last digit of
+// a 32-bit number there does not count: 29.9999995 is 30. The files hold many of both.
+double Whole(double born)
+{
+    const double above = std::ceil(born);
+    const auto number = static_cast<float>(above);
+    const double digit = static_cast<double>(number) - static_cast<double>(std::nextafter(number, 0.0f));
+    return (above - born) * 2 < digit ? above : std::floor(born);
 }
 
 bool IsOn(const std::vector<TimedValue>& values, double moment)
@@ -99,13 +106,14 @@ std::shared_ptr<const Timeline> Timeline::Make(const Births& births, std::string
 
         const double most =
             births.mostASecond > 0 ? std::min(MOST_A_SECOND, static_cast<double>(births.mostASecond)) : MOST_A_SECOND;
-        double born = 0;
+        double born = 0, secondsOn = 0;
         for (std::size_t i = 0; i + 1 < moments.size(); ++i)
         {
             const double from = moments[i];
             const double to = moments[i + 1];
             if (to <= from || !IsOn(births.birthSwitch, from))
                 continue;
+            secondsOn += to - from;
             const double first = RateOn(births.aSecond, from, from);
             const double last = RateOn(births.aSecond, from, to);
             // The line may cross 0 or the most there can be. Between those moments it is straight, also when it is cut
@@ -128,7 +136,9 @@ std::shared_ptr<const Timeline> Timeline::Make(const Births& births, std::string
                 born += (a + b) / 2 * length;
             }
         }
-        line->total = std::floor(born * (1 + LITTLE) + NEARLY);
+        // The seconds count as the nearest 32-bit number.
+        if (secondsOn > 0)
+            line->total = Whole(born * (static_cast<double>(static_cast<float>(secondsOn)) / secondsOn));
         return line;
     }
     catch (...)

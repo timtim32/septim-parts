@@ -99,6 +99,32 @@ TEST_CASE("timeline: the number in a round is rounded down, unless it is a whole
     CHECK_EQ(Made(Fixed(640, 0.10000000149011612))->BornInRound(), 64);
 }
 
+TEST_CASE("timeline: five bursts of the game, with the births that were counted")
+{
+    struct Burst
+    {
+        float aSecond;
+        double on, off, births;
+    };
+    // The numbers of the files are 32-bit ones.
+    const Burst bursts[] = {{224.999985f, 0, 0.0666666701f, 15},
+                            {3.21428561f, 0.333333343f, 5, 14},
+                            {60, 0.333333343f, 1, 39},
+                            {96.7741928f, 0.800000191f, 1.83333349f, 99},
+                            {599.999695f, 5.33333349f, 5.66666698f, 200}};
+    for (const Burst& burst : bursts)
+    {
+        Births b = Fixed(burst.aSecond, 6);
+        b.birthSwitch = {{0, 0}, {burst.on, 1}, {burst.off, 0}};
+        const auto t = Made(b);
+        REQUIRE(t);
+        CHECK_EQ(t->BornInRound(), burst.births);
+        CHECK_EQ(t->BornUntil(burst.on), 0);
+        CHECK_EQ(t->BornUntil(burst.off), burst.births);
+        CHECK(t->MomentOf(burst.births) <= burst.off);
+    }
+}
+
 TEST_CASE("timeline: as many as are asked for, or no more than a limit")
 {
     Births b = Fixed(1e7f, 1);

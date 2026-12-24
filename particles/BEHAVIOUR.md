@@ -224,10 +224,12 @@ that looks like a mistake, the last chapter says what we do instead.
   such a switch and a fixed rate lose more than a tenth; the small torch and one of the smoking torches lose almost half of
   their sparks. **Keep this**, or those flames get fuller than they were.
 - A switch that is off gives no births. The number in a round is births a second x the time that the switch is on, rounded
-  **down**: 6.6 gives 6, and 8.9999991 gives 8 (2.6999998 a second for 3.3333333 s). But a number that lies below a whole one
-  by less than about 4 parts in 100 million counts as that whole one: 24.9999994 gives 25, 9.99999978 gives 10, 29.9999995
-  gives 30. From 5 parts in 100 million on it is rounded down. The files are full of both kinds, about sixty systems of the
-  first. The four clouds of `se10aqueduct`, `se09breathactivate`, two blood sprays and `sigilstone01` show the difference.
+  **down**: 6.6 gives 6, and 8.9999991 gives 8 (2.6999998 a second for 3.3333333 s). But a number that lies only just below a whole one counts as that whole
+  one. How close it has to be depends on its size: less than half of the last digit that a 32-bit number has there. That is 0.24
+  in a million for a number between 4 and 8, 0.48 between 8 and 16, 0.95 between 16 and 32, and so on, twice as much for every
+  doubling. The seconds that the switch is on count to the same precision, as the nearest 32-bit number. So 24.9999994 gives 25,
+  9.99999978 gives 10 and 29.9999995 gives 30; but 14.99999948 gives 14, 99.9999959 gives 99, and 60 a second from 0.333333343 s to
+  1 s gives 39. Counted birth by birth in about seventy systems. The files are full of both kinds. The four clouds of `se10aqueduct`, `se09breathactivate`, two blood sprays and `sigilstone01` show the difference.
 - **A birth that falls on the very end of a round**, such as the 45th of 30 a second in a round of 1.5 s: the present program loses
   it in some rounds and not in others, depending on the clock. See "What we do otherwise".
 - **Rounds of only a few steps** (4 births in every 1/30 s): how many come, 2 to 4 a round, depends on the frame rate and on the
@@ -303,7 +305,7 @@ Units are units of the model, per second. "Strength" is the number in the file.
 | Range of a drag | whole within the range, then in a straight line to nothing at the falloff distance. Distance to the node in all directions |
 | Wind | speed grows by 100 x strength x the weather's wind (0 to 1) per second, in the wind's direction. The weather's wind is the same for all effects. In the files the strength is 0, so **the wind does nothing**, also not to the ash of the Shivering Isles |
 | Push | not one push but a steady one: speed grows by strength per second as long as it is on. Away from a point, straight away from a line (the axis through the node), or away from a plane on both sides (the axis stands on it). Weakening in a straight line (1 - distance / decay) or by e to the power of -(distance / decay); both only within the decay distance |
-| Carrier | a particle always moves along with that part of the carrier's speed: when born it gets it, and when the carrier's speed changes, all living particles change too. Particles that move with the model get it as well, on top of moving along |
+| Carrier | a particle always moves along with that part of the carrier's speed: when born it gets it, and when the carrier's speed changes, all living particles change too. The speed is that in the world times the scale of the system: a ghost whose system has scale 0.5 takes over half as much. Particles that move with the model would get it as well, on top of moving along, but no file of the game has that combination |
 | Bounce | the part of the speed toward the rectangle turns around, then the **whole** speed is multiplied by the bounce, also the part along the rectangle. Works from both sides. Beside the rectangle it flies on |
 | Particles that leave others | never used in the files. Where it is on: the others go on in the same direction, up to "direction chaos" x 180 degrees aside, at 1 to 1 + "speed chaos" times the speed |
 
