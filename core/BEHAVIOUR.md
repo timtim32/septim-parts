@@ -91,7 +91,9 @@ Four numbers, w first: the cosine of half the angle. a times b does first b.
 - **From a matrix:** w is positive when it is over one half in size, and otherwise the largest of x, y and z is.
 - **To an angle and an axis:** the angle from 0 to 2 pi. When x, y and z together are shorter than 0.001 everything is 0. The
   logarithm leaves them as they are then, and so does the way back when the sine is smaller than that.
-- **Length 1** has no guard: four zeros give no numbers.
+- **Length 1:** four zeros stay zeros. The present one gives no numbers there. `[own]`
+- **Between two that are exactly opposite** there is always a turn too. They are the same turn, so it is the first up to the
+  middle and the second after it. `[own]`
 - **Between two:** at even speed. It does not choose the short way; the caller changes a sign first. The present one goes nearly at
   even speed: at most 0.04 degrees off up to 90 degrees between the two, 0.14 at 120, 0.84 at 150 and 2.4 at 180.
 - **The bent way** and its helpers are those of Shoemake. `[book]`

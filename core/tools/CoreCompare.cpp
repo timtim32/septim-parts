@@ -369,8 +369,9 @@ double Off(const std::string& name, How how, const List& in, const List& want, c
     }
     if (name == "turns between" || name == "turns between_bent")
     {
+        // Two that are exactly opposite have no turn between them now, and here they do.
         if (std::isnan(want[0]))
-            return std::isnan(got[0]) ? 0 : 2;
+            return std::isnan(got[0]) || (std::isfinite(LengthOf(in)) && std::fabs(LengthOf(got) - 1) < 1e-6) ? 0 : 2;
         for (std::size_t q = 1; q < in.size(); q += 4)
             if (std::fabs(LengthOf(List(in.begin() + static_cast<std::ptrdiff_t>(q),
                                         in.begin() + static_cast<std::ptrdiff_t>(q) + 4)) -
@@ -387,6 +388,9 @@ double Off(const std::string& name, How how, const List& in, const List& want, c
         // Even speed against nearly even speed, three times over for the bent way.
         return std::max(Degrees(want.data(), got.data()) / (bent ? 8 : 2.45), std::fabs(LengthOf(got) - 1) / 0.0005);
     }
+    // Zeros give no numbers now, and here they stay zeros.
+    if (name == "turns normalise" && LengthOf(in) == 0)
+        return got == List{0, 0, 0, 0} ? 0 : 2;
     if (name == "turns normalise_quick" || name == "points3 normalise_quick")
     {
         const bool turn = in.size() == 4;
