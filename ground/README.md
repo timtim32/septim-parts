@@ -160,12 +160,20 @@ covers half of what is below it, in every pixel, which is the worst.
 
 - Nine layers in patches cost no more than six: more of them lie over the lower ones, and those are not read then.
 - The loops over the lamps have a fixed length, also when a draw has fewer lamps than there is room for. A loop that stopped at the number of the draw
-  took 1.2 to 1.4 times as long with 1 lamp and 3 to 5 times as long with 8.
+  took 1.3 to 1.5 times as long with 1 lamp and 2.5 to 5 times as long with 8.
 
-FIELD
+A whole field: 100 pieces of 17 x 17 corners around the eye, five by five cells, that cover 1,244,404 pixels of the same picture. The pieces at
+the edge go over into the far picture.
+
+| Microseconds for all 100 draws, layers in patches | 1 layer | 3 | 6 | 9 | 3 to 6, mixed |
+|---|---:|---:|---:|---:|---:|
+| No lamp | 182 | 244 | 339 | 414 | 289 |
+| 1 lamp on every piece | 208 | 257 | 370 | 429 | 350 |
+
+Near pieces first or any order makes no difference that can be told from the noise. The processor needs some 50 microseconds to write the 100 draws down.
 
 `ground_case near` and `ground_case field` measure this with the pictures of `ground-nine`, and `ground_case time` the recorded draws: 2.7 to 19 microseconds
-each. Every one is the quickest of 15 passes, while other programs use the card too.
+each. Every one is the quickest of 15 passes, and for the field the middle one of 15 such measurements, while other programs use the card too.
 
 **No recording has** the hills in the mirror of water, more than one lamp, or glow with a lamp. `ground_card_tests` has made-up ones of each.
 
