@@ -35,7 +35,7 @@ const Place place = world.Between(id, time / STEP); // For the picture.
 ```
 
 - **One thread changes a world or lets it step.** Between steps any number of threads may read. A step can be spread over threads that the caller gives, as a
-  `JPH::JobSystem`; the outcome is the same to the last bit.
+  `JPH::JobSystem`; the outcome is the same to the last bit. They are used from 32 loose things awake on, because with less to do waking them takes longer than they save.
 - **Lengths are game units.** `Settings::unit` says how long one is in metres, and shapes must be made with the same one.
 - **The walking part works in the same world**: `World::Physics()` gives it what it asks for.
 - **`Step` says no** when `Settings` left too little room. Then some things did not see each other.
@@ -93,7 +93,7 @@ world.AddJoint(knee);
 - **A guard against falling through**: Jolt does not look ahead along the turning of a body, so the end of a long thing that spins fast could come out below a floor.
   When the core of a body passed a still surface in a step, the body goes back to where it was, without its speed towards that surface. When it sticks there, it is
   lifted out.
-- **Triangles are kept twice**, once for each side, because Jolt stops things at the front of a triangle only. First neighbours are made to face the same way,
+- **Triangles are kept twice** in one mesh, once for each side, because Jolt stops things at the front of a triangle only. First neighbours are made to face the same way,
   or things would catch on the seams of a flat floor.
 - **The rounding** goes around a hull by moving each of its faces out. Triangles get theirs when something touches them ([Rounding.h](src/Rounding.h)), because those of
   Jolt have none. It is meant for something small, as the 0.7 of the files. `Ray` and `Sweep` find the triangle itself, without it.
@@ -102,6 +102,9 @@ world.AddJoint(knee);
 - **Limits of angles** are this part's own ([Turning.h](src/Turning.h)), because those of Jolt are hard and the same to both sides. Each is a spring that just does not swing, with a most that it
   can do. The points are held by Jolt.
 - **Touches** are kept by pair of bodies, not by piece. Jolt also tells of what is only near; that counts when the two would meet within the half step.
+- **What does nothing costs nothing**: with nothing awake a step goes once past the search tree and is done. Whoever is put where he already is may go on sleeping.
+- **What is driven** has a search tree of its own, so that somebody who walks leaves alone the tree of the loose things, which mostly sleep. It does not look
+  for what stands still, because the two have nothing to tell each other.
 - **Zones** remember who is near them. After a step only who moved or was changed is measured again; of the others only `Meetings` is asked. So a zone in
   which nothing happens costs next to nothing.
 - **Falling asleep**: Jolt has one time for everything; here each body has its own. The part looks itself how long each body stayed in its place, or crept
@@ -110,9 +113,10 @@ world.AddJoint(knee);
   pushes it on. With the millimetre of Jolt everything round ended up rolling at 8 units a second for ever.
 - **Everything has a skin on its inside**, 0.2 units, also what has no rounding in the files. While two things are less deep in each other than their skins,
   Jolt knows the way out for sure. Without it two flat faces that just touched were now and then pushed 8 units sideways in one step.
-- **The solver goes round 50 times**, and what puts joints back 4 times. With tiny differences at the start, ten boxes or hulls on each other, let
-  down from 0.3, then go 0.23 units aside at most in 90 tries; with 20 rounds it was 1.2. Let down from 1 or 2 units they go up to 0.65 or 2.1 aside. Cylinders are weaker:
-  ten of them went up to 0.7 aside. Whoever gives a body its own `rounds` decides for it.
+- **The solver goes round more often for a high pile**: 10 times for what lies on the ground, 20 more for each loose thing under it, and 50 at most. All that touches goes along with the
+  highest. What puts joints back goes round 4 times. Of 90 stacks of ten things, each with tiny differences at the start and let down from 0.3, boxes and hulls go 0.20 units aside at
+  most and cylinders 0.48. Let down from 1 unit it is 0.59, 0.47 and 0.66. From 2 units boxes and hulls go up to 0.91 aside, and some
+  stacks of cylinders fall; with 50 rounds for all more of them did. Whoever gives a body its own `rounds` decides for it.
 - **Slow things are braked**, as in the game: what is slower than 5.2 units and one radian a second loses 12% of both in each step, unless it is held or
   in water. Without it a roll that hangs on an arrow for a moment rolls off again.
 - **Touches are seen ahead as far as a thing turns.** Jolt looks along the way of its middle, but the point of a

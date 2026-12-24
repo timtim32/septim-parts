@@ -264,8 +264,17 @@ TEST_CASE("what a step costs")
                     threads);
         Measure("the fullest room", 448, 0, true, pool.get());
         Measure("a full room", 216, 0, true, pool.get());
+        Measure("twenty things", 20, 0, true, pool.get());
+        Measure("thirty things", 30, 0, true, pool.get());
+        Measure("forty things", 40, 0, true, pool.get());
+        Measure("sixty things", 60, 0, true, pool.get());
+        Measure("a hundred things", 100, 0, true, pool.get());
         Measure("a full room at rest", 216, 0, false, pool.get());
         Measure("one dead man", 0, 1, true, pool.get());
+        Measure("two dead men", 0, 2, true, pool.get());
+        Measure("three dead men", 0, 3, true, pool.get());
+        Measure("four dead men", 0, 4, true, pool.get());
+        Measure("six dead men", 0, 6, true, pool.get());
         Measure("ten dead men", 0, 10, true, pool.get());
         Measure("thirty dead men", 0, 30, true, pool.get());
     }

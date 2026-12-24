@@ -45,6 +45,8 @@ public:
     void Watch();
     // After that: what began and what ended in it.
     void Tell(std::vector<Touch>& touches);
+    // And how often the solver goes round for each body in the next step: more for what lies high in a pile.
+    void CountUnder();
 
 private:
     struct Pair
