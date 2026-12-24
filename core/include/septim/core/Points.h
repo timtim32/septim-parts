@@ -10,6 +10,7 @@ namespace core
 {
 // What is this short has no direction.
 constexpr float SHORTEST = 1e-6f;
+constexpr double LONGEST = 1e100; // Longer than any product of floats, unless one of them is endless.
 
 struct Point2
 {
@@ -96,7 +97,18 @@ inline Point3 Direction(const Point3& p)
 }
 
 // A direction of length 1 that is square to both, or zeros when they are parallel or have no length.
-Point3 CrossDirection(const Point3& a, const Point3& b) noexcept;
+inline Point3 CrossDirection(const Point3& a, const Point3& b)
+{
+    // In doubles, because two that are nearly parallel leave only the last digits. Without a branch, so that a loop can
+    // do several at once.
+    const double x = double{a.y} * b.z - double{a.z} * b.y, y = double{a.z} * b.x - double{a.x} * b.z,
+                 z = double{a.x} * b.y - double{a.y} * b.x;
+    const double length = std::sqrt(x * x + y * y + z * z);
+    const bool counts = length > SHORTEST && length <= LONGEST;
+    const double scale = 1 / length;
+    return {counts ? static_cast<float>(x * scale) : 0, counts ? static_cast<float>(y * scale) : 0,
+            counts ? static_cast<float>(z * scale) : 0};
+}
 
 // Some direction of length 1 that is square to this one. Zeros for zeros.
 Point3 Perpendicular(const Point3& p) noexcept;

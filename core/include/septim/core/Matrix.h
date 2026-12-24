@@ -145,7 +145,17 @@ void TurnBackDirections(const Matrix& a, const Point3* from, Point3* to, std::si
 
 // A turn by an angle about an axis of length 1, in the direction of the other matrices here. ToMatrix of a Turn goes
 // the other way.
-Matrix FromAngleAxis(float angle, const Point3& axis) noexcept;
+inline Matrix FromAngleAxis(float angle, const Point3& axis)
+{
+    const SineCosine a = SinCos(angle);
+    const float rest = 1 - a.cosine;
+    const float x = axis.x * rest, y = axis.y * rest, z = axis.z * rest;
+    const float sx = axis.x * a.sine, sy = axis.y * a.sine, sz = axis.z * a.sine;
+    const float xy = x * axis.y, xz = x * axis.z, yz = y * axis.z;
+    return {{{x * axis.x + a.cosine, xy + sz, xz - sy},
+             {xy - sz, y * axis.y + a.cosine, yz + sx},
+             {xz + sy, yz - sx, z * axis.z + a.cosine}}};
+}
 
 // The axes of a symmetric matrix, of length 1 and right-handed, and how large the matrix is along each. In no order.
 struct Axes

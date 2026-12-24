@@ -196,7 +196,8 @@ TEST_CASE("turns: as in the books, and so the other way than the matrices about 
     CHECK(none.angle == 0 && none.axis == (Point3{0, 0, 0}));
     CHECK(Near(Exp(Log(other)), other) && Near(Log(q), {0, 0.4f, 0, 0}));
     CHECK(Near(Exp({0, 0.0005f, 0, 0}), {1, 0.0005f, 0, 0}));
-    CHECK(std::isnan(Normalized({0, 0, 0, 0}).w));
+    CHECK(Normalized({0, 0, 0, 0}) == (Turn{0, 0, 0, 0}));
+    CHECK(Near(Normalized({0, 1e-18f, 0, 0}), {0, 1, 0, 0}));
 }
 
 TEST_CASE("turns: between two at even speed")
@@ -218,6 +219,44 @@ TEST_CASE("turns: between two at even speed")
     CHECK(Near(BetweenBent(0.3f, p, p, q, q), TurnAboutX(0.3f)));
     // Keys at even distances need no helper beside them.
     CHECK(Near(Helper(TurnAboutX(0), TurnAboutX(0.5f), TurnAboutX(1)), TurnAboutX(0.5f)));
+}
+
+TEST_CASE("turns: between two that are opposite there is always a turn")
+{
+    const Turn turns[] = {
+        {1, 0, 0, 0}, TurnAboutX(1.3f), Normalized({0.2f, -0.5f, 0.1f, 0.7f}), Normalized({0.1f, 0.2f, 0.3f, -0.4f})};
+    int wrong = 0;
+    for (const Turn& p : turns)
+    {
+        const Matrix same = ToMatrix(p);
+        // Exactly opposite, and so nearly that only rounding is left.
+        for (const float aside : {0.0f, 1e-7f, 3e-7f})
+        {
+            const Turn q = -(p + Turn{0, 0, aside, 0});
+            for (int i = 0; i <= 1000; ++i)
+            {
+                const Turn r = Between(static_cast<float>(i) / 1000, p, q);
+                wrong += !Near(Dot(r, r), 1, 1e-6f);
+                wrong += aside == 0 && !Near(ToMatrix(r), same, 1e-4f);
+            }
+        }
+        CHECK(Between(0.5f, p, -p) == p);
+        wrong += !Near(Dot(BetweenBent(0.5f, p, p, -p, -p), p) * Dot(BetweenBent(0.5f, p, p, -p, -p), p), 1);
+    }
+    CHECK_EQ(wrong, 0);
+    CHECK(Between(0.5f, {0, 0, 0, 0}, {0, 0, 0, 0}) == (Turn{0, 0, 0, 0}));
+}
+
+TEST_CASE("points: the direction square to two that are nearly parallel, short or long")
+{
+    for (const float size : {2e-3f, 1.0f, 1000.0f, 1e8f, 1e12f})
+        for (const float aside : {1.0f, 0.01f, 0.001f})
+        {
+            const Point3 a = Point3{1, 0.7f, 0} * size, b = Point3{1, 0.7f + aside, 0} * size;
+            CHECK(Near(CrossDirection(a, b), size * size * aside > 1e-6f ? Z : Point3{0, 0, 0}));
+        }
+    CHECK(CrossDirection({1e-3f, 0, 0}, {0, 0.9e-3f, 0}) == (Point3{0, 0, 0}));
+    CHECK(Near(CrossDirection({1e-3f, 0, 0}, {0, 1.1e-3f, 0}), Z));
 }
 
 TEST_CASE("placements: whole ones")

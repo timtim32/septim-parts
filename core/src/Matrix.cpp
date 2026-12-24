@@ -92,16 +92,6 @@ void TurnBackDirections(const Matrix& a, const Point3* from, Point3* to, std::si
         to[i] = TurnedBack(a, from[i]);
 }
 
-Matrix FromAngleAxis(float angle, const Point3& axis) noexcept
-{
-    const double s = std::sin(double{angle}), c = std::cos(double{angle}), rest = 1 - c;
-    const double x = axis.x, y = axis.y, z = axis.z;
-    const auto f = [](double v) { return static_cast<float>(v); };
-    return {{{f(x * x * rest + c), f(x * y * rest + z * s), f(x * z * rest - y * s)},
-             {f(x * y * rest - z * s), f(y * y * rest + c), f(y * z * rest + x * s)},
-             {f(x * z * rest + y * s), f(y * z * rest - x * s), f(z * z * rest + c)}}};
-}
-
 // The method of Jacobi: turn the largest number beside the diagonal away, again and again.
 Axes PrincipalAxes(const Matrix& a) noexcept
 {

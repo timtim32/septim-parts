@@ -32,8 +32,12 @@ inline float Dot(const Turn& a, const Turn& b) { return a.w * b.w + a.x * b.x + 
 // The turn back, of a turn of length 1.
 inline Turn Inverse(const Turn& q) { return {q.w, -q.x, -q.y, -q.z}; }
 
-// Length 1. Four zeros give no numbers.
-inline Turn Normalized(const Turn& q) { return q * (1 / std::sqrt(Dot(q, q))); }
+// Length 1. Four zeros stay zeros.
+inline Turn Normalized(const Turn& q)
+{
+    const float squared = Dot(q, q);
+    return q * (squared == 0 ? 0.0f : 1 / std::sqrt(squared));
+}
 
 // About x, as in the books.
 Turn TurnAboutX(float angle) noexcept;
@@ -64,7 +68,7 @@ Turn Log(const Turn& q) noexcept;
 Turn Exp(const Turn& q) noexcept;
 
 // From p at 0 to q at 1 at even speed. It does not choose the short way: first change the sign of one when Dot is
-// negative.
+// negative. Two that are exactly opposite are the same turn: then it is p up to the middle and q after it.
 Turn Between(float t, const Turn& p, const Turn& q) noexcept;
 
 // The bent way of Shoemake from p to q, with a and b as helpers, and the helper that belongs to a key. [doc] K.

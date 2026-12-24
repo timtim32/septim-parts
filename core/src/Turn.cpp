@@ -86,8 +86,14 @@ Turn Between(float t, const Turn& p, const Turn& q) noexcept
         shareP = std::sin(shareP * angle);
         shareQ = std::sin(shareQ * angle);
     }
+    const Turn sum = p * shareP + q * shareQ;
+    // Between two that are opposite the line goes through zero, where hardly more than rounding is left. They are the
+    // same turn, so nothing has to move there. All others are at least 0.014 long.
+    constexpr float NOTHING_LEFT = 0.001f * 0.001f;
+    if (Dot(sum, sum) <= NOTHING_LEFT)
+        return t > 0.5f ? q : p;
     // Both shares are still to be divided by the sine of the angle: making the length 1 does that.
-    return Normalized(p * shareP + q * shareQ);
+    return Normalized(sum);
 }
 
 Turn BetweenBent(float t, const Turn& p, const Turn& a, const Turn& b, const Turn& q) noexcept
