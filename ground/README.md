@@ -80,7 +80,9 @@ are left out. The alpha that comes out is 1.
   `common/shaders`. A test looks at that for all shaders of the ground.
 - **Far ground first,** then clear the depth, then everything that is near, as the game does. A program that draws the hills last, behind a depth
   that says how far away they are, saves the pixels that the ground covers.
-- **For the mirror of water** give `loweredBy` 0 and `leftOut` 0.6 of the half width.
+- **In the mirror of water** a piece has only its layers with sun and sky, and fog. Leave `HasLamps` and `HasGlow` out of its numbers and take the
+  shader without `-DFAR`; its row can stay the same. The far ground gets `loweredBy` 0, `leftOut` 0.6 of the half width, and `-DMIRROR`.
+- **Fog is off** without `FOG`, for a piece that lies nearer as a whole than where the fog begins.
 
 ### What a program can hang in
 

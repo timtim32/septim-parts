@@ -96,6 +96,7 @@ struct Square
                         *layerPicture = nullptr; // In place of one colour.
     int layerRoom = 0, lampRoom = -1;            // Of the shaders; else the smallest.
     bool far = false, isHills = false;
+    bool bare = false; // Lamps, glow and the far picture are there, and the draw does without.
     std::string pixel; // Else the one that fits.
 
     Square()
@@ -169,17 +170,17 @@ struct Square
         to.Put(Light{});
         const std::uint32_t count = static_cast<std::uint32_t>(lamps.size());
         numbers.piece = isHills ? to.Put(hills) : to.Put(piece, lamps.data(), count);
-        numbers.has = (numbers.has & 0xFFFF) | HasLamps(count);
+        numbers.has = (numbers.has & 0xFFFF) | HasLamps(bare ? 0 : count);
         numbers.light = to.Put(light);
         numbers.layers = 0;
         for (std::uint32_t k = 0; k < layers.size(); ++k)
-            numbers.layers |= (layers[k].there ? HasLayer(k) : 0) | (layers[k].glow != BLACK ? HasGlow(k) : 0);
+            numbers.layers |= (layers[k].there ? HasLayer(k) : 0) | (layers[k].glow != BLACK && !bare ? HasGlow(k) : 0);
         draw.numbers.resize(sizeof(numbers));
         std::memcpy(draw.numbers.data(), &numbers, sizeof(numbers));
         draw.vertex = isHills ? "hills.vert" : Name() + ".vert";
         draw.pixel = !pixel.empty() ? pixel
                      : isHills      ? "hills.frag"
-                                    : Name() + (Glows() ? "_glow" : "") + (far ? "_far" : "") + ".frag";
+                                    : Name() + (Glows() ? "_glow" : "") + (far && !bare ? "_far" : "") + ".frag";
         draw.mesh = &mesh;
         draw.oneSampler = true;
         return numbers.piece != NONE && numbers.light != NONE;
@@ -595,6 +596,28 @@ TEST_CASE("ground and far ground look the same where they meet")
     const Three hills = Seen(*card, s);
     CHECK(Near(ground, hills[0], hills[1], hills[2], 1e-5f));
     CHECK(hills[0] > 0.1f);
+}
+
+TEST_CASE("lamps, glow, the far picture and fog can be off for a draw, whatever the piece has")
+{
+    card::Card* card = Here();
+    if (!card)
+        return;
+    Square s;
+    s.layers = {{WHITE, 1, FLAT, WHITE}, {WHITE, 0.5f}};
+    s.Shine({0, 0, 5000}, 10000, WHITE);
+    s.farColour = BLUE;
+    s.Away(9216);
+    s.numbers.has = FOG;
+    s.light.fogStart = -1e6f; // All of it is fog.
+    Set(s.light.fog, RED);
+    CHECK(Near(Seen(*card, s), 1, 0, 0));
+    s.numbers.has = 0;
+    CHECK(Near(Seen(*card, s), 1, 1,
+               1.5f)); // Half of 2, that is sun, lamp and half of the glow, and half of blue.
+    // The same rows and pictures, as the mirror of water has them.
+    s.bare = true;
+    CHECK(Near(Seen(*card, s), 1));
 }
 
 TEST_CASE("fog lies over everything")

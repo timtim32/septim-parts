@@ -63,6 +63,12 @@ usual 5 by 5 cells, half at 9216, all from 10240 on. The game hands over both en
   1. `[point]`
 - Fog lies over all of it. `[point]`
 
+## What can be off
+
+- **In the mirror of water** ground has only its layers with sun and sky, and fog: no lamps, no glow and no far picture, whatever the piece
+  has. `[code]` `[card]`
+- **Fog** is off for a piece that lies nearer as a whole than where it begins. The program knows that. `[code]`
+
 ## Far ground
 
 - Light, picture and noise are those of the far picture above, from one and the same function. The shape of the mesh does not count for the
