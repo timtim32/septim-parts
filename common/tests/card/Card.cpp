@@ -793,8 +793,8 @@ private:
         VkDescriptorSetAllocateInfo info{VK_STRUCTURE_TYPE_DESCRIPTOR_SET_ALLOCATE_INFO};
         info.descriptorPool = pool;
         info.descriptorSetCount = 3;
-        const std::array<VkDescriptorSetLayout, 3> with = SetsFor(d.oneSampler);
-        info.pSetLayouts = with.data();
+        const std::array<VkDescriptorSetLayout, 3> layoutsHere = SetsFor(d.oneSampler);
+        info.pSetLayouts = layoutsHere.data();
         Must(vkAllocateDescriptorSets(device, &info, given.data()), "a set");
         const auto give = [&](std::uint32_t set, std::uint32_t binding, const VkDescriptorBufferInfo* buffer,
                               const VkDescriptorImageInfo* image,
