@@ -81,6 +81,7 @@ public:
 #endif
         info.enabledExtensionCount = static_cast<std::uint32_t>(wanted.size());
         info.ppEnabledExtensionNames = wanted.data();
+        KeepDriver(info);
         Must(vkCreateInstance(&info, nullptr, &instance), "no Vulkan");
         try
         {
@@ -230,6 +231,19 @@ private:
         once(times);
         const Spent full = quickest(times), empty = quickest(0);
         return {full.card - empty.card, full.processor - empty.processor};
+    }
+
+    // One instance is never ended, so that the driver stays loaded until the program ends. A driver keeps some memory
+    // for itself, which the software card of Linux does not give back when it is unloaded. The leak checker then takes
+    // that for a leak of ours. As long as the driver is there, its own memory is seen to be in use.
+    static void KeepDriver(const VkInstanceCreateInfo& info)
+    {
+        static const VkInstance kept = [&]
+        {
+            VkInstance made = VK_NULL_HANDLE;
+            return vkCreateInstance(&info, nullptr, &made) == VK_SUCCESS ? made : VK_NULL_HANDLE;
+        }();
+        static_cast<void>(kept);
     }
 
     void Start()
