@@ -617,6 +617,28 @@ TEST_CASE("the shine of a lamp fades with the distance, and is held at 1 for eac
     }
 }
 
+TEST_CASE("less shine is left of the sun and of every lamp, and all of their light")
+{
+    card::Card* card = Here();
+    if (!card)
+        return;
+    for (const bool body : {false, true})
+        for (const float left : {1.0f, 0.75f, 0.25f, 0.0f})
+        {
+            Square s;
+            s.Room(4);
+            if (body)
+                s.bones = {1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0};
+            s.numbers.has = SHINE;
+            s.thing.shineLeft = left;
+            s.colour = {0.5f, 0.5f, 0.5f, 1};
+            s.Sun({0, 0, 1}, {0.5f, 2, 0}); // The green of its shine is held at 1 first.
+            s.Shine({0, 0, 5000}, 1e4f, {0, 4, 1});
+            s.Shine({0, 0, 5000}, 1e4f, {0, 0, 1});
+            CHECK(Near(Seen(*card, s), 0.25f + 0.5f * left, 2.5f + 2 * left, 0.75f + 1.5f * left));
+        }
+}
+
 TEST_CASE("glow takes the colour of the thing and comes on top of the light")
 {
     card::Card* card = Here();

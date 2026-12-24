@@ -30,6 +30,7 @@ float Solid() { return rows[thing].w; }
 vec3 Eye() { return rows[thing + 1u].xyz; }
 float ShinePower() { return rows[thing + 1u].w; }
 vec3 OwnLight() { return rows[thing + 2u].xyz; }
+float ShineLeft() { return rows[thing + 2u].w; }
 
 int LampCount() { return min(int(has >> 16), LAMPS); }
 vec4 LampPlace(int lamp) { return rows[thing + 3u + 2u * uint(lamp)]; } // With 1 / the square of its reach.

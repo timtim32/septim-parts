@@ -75,6 +75,9 @@ vkCmdPushConstants(commands, layout, VERTEX | FRAGMENT, 0, sizeof(numbers), &num
 The settings of a pipeline: depth test "less or equal"; the front is the side whose corners run against the clock, and backs are left out
 unless the draw asks for both. The viewport is that of `ViewportFor` of `shadows`. For a thing that fades: mix by the alpha that comes out.
 
+**Shine that gets weaker far away:** give `shineLeft` less than 1. Where nothing is left, leave out `SHINE` and take the shaders for matt
+things.
+
 **Shine that is added on top** of a plain thing needs no shader of its own: a black picture, no sky, and adding instead of covering. With
 fog it must fade out in it, so give it black fog. **More than eight lamps** go the same way: a second draw with the other lamps, the picture
 as it is, no sky, no sun, black fog, and adding.

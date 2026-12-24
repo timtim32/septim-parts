@@ -46,6 +46,9 @@ light, to a power that belongs to the material. `[point]`
 - That middle way belongs to the corners as well. In between it **is** made 1 long again. `[tried]`
 - Times the alpha of the bump picture, times the light, and at most 1 for each colour and each light. For a lamp the distance counts as for its
   light, before it is held at 1. `[point]`
+- A thing says how much of its shine is left, 0 to 1. That counts for the sun and for every lamp, after the 1 where they are held, and not
+  for their light. The game lets shine go like that between some 500 and 800 units from the eye; the program works out the number.
+  `[code]` `[own]`
 - It comes on top: neither the picture nor the corner colour counts. Sky and glow give none. `[point]`
 - Where the light goes down it ends: all of it up to about 73 degrees, half at 90, nothing from 120. The game has a step at 78; here
   it is smooth. `[point]` `[own]`
