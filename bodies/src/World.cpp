@@ -21,7 +21,10 @@ JPH::EMotionType TypeOf(Motion motion)
                                       : JPH::EMotionType::Static;
 }
 
-JPH::ObjectLayer LayerOf(Motion motion) { return motion == Motion::Still ? STILL : MOVES; }
+JPH::ObjectLayer LayerOf(Motion motion)
+{
+    return motion == Motion::Still ? STILL : motion == Motion::Driven ? DRIVEN : MOVES;
+}
 
 // Whether a body can have it: the same both ways, and more than nothing about every axis.
 bool Sensible(const float (&m)[9])

@@ -52,12 +52,14 @@ constexpr float LIES_ON = 1.0f; // Game units: what is this close to a body lies
 constexpr std::uint32_t MOST_ROUNDS = 200;
 constexpr float LARGEST = 1e7f; // Game units: no place in any game.
 
-constexpr JPH::ObjectLayer STILL = 0, MOVES = 1;
+// What the game drives has a search tree of its own, or that of the loose things, which mostly sleep, would be made
+// anew in each step in which somebody walks.
+constexpr JPH::ObjectLayer STILL = 0, MOVES = 1, DRIVEN = 2;
 
 class Layers final : public JPH::BroadPhaseLayerInterface
 {
 public:
-    JPH::uint GetNumBroadPhaseLayers() const override { return 2; }
+    JPH::uint GetNumBroadPhaseLayers() const override { return 3; }
     JPH::BroadPhaseLayer GetBroadPhaseLayer(JPH::ObjectLayer layer) const override
     {
         return JPH::BroadPhaseLayer(static_cast<JPH::BroadPhaseLayer::Type>(layer));
@@ -65,18 +67,20 @@ public:
 #if defined(JPH_EXTERNAL_PROFILE) || defined(JPH_PROFILE_ENABLED)
     const char* GetBroadPhaseLayerName(JPH::BroadPhaseLayer layer) const override
     {
-        return layer == JPH::BroadPhaseLayer(0) ? "still" : "moves";
+        return layer == JPH::BroadPhaseLayer(STILL)   ? "still"
+               : layer == JPH::BroadPhaseLayer(MOVES) ? "moves"
+                                                      : "driven";
     }
 #endif
 };
 
-// What never moves does not look for what never moves.
+// What never moves does not look for what never moves, and neither does what is driven: nothing stops it.
 class LayerPairs final : public JPH::ObjectVsBroadPhaseLayerFilter
 {
 public:
     bool ShouldCollide(JPH::ObjectLayer one, JPH::BroadPhaseLayer other) const override
     {
-        return one == MOVES || other == JPH::BroadPhaseLayer(MOVES);
+        return one == MOVES || other != JPH::BroadPhaseLayer(STILL);
     }
 };
 
@@ -85,7 +89,7 @@ class Pairs final : public JPH::ObjectLayerPairFilter
 public:
     bool ShouldCollide(JPH::ObjectLayer one, JPH::ObjectLayer other) const override
     {
-        return one == MOVES || other == MOVES;
+        return one == MOVES || other == MOVES || (one == DRIVEN && other == DRIVEN);
     }
 };
 

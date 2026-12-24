@@ -103,6 +103,8 @@ world.AddJoint(knee);
   can do. The points are held by Jolt.
 - **Touches** are kept by pair of bodies, not by piece. Jolt also tells of what is only near; that counts when the two would meet within the half step.
 - **What does nothing costs nothing**: with nothing awake a step goes once past the search tree and is done. Whoever is put where he already is may go on sleeping.
+- **What is driven** has a search tree of its own, so that somebody who walks leaves alone the tree of the loose things, which mostly sleep. It does not look
+  for what stands still, because the two have nothing to tell each other.
 - **Zones** remember who is near them. After a step only who moved or was changed is measured again; of the others only `Meetings` is asked. So a zone in
   which nothing happens costs next to nothing.
 - **Falling asleep**: Jolt has one time for everything; here each body has its own. The part looks itself how long each body stayed in its place, or crept
