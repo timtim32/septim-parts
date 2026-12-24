@@ -229,7 +229,7 @@ public:
 
 private:
     float FootRadius(float height) const { return shape.tip + height / shape.steepness; }
-    Vec BodyAt(const Vec& feet) const { return {feet.x, feet.y, feet.z + (shape.height + shape.step) / 2}; }
+    Vec BodyAt(const Vec& his) const { return {his.x, his.y, his.z + (shape.height + shape.step) / 2}; }
 
     // The cone of his foot goes down from a step above his feet, where his body has shown that there is room.
     float HeightOf(const Hit& ground) const { return person.feet.z + shape.step - ground.part * reach; }
