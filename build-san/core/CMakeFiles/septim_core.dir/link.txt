@@ -1,0 +1,2 @@
+/usr/bin/ar qc libseptim_core.a CMakeFiles/septim_core.dir/src/Matrix.cpp.o CMakeFiles/septim_core.dir/src/Placement.cpp.o CMakeFiles/septim_core.dir/src/Points.cpp.o CMakeFiles/septim_core.dir/src/Shapes.cpp.o CMakeFiles/septim_core.dir/src/Turn.cpp.o
+/usr/bin/ranlib libseptim_core.a

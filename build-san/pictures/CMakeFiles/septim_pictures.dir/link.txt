@@ -1,0 +1,2 @@
+/usr/bin/ar qc libseptim_pictures.a CMakeFiles/septim_pictures.dir/src/Dds.cpp.o CMakeFiles/septim_pictures.dir/src/Dxt.cpp.o CMakeFiles/septim_pictures.dir/src/Format.cpp.o CMakeFiles/septim_pictures.dir/src/Levels.cpp.o CMakeFiles/septim_pictures.dir/src/Others.cpp.o CMakeFiles/septim_pictures.dir/src/Picture.cpp.o CMakeFiles/septim_pictures.dir/src/Points.cpp.o CMakeFiles/septim_pictures.dir/src/Rows.cpp.o
+/usr/bin/ranlib libseptim_pictures.a

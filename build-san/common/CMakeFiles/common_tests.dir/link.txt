@@ -1,0 +1,1 @@
+/usr/bin/c++ -fsanitize=address,undefined -fno-sanitize-recover=all -O2 -g -DNDEBUG -arch arm64 -Wl,-search_paths_first -Wl,-headerpad_max_install_names CMakeFiles/common_tests.dir/tests/TestCheck.cpp.o CMakeFiles/septim_test.dir/tests/Main.cpp.o -o common_tests

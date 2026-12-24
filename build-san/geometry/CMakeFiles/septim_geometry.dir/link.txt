@@ -1,0 +1,2 @@
+/usr/bin/ar qc libseptim_geometry.a CMakeFiles/septim_geometry.dir/src/Layout.cpp.o CMakeFiles/septim_geometry.dir/src/Pieces.cpp.o CMakeFiles/septim_geometry.dir/src/Rows.cpp.o
+/usr/bin/ranlib libseptim_geometry.a

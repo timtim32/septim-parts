@@ -29,8 +29,9 @@ public:
     void Place(const std::string& reference, const float place[3], const float turn[4]);
 
     // Somebody whom others can meet: with Person::BodyForOthers, his feet at `place`.
-    JPH::BodyID Add(const JPH::Shape* shape, float height, const septim::walking::Vec& place);
+    JPH::BodyID Add(const JPH::Shape* shape, float height, const septim::walking::Vec& place, bool loose = false);
     void Move(JPH::BodyID body, float height, const septim::walking::Vec& place);
+    void Remove(JPH::BodyID body);
 
     // The height of the water, far down when there is none.
     float Water() const { return water; }

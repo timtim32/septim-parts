@@ -1,0 +1,2 @@
+/usr/bin/ar qc libseptim_trees.a CMakeFiles/septim_trees.dir/src/Branches.cpp.o CMakeFiles/septim_trees.dir/src/CurveTable.cpp.o CMakeFiles/septim_trees.dir/src/Exact.cpp.o CMakeFiles/septim_trees.dir/src/Random.cpp.o CMakeFiles/septim_trees.dir/src/Stem.cpp.o CMakeFiles/septim_trees.dir/src/TreeFile.cpp.o CMakeFiles/septim_trees.dir/src/Trunk.cpp.o CMakeFiles/septim_trees.dir/src/StemMesh.cpp.o CMakeFiles/septim_trees.dir/src/Tree.cpp.o
+/usr/bin/ranlib libseptim_trees.a

@@ -1,0 +1,2 @@
+/usr/bin/ar qc libseptim_particles.a CMakeFiles/septim_particles.dir/src/Births.cpp.o CMakeFiles/septim_particles.dir/src/Copy.cpp.o CMakeFiles/septim_particles.dir/src/Effect.cpp.o CMakeFiles/septim_particles.dir/src/Exact.cpp.o CMakeFiles/septim_particles.dir/src/Forces.cpp.o CMakeFiles/septim_particles.dir/src/System.cpp.o CMakeFiles/septim_particles.dir/src/Timeline.cpp.o
+/usr/bin/ranlib libseptim_particles.a

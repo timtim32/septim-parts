@@ -1,0 +1,19 @@
+{
+	"InstallScripts" : 
+	[
+		"/Users/tim.janssen/Projects/septim-parts-worktrees/walking/build-san/cmake_install.cmake",
+		"/Users/tim.janssen/Projects/septim-parts-worktrees/walking/build-san/common/cmake_install.cmake",
+		"/Users/tim.janssen/Projects/septim-parts-worktrees/walking/build-san/animation/cmake_install.cmake",
+		"/Users/tim.janssen/Projects/septim-parts-worktrees/walking/build-san/core/cmake_install.cmake",
+		"/Users/tim.janssen/Projects/septim-parts-worktrees/walking/build-san/movie/cmake_install.cmake",
+		"/Users/tim.janssen/Projects/septim-parts-worktrees/walking/build-san/trees/cmake_install.cmake",
+		"/Users/tim.janssen/Projects/septim-parts-worktrees/walking/build-san/models/cmake_install.cmake",
+		"/Users/tim.janssen/Projects/septim-parts-worktrees/walking/build-san/particles/cmake_install.cmake",
+		"/Users/tim.janssen/Projects/septim-parts-worktrees/walking/build-san/geometry/cmake_install.cmake",
+		"/Users/tim.janssen/Projects/septim-parts-worktrees/walking/build-san/pictures/cmake_install.cmake",
+		"/Users/tim.janssen/Projects/septim-parts-worktrees/walking/build-san/numbers/cmake_install.cmake",
+		"/Users/tim.janssen/Projects/septim-parts-worktrees/walking/build-san/walking/cmake_install.cmake",
+		"/Users/tim.janssen/Projects/septim-parts-worktrees/walking/build-san/walking/jolt/cmake_install.cmake"
+	],
+	"Parallel" : false
+}

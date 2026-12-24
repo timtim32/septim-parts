@@ -1,0 +1,2 @@
+/usr/bin/ar qc libseptim_animation.a CMakeFiles/septim_animation.dir/src/Animation.cpp.o CMakeFiles/septim_animation.dir/src/Binding.cpp.o CMakeFiles/septim_animation.dir/src/Clock.cpp.o CMakeFiles/septim_animation.dir/src/Make.cpp.o CMakeFiles/septim_animation.dir/src/Player.cpp.o
+/usr/bin/ranlib libseptim_animation.a

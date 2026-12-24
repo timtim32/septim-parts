@@ -1,0 +1,2 @@
+/usr/bin/ar qc libseptim_walking.a CMakeFiles/septim_walking.dir/src/Person.cpp.o CMakeFiles/septim_walking.dir/src/Queries.cpp.o
+/usr/bin/ranlib libseptim_walking.a

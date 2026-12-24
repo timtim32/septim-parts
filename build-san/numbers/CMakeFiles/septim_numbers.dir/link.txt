@@ -1,0 +1,2 @@
+/usr/bin/ar qc libseptim_numbers.a CMakeFiles/septim_numbers.dir/src/Numbers.cpp.o
+/usr/bin/ranlib libseptim_numbers.a

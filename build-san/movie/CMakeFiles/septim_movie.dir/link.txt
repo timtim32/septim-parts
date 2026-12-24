@@ -1,0 +1,2 @@
+/usr/bin/ar qc libseptim_movie.a CMakeFiles/septim_movie.dir/src/Colours.cpp.o CMakeFiles/septim_movie.dir/src/Movie.cpp.o CMakeFiles/septim_movie.dir/src/Place.cpp.o CMakeFiles/septim_movie.dir/src/Playback.cpp.o
+/usr/bin/ranlib libseptim_movie.a
