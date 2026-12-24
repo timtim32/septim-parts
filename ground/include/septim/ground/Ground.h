@@ -1,0 +1,133 @@
+// What a program gives to the shaders in ground/shaders. Nothing here talks to a graphics card. A program in C++14 can
+// read this header.
+#ifndef SEPTIM_GROUND_GROUND_H
+#define SEPTIM_GROUND_GROUND_H
+
+#include "septim/common/Frame.h"
+
+#include <algorithm>
+#include <cstdint>
+#include <cstring>
+
+namespace septim
+{
+namespace ground
+{
+// ---- Where the shaders look ----
+
+// The locations of what a corner brings along. The far ground reads the first two only.
+constexpr std::uint32_t PLACE = 0;         // Three floats.
+constexpr std::uint32_t PICTURE_PLACE = 1; // Two floats.
+constexpr std::uint32_t FACING = 4;        // Three floats, 1 long, as the next two.
+constexpr std::uint32_t RIGHT = 5;
+constexpr std::uint32_t UP = 6;
+constexpr std::uint32_t CORNER_COLOUR = 7; // Three floats.
+// How much each layer above the lowest covers of what lies below it, 0 to 1: four numbers each, in the order of the
+// layers. The second four only for shaders with room for more than five layers. The card can make them out of one byte
+// each.
+constexpr std::uint32_t WEIGHTS = 8;
+constexpr std::uint32_t MORE_WEIGHTS = 9;
+
+// Descriptor sets.
+constexpr std::uint32_t ROWS_SET = 0; // Binding 0: a storage buffer with the rows of the whole frame. Bind it once.
+constexpr std::uint32_t PICTURES_SET = 1;
+constexpr std::uint32_t SAMPLER = 0; // One for all pictures, which are bound without a sampler of their own.
+// The pictures of a layer, 0 for the lowest. A shader only looks at those of the layers that it has room for, and at
+// glow only with -DGLOW.
+constexpr std::uint32_t ColourOf(std::uint32_t layer) { return 1 + 3 * layer; }
+constexpr std::uint32_t BumpsOf(std::uint32_t layer) { return 2 + 3 * layer; }
+constexpr std::uint32_t GlowOf(std::uint32_t layer) { return 3 + 3 * layer; }
+constexpr std::uint32_t FAR_COLOUR = 28; // For the far ground, and for ground with -DFAR.
+constexpr std::uint32_t FAR_BUMPS = 29;
+constexpr std::uint32_t FAR_NOISE = 30;
+
+// ---- The numbers of a draw ----
+
+constexpr std::uint32_t FOG = 1;
+constexpr std::uint32_t MOST_LAYERS = 9; // With the lowest.
+constexpr std::uint32_t MOST_LAMPS = 8;
+constexpr std::uint32_t HasLamps(std::uint32_t count) { return count << 16; }
+// For `layers`; add them up.
+constexpr std::uint32_t HasLayer(std::uint32_t layer) { return 1u << layer; }
+constexpr std::uint32_t HasGlow(std::uint32_t layer) { return 0x10000u << layer; }
+
+// Push constants, for both halves.
+struct Numbers
+{
+    float toScreen[4][4]; // Row by row; a result is a row times the place.
+    std::uint32_t light;  // From Rows::Put, as the next.
+    std::uint32_t piece;  // A Piece, or Hills for the far ground.
+    std::uint32_t has;
+    std::uint32_t layers; // Not for the far ground.
+};
+static_assert(sizeof(Numbers) == 80, "the shaders count on this");
+
+// ---- What stands in the rows ----
+
+using common::Light; // One for all that lies under one sky.
+using common::NONE;
+using common::SetFog;
+
+// One for each piece of ground.
+struct Piece
+{
+    float sunWay[3], unused1; // Toward the sun, 1 long.
+    // From here on only with -DFAR. All in the space of the piece.
+    float middle[2];         // Of the loaded square, on the flat.
+    float farStart, farRise; // From SetFar.
+    float inFar[2];          // Where picture place 0, 0 of the piece lies in the far picture,
+    float farSize, unused2;  // and how much of it a step of 1 there is.
+};
+static_assert(sizeof(Piece) == 48, "the shaders count on this");
+
+// No far ground up to `begins` from the middle of the loaded square, and nothing else beyond `full`.
+inline void SetFar(Piece& piece, float begins, float full) noexcept
+{
+    piece.farStart = begins;
+    piece.farRise = 1 / std::max(full - begins, 1e-3f);
+}
+
+struct Lamp
+{
+    float place[3], perUnit; // 1 / its reach. On things it is another number, as a lamp falls off in another way there.
+    float light[3], unused;
+};
+static_assert(sizeof(Lamp) == 32, "the shaders count on this");
+
+// One for all squares of far ground, or one for each when they have a space of their own.
+struct Hills
+{
+    float sunWay[3];
+    float loweredBy; // What lies inside the square below. 0 in the mirror of water.
+    float middle[2]; // Of the loaded square.
+    float half[2];   // Of its width, less a little, so that the corners on its edge stay where they are.
+    float leftOut;   // Only with -DMIRROR: half the width of what is left out in the middle.
+    float unused[3];
+};
+static_assert(sizeof(Hills) == 48, "the shaders count on this");
+
+class Rows : public common::Rows
+{
+public:
+    using common::Rows::Rows;
+
+    using common::Rows::Put; // Light.
+    std::uint32_t Put(const Hills& hills) noexcept { return PutBytes(&hills, sizeof(hills)); }
+    // A piece and the lamps that shine on it, at most MOST_LAMPS. NONE, with nothing written, with more.
+    std::uint32_t Put(const Piece& piece, const Lamp* lamps = nullptr, std::uint32_t count = 0) noexcept
+    {
+        if (count > MOST_LAMPS || (count > 0 && !lamps))
+            return NONE;
+        void* const to = Take(sizeof(piece) + count * sizeof(Lamp));
+        if (!to)
+            return NONE;
+        std::memcpy(to, &piece, sizeof(piece));
+        if (count > 0)
+            std::memcpy(static_cast<unsigned char*>(to) + sizeof(piece), lamps, count * sizeof(Lamp));
+        return static_cast<std::uint32_t>((BytesUsed() - sizeof(piece) - count * sizeof(Lamp)) / 16);
+    }
+};
+} // namespace ground
+} // namespace septim
+
+#endif
