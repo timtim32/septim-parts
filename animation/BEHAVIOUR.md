@@ -372,3 +372,86 @@ but not the goal.
 
 The faces and lips of people (they come from another system), hair, ragdolls, the turning of a head to someone, and the
 choice of which animation to play. The game does those itself, before or after the part.
+
+## 11. Softer changes between movements (new behaviour)
+
+**The present program does not do this.** It is new, off unless asked for, and from the describing side
+(`SOFT-CHANGES.md`, draft 1, 2026-12-24). The measurements in it are of the present program `[measured]`; the rest is a
+choice.
+
+Now, when a movement changes, the bones go in a straight line from the old pose to the new one in 0.1 s. They start and stop
+with a jolt, and a blow stands still during that tenth. With this option the new movement is in charge at once, and the
+**remainder** (the difference between what was last shown and what the new state wants, with the speed that was in it) runs
+out smoothly on top of it.
+
+### 11.1 What stays exactly the same, with the option on or off
+
+- States, own times, offsets, marks, text keys and what `Get` tells. A blow that waits at its begin during the change
+  still waits, so its `Hit` comes at the same moment.
+- The root: its way and its turn, with the shares of chapter 6.
+- Yes or no, numbers and points (faces, colours, what is visible).
+- With the option off: every answer, to the last digit.
+
+### 11.2 What changes
+
+1. **What a bone aims at.** While a change goes on: the pose as if the change were already over. What fades in counts fully,
+   what fades out no longer counts, a frozen pose does not count. Priorities are as in 6.2.
+2. **When a remainder begins.** When what a bone aims at changes because something was started, stopped or changed. Bones
+   for which nothing changes keep their own pose exactly: an attack with the arms does nothing to walking legs.
+3. **What it is.** For place, turn and size: the last shown pose against the aim at that moment, and the difference in speed
+   between the two, from the last two shown poses. Turns go the short way round.
+4. **How it runs out.** From that difference and that speed to nothing, without a jump in the pose or its speed at the
+   begin, and without one in pose, speed or acceleration at the end. At the end it is exactly nothing.
+5. **How long.** The length of the change of today, times a factor: 1.5 unless told otherwise, 1 to 3. A change with length 0
+   stays at once. An animation with a `Hit` has no remainder left at its `Hit`: shorten it when needed.
+6. **A new change while a remainder still runs:** begin again from what was last shown, remainder included. Remainders do
+   not pile up.
+7. **Growing.** A fast bone first goes on a little, so its remainder grows before it shrinks. Limit the speed taken along so
+   that it grows at most 15 degrees (or 5 units).
+
+### 11.3 When there is no remainder
+
+- No pose was shown before, or the last one is over 0.1 s old on the clock (off screen): take the aim at once.
+- The clock stands still or was set: no time passes for a remainder either. Speeds count in clock time, so 30, 60 and 144
+  pictures a second give the same curve.
+- A loaded save, and a new binding for a bone that was not there before: at once.
+- A bone about which the aim says nothing: stays as it is, as in 6.3.
+
+### 11.4 What the game asks for
+
+- One setting for each character: the factor, 0 is off. It may change at any moment.
+- Both poses, with and without the remainder, can be asked for after the same step. Whether a blow hits is worked out
+  without it.
+- Nothing extra while no remainder runs, except keeping what was last shown.
+- First person gets the same treatment.
+
+### 11.5 What it should bring
+
+The largest jump in turning speed of any bone in one step of 1/60 s, in degrees a second, the middle of 952 changes as the
+game does them. "Movement alone" is what the new movement has by itself, such as a foot that comes down. `[measured]` for
+the present program; the columns with a remainder were worked out over the measured poses.
+
+| Change | Now | Remainder of 1.5 times | 2 times | Movement alone |
+|---|---|---|---|---|
+| stand to walk | 783 | 541 | 541 | 541 |
+| walk to stand | 426 | 200 | 124 | 3 |
+| run to stand | 711 | 364 | 218 | 3 |
+| walk to run | 934 | 1009 | 1009 | 1009 |
+| run to walk | 717 | 452 | 466 | 433 |
+| standing, a blow starts | 1011 | 538 | 515 | 515 |
+| standing, a blow is over | 312 | 111 | 80 | 0 |
+| standing, a block starts | 611 | 259 | 145 | 2 |
+| creature, stand to walk | 502 | 233 | 184 | 165 |
+| creature, walk to stand | 477 | 223 | 162 | 31 |
+
+At 1.5 half of the difference is gone after 83 ms, just as now. At 2 it is 117 ms, and a blow or a block would feel later.
+From walking to running is not softer: the jolts there belong to running itself.
+
+### 11.6 When it is right
+
+1. Off: every comparison of today, unchanged.
+2. On: own times, text keys and the root's way equal to those with it off.
+3. No change more than 5% above the largest of "now" and "movement alone".
+4. At every `Hit` the pose with and without the remainder is the same within the limits of chapter 4.
+5. 30, 60 and 144 steps a second: the shown pose at the same moment within 1 degree.
+6. How it looks is for the maintainer to say.
