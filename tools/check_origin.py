@@ -5,7 +5,7 @@ import subprocess
 import sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-SOURCE = ('.c', '.cc', '.cpp', '.h', '.hpp', '.inl', '.py', '.glsl', '.comp')
+SOURCE = ('.c', '.cc', '.cpp', '.h', '.hpp', '.inl', '.py', '.glsl', '.comp', '.vert', '.frag')
 
 
 def main():

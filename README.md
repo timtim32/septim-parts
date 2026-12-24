@@ -16,6 +16,7 @@ Everything here can be used under the [MIT licence](LICENSE), in Septim or anywh
 | [core](core) | Points, matrices, turns and the other mathematics under everything, and lists | Built, not yet used by the game |
 | [pictures](pictures) | Reads picture files and says where each level is | Built, not yet used by the game |
 | [numbers](numbers) | Keeps the numbers that shaders read, and says which bytes are new | Built, not yet used by the game |
+| [shadows](shadows) | Shaders that draw shadow maps, and what feeds them | Built: solid things, holes and bodies; leaves wait; not yet used by the game |
 | [walking](walking) | Moves persons through the world, on Jolt Physics | Started: walls, steps, slopes, edges and jumps; not yet used by the game |
 | common | What more than one part needs, such as the test helper | Started |
 
@@ -40,6 +41,6 @@ tests. `-DSEPTIM_MOVIE_FFMPEG=OFF` leaves out the only piece that needs FFmpeg.
     ctest --test-dir build -C Release --output-on-failure
     python3 -I tools/check_origin.py
 
-The tests need no game and no graphics card. GitHub runs them on Linux and Windows; the run for macOS is started by hand.
+The tests need no game and no graphics card. With Vulkan and `glslc` the shaders are tested too, on the card that is there. GitHub runs them on Linux and Windows; the run for macOS is started by hand.
 
 Not affiliated with Bethesda. The Elder Scrolls and Oblivion are trademarks of ZeniMax Media.
