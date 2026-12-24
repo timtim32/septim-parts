@@ -12,7 +12,8 @@ It asks of each reader:
 
 - no crash, and no byte read outside the file: build it with the sanitizers for that, see below;
 - an answer in time;
-- no more memory asked for than some times the size of the file (`least` and `times` in the reader's `Try….cpp`);
+- no more memory asked for than some times the size of the file (`least` and `times` in the reader's `Try….cpp`),
+  and no more than 1 GB for what is done with it afterwards;
 - a file that is refused has a reason in words, and one that is read has none;
 - what was read can be used, and gives numbers that are finite;
 - a good file is read.
@@ -53,6 +54,8 @@ every computer.
 | `--only N` | One try alone. What goes wrong is printed as the arguments that do it again |
 | `--keep FILE` | Writes the damaged file of the last try, to look at it |
 | `--file FILE` | Damages this file and not those of the tests; for one reader, as often as you like. For files of a game you own, which stay on your computer |
+
+`movie` also plays the file as the game does, with a clock and a sound output that are made up.
 
 A new reader gets a `Try….cpp` with a `Reader`, a line in `Reader.h` and one in `Main.cpp`. What the tool finds gets a test in
 the part itself, with a file as small as it can be.

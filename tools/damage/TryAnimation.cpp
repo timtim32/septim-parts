@@ -337,6 +337,10 @@ void Try(const std::string&, const std::uint8_t* bytes, std::size_t size, Chance
     AnimationData data;
     In in{bytes, size};
     Form<In>(in).All(data);
+    // Lists whose number is damaged go on with zeros behind the end, so the data can be larger than the bytes.
+    Out whole;
+    Form<Out>(whole).All(data);
+    answer.size = whole.bytes.size();
     answer.Begin();
     std::string error;
     std::optional<Animation> made = Animation::Make(data, error);
@@ -351,5 +355,5 @@ void Try(const std::string&, const std::uint8_t* bytes, std::size_t size, Chance
 } // namespace
 
 // A track of a few bytes with short names takes some hundreds in memory.
-const Reader ANIMATION{"animation", 20000, 100, Files, Try};
+const Reader ANIMATION{"animation", 20000, 30, Files, Try};
 } // namespace damage

@@ -57,7 +57,11 @@ if(SEPTIM_PARTS_TESTS)
     add_test(NAME movie_make_mono COMMAND ${make} ${sound} -ac 1 ${common} ${media}/mono.avi)
     add_test(NAME movie_make_ac3 COMMAND ${make} -f lavfi -i ${tone} -c:a ac3 -ac 2 ${common} ${media}/ac3.avi)
     add_test(NAME movie_make_silent COMMAND ${make} ${common} ${media}/silent.avi)
-    set_tests_properties(movie_make_stereo movie_make_mono movie_make_ac3 movie_make_silent PROPERTIES FIXTURES_SETUP movie_media)
+    # From the second second on, everything comes almost four hours later.
+    add_test(NAME movie_make_late COMMAND ${SEPTIM_FFMPEG_PROGRAM} -y -v error
+             -f lavfi -i "${picture},setpts='N+gte(N,30)*400000'"
+             -f lavfi -i "${tone},asetpts='N+gte(N,44100)*600000000'" -c:a pcm_s16le ${common} ${media}/late.mkv)
+    set_tests_properties(movie_make_stereo movie_make_mono movie_make_ac3 movie_make_silent movie_make_late PROPERTIES FIXTURES_SETUP movie_media)
 
     add_executable(movie_decoder_tests tests/TestDecoder.cpp)
     target_compile_definitions(movie_decoder_tests PRIVATE SEPTIM_TEST_MEDIA="${media}")

@@ -38,6 +38,7 @@ One row per source file. "Contact" is any earlier contact of the author with the
 | `movie/include/septim/movie/Source.h` | timtim32, with Claude, session in `~/Projects/septim-parts` | `movie/BEHAVIOUR.md`, own | None |
 | `movie/src/SampleQueue.h` | timtim32, with Claude, session in `~/Projects/septim-parts` | Own | None |
 | `movie/src/Playback.h` | timtim32, with Claude, session in `~/Projects/septim-parts` | `movie/BEHAVIOUR.md`, own | None |
+| `movie/src/PossibleFacts.h` | timtim32, with Claude, session in `~/Projects/septim-parts` | `movie/BEHAVIOUR.md`, own | None |
 | `movie/src/Playback.cpp` | timtim32, with Claude, session in `~/Projects/septim-parts` | `movie/BEHAVIOUR.md`, own | None |
 | `movie/src/Movie.cpp` | timtim32, with Claude, session in `~/Projects/septim-parts` | `movie/BEHAVIOUR.md`, own | None |
 | `movie/tests/Fakes.h` | timtim32, with Claude, session in `~/Projects/septim-parts` | Own | None |

@@ -27,6 +27,7 @@ std::vector<Good> Files()
 
     // Small enough to grow in little time.
     TreeFile tree = made::Made();
+    tree.version = "__IdvSpt_02_";
     tree.general.levels.erase(tree.general.levels.begin() + 1);
     tree.general.levels[0].children = 8;
     tree.levels15000.pop_back();
@@ -76,5 +77,5 @@ void Try(const std::string&, const std::uint8_t* bytes, std::size_t size, Chance
 }
 } // namespace
 
-const Reader TREES{"trees", 100000, 40, Files, Try};
+const Reader TREES{"trees", 50000, 10, Files, Try};
 } // namespace damage

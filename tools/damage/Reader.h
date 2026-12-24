@@ -15,7 +15,7 @@ public:
     // Right after reading: whether it was read, and the reason if not.
     void Said(bool yes, const std::string& reason);
     // Something that must not be, such as a number that is not finite.
-    void Wrong(const std::string& what) { wrong += (wrong.empty() ? "" : ", ") + what; }
+    void Wrong(const std::string& what);
 
     bool read = false;
     std::string reason, wrong;

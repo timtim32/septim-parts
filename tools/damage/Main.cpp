@@ -52,6 +52,9 @@ struct Wish
 char present[4000] = "before the first try";
 std::atomic<long long> began{-1}; // In milliseconds, or -1 between two tries.
 
+// Memory for everything that is done with one file after reading, in bytes, also what was given back in between.
+constexpr std::size_t MOST_LATER = std::size_t{1} << 30;
+
 long long Now()
 {
     return std::chrono::duration_cast<std::chrono::milliseconds>(Clock::now().time_since_epoch()).count();
@@ -125,6 +128,9 @@ void Try(const Reader& reader, const std::vector<Good>& files, std::uint64_t num
     answer.Begin();
     reader.read(files[which].name, exact.get(), bytes.size(), chance, answer);
     began = -1;
+    const std::size_t later = MemoryAsked().bytes;
+    if (later > MOST_LATER)
+        answer.Wrong("using it asked for " + std::to_string(later) + " bytes of memory");
     const long long took = Now() - begin;
 
     if (whole && !answer.read)
@@ -269,6 +275,12 @@ int Go(int count, char** arguments)
     return good ? 0 : 1;
 }
 } // namespace
+
+void Answer::Wrong(const std::string& what)
+{
+    if (wrong.find(what) == std::string::npos)
+        wrong += (wrong.empty() ? "" : ", ") + what;
+}
 
 void Answer::Begin() { MemoryAsked(); }
 

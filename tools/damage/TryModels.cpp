@@ -69,5 +69,5 @@ void Try(const std::string&, const std::uint8_t* bytes, std::size_t size, Chance
 } // namespace
 
 // The part promises 16 times the size of the file. A small file has a first piece of memory for itself.
-const Reader MODELS{"models", std::size_t{1} << 21, 16, Files, Try};
+const Reader MODELS{"models", std::size_t{1} << 20, 16, Files, Try};
 } // namespace damage

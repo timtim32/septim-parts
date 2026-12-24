@@ -1,5 +1,7 @@
 #include "Playback.h"
 
+#include "PossibleFacts.h"
+
 #include <cstdlib>
 
 namespace septim::movie
@@ -8,7 +10,6 @@ namespace
 {
 using namespace std::chrono_literals;
 
-constexpr int kMaxSide = 8192;
 constexpr int kMaxSoundRate = 192000;
 constexpr std::uintptr_t kAlign = 64;
 
@@ -27,12 +28,6 @@ public:
     Time Now() const override { return std::chrono::steady_clock::now().time_since_epoch(); }
 };
 const SteadyClock kSteadyClock;
-
-bool GoodFacts(const Facts& f)
-{
-    return f.width > 0 && f.height > 0 && f.width <= kMaxSide && f.height <= kMaxSide && f.rateNum > 0 &&
-           f.rateDen > 0 && f.rateNum / f.rateDen <= 1000 && f.rateDen / f.rateNum <= 10 && f.frames >= 0;
-}
 } // namespace
 
 std::unique_ptr<Playback> Playback::Open(std::unique_ptr<Source> source, const Options& options, std::string& error)
@@ -53,9 +48,9 @@ Playback::~Playback() { StopSound(); }
 
 bool Playback::Prepare(const Options& options, std::string& error)
 {
-    if (!GoodFacts(facts_))
+    if (!PossibleFacts(facts_))
     {
-        error = "impossible size or frame rate";
+        error = kImpossible;
         return false;
     }
     period_ = Time(std::int64_t{1'000'000'000} * facts_.rateDen / facts_.rateNum);
@@ -73,8 +68,7 @@ bool Playback::Prepare(const Options& options, std::string& error)
     {
         // Half a second, which leaves as much again for what the source has decoded and not yet given.
         samples_.Allocate(static_cast<std::size_t>(facts_.soundRate / 2 + 1), facts_.soundChannels);
-        expectedFrames_ = TimeToFrames(Time(static_cast<std::int64_t>(
-            static_cast<double>(facts_.frames) * 1e9 * facts_.rateDen / facts_.rateNum)));
+        expectedFrames_ = TimeToFrames(LengthByFacts(facts_));
     }
     else
         source_->IgnoreSound();
