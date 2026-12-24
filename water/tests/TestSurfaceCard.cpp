@@ -1,5 +1,5 @@
-// The shaders of water on a graphics card, with made-up water. Without a card everything passes, unless SEPTIM_CARD is set. The
-// numbers that are expected stand in the tables of water/BEHAVIOUR.md.
+// The shaders of water on a graphics card, with made-up water. Without a card everything passes, unless SEPTIM_CARD is
+// set. The numbers that are expected stand in the tables of water/BEHAVIOUR.md.
 #include "Card.h"
 #include "Check.h"
 #include "septim/water/Surface.h"
@@ -64,8 +64,8 @@ card::Picture Leans(float x, float y = 0)
     return Of({a * size / 2 + 0.5f, b * size / 2 + 0.5f, size / 2 + 0.5f, 1}, 1, true);
 }
 
-// One spot of water that is looked at from `down` degrees above it (below it when less than 0), over +x, from so far away. All of the
-// picture shows that same spot.
+// One spot of water that is looked at from `down` degrees above it (below it when less than 0), over +x, from so far
+// away. All of the picture shows that same spot.
 struct Spot
 {
     std::string pixel = "near.frag";
@@ -181,14 +181,16 @@ TEST_CASE("looking down one sees the own colour, and along the water the mirror"
                 s.surface.mirrorStrength = 1;
                 s.surface.straightOn = row[0];
                 const Four seen = Seen(*card, s);
-                CHECK(Near(seen, row[i + 1], (1 - row[i + 1]) * shallow[i], (1 - row[i + 1]) * (1 - shallow[i]), 0.01f));
+                CHECK(
+                    Near(seen, row[i + 1], (1 - row[i + 1]) * shallow[i], (1 - row[i + 1]) * (1 - shallow[i]), 0.01f));
                 CHECK(Near(seen[3], row[i + 1]));
                 s.surface.leastAlpha = 0.5f;
                 CHECK(Near(Seen(*card, s)[3], std::max(row[i + 1], 0.5f)));
             }
 }
 
-TEST_CASE("the tint takes what the strength of the mirror leaves, and a wave that leans to the eye counts as looking down more")
+TEST_CASE("the tint takes what the strength of the mirror leaves, and a wave that leans to the eye counts as looking "
+          "down more")
 {
     card::Card* card = Here();
     if (!card)
@@ -219,8 +221,9 @@ TEST_CASE("waves get calm with the distance, and move the mirror by a table")
     card::Card* card = Here();
     if (!card)
         return;
-    const float table[][3] = {{250, 9.4f, 21}, {500, 8.8f, 39},    {1000, 7.7f, 68},  {2000, 5.8f, 100},
-                              {3000, 4.1f, 106}, {4000, 2.6f, 92}, {6000, 0.7f, 32}, {8192, 0, 0}, {20000, 0, 0}};
+    const float table[][3] = {{250, 9.4f, 21},   {500, 8.8f, 39},   {1000, 7.7f, 68},
+                              {2000, 5.8f, 100}, {3000, 4.1f, 106}, {4000, 2.6f, 92},
+                              {6000, 0.7f, 32},  {8192, 0, 0},      {20000, 0, 0}};
     for (const auto& [far, degrees, units] : table)
         for (const bool x : {true, false})
         {
@@ -326,7 +329,8 @@ TEST_CASE("rings fade to the edge of a round patch, by its size and their share"
                     s.surface.leastAlpha = 1;
                     // Not along an axis, for the patch is round.
                     s.place = {out * size * 512 * 0.6f, out * size * 512 * -0.8f, 0};
-                    const float p = part * share, a = std::sin(20 * DEGREE) * p, b = 1 + (std::cos(20 * DEGREE) - 1) * p;
+                    const float p = part * share, a = std::sin(20 * DEGREE) * p,
+                                b = 1 + (std::cos(20 * DEGREE) - 1) * p;
                     CHECK(Near(Seen(*card, s)[0], a / std::sqrt(a * a + b * b) / 10, 0.0006f));
                     s.place = {size * 512 * 0.62f, size * 512 * -0.82f, 0};
                     CHECK(Seen(*card, s)[3] == -1.0f);
@@ -385,9 +389,10 @@ TEST_CASE("the cube of a cave is added by a table, and read along the way back")
     if (!card)
         return;
     const float angles[] = {90, 45, 20, 10, 5};
-    const float table[][7] = {{0.6f, 0.2f, 0.01f, 0.01f, 0.02f, 0.06f, 0.09f}, {0.6f, 0.5f, 0.02f, 0.02f, 0.07f, 0.18f, 0.29f},
-                              {0.6f, 1, 0.05f, 0.05f, 0.19f, 0.49f, 0.78f},    {1, 0.5f, 0.03f, 0.03f, 0.12f, 0.31f, 0.49f},
-                              {1, 0.8f, 0.06f, 0.06f, 0.23f, 0.59f, 0.93f},    {1, 1, 0.08f, 0.08f, 0.32f, 0.82f, 1}};
+    const float table[][7] = {
+        {0.6f, 0.2f, 0.01f, 0.01f, 0.02f, 0.06f, 0.09f}, {0.6f, 0.5f, 0.02f, 0.02f, 0.07f, 0.18f, 0.29f},
+        {0.6f, 1, 0.05f, 0.05f, 0.19f, 0.49f, 0.78f},    {1, 0.5f, 0.03f, 0.03f, 0.12f, 0.31f, 0.49f},
+        {1, 0.8f, 0.06f, 0.06f, 0.23f, 0.59f, 0.93f},    {1, 1, 0.08f, 0.08f, 0.32f, 0.82f, 1}};
     for (const auto& row : table)
         for (std::size_t i = 0; i < 5; ++i)
         {

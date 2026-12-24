@@ -1,9 +1,11 @@
-// Draws the recorded sheets of water and lava of the describing side on the graphics card, for compare_cases.py to judge.
+// Draws the recorded sheets of water and lava of the describing side on the graphics card, for compare_cases.py to
+// judge.
 //     surface_case draw CASE RESULT SEEN
 //         RESULT: the piece that the case names, four floats a pixel. SEEN: what the vertex half gives for each corner.
 //     surface_case points WATER RESULT
-//         The single points of water.json, group after group: colour and alpha, where the mirror was read (two numbers, as how far
-//         it moved, or three as the way in a cave), and where the own picture was; ten floats each, 9 where a point shows nothing.
+//         The single points of water.json, group after group: colour and alpha, where the mirror was read (two numbers,
+//         as how far it moved, or three as the way in a cave), and where the own picture was; ten floats each, 9 where
+//         a point shows nothing.
 //     surface_case time CASE...
 //         The time on the card for one draw of each.
 #include "Card.h"
@@ -37,10 +39,10 @@ void FillSurface(Surface& surface, const json::Value& n)
 // The shaders for a kind of the describing side: with an own picture where the case or the point has one.
 std::string PixelFor(const std::string& kind, bool own, bool depth)
 {
-    const char* const kinds[][2] = {{"near", "near"},   {"shore", "shore"},
+    const char* const kinds[][2] = {{"near", "near"},    {"shore", "shore"},
                                     {"wading", "wades"}, {"far", "far"},
-                                    {"inside", "cave"}, {"near without mirror", "plain"},
-                                    {"under", "under"}, {"inside without mirror", "plain"},
+                                    {"inside", "cave"},  {"near without mirror", "plain"},
+                                    {"under", "under"},  {"inside without mirror", "plain"},
                                     {"lava", "lava"}};
     for (const auto& k : kinds)
         if (kind == k[0])
@@ -101,8 +103,8 @@ struct Case
         draw.numbers = BytesOf(numbers);
         draw.mesh = &mesh;
         draw.vertex = "surface.vert";
-        draw.pixel = PixelFor(c["kind"].text, !c["pictures"]["own picture"].text.empty(),
-                              !c["pictures"]["depth"].text.empty());
+        draw.pixel =
+            PixelFor(c["kind"].text, !c["pictures"]["own picture"].text.empty(), !c["pictures"]["depth"].text.empty());
         draw.backs = c["sides"].text == "both";
         draw.laid = card::Laid::Mixes;
 
@@ -131,10 +133,10 @@ struct Case
     }
 
 private:
-    // The recordings read by the picture place of the corners, or by the place as seen from the eye. Here it is always the
-    // second: every sheet is level and its picture runs along its sides.
-    void ReadAt(const json::Value& from, bool given, const float (&fromEye)[3], const float (&moved)[2], float (&times)[2],
-                float (&plus)[2]) const
+    // The recordings read by the picture place of the corners, or by the place as seen from the eye. Here it is always
+    // the second: every sheet is level and its picture runs along its sides.
+    void ReadAt(const json::Value& from, bool given, const float (&fromEye)[3], const float (&moved)[2],
+                float (&times)[2], float (&plus)[2]) const
     {
         const std::size_t pictureAt = Whole(c["values"]["picture place"].list.at(0));
         const auto number = [&](std::uint32_t corner, std::size_t at)
@@ -153,10 +155,10 @@ private:
                     if (wide == 0)
                         continue;
                     scale = (number(corner, pictureAt + 4 * k) - number(0, pictureAt + 4 * k)) / wide;
-                    start = number(0, pictureAt + 4 * k) -
-                            scale * (number(0, 4 * k) + static_cast<double>(fromEye[k]));
+                    start = number(0, pictureAt + 4 * k) - scale * (number(0, 4 * k) + static_cast<double>(fromEye[k]));
                 }
-            const double t = given ? from["times"].list.at(k).number : 1, p = given ? from["plus"].list.at(k).number : 0;
+            const double t = given ? from["times"].list.at(k).number : 1,
+                         p = given ? from["plus"].list.at(k).number : 0;
             times[k] = static_cast<float>(scale * t);
             plus[k] = static_cast<float>(start * t + p + static_cast<double>(moved[k]));
         }
@@ -179,8 +181,8 @@ int DrawOne(card::Card& card, char** words)
     for (std::uint32_t y = 0; y < Whole(d["height"]); ++y)
         for (std::uint32_t x = 0; x < Whole(d["width"]); ++x)
         {
-            const std::size_t at = std::size_t{Whole(d["y"]) + y * Whole(d["every"])} * one.width + Whole(d["x"]) +
-                                   x * Whole(d["every"]);
+            const std::size_t at =
+                std::size_t{Whole(d["y"]) + y * Whole(d["every"])} * one.width + Whole(d["x"]) + x * Whole(d["every"]);
             piece.insert(piece.end(), {colour.at(3 * at), colour[3 * at + 1], colour[3 * at + 2], alpha.at(at)});
         }
     return Save(words[1], piece) && Save(words[2], seen) ? 0 : Fail("cannot write");
@@ -194,8 +196,8 @@ int Points(card::Card& card, const char* from, const char* to)
         return Fail("no water.json");
     std::vector<json::Value> points;
     std::vector<std::string> pixels;
-    for (const char* group : {"near", "shore", "wading", "far", "near without mirror", "inside", "inside without mirror",
-                              "under", "lava"})
+    for (const char* group :
+         {"near", "shore", "wading", "far", "near without mirror", "inside", "inside without mirror", "under", "lava"})
         for (const json::Value& p : all[group].list)
         {
             points.push_back(p);
@@ -277,7 +279,8 @@ int Points(card::Card& card, const char* from, const char* to)
             if (pictures[5 * i].cube)
                 result.insert(result.end(), {mirror[3 * i], mirror[3 * i + 1], mirror[3 * i + 2]});
             else
-                result.insert(result.end(), {(2 * mirror[3 * i] - 1 - across) / SCALE, (2 * mirror[3 * i + 1] - 2) / SCALE, 0});
+                result.insert(result.end(),
+                              {(2 * mirror[3 * i] - 1 - across) / SCALE, (2 * mirror[3 * i + 1] - 2) / SCALE, 0});
             result.insert(result.end(), {own[3 * i], own[3 * i + 1], 0});
         }
     }

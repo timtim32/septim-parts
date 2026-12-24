@@ -1,5 +1,5 @@
-// What a program gives to the shaders in water/shaders that draw the surface of water and lava. Nothing here talks to a graphics card. A program in C++14 can read this
-// header.
+// What a program gives to the shaders in water/shaders that draw the surface of water and lava. Nothing here talks to a
+// graphics card. A program in C++14 can read this header.
 #ifndef SEPTIM_WATER_SURFACE_H
 #define SEPTIM_WATER_SURFACE_H
 
@@ -31,25 +31,28 @@ constexpr std::uint32_t RINGS = 4;       // Held at its edge. Only with WADES. W
 constexpr float PATCH = WADING_SIZE; // How wide the patch of somebody who wades is, with (0, 0) in its middle.
 constexpr float PATCH_ABOVE = 0.1f;  // How far it lies above the water.
 constexpr float WAVES_END = 8192;    // From this distance on there are no waves and no own picture.
-constexpr double WAVE_PICTURE = 4096 / 3.0; // WAVES_SIZE, without its rounding: far from the middle of the world that counts.
-constexpr float PIECE = 4096;        // One piece of land. The depth picture covers three by three.
+constexpr double WAVE_PICTURE =
+    4096 / 3.0;               // WAVES_SIZE, without its rounding: far from the middle of the world that counts.
+constexpr float PIECE = 4096; // One piece of land. The depth picture covers three by three.
 
 // Push constants, for both halves.
 struct Numbers
 {
-    float toScreen[4][4]; // Row by row; a result is a row times the place.
-    float fromEye[3];     // Where the middle of the sheet is, less where the eye is. Work it out in doubles.
-    std::uint32_t surface;  // From Rows::Put.
-    float ringSize = 1;   // Of a patch, from RingSize.
-    float ringShare = 0;  // Of a patch, from RingShare.
-    float low = 0;        // Only pixels with an alpha from `low` up to `high` are drawn, and never one of 0. For a draw in two
-    float high = 2;       // halves: first from 0.5 on, with depth, and then up to 0.5, without. Only with HOLES, SHORE or WADES.
+    float toScreen[4][4];  // Row by row; a result is a row times the place.
+    float fromEye[3];      // Where the middle of the sheet is, less where the eye is. Work it out in doubles.
+    std::uint32_t surface; // From Rows::Put.
+    float ringSize = 1;    // Of a patch, from RingSize.
+    float ringShare = 0;   // Of a patch, from RingShare.
+    float low = 0; // Only pixels with an alpha from `low` up to `high` are drawn, and never one of 0. For a draw in two
+    float high =
+        2; // halves: first from 0.5 on, with depth, and then up to 0.5, without. Only with HOLES, SHORE or WADES.
 };
 static_assert(sizeof(Numbers) == 96, "the shaders count on this");
 
 // ---- What stands in the rows ----
 
-// One for all water of the same kind in a frame, near and far, with the patches in it. Colours are light and may be above 1.
+// One for all water of the same kind in a frame, near and far, with the patches in it. Colours are light and may be
+// above 1.
 struct Surface
 {
     float shallow[3], mirrorStrength;
@@ -71,9 +74,10 @@ inline void SetFog(Surface& surface, float from, float to) noexcept
     surface.fogRise = 1 / std::max(to - from, 1e-3f);
 }
 
-// Where the waves are read: every sheet and patch then reads the same ones at the same spot. `eye`: its place in the world.
-// `movedBy`: how far the picture has slid, 0 to 1. `size`: how many units of water one picture covers.
-inline void SetWaves(Surface& surface, const double (&eye)[2], const float (&movedBy)[2], double size = WAVE_PICTURE) noexcept
+// Where the waves are read: every sheet and patch then reads the same ones at the same spot. `eye`: its place in the
+// world. `movedBy`: how far the picture has slid, 0 to 1. `size`: how many units of water one picture covers.
+inline void SetWaves(Surface& surface, const double (&eye)[2], const float (&movedBy)[2],
+                     double size = WAVE_PICTURE) noexcept
 {
     for (int i = 0; i < 2; ++i)
     {
@@ -83,8 +87,8 @@ inline void SetWaves(Surface& surface, const double (&eye)[2], const float (&mov
     }
 }
 
-// Where the depth picture is read. `eye` as above; `x` and `y`: the number of the piece of land in the middle of the picture, whose
-// corner lies at 4096 times that. The picture has +y at its top.
+// Where the depth picture is read. `eye` as above; `x` and `y`: the number of the piece of land in the middle of the
+// picture, whose corner lies at 4096 times that. The picture has +y at its top.
 inline void SetDepth(Surface& surface, const double (&eye)[2], std::int32_t x, std::int32_t y) noexcept
 {
     const double wide = 3.0 * static_cast<double>(PIECE);

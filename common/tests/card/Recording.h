@@ -42,7 +42,8 @@ template <std::size_t N> void Fill(float (&to)[N], const json::Value& from)
 // A float of 16 bits, which is never a very small one here.
 inline float FromHalf(std::uint32_t half)
 {
-    const std::uint32_t rest = half & 0x7FFF, whole = (half & 0x8000) << 16 | (rest < 0x400 ? 0 : (rest << 13) + 0x38000000);
+    const std::uint32_t rest = half & 0x7FFF,
+                        whole = (half & 0x8000) << 16 | (rest < 0x400 ? 0 : (rest << 13) + 0x38000000);
     float value;
     std::memcpy(&value, &whole, 4);
     return value;

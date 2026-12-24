@@ -32,7 +32,8 @@ TEST_CASE("a spot reads the same waves wherever the eye is, also far from the mi
         // This far away the picture has been laid down 146 and 111 times: only what is behind the comma counts.
         for (const double x : {eye[0] - 900, eye[0], eye[0] + 1500})
         {
-            const double y = eye[1] + 300, want[2] = {x / 4096 * 3 + 0.25, y / 4096 * 3 + static_cast<double>(moved[1])};
+            const double y = eye[1] + 300,
+                         want[2] = {x / 4096 * 3 + 0.25, y / 4096 * 3 + static_cast<double>(moved[1])};
             for (int k = 0; k < 2; ++k)
             {
                 const double off = Read(surface.wavesTimes, surface.wavesPlus, eye, x, y, k) - want[k];
