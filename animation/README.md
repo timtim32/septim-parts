@@ -50,6 +50,9 @@ if (inView)
   running, and `ChangeFromPose`. `ChangeLength` gives the length that the text keys ask for.
 - **A start counts from the next step.** In between, `Poses` says nothing about a bone where the new one counts most. To
   start exactly at a moment, step to the same moment again; otherwise a start is as late as the next picture.
+- **The offset:** whole rounds of a loop may be taken off it at any step; that is no way back. Set between `Start` and the
+  first step it says where the animation begins, as after loading a save. So give the share for walking faster only from
+  the first step on.
 - **The root** is the bone that the file names, so fill `AnimationData::root` from the file. For a horse that is
   `Bip02`, and `Bip01` is the place of the rider.
 - **Text keys of models:** the present program only tells them while an animation is fully on. For that, look at the
