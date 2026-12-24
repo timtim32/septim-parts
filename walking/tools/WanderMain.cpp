@@ -165,11 +165,17 @@ int main(int argc, char** argv)
             scene::SetDowns sets;
             for (int i = seed ? seed - 1 : 0; i < walks; ++i)
                 SetDown(place, one.second, Settings(), static_cast<std::uint32_t>(i + 1), sets);
-            std::printf("%s: %ld inside: %d out, %d fell, %d left; %ld stood well, %d moved; microseconds: %.0f to let "
-                        "out, %.0f at most, %.1f a step after it\n",
-                        one.first.c_str(), sets.inside, sets.out, sets.fell, sets.left, sets.well, sets.moved,
-                        sets.lettingOut / static_cast<double>(std::max(1L, sets.inside)), sets.longest,
-                        sets.later / static_cast<double>(std::max(1L, sets.steps)));
+            std::sort(sets.lettingOut.begin(), sets.lettingOut.end());
+            const auto part = [&](double of)
+            {
+                const std::size_t count = sets.lettingOut.size();
+                return count == 0 ? 0 : sets.lettingOut[static_cast<std::size_t>(of * static_cast<double>(count - 1))];
+            };
+            std::printf("%s: %ld inside: %d out, %d fell, %d left, %d out of sight; %ld stood well, %d moved\n",
+                        one.first.c_str(), sets.inside, sets.out, sets.fell, sets.left, sets.behind, sets.well, sets.moved);
+            std::printf("  microseconds to let out: %.0f in the middle, %.0f in the slowest of a hundred, %.0f at most; %.1f "
+                        "a step after it\n",
+                        part(0.5), part(0.99), part(1), sets.later / static_cast<double>(std::max(1L, sets.steps)));
             for (const std::string& what : sets.first)
                 std::printf("  %s\n", what.c_str());
             continue;

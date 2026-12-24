@@ -185,7 +185,8 @@ Hit Queries::Ray(const Vec& from, const Vec& way) const
     {
         const JPH::Vec3 normal = lock.GetBody().GetWorldSpaceSurfaceNormal(hit.id, ray.GetPointOnRay(hit.part));
         hit.normal = {normal.GetX(), normal.GetY(), normal.GetZ()};
-        if (Dot(hit.normal, way) > 0)
+        hit.behind = Dot(hit.normal, way) > 0;
+        if (hit.behind)
             hit.normal = hit.normal * -1;
     }
     return hit;

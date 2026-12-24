@@ -30,15 +30,15 @@ void Wander(const Scene& place, const std::vector<septim::walking::Vec>& starts,
 // Sets somebody down at random: half or wholly inside what stands around one of the places, and where he stands well.
 struct SetDowns
 {
-    long inside = 0;      // So often there was no room, or he could not go on.
-    int out = 0;          // Of those he has room after one step and can go on after a second.
-    int fell = 0;         // He fell out of the scene: he was set down behind its walls.
-    int left = 0;         // Neither.
-    long well = 0;        // So often he stood well before,
-    int moved = 0;        // and he did not stay there.
-    double longest = 0;   // Microseconds of the step that lets him out,
-    double lettingOut = 0; // of all of those together,
-    double later = 0;     // and of the steps after it.
+    long inside = 0;       // So often there was no room, or he could not go on.
+    int behind = 0; // He was put where the place in the open next to it cannot be seen.
+    int out = 0;           // Of those he has room after one step and can go on after a second.
+    int fell = 0;          // He fell out of the scene: he was set down behind its walls.
+    int left = 0;          // Neither.
+    long well = 0;         // So often he stood well before,
+    int moved = 0;         // and he did not stay there.
+    std::vector<double> lettingOut; // Microseconds of each step that lets him out,
+    double later = 0; // and of the steps after it.
     long steps = 0;
     std::vector<std::string> first;
 };

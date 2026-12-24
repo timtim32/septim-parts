@@ -43,7 +43,7 @@ whether he swims and how high the water stands, and the gravity and the speed fr
 | Place and real speed | |
 | Heading | as asked; only what is long turns no further than there is room |
 | State | ground, a jump begins, air, water. A jump shows "a jump begins" for one frame, then air, then ground. Each change from air to ground is heard as a landing, so the state must not go to and fro |
-| May jump | not in the air or the water, and not on ground of 48 degrees or more |
+| May jump | not in the air, not on ground of 48 degrees or more, and in the water only near the surface |
 | Time in the air | since he left the ground |
 | Fell hard | only in the frame of a landing: how many seconds he fell faster than 600, or what else the game set |
 | Stands on | the body and the part of it |

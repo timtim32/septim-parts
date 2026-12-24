@@ -38,6 +38,11 @@ const Outcome& now = person.Step(world, ask, seconds);
 - **What moves by itself** moves first, as a kinematic body, and then the persons.
 - **Whether somebody swims** the game decides: 100 deep he begins, 95 deep he stands again.
 - **A blow from above**: only what goes sideways in a knock counts.
+- **Set down** he is at that place to the unit, and at the first step after it he is let out of what he is inside of, if anything. So whatever stands
+  there must be in the world by then. With a speed he is in the air: a saved game can go on in the middle of a fall. How long he had already fallen too fast
+  is not known then, and does not count for damage.
+- **Out of the water** he jumps with `Ask::jump` while his place is less than 35 under `Ask::surface`; `Outcome::mayJump` says so. While he rises,
+  `Ask::swims` does not count.
 - **What is long** may turn less far than asked, when a wall is in the way: `Outcome::heading` says how it stands. Set it down with its heading.
 
 ## How it works
@@ -54,6 +59,12 @@ he can reach, and the stair is no steeper than 24 high and 12 deep, he is lifted
 
 On ground that is too steep he slides down and may not jump. Where something holds him there he may, but no higher than from the place where he last stood
 well; and where that does not help, he goes back to that place. So nobody stays in a crevice, and nobody climbs a cliff from notch to notch.
+
+Who is inside something is let out at the first step after he was set down, and later when he is in it for half a second and cannot get out sideways. From his middle,
+lines go out in 66 directions, and he goes to the nearest place on them where he has room, has ground under him and can go on. His middle may only go through what it is in,
+and out of that once; anything else on the line ends it. So he does not come out behind a wall or under a floor. A rock can be a bare skin of triangles that touches him
+nowhere. He is inside such a skin when lines to all sides and up come out of it once more than they go in. A house of which all triangles face the wrong way
+would look the same.
 
 Jolt's own classes for characters are not used. They hold a person up in another way at edges and on steps, and those are what the
 limits are about.

@@ -8,8 +8,6 @@
 #include <Jolt/Physics/Collision/Shape/TaperedCylinderShape.h>
 
 #include <algorithm>
-#include <array>
-#include <utility>
 #include <vector>
 
 namespace septim
@@ -47,15 +45,14 @@ constexpr float HELD = 0.5f;        // Seconds in a crevice after which he may g
 constexpr float JUMPS_BACK = 69.0f; // The lowest jump of a person.
 constexpr float FAR_BACK = 300.0f;  // From how far he still goes back out of a crevice, and how fast at least.
 constexpr float SLOW = 100.0f;
-constexpr float PLAY = 2.0f;   // Who can slide down no further than this is wedged in.
-constexpr float STAIRS = 2.1f; // How steep stairs may be: he runs up 24 high and 12 deep.
-constexpr float INSIDE = 2.0f; // Who is less deep in something has room there: the next step pushes him out.
+constexpr float PLAY = 2.0f;    // Who can slide down no further than this is wedged in.
+constexpr float STAIRS = 2.1f;  // How steep stairs may be: he runs up 24 high and 12 deep.
+constexpr float INSIDE = 2.0f;  // Who is less deep in something has room there: the next step pushes him out.
 constexpr float SEES = 2000.0f; // Who is in a rock sees it from behind on every side, when it is not bigger than this.
 constexpr float OUT = 400.0f;   // As far as he is let out of something at most,
-constexpr float FIRST = 2.0f;   // looked for from here on in rounds that lie so much further out each time.
-constexpr float ROUNDS = 0.15f;
+constexpr float AGAIN = 5.0f;      // and this many seconds later once more, when there was no room.
 constexpr float DEEPEST = 2000.0f; // There must be ground under that place, at most so far.
-constexpr float LEAN = 0.1f;   // Seconds until a third of a new lean is left.
+constexpr float LEAN = 0.1f;       // Seconds until a third of a new lean is left.
 
 float CosineOf(float degrees) { return std::cos(degrees * 3.14159265f / 180); }
 } // namespace
@@ -514,29 +511,25 @@ public:
 
     // Who is inside something goes to the nearest place where there is room. Not to the other side of anything else: from
     // his middle the way there goes only through what his middle is in, and out of that once. So it opens no way through
-    // a wall or a floor.
-    bool LetOut()
+    // a wall or a floor. Only who was just set down, and has no such place, may have been behind a wall or under the
+    // ground: he comes back through that from behind.
+    bool LetOut(bool wasSetDown)
     {
         const Vec middle = BodyAt(person.feet);
         std::vector<Crossing> crossings;
         const std::vector<Holder> holders = HoldersOf(middle, crossings);
-        if (holders.empty() && Fits(person.feet, Who::Nobody))
+        const float deep = query.Depth(*person.body, middle, Who::Nobody);
+        if (holders.empty() && deep < INSIDE)
             return false;
 
-        // Where on each line he is out in the open.
-        struct Line
-        {
-            Vec way;
-            float from, to;
-        };
-        std::vector<Line> lines;
+        std::vector<Line> straight, back;
         const auto look = [&](const Vec& way)
         {
             query.Through(middle, way * OUT, crossings);
             std::vector<Holder> in = holders;
             const auto isOut = [&in]
             { return std::all_of(in.begin(), in.end(), [](const Holder& h) { return h.times == 0; }); };
-            Line line{way, isOut() ? 0 : OUT, OUT};
+            Line line{way, isOut() ? 0 : OUT, OUT, 0};
             for (const Crossing& c : crossings)
             {
                 const auto holder = std::find_if(in.begin(), in.end(), [&c](const Holder& h) { return h.body == c.body; });
@@ -549,39 +542,31 @@ public:
                 if (isOut())
                     line.from = c.part * OUT;
             }
-            if (line.from < line.to)
-                lines.push_back(line);
+            Add(straight, line, deep);
+            for (std::size_t i = 0; wasSetDown && i < crossings.size(); ++i)
+                if (crossings[i].leaves)
+                    Add(back, {way, crossings[i].part * OUT, i + 1 < crossings.size() ? crossings[i + 1].part * OUT : OUT, 0},
+                        deep);
         };
         for (const float up : {0.0f, 0.5f, 0.87f, -0.7f})
-            for (int i = 0; i < 16; ++i)
+        {
+            const int count = up == 0 || up == 0.5f ? 16 : 8;
+            for (int i = 0; i < count; ++i)
             {
-                const float turn = static_cast<float>(i) * 0.3926991f, flat = std::sqrt(1 - up * up);
+                const float turn = static_cast<float>(i) * 6.2831853f / static_cast<float>(count);
+                const float flat = std::sqrt(1 - up * up);
                 look({flat * std::sin(turn), flat * std::cos(turn), up});
             }
+        }
         look({0, 0, 1});
         look({0, 0, -1});
 
         const Vec before = person.feet;
-        float last = 0;
-        for (float far = FIRST; far < OUT; last = far, far += std::max(FIRST, far * ROUNDS))
-            for (const Line& line : lines)
-            {
-                if (far <= line.from || far >= line.to || !IsPlace(before + line.way * far))
-                    continue;
-                // Not further than needed.
-                float without = std::max(last, line.from), out = far;
-                Vec place = person.feet;
-                for (int i = 0; i < 4; ++i)
-                {
-                    const float half = (without + out) / 2;
-                    const bool room = IsPlace(before + line.way * half);
-                    (room ? out : without) = half;
-                    if (room)
-                        place = person.feet;
-                }
-                Settle(place);
-                return true;
-            }
+        if (Search(before, straight, true) || Search(before, back, true) || Search(before, straight, false))
+        {
+            Settle();
+            return true;
+        }
         person.feet = before;
         return false;
     }
@@ -594,8 +579,8 @@ private:
         int times = 0;
     };
 
-    // A surface of triangles does not say what is inside. But from within a rock, every line to the side and up comes out
-    // of it once more than it goes in. Below it may be open, because it lies on the ground.
+    // A surface of triangles does not say what is inside. But from within a rock, every line to the side and up comes
+    // out of it once more than it goes in. Below it may be open, because it lies on the ground.
     std::vector<Holder> HoldersOf(const Vec& point, std::vector<Crossing>& crossings) const
     {
         std::vector<Holder> holders;
@@ -607,7 +592,8 @@ private:
             std::vector<Holder> here;
             for (const Crossing& c : crossings)
             {
-                auto holder = std::find_if(here.begin(), here.end(), [&c](const Holder& h) { return h.body == c.body; });
+                auto holder =
+                    std::find_if(here.begin(), here.end(), [&c](const Holder& h) { return h.body == c.body; });
                 if (holder == here.end())
                     holder = here.insert(here.end(), Holder{c.body, 0});
                 holder->times += c.leaves ? 1 : -1;
@@ -616,46 +602,102 @@ private:
                 holders = here;
             for (Holder& h : holders)
             {
-                const auto same = std::find_if(here.begin(), here.end(), [&h](const Holder& o) { return o.body == h.body; });
+                const auto same =
+                    std::find_if(here.begin(), here.end(), [&h](const Holder& o) { return o.body == h.body; });
                 h.times = std::min(h.times, same == here.end() ? 0 : same->times);
             }
-            holders.erase(
-                std::remove_if(holders.begin(), holders.end(), [](const Holder& h) { return h.times <= 0; }),
-                holders.end());
+            holders.erase(std::remove_if(holders.begin(), holders.end(), [](const Holder& h) { return h.times <= 0; }),
+                          holders.end());
             if (holders.empty())
                 break;
         }
         return holders;
     }
 
-    // Can he be there, and go on from there? Then his feet are there, on the ground when it is a little higher.
-    bool IsPlace(const Vec& at)
+    // A part of a line on which his middle would be in the open, and how far along it he looks next.
+    struct Line
     {
-        if (query.Depth(*person.body, BodyAt(at), Who::Standing) > 0.05f)
-            return false;
-        person.feet = at;
-        float ground = 0;
-        if (!person.inWater && !Below(DEEPEST, ground))
-            return false;
-        if (!person.inWater && ground > at.z)
-        {
-            person.feet.z = ground;
-            if (query.Depth(*person.body, BodyAt(person.feet), Who::Standing) > 0.05f)
-                return false;
-        }
-        return !Enclosed();
+        Vec way;
+        float from, to, next;
+    };
+
+    // Before he is out of what he is in as deep as that, there is no room. Nor when a surface is nearer to his middle
+    // than his side.
+    void Add(std::vector<Line>& lines, Line line, float deep) const
+    {
+        const float side = 0.95f * shape.radius;
+        line.next = std::max(std::max(1.0f, 0.9f * deep), line.from > 0 ? line.from + side : 0);
+        line.to = line.to < OUT ? line.to - side : OUT;
+        if (line.next < line.to)
+            lines.push_back(line);
     }
 
-    // He is there now, and begins anew.
-    void Settle(const Vec& at)
+    // The nearest place on any of them. Then his feet are there.
+    bool Search(const Vec& from, std::vector<Line> lines, bool mustBeOpen)
     {
-        person.feet = person.carriedAt = person.stood = at;
+        while (!lines.empty())
+        {
+            const auto line =
+                std::min_element(lines.begin(), lines.end(), [](const Line& a, const Line& b) { return a.next < b.next; });
+            const float more = Lacks(from + line->way * line->next, mustBeOpen);
+            if (more <= 0)
+                return true;
+            line->next += std::max(more, 0.03f * line->next);
+            if (line->next >= line->to)
+                lines.erase(line);
+        }
+        return false;
+    }
+
+    // Can he be there, and go on from there? Then it is 0 and his feet are there, on the ground when that is a little
+    // higher. Otherwise how much further he has to look at least.
+    float Lacks(const Vec& at, bool mustBeOpen)
+    {
+        constexpr float TOUCHES = 0.05f, ELSEWHERE = 8;
+        const float deep = query.Depth(*person.body, BodyAt(at), Who::Standing);
+        if (deep > TOUCHES)
+            return std::max(1.0f, 0.9f * deep);
+        person.feet = at;
+        if (!person.inWater && !query.Ray(BodyAt(at), {0, 0, -DEEPEST}).found)
+            return ELSEWHERE;
+        Vec wall;
+        const Hit ground = FindGround(at.z, wall);
+        if (Length(wall) > 0)
+            return ELSEWHERE;
+        if (ground.found && HeightOf(ground) > at.z)
+        {
+            person.feet.z = HeightOf(ground);
+            if (query.Depth(*person.body, BodyAt(person.feet), Who::Standing) > TOUCHES)
+                return ELSEWHERE;
+        }
+        return Enclosed() || (mustBeOpen && !IsOpen(BodyAt(person.feet))) ? ELSEWHERE : 0;
+    }
+
+    // Behind the walls of a room, or on top of its ceiling, most surfaces are seen from behind.
+    bool IsOpen(const Vec& point) const
+    {
+        int front = 0, behind = 0;
+        for (int i = 0; i < 14; ++i)
+        {
+            const float turn = static_cast<float>(i) * 0.7853982f + 0.2f;
+            const float up = i < 8 ? -0.12f : i < 12 ? 0.6f : i == 12 ? 1.0f : -1.0f, flat = std::sqrt(1 - up * up);
+            const Hit hit = query.Ray(point, Vec{flat * std::sin(turn), flat * std::cos(turn), up} * SEES);
+            front += hit.found && !hit.behind;
+            behind += hit.found && hit.behind;
+        }
+        return front >= behind;
+    }
+
+    // He is where his feet are now, and begins anew.
+    void Settle()
+    {
+        person.carriedAt = person.stood = person.feet;
         person.speed = {};
         person.support = {};
         person.held = 0;
         person.carried = person.wedged = person.stairs = false;
         float ground = 0;
-        if (!person.inWater && (!Below(CARRIED, ground) || ground < at.z - CARRIED))
+        if (!person.inWater && (!Below(CARRIED, ground) || ground < person.feet.z - CARRIED))
             Leave();
     }
 
@@ -1081,11 +1123,10 @@ const Outcome& Person::Step(const World& world, const Ask& ask, float seconds)
     if (!(seconds > 0))
         return outcome;
     Move move(*this, world);
-    if (isNew)
-    {
-        isNew = false;
-        move.LetOut();
-    }
+    // Who swims goes out of a thing by himself, as long as nothing else holds him.
+    if (isNew && !inWater)
+        move.LetOut(true);
+    isNew = false;
     const Vec before = feet;
     move.wanted = Flat(ask.speed);
     move.gravity = ask.gravity;
@@ -1098,11 +1139,8 @@ const Outcome& Person::Step(const World& world, const Ask& ask, float seconds)
     move.Carry();
     move.Turn(ask.heading);
     inside = move.Free() || returns || through ? 0 : inside + seconds;
-    if (inside > HELD)
-    {
-        inside = 0;
-        move.LetOut();
-    }
+    if (inside > HELD && (!inWater || held > HELD))
+        inside = move.LetOut(false) ? 0 : -AGAIN;
     move.Water(ask);
 
     const bool stands = onGround && !returns && (!support.steep || wedged);
@@ -1147,7 +1185,7 @@ const Outcome& Person::Step(const World& world, const Ask& ask, float seconds)
         // He stood well where he could go on.
         if (inWater || (onGround && !support.steep && support.touches && asked > 0 && came > asked / 2))
             stood = feet;
-        held = onGround && asked > 0 && came < asked / 10 ? held + seconds : 0;
+        held = (onGround || inWater) && asked > 0 && came < asked / 10 ? held + seconds : 0;
     }
     outcome.mayJump = (onGround && (!support.steep || wedged)) || move.NearSurface(ask);
     outcome.pushes = move.met;

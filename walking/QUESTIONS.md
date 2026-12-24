@@ -13,11 +13,9 @@ For the describing side, which answers by making its description clearer.
 7. (Answered: a wolf gets up 28 to 36 where it comes from aside. Here it takes 30 everywhere.)
 8. **A knock upwards.** The measured ones go sideways. Must a blast also lift somebody?
 9. (Answered: today's game does nothing for him while he plays. Bringing him back to where he last stood well is wanted.)
-10. **Set down inside a rock.** In the game he stays there with 9f0fd21: he stands still, on the ground, at the height where he was set down, and with the
-    keys held he comes no further than the hollow he is in; in one place not at all. A step then takes some ten times as long as elsewhere (380 against 38 microseconds).
-    What it must do is in the description, "Nobody gets stuck". The rock's shapes are from the game, so not here; the describing side has them.
-11. **A starting speed.** A saved game can be loaded in the middle of a fall, and the game knows his speed then. Can he be set down with one?
-12. **Out of the water.** Near the surface he can jump out of the water today. Can the part take a jump there?
+10. (Answered: who is set down inside a rock is let out at the first step, at a side near him or on top.)
+11. (Answered: he can be set down with a speed.)
+12. **Out of the water.** He can jump there now while his place is at most 35 under the surface. How near must it be today, and does he rise as high as on land?
 13. **How big are the animals that were not measured?** One radius of 51 gave the measured limits of the rat, the wolf and the ogre, although the boxes in
    the skeleton files of the rat (48 broad, 112 long) and the ogre (80 and 127) differ `[file]`. Do all animals have the same, or from what does the
    game take it? The boxes go from 20 broad (a slaughterfish) to 341 (Mehrunes Dagon).

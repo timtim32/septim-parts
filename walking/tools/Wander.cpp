@@ -211,8 +211,9 @@ void SetDown(const Scene& place, const std::vector<Vec>& starts, const Settings&
     for (int frame = 0; frame < 60; ++frame)
         person.Step(world, {}, 1.0f / 60);
     const std::chrono::duration<double, std::micro> one = after - begin, rest = std::chrono::steady_clock::now() - next;
-    report.longest = std::max(report.longest, one.count());
-    report.lettingOut += one.count();
+    report.lettingOut.push_back(one.count());
+    if (room && Between(world, here, there, high))
+        ++report.behind;
     report.later += rest.count();
     report.steps += 60;
     if (person.Now().state == State::Air && person.Now().place.z < at.z - 200)

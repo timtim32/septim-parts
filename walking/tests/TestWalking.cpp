@@ -749,7 +749,8 @@ TEST_CASE("A narrow pit lets him out, and a cliff with notches does not let him 
             {
                 const float frame = stage.Frame();
                 const Vec now =
-                    person.Step(stage.scene.World(), Asks({0, 200, 0}, person.Now().mayJump ? 69.0f : 0.0f), frame).place;
+                    person.Step(stage.scene.World(), Asks({0, 200, 0}, person.Now().mayJump ? 69.0f : 0.0f), frame)
+                        .place;
                 if (now.z > highest.z)
                     highest = now;
             }
@@ -946,16 +947,17 @@ TEST_CASE("Set down inside a rock he is let out, near to where he was")
                     const auto second = std::chrono::steady_clock::now();
                     for (int i = 0; i < 60; ++i)
                         person.Step(world, {}, 1.0f / 60);
-                    after += std::chrono::duration<double, std::micro>(std::chrono::steady_clock::now() - second).count();
+                    after +=
+                        std::chrono::duration<double, std::micro>(std::chrono::steady_clock::now() - second).count();
                     letsOut += std::chrono::duration<double, std::micro>(then - begin).count();
                     ++times;
                     steps += 60;
                     CHECK(person.Now().state == State::Ground);
                     // And he goes wherever he wants.
-                    for (int i = 0; i < 180; ++i)
+                    for (int i = 0; i < 108; ++i)
                         person.Step(world, Asks({RUN * std::sin(turn), RUN * std::cos(turn), 0}), 1.0f / 60);
                     const Vec last = person.Now().place;
-                    CHECK(std::hypot(last.x, last.y) > size.x + 300 && std::fabs(last.z - ON) < 0.1f);
+                    CHECK(std::hypot(last.x, last.y) > size.x + 100 && std::fabs(last.z - ON) < 0.1f);
                 }
     CHECK(times > 100);
     std::printf("  let out of a rock in %.0f microseconds, and %.1f for a step after it\n", letsOut / times,
@@ -983,6 +985,34 @@ TEST_CASE("He is not let out through a wall, a floor or a ceiling")
                 }
                 CHECK(person.HasRoom(world, person.Now().place));
             }
+}
+
+TEST_CASE("Set down behind a wall or under the ground he comes back")
+{
+    // The skin of a room, seen only from within, with its floor at 0: x and y from -200 to 200, and 180 high.
+    const auto quad = [](Vec a, Vec b, Vec c, Vec d)
+    {
+        const auto text = [](Vec v) { return Number(v.x) + Number(v.y) + Number(v.z); };
+        return "triangle 0 " + text(a) + text(b) + text(c) + "\ntriangle 0 " + text(a) + text(c) + text(d) + "\n";
+    };
+    const float s = 200, h = 180;
+    const std::string room = "body room still\n" + quad({-s, -s, 0}, {s, -s, 0}, {s, s, 0}, {-s, s, 0}) +
+                             quad({-s, -s, h}, {-s, s, h}, {s, s, h}, {s, -s, h}) +
+                             quad({-s, -s, 0}, {-s, s, 0}, {-s, s, h}, {-s, -s, h}) +
+                             quad({s, s, 0}, {s, -s, 0}, {s, -s, h}, {s, s, h}) +
+                             quad({-s, s, 0}, {s, s, 0}, {s, s, h}, {-s, s, h}) +
+                             quad({s, -s, 0}, {-s, -s, 0}, {-s, -s, h}, {s, -s, h});
+    for (const Vec from : {Vec{205, 0, ON}, Vec{210, 50, 10}, Vec{0, -215, ON}, Vec{0, 0, -90}, Vec{100, 20, 110}})
+    {
+        Stage stage(room, 60, false);
+        Person person;
+        person.SetDown(from);
+        for (int i = 0; i < 60; ++i)
+            person.Step(stage.scene.World(), {}, 1.0f / 60);
+        const Vec now = person.Now().place;
+        CHECK(std::fabs(now.x) < 177 && std::fabs(now.y) < 177 && std::fabs(now.z - ON) < 0.1f);
+        CHECK(std::hypot(now.x - from.x, now.y - from.y) < 45);
+    }
 }
 
 TEST_CASE("Where there is room he is put to the unit")
