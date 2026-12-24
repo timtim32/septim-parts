@@ -87,10 +87,10 @@ It is made for commit `cf702b3f421e90f82c8310b0d1691bbc30db87b5`.
 
 - The tests use places made up in the test. Each is walked through at 30, 60 and 144 frames a second and at uneven frames from a 240th to a
   tenth of a second.
-- `tools/compare.py` walks 336 measured routes again, each at three rates, and compares them with today's game. The measurements are not in
+- `tools/compare.py` walks 372 measured routes again, each at three rates, and compares them with today's game. The measurements are not in
   this repository.
 
-What the comparison says now of 1008 tracks. "Same" means within the difference that today's game has with itself, and a little:
+What the comparison says now of 1116 tracks. "Same" means within the difference that today's game has with itself, and a little:
 
 | | Tracks | Same | Differ | Reach something else |
 |---|---|---|---|---|
@@ -107,12 +107,20 @@ What the comparison says now of 1008 tracks. "Same" means within the difference 
   over it in both.
 - The tracks of animals end at a person who is not in the scene, and the last row counts that as a difference.
 - Of 273 tracks through real places none reaches something else.
-- One step of a person takes TIMEONE microseconds on an Apple M-series, the time for reading and writing the files included.
+- One step of a person takes 2.4 microseconds on an Apple M-series, the time for reading and writing the files included.
 
 `tools/WanderMain.cpp` lets people wander at random through a scene: they walk, run, jump, turn round and get knocks, at even and uneven frames up
 to a tenth of a second. It says when somebody goes through a surface, is more than 2 deep in something for half a second, or comes nowhere for a second while
 no direction leads him away.
 
-WANDERTABLE
+| | Walks | Through a surface | More than 2 deep | Stuck |
+|---|---|---|---|---|
+| Persons in seven real places | 7,000 | 0 | 2 | 0 |
+| Ogres in the same places | 7,000 | 0 | 3 | 1 |
+| A horse outdoors | 1,000 | 0 | 0 | 0 |
+| Persons in 150 made-up places | 41,680 | 0 | 1 | 1 |
 
-CROWDTEXT
+- Those that are too deep lie pinched between two walls or rocks. Two of them were looked at and were 2 to 3 deep. The two that are stuck are among them.
+- A horse was not let loose indoors: none comes there, and it is too long for many rooms.
+- Thirty persons together take 0.3 to 0.9 ms a frame on an Apple M5 Pro, and up to 1.3 in the slowest frame of a hundred. The most is for thirty in
+  one spot outdoors. One person takes 0.002 to 0.014 ms.

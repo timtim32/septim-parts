@@ -56,7 +56,7 @@ struct World
 struct Shape
 {
     float radius = 23.8f;    // From a wall to his middle.
-    float ahead = 0;         // A long animal is two such rounds, this far before and behind its middle,
+    float ahead = 0;         // A long animal has such rounds in its middle and this far before and behind it,
     float feet = 0;          // and stands on two feet, this far before and behind it.
     float height = 135.7f;   // From the ground to what he can just walk under.
     float head = 11.0f;      // Over this height at the top he narrows.
