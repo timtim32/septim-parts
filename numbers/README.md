@@ -43,11 +43,11 @@ for (std::uint32_t i = 0; i < block.changes; ++i)
 ## Checked
 
 - The recorded draws of the game, with `numbers_compare FOLDER`: 276 single draws and 600 in a row at four places. Every register
-  holds the right bytes. Two registers in two draws were not compared, because the data does not name them.
+  holds the right bytes. In two of those draws, two registers were not compared, because the data does not name them.
 - New bytes for each draw in those rows: 42 to 107 on average, over short rows of similar draws. That says nothing yet about a
   whole picture.
 - Random draws against a plain model that writes every register, in the tests, also with the checks for memory and undefined
   behaviour.
-- The time, with `numbers_time`, on an Apple M5 Pro with other work running: 5,000 made-up draws take 0.44 ms, so 88 ns a draw,
-  when the game gives all numbers again for each draw. A quarter of those draws has 18 bones, and a quarter is leaves.
+- The time, with `numbers_time`, on an Apple M5 Pro with other work running: 5,000 made-up draws take 0.44 to 0.47 ms, so about
+  90 ns a draw, when the game gives all numbers again for each draw. A quarter of those draws has 18 bones, and a quarter is leaves.
 - Not checked: in the game, and with bad weather, at night, in a fight, in menus and in the planes of Oblivion.

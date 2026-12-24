@@ -169,6 +169,7 @@ int main(int argc, char** argv)
         std::map<std::pair<int, KeySet>, Pair> pairs;
         std::map<std::pair<Stage, std::uint32_t>, Four> held; // By register: what the last draw that read it got.
         std::set<int> used;
+        std::map<int, KeySet> namedSoFar;
         Totals t;
         for (const json::Value& draw : rows.list[p].list)
         {
@@ -192,8 +193,10 @@ int main(int argc, char** argv)
                 if (fits)
                     reads = &k;
             }
-            // The data does not name them all: then only those it does name.
-            const KeySet named = KeysOf(changed);
+            // The data does not name them all: then those it has named for this shader up to here.
+            KeySet& named = namedSoFar[id];
+            for (const Key& k : KeysOf(changed))
+                named.insert(k);
             if (reads == nullptr)
             {
                 t.unknown += static_cast<long>(read - named.size());
