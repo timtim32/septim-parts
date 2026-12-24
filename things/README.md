@@ -222,12 +222,15 @@ ends; 20 % is allowed there.
 
 | Microseconds, by the number of lamps that reach the whole thing | 0 | 1 | 2 | 4 | 8 |
 |---|---:|---:|---:|---:|---:|
-| The house | 2.7 | 2.9 | 3.3 | 5.5 | 12.2 |
-| The house, `-DMATT` | | 2.7 | 2.9 | 4.4 | 8.2 |
-| The house, `-DFINE` | 2.6 | 2.9 | 3.6 | 4.8 | 7.8 |
-| The body | 1.2 | 1.9 | 2.4 | 3.3 | 11.6 |
-| The body, `-DMATT` | | 1.6 | 1.9 | 2.4 | 4.6 |
-| The body, `-DFINE` | 1.8 | 1.6 | 1.8 | 2.3 | 3.7 |
+| The house | 2.7 | 2.9 | 3.0 | 4.1 | 7.6 |
+| The house, `-DMATT` | | 2.7 | 2.9 | 3.3 | 5.6 |
+| The house, `-DFINE` | 2.7 | 2.7 | 3.2 | 4.9 | 7.0 |
+| The body | 1.2 | 1.9 | 2.4 | 3.3 | 5.5 |
+| The body, `-DMATT` | | 1.6 | 1.9 | 2.4 | 3.5 |
+| The body, `-DFINE` | 1.6 | 1.6 | 1.6 | 2.4 | 3.6 |
+
+The loop over the lamps has a fixed length, so the compiler writes it out. A loop that stopped at the number of the draw took twice as long with 8 lamps
+and shine.
 
 So take the shaders with the least room that is enough, and those for matt things where there is no shine.
 
@@ -235,14 +238,14 @@ So take the shaders with the least room that is enough, and those for matt thing
 
 | Milliseconds on the card | No lamps | Half with 4 lamps | All with 4 lamps |
 |---|---:|---:|---:|
-| Room for 8 lamps for every thing | 1.44 | 1.58 | 1.72 |
-| Room for 4 for every thing | 0.72 | 0.77 | 0.77 |
-| The least room for each thing | 0.36 | 0.59 | 0.83 |
-| The same, `-DMATT` | | 0.51 | 0.65 |
-| `-DFINE`, room for 8 for every thing | 0.47 | 0.48 | 0.58 |
+| Room for 8 lamps for every thing | 1.10 | 1.16 | 1.14 |
+| Room for 4 for every thing | 0.70 | 0.66 | 0.77 |
+| The least room for each thing | 0.33 | 0.58 | 0.68 |
+| The same, `-DMATT` | | 0.42 | 0.55 |
+| `-DFINE`, room for 8 for every thing | 0.45 | 0.54 | 0.50 |
 
-- **The least room matters most.** Without lamps it takes a quarter of the time of room for 8.
-- **Sorting matters little.** In a random order the card needs at most 0.06 ms more, and the processor some 0.05 ms for 250 to 390 changes of
+- **The least room matters most.** Without lamps it takes a third of the time of room for 8.
+- **Sorting matters little.** In a random order the card needs at most 0.1 ms more, or 0.4 ms with room for 8, and the processor some 0.05 ms for 250 to 390 changes of
   shader. The processor needs 0.1 to 0.2 ms in all to write the 500 draws down.
 - **The same picture, whatever the shader?** The depth is the same in every pixel. The colour is not in up to 1 of 100 pixels, by 0.18 at most.
   Those lie where two triangles meet. The shaders read the pictures at the same place there, but the card works out from the pixels
