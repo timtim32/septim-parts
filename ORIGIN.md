@@ -298,6 +298,20 @@ One row per source file. "Contact" is any earlier contact of the author with the
 | `bodies/tests/TestSaves.cpp` | timtim32, with Claude (session `bodies-part`) | `bodies/BEHAVIOUR.md`; the places are made up | None |
 | `bodies/tests/TestJoints.cpp` | timtim32, with Claude (session `bodies-part`) | `bodies/BEHAVIOUR.md`; the man and the chains are made up | None |
 | `bodies/tests/TestTouches.cpp` | timtim32, with Claude (session `bodies-part`) | `bodies/BEHAVIOUR.md`; the places are made up | None |
+| `water/include/septim/water/Water.h` | timtim32, with Claude, session `bodies-part` | `water/BEHAVIOUR.md` | None |
+| `water/src/Water.cpp` | timtim32, with Claude, session `bodies-part` | `water/BEHAVIOUR.md`; Jerry Tessendorf, *Simulating Ocean Water* (the formula of Phillips); SplitMix64 of Sebastiano Vigna, public domain | None |
+| `water/shaders/sheet.vert` | timtim32, with Claude, session `bodies-part` | Own; the public specification of GLSL | None |
+| `water/shaders/waves_across.frag` | timtim32, with Claude, session `bodies-part` | `water/BEHAVIOUR.md`; Jerry Tessendorf, *Simulating Ocean Water*; the public specification of GLSL | None |
+| `water/shaders/waves.glsl` | timtim32, with Claude, session `bodies-part` | Own; the public specification of GLSL | None |
+| `water/shaders/waves.frag` | timtim32, with Claude, session `bodies-part` | `water/BEHAVIOUR.md`; the public specification of GLSL | None |
+| `water/shaders/leaning.glsl` | timtim32, with Claude, session `bodies-part` | `water/BEHAVIOUR.md`; the public specification of GLSL | None |
+| `water/shaders/rings_step.frag` | timtim32, with Claude, session `bodies-part` | `water/BEHAVIOUR.md`; the public specification of GLSL | None |
+| `water/shaders/rings.frag` | timtim32, with Claude, session `bodies-part` | `water/BEHAVIOUR.md`; the public specification of GLSL | None |
+| `water/tests/Making.h` | timtim32, with Claude, session `bodies-part` | Own | None |
+| `water/tests/TestWater.cpp` | timtim32, with Claude, session `bodies-part` | Own; what it expects follows from `water/BEHAVIOUR.md` | None |
+| `water/tests/TestCard.cpp` | timtim32, with Claude, session `bodies-part` | Own; what it expects follows from `water/BEHAVIOUR.md` | None |
+| `water/tools/WaterWaves.cpp` | timtim32, with Claude, session `bodies-part` | Own | None |
+| `water/tools/compare_waves.py` | timtim32, with Claude, session `bodies-part` | Own; calls the `compare.py` of the describing side, nothing copied from it | None |
 
 **ByroRedux and the tree files.** `trees/` rests on the notes and the tag table in `crates/spt` of
 [ByroRedux](https://github.com/matiaszanolli/ByroRedux), as they were on 2026-11-18, commit
@@ -345,3 +359,4 @@ What could only be learned from the source of a replaced library is not passed o
 | `foliage/BEHAVIOUR.md` | timtim32, with Claude, 2026-12-24: the builder, after a description by the describing side | That description, which rests on Project Septim's program and on draws recorded in the running game |
 | `things/BEHAVIOUR.md` | timtim32, with Claude, 2026-12-24: the builder, after a description by the describing side | That description, which rests on Project Septim's program and on draws recorded in the running game |
 | `walking/BEHAVIOUR.md` | timtim32, with Claude, 2026-12-24: the builder, after a description by the describing side | That description, which rests on measurements in the running game |
+| `water/BEHAVIOUR.md` | timtim32, with Claude, session `bodies-part`, 2026-12-24: the builder, after a description by the describing side | That description, which rests on Project Septim's program, on pictures that the graphics card made and on the game's files |

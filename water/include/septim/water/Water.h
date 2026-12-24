@@ -1,0 +1,144 @@
+// What a program gives to the shaders in water/shaders, that make the waves and the rings of water anew for each
+// picture. Nothing here talks to a graphics card. A program in C++14 can read this header.
+#ifndef SEPTIM_WATER_WATER_H
+#define SEPTIM_WATER_WATER_H
+
+#include <cstddef>
+#include <cstdint>
+
+namespace septim
+{
+namespace water
+{
+// Descriptor sets: the rows of the frame, and the pictures that a pass reads.
+constexpr std::uint32_t ROWS_SET = 0, PICTURES_SET = 1;
+
+constexpr float WAVES_SIZE = 1365.0f; // Game units that a picture of waves is wide, whatever its number of dots.
+
+// ---- Waves ----
+
+struct Wind
+{
+    float speed = 5;       // 0 is no waves.
+    float direction = 100; // Where the waves run to, in degrees from +y over +x.
+    float height = 0.15f;
+};
+
+constexpr std::uint32_t MOST_WAVES = 32; // So many lengths of a wave at most go in a picture.
+constexpr std::uint32_t ACROSS_HEIGHT = 2 * MOST_WAVES + 1;
+constexpr std::uint32_t WAVE_ROWS = ACROSS_HEIGHT * (MOST_WAVES + 1); // Rows of four floats.
+// Of the fixed sets of chance numbers this one looks right in every wind of the game.
+constexpr std::uint32_t CHANCE = 12;
+
+// How strong each wave is, for waves_across.frag. Only once for each other wind; the same one gives the same rows.
+void WaveRows(const Wind& wind, float (*rows)[4], std::uint32_t chance = CHANCE);
+
+// Where the waves are in their time, 0 to 1. After nine hours at pace 0.7 they begin again, and nobody sees it.
+class WaveTime
+{
+public:
+    void Go(double seconds, float pace);
+    float Now() const { return static_cast<float>(now); }
+
+private:
+    double now = 0;
+};
+
+// Push constants of waves_across.frag. It draws into a picture of `dots` x ACROSS_HEIGHT with two floats per dot.
+struct Across
+{
+    std::uint32_t firstRow;
+    std::uint32_t dots; // Of the picture of waves, in each direction: 128, or 256.
+    float now;          // Of WaveTime.
+};
+
+// Push constants of waves.frag, which makes the picture of waves from that.
+struct Waves
+{
+    std::uint32_t dots;
+};
+
+// ---- Rings ----
+
+constexpr std::uint32_t RINGS_DOTS = 256;                        // Of a sheet of heights, in each direction.
+constexpr float WADING_SIZE = 2048.0f;                           // Game units that the sheet of who wades is wide.
+constexpr float RAIN_STEPS = 40.0f, WADING_STEPS = 30.0f;        // In a second.
+constexpr std::uint32_t MOST_STEPS = 8, MOST_DROPS_IN_STEP = 32; // For one picture, and for one step.
+
+struct RingKind
+{
+    float pull = 0.1f, speedToHeight = 0.6f, left = 0.985f;
+    float show = 2;     // How strong they show.
+    float drop = 0.01f; // The size of a new one, as a share of half the sheet.
+};
+
+// How many steps are due. They go by time, not by pictures.
+class StepTime
+{
+public:
+    explicit StepTime(float stepsInSecond) : each(stepsInSecond) {}
+    std::uint32_t Go(double seconds); // At most MOST_STEPS: what is more is forgotten.
+
+private:
+    double each, due = 0;
+};
+
+// Something that presses on the sheet: a row for rings_step.frag, in dots. A drop begins and ends at the same place.
+struct Press
+{
+    float from[2], to[2];
+};
+
+// The drops of rain for one step.
+class Rain
+{
+public:
+    explicit Rain(std::uint64_t chance = 1) : state(chance) {}
+    std::uint32_t Step(float dropsInSecond, Press (&drops)[MOST_DROPS_IN_STEP]);
+
+private:
+    std::uint64_t state;
+    double due = 0;
+};
+constexpr float FULL_RAIN = 600; // Drops in a second. See QUESTIONS.md.
+
+// Push constants of rings_step.frag. It reads one sheet and draws the next: height and speed, two floats per dot.
+struct Step
+{
+    float pull, speedToHeight, left;
+    float size;            // Of a drop, in dots from its middle.
+    std::int32_t moved[2]; // Of who wades, in dots. 0 for rain, and after the first step for a picture.
+    float height;          // What a drop makes of the height.
+    std::uint32_t firstRow, presses;
+};
+Step StepOf(const RingKind& kind, std::uint32_t firstRow, std::uint32_t presses);
+
+// Somebody who wades. Their sheet goes along with them in whole dots, so that the rings never blur.
+class Wader
+{
+public:
+    // Before the steps for a picture. True when they went on: then `line` is what they press, for the first step alone.
+    // Somebody new, or far away at once, begins with an empty sheet: `moved` is then larger than the sheet.
+    bool Go(double x, double y, Press& line, std::int32_t (&moved)[2]);
+    double Middle(int axis) const { return middle[axis]; } // Of the sheet, in the world.
+
+private:
+    double last[2] = {}, middle[2] = {};
+    bool known = false;
+};
+
+// Push constants of rings.frag, which makes the picture that leans from a sheet: rain over the picture of waves, or,
+// compiled with -DWADING, the rings of who wades alone.
+struct Rings
+{
+    float show;
+    float share; // Of the rings: 0 is waves only, 1 in full rain. Not read for who wades.
+};
+
+static_assert(offsetof(Step, moved) == 16 && offsetof(Step, height) == 24, "the shader counts on this");
+static_assert(sizeof(Across) == 12 && sizeof(Waves) == 4 && sizeof(Step) == 36 && sizeof(Rings) == 8,
+              "the shaders count on this");
+} // namespace water
+} // namespace septim
+
+#endif
