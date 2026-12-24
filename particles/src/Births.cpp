@@ -338,10 +338,10 @@ void System::Bear(double seconds, double longest)
         const bool inRound = births->Once() || moment + seconds <= births->End();
         if (inRound)
         {
-            const double before = moment == countedAt ? counted : births->BornUntil(moment);
+            const double sofar = moment == countedAt ? counted : births->BornUntil(moment);
             countedAt = moment + seconds;
             counted = births->BornUntil(countedAt);
-            most = counted - before;
+            most = counted - sofar;
         }
         else
             most = births->BornInRound() * (std::floor(seconds / round) + 2);
