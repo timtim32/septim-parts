@@ -149,6 +149,10 @@ One row per source file. "Contact" is any earlier contact of the author with the
 | `core/tools/ListsTime.cpp` | timtim32, with Claude, session in `~/Projects/septim-parts` | Own | None |
 | `core/tests/TestCore.cpp` | timtim32, with Claude, session in `~/Projects/septim-parts` | Own; what it expects follows from `core/BEHAVIOUR.md` | None |
 | `core/tools/CoreCompare.cpp` | timtim32, with Claude, session in `~/Projects/septim-parts` | Own; the limits of `core/BEHAVIOUR.md` | None |
+| `core/include/septim/core/Table.h` | timtim32, with Claude, session in `~/Projects/septim-parts` | `core/LISTS.md` | None |
+| `core/include/septim/core/TextTable.h` | timtim32, with Claude, session in `~/Projects/septim-parts` | `core/LISTS.md`; the number of a text was found from the measurements of the describing side | None |
+| `core/include/septim/core/Pool.h` | timtim32, with Claude, session in `~/Projects/septim-parts` | `core/LISTS.md` | None |
+| `core/tests/TestTables.cpp` | timtim32, with Claude, session in `~/Projects/septim-parts` | Own; what it expects follows from `core/LISTS.md` | None |
 | `pictures/include/septim/pictures/Format.h` | timtim32, with Claude, session in `~/Projects/septim-parts` | `pictures/BEHAVIOUR.md`; the public names of Vulkan | None |
 | `pictures/include/septim/pictures/Picture.h` | timtim32, with Claude, session in `~/Projects/septim-parts` | `pictures/BEHAVIOUR.md` | None |
 | `pictures/src/Format.cpp` | timtim32, with Claude, session in `~/Projects/septim-parts` | `pictures/BEHAVIOUR.md` | None |
