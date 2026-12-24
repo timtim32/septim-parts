@@ -360,6 +360,41 @@ TEST_CASE("a stack stays up")
     }
 }
 
+// One start says little: with the same things a hair further one stack stood and the next one fell.
+TEST_CASE("a stack stays up, however it begins")
+{
+    Piece hull;
+    hull.kind = Piece::Kind::Hull;
+    for (int corner = 0; corner < 8; ++corner) // As large as the box, with the skin that every hull gets.
+        hull.points.push_back(
+            {corner & 1 ? 7.95f : -7.95f, corner & 2 ? 10.95f : -10.95f, corner & 4 ? 1.95f : -1.95f});
+    for (const Piece& piece : {Box({8, 11, 2}), hull})
+    {
+        std::mt19937 dice(7);
+        const auto hair = [&] { return static_cast<float>(dice() % 2001) * 1e-5f - 0.01f; };
+        for (int run = 0; run < 12; ++run)
+        {
+            World world;
+            AddStill(world, Box({500, 500, 10}), {0, 0, -10});
+            std::vector<BodyId> stack;
+            for (int i = 0; i < 10; ++i)
+            {
+                const float x = hair(), y = hair(), z = hair();
+                stack.push_back(
+                    world.Add(Thing({piece}, {x, y, 2.3f + static_cast<float>(i) * 4.3f + z}, i % 2 ? 1.0f : 4.0f)));
+                CHECK(stack.back());
+            }
+            Steps(world, 200);
+            for (const BodyId body : stack)
+            {
+                const State now = world.Read(body);
+                CHECK(!now.awake);
+                CHECK(std::abs(now.place.at.x) + std::abs(now.place.at.y) < 0.5f);
+            }
+        }
+    }
+}
+
 TEST_CASE("top speeds and another weight")
 {
     World world;

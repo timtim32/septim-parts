@@ -42,7 +42,10 @@ constexpr float LOOKS_AHEAD = 0.02f, LOOKS_FURTHEST = 0.05f;
 // far it may sink in then, as such a share too. With Jolt's own 0.75 a sword that hits with one end goes 0.3 units into
 // the floor with the other, that swings down in the same step.
 constexpr float LOOKS_FROM = 0.4f, SINKS = 0.05f;
-constexpr JPH::uint ROUNDS = 20; // Of the solver. With the 10 of Jolt a stack of ten things wanders and falls.
+// Of the solver. With the 10 of Jolt a stack of ten things wanders and falls, with 20 it goes up to 1.2 units aside.
+constexpr JPH::uint ROUNDS = 50;
+// Of what puts joints back in their place. With the 2 of Jolt an arm of a dead man that is dragged opens up to 3 units.
+constexpr JPH::uint JOINT_ROUNDS = 4;
 // What is slower than this, in game units and radians a second, loses this share of both in each step. [measured]
 constexpr float SLOW = 5.2f, SLOW_SPIN = 1.0f, SLOW_LOSES = 0.122f;
 constexpr float LIES_ON = 1.0f; // Game units: what is this close to a body lies on it.

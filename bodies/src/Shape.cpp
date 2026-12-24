@@ -26,6 +26,10 @@ namespace
 constexpr float THIN = 0.05f;       // In game units: nothing is thinner than this to all sides.
 constexpr float LARGEST = 1e7f;     // In game units: larger numbers come from a broken file.
 constexpr float MOST_ROUND = 0.05f; // In metres, for the inside of Jolt. The outside stays as it is.
+// In game units: the skin that everything has on its inside, also without a rounding. As long as two things are no
+// deeper in each other than their skins, Jolt knows the way out for sure. Without a skin two flat faces that just touch
+// were now and then pushed 8 units sideways in one step, and high stacks fell.
+constexpr float SKIN = 0.2f;
 
 using Triangle = std::array<std::uint32_t, 3>;
 
@@ -67,7 +71,7 @@ public:
                 return Fail("the size of a box is not a size");
             const JPH::Vec3 half = JPH::Vec3::sMax(To(piece.half, unit) + JPH::Vec3::sReplicate(rounding),
                                                    JPH::Vec3::sReplicate(THIN * unit));
-            const float round = std::min({rounding, MOST_ROUND, half.ReduceMin() * 0.5f});
+            const float round = std::min({std::max(rounding, SKIN * unit), MOST_ROUND, half.ReduceMin() * 0.5f});
             return Keep(JPH::BoxShapeSettings(half, round, material), piece, number);
         }
         case Piece::Kind::Capsule:
@@ -168,7 +172,8 @@ private:
         }
         const float rounding = piece.rounding * unit;
         const float half = std::max(length * 0.5f + rounding, THIN * unit);
-        const float round = std::min({rounding, MOST_ROUND, half * 0.5f});
+        const float round =
+            std::min({std::max(rounding, SKIN * unit), MOST_ROUND, half * 0.5f, (radius + rounding) * 0.5f});
         return Keep(JPH::CylinderShapeSettings(half, radius + rounding, round, material), piece, number, middle, turn);
     }
 
@@ -192,8 +197,9 @@ private:
         // Jolt rounds a hull inside the size given, so the skin goes on first: every face is moved out.
         JPH::ConvexHullShapeSettings settings;
         settings.mMaterial = material;
-        settings.mMaxConvexRadius = std::min(skin, MOST_ROUND);
-        settings.mHullTolerance = tolerance;
+        settings.mMaxConvexRadius = std::min(std::max(skin, SKIN * unit), MOST_ROUND);
+        // Finer than the skin, or the flat sides come out aslant, and nothing stays lying on them.
+        settings.mHullTolerance = std::min(tolerance, skin * 0.2f);
         JPH::ConvexHullBuilder builder(points);
         const char* error = nullptr;
         const auto result = builder.Initialize(256, tolerance, error);
@@ -218,6 +224,13 @@ private:
                     settings.mPoints.push_back(p + skin * JPH::Vec3(corner & 1 ? 1.0f : -1.0f,
                                                                     corner & 2 ? 1.0f : -1.0f,
                                                                     corner & 4 ? 1.0f : -1.0f));
+        }
+        settings.SetEmbedded();
+        settings.mUserData = number;
+        if (settings.Create().HasError()) // Jolt cannot make every hull that finely.
+        {
+            settings.ClearCachedResult();
+            settings.mHullTolerance = tolerance;
         }
         return Keep(std::move(settings), piece, number);
     }

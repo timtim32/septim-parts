@@ -63,6 +63,7 @@ void World::Inside::Tie(std::uint32_t number, Tied& tied)
     const auto common = [&](JPH::ConstraintSettings& all, std::uint32_t part)
     {
         all.mNumVelocityStepsOverride = rounds;
+        all.mNumPositionStepsOverride = JOINT_ROUNDS;
         all.mConstraintPriority = number * 2 + part; // The order must not hang on what was taken away before.
         all.mUserData = number;
     };

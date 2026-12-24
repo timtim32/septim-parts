@@ -275,8 +275,7 @@ TEST_CASE("a dead man drags along with the hand, and cannot be lifted")
         CHECK(world.LetGo(held));
         Steps(world, 600);
         CHECK(lifted < 8); // Lying on the floor the ends of his limbs are 3 to 10 up.
-        // 3.2 for a few steps at the end, why is not known. In 35 other ways of dragging it stays below 1.6.
-        CHECK(gap < 4);
+        CHECK(gap < 2);    // In 108 ways of dragging it was 1.4 at most.
         for (const BodyId limb : man.limbs)
             CHECK(!world.Read(limb).awake);
     }
