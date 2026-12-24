@@ -1,6 +1,6 @@
-"""python3 -I things/tools/compare_cases.py PROGRAM PLAIN: draws the recorded things and bodies of the describing side on the
-graphics card, and lets its compare.py judge them. PROGRAM is things_case, PLAIN the folder with compare.py, light.json, cases and
-pictures. The recordings come from the game and are not in this repository."""
+"""python3 -I things/tools/compare_cases.py PROGRAM FOLDER: draws the recorded things and bodies of the describing side on the
+graphics card, and lets its compare.py judge them. PROGRAM is things_case, FOLDER the one of a page, with compare.py, light.json, cases
+and pictures: that of plain things, or that of stone with depth. The recordings come from the game and are not in this repository."""
 import concurrent.futures
 import glob
 import importlib.util
@@ -12,7 +12,8 @@ import subprocess
 import sys
 import tempfile
 
-GROUPS = ('plain', 'lamps', 'shine', 'glow', 'fog', 'fading')
+GROUPS = ('plain', 'lamps', 'stone', 'lamp', 'shine', 'glow', 'fog', 'fading')
+LATER = 'all lamps'  # A kind that the shaders do not have yet.
 
 
 def run(program, *words):
@@ -51,12 +52,17 @@ def shine(middle, power, angle):
 
 def thing(case, compare):
     """The pixel half once more, for compare.draw: what comes in is what the vertex half gave."""
-    n, pictures = case['numbers'], compare.pictures(case)
+    n, pictures, stone = case['numbers'], compare.pictures(case), case.get('kind', '').startswith('stone')
 
     def shade(at, right, below):
+        if stone:  # What comes in last is the way to the eye.
+            height, eye = compare.read(pictures['colour'], at, right, below)[3], unit(at[-3:])
+            at = [at[0] + (height - .5) * .04 * eye[0], at[1] + (height - .5) * .04 * eye[1], *at[2:]]
         look = {k: compare.read(p, at, right, below) for k, p in pictures.items()}
         colour, bump = look.get('colour', (0, 0, 0, 1)), look['bump']
-        if case['cut-off'] is not None and colour[3] * 255 <= case['cut-off']:
+        if stone:
+            colour = (*colour[:3], 1)
+        if case['cut-off'] is not None and not stone and colour[3] * 255 <= case['cut-off']:
             return None
         faces = unit([2 * x - 1 for x in bump[:3]])
         light, bright = list(n['sky light']), [0] * 3
@@ -99,13 +105,18 @@ def seen(program, folder, path):
 def points(program, folder, path):
     compare = load(folder)
     with open(path, encoding='utf-8') as f:
-        counts = {g: len(p) for g, p in json.load(f).items() if g in GROUPS}
+        every = json.load(f)
+    counts = {g: len(every[g]) for g in GROUPS if g in every}
     with tempfile.TemporaryDirectory() as temporary:
         out = os.path.join(temporary, 'light')
         run(program, 'light', path, out)
         results = floats(out, 4)
+        moves = []
+        if hasattr(compare, 'move'):
+            run(program, 'moves', path, out)
+            moves = floats(out, 2)
     judged, first = [], 0
-    for group in GROUPS:
+    for group in counts:
         rest, last = iter(results[first:first + counts[group]]), [None, None]
 
         def give(point):  # Asked more than once for each point.
@@ -113,13 +124,19 @@ def points(program, folder, path):
                 last[:] = point, next(rest)
             return last[1]
         judged.append(('light', *compare.light(group, give)))
+        if moves:
+            rest, last = iter(moves[first:first + counts[group]]), [None, None]
+            judged.append(('move', *compare.move(group, give)))
         first += counts[group]
     return judged
 
 
 def main(program, folder):
     cases = [(points, os.path.join(folder, 'light.json'))]
-    cases += [(seen, p) for p in sorted(glob.glob(os.path.join(folder, 'cases', '*.json')))]
+    for path in sorted(glob.glob(os.path.join(folder, 'cases', '*.json'))):
+        with open(path, encoding='utf-8') as f:
+            if not json.load(f).get('kind', '').startswith(LATER):
+                cases.append((seen, path))
     bad = 0
     with concurrent.futures.ProcessPoolExecutor(3) as pool:
         for results in pool.map(call, [(f, program, folder, p) for f, p in cases]):

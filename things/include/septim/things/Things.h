@@ -66,10 +66,10 @@ using common::SetFog;
 // One for each thing.
 struct Thing
 {
-    float sunWay[3]; // Toward the sun, 1 long.
-    float solid = 1; // Less while it fades in or out: the alpha that comes out.
-    float eye[3];    // Only with SHINE, as the next.
-    float shinePower;
+    float sunWay[3];     // Toward the sun, 1 long.
+    float solid = 1;     // Less while it fades in or out: the alpha that comes out.
+    float eye[3];        // Only with SHINE, or for a stone with depth.
+    float shinePower;    // Only with SHINE.
     float ownLight[3];   // Only with a glow picture. Own light without one belongs in the light of the sky.
     float shineLeft = 1; // How much of the shine of the sun and of all lamps is left, 0 to 1. Their light stays.
 };

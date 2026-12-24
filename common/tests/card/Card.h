@@ -12,7 +12,7 @@ namespace card
 enum class Kind
 {
     Bytes,  // Red, green, blue, alpha, one byte each.
-    Floats, // The same as floats. Read without smoothing.
+    Floats, // The same as floats. Read without smoothing, unless `smooth` says so.
     Dxt1,
     Dxt3,
     Dxt5
@@ -24,7 +24,8 @@ struct Picture
     std::uint32_t width = 0, height = 0, levels = 1;
     std::vector<std::uint8_t> bytes; // All levels behind each other.
     float onEdge = 1;                // Samples for a surface seen on edge.
-    bool repeats = true;             // In both directions. Otherwise its edge goes on.
+    bool smooth = false;
+    bool repeats = true; // In both directions. Otherwise its edge goes on.
 };
 
 struct Value

@@ -3,6 +3,8 @@
 //         RESULT: the piece that the case names. SEEN: what the vertex half gives for each corner. Both plain floats.
 //     things_case light LIGHT RESULT
 //         The single points of light.json, group after group as they stand there: colour and alpha, four floats each.
+//     things_case moves LIGHT RESULT
+//         How far the pictures of the stones with depth in light.json move, two floats each: across and down.
 //     things_case time CASE...
 //         The time on the card for one draw of each.
 //     things_case lamps CASE...
@@ -28,7 +30,7 @@ using namespace recording;
 namespace
 {
 // Numbers that the vertex half gives for a corner.
-std::uint32_t SeenWith(std::uint32_t slots) { return 22 + 6 * slots; }
+std::uint32_t SeenWith(std::uint32_t slots, bool deep) { return 22 + 6 * slots + (deep ? 3 : 0); }
 
 // For how many lamps the shaders are compiled that take this number of them.
 std::uint32_t SlotsFor(std::size_t lamps)
@@ -83,6 +85,7 @@ struct Case
     card::Picture pictures[3];
     card::Draw draw;
     std::uint32_t slots = 0;             // For lamps.
+    bool deep = false;                   // Stone with depth.
     std::uint32_t width = 0, height = 0; // Of the whole picture.
 
     bool Read(const std::string& path, std::string& error, const std::vector<Lamp>* lamps = nullptr)
@@ -120,10 +123,11 @@ struct Case
         draw.numbers = BytesOf(PutIn(rows, lamps));
         const bool holes = c["cut-off"].kind == json::Value::Kind::Number;
         draw.mesh = &mesh;
-        const std::string with = "_" + std::to_string(slots);
+        deep = c["kind"].text.compare(0, 5, "stone") == 0;
+        const std::string with = "_" + std::to_string(slots) + (deep ? "_depth" : "");
         const bool glows = !c["pictures"]["glow"].text.empty();
         draw.vertex = (body ? "body" : "thing") + with + ".vert";
-        draw.pixel = "thing" + with + (holes ? "_holes" : glows ? "_glow" : "") + ".frag";
+        draw.pixel = "thing" + with + (holes && !deep ? "_holes" : glows ? "_glow" : "") + ".frag";
         draw.backs = c["sides"].text == "both";
         draw.laid = c["laid"].text == "adds"    ? card::Laid::Adds
                     : c["laid"].text == "mixes" ? card::Laid::Mixes
@@ -187,7 +191,7 @@ int DrawOne(card::Card& card, char** words)
     card::Draw corners = one.draw;
     corners.vertex = "seen_" + corners.vertex;
     if (!card.Render(one.width, one.height, {0, 0, one.width, one.height}, {one.draw}, &colour, depth, error) ||
-        !card.Corners(corners, SeenWith(one.slots), seen, error))
+        !card.Corners(corners, SeenWith(one.slots, one.deep), seen, error))
         return Fail(error);
     const json::Value& d = one.c["colours"];
     for (std::uint32_t y = 0; y < Whole(d["height"]); ++y)
@@ -196,9 +200,29 @@ int DrawOne(card::Card& card, char** words)
     return Save(words[1], piece) && Save(words[2], seen) ? 0 : Fail("cannot write");
 }
 
+// A picture that is a slope in both directions: each part has its value in the middle, and how much it changes over the
+// whole width and the whole height. In the middle of what comes out stands what the slope has at `at`.
+card::Picture Slope(const float (&parts)[4][3], const float (&at)[2])
+{
+    card::Picture p;
+    p.kind = card::Kind::Floats;
+    p.smooth = true;
+    p.repeats = false;
+    p.width = p.height = 64;
+    std::vector<float> dots;
+    for (std::uint32_t y = 0; y < p.height; ++y)
+        for (std::uint32_t x = 0; x < p.width; ++x)
+            for (const auto& part : parts)
+                dots.push_back(part[0] + part[1] * (at[0] - 1 + (static_cast<float>(x) + 0.5f) / 64) +
+                               part[2] * (at[1] - 1 + (static_cast<float>(y) + 0.5f) / 64));
+    p.bytes.resize(dots.size() * 4);
+    std::memcpy(p.bytes.data(), dots.data(), p.bytes.size());
+    return p;
+}
+
 // Each point is a corner of its own that lands on one pixel, with everything as light.json gives it. So the light comes
-// from both halves as they are.
-int LightAll(card::Card& card, const char* from, const char* to)
+// from both halves as they are. With `moves` the picture tells its own place instead, in full white light.
+int LightAll(card::Card& card, const char* from, const char* to, bool moves)
 {
     json::Value all;
     if (!json::Reader::Read(Load(from), all))
@@ -208,8 +232,10 @@ int LightAll(card::Card& card, const char* from, const char* to)
         float place[3], picture[2], facing[3], right[3], up[3], colour[3];
     };
     std::vector<json::Value> points;
-    for (const char* group : {"plain", "lamps", "shine", "glow", "fog", "fading"})
-        points.insert(points.end(), all[group].list.begin(), all[group].list.end());
+    for (const char* group : {"plain", "lamps", "stone", "lamp", "shine", "glow", "fog", "fading"})
+        for (const json::Value& p : all[group].list)
+            if (!moves || !p["colour slope"].list.empty())
+                points.push_back(p);
     const std::uint32_t width = static_cast<std::uint32_t>(points.size());
     std::vector<card::Mesh> meshes(points.size());
     std::vector<card::Picture> pictures(3 * points.size());
@@ -218,6 +244,7 @@ int LightAll(card::Card& card, const char* from, const char* to)
     {
         const json::Value& p = points[i];
         Row row{};
+        row.picture[0] = row.picture[1] = 0.5f;
         Fill(row.place, p["place"]);
         Fill(row.facing, p["facing"]);
         Fill(row.right, p["right"]);
@@ -230,10 +257,26 @@ int LightAll(card::Card& card, const char* from, const char* to)
                        {FACING, 3, offsetof(Row, facing)}, {RIGHT, 3, offsetof(Row, right)},
                        {UP, 3, offsetof(Row, up)},         {CORNER_COLOUR, 3, offsetof(Row, colour)}};
         const char* const names[3] = {"colour", "bump", "glow"};
+        const bool deep = !p["colour slope"].list.empty();
         for (std::size_t k = 0; k < 3; ++k)
         {
             float four[4] = {};
             Fill(four, p[names[k]]);
+            if (deep && k < 2)
+            {
+                float parts[4][3] = {}, at[2] = {};
+                for (std::size_t part = 0; part < 4; ++part)
+                    Fill(parts[part], p[k == 0 ? "colour slope" : "bump slope"].list.at(part));
+                Fill(at, p["picture place"]);
+                if (moves)
+                {
+                    const float across[3] = {1 - at[0], 1, 0}, down[3] = {1 - at[1], 0, 1};
+                    std::memcpy(parts[0], across, sizeof(across));
+                    std::memcpy(parts[1], down, sizeof(down));
+                }
+                pictures[3 * i + k] = Slope(parts, at);
+                continue;
+            }
             pictures[3 * i + k] = OneDot(four);
         }
 
@@ -254,10 +297,17 @@ int LightAll(card::Card& card, const char* from, const char* to)
         card::Draw& draw = draws[i];
         draw.rows.assign(100, 0.0f);
         Rows rows(draw.rows.data(), draw.rows.size() * 4);
-        const std::string with = "_" + std::to_string(Give(p, numbers, rows));
+        const std::string with = "_" + std::to_string(Give(p, numbers, rows)) + (deep ? "_depth" : "");
+        if (moves)
+        {
+            Light white{};
+            white.sky[0] = white.sky[1] = white.sky[2] = 1;
+            numbers.light = rows.Put(white);
+            numbers.has = 0;
+        }
         draw.numbers = BytesOf(numbers);
         draw.vertex = "seen_thing" + with + ".vert";
-        draw.pixel = "thing" + with + "_glow.frag"; // Without own light it gives none.
+        draw.pixel = "thing" + with + (deep ? ".frag" : "_glow.frag"); // Without own light it gives none.
         draw.points = true;
         draw.mesh = &mesh;
         draw.pictures = {&pictures[3 * i], &pictures[3 * i + 1], &pictures[3 * i + 2]};
@@ -267,7 +317,10 @@ int LightAll(card::Card& card, const char* from, const char* to)
     if (!card.Render(width, 1, {0, 0, width, 1}, draws, &colour, depth, error, &alpha))
         return Fail(error);
     for (std::size_t i = 0; i < points.size(); ++i)
-        result.insert(result.end(), {colour[3 * i], colour[3 * i + 1], colour[3 * i + 2], alpha[i]});
+        if (moves)
+            result.insert(result.end(), {colour[3 * i] - 0.5f, colour[3 * i + 1] - 0.5f});
+        else
+            result.insert(result.end(), {colour[3 * i], colour[3 * i + 1], colour[3 * i + 2], alpha[i]});
     return Save(to, result) ? 0 : Fail("cannot write");
 }
 
@@ -338,8 +391,8 @@ int TimeMany(card::Card& card, char** paths, std::size_t count)
             !card.Render(one.width, one.height, {0, 0, one.width, one.height}, {one.draw}, nullptr, depth, error))
             return Fail(error);
         if (one.draw.pixel.find("_holes") != std::string::npos || one.draw.pixel.find("_glow") != std::string::npos ||
-            one.draw.laid != card::Laid::Covers || one.c["numbers"]["has shine"].number != 0)
-            return Fail("only for plain things without holes, shine, glow and mixing");
+            one.deep || one.draw.laid != card::Laid::Covers || one.c["numbers"]["has shine"].number != 0)
+            return Fail("only for plain things without holes, shine, glow, depth and mixing");
         double x = 0, y = 0, pixels = 0;
         for (std::uint32_t at = 0; at < depth.size(); ++at)
             if (depth[at] < 1)
@@ -475,8 +528,8 @@ int main(int count, char** words)
         return Fail(error);
     if (what == "draw" && count == 5)
         return DrawOne(*card, words + 2);
-    if (what == "light" && count == 4)
-        return LightAll(*card, words[2], words[3]);
+    if ((what == "light" || what == "moves") && count == 4)
+        return LightAll(*card, words[2], words[3], what == "moves");
     if ((what == "time" || what == "lamps") && count > 2)
     {
         for (int i = 2; i < count; ++i)
@@ -486,6 +539,7 @@ int main(int count, char** words)
     }
     if (what == "many" && count > 2)
         return TimeMany(*card, words + 2, static_cast<std::size_t>(count - 2));
-    return Fail("things_case draw CASE RESULT SEEN, things_case light LIGHT RESULT, or things_case time, lamps or "
-                "many CASE...");
+    return Fail(
+        "things_case draw CASE RESULT SEEN, things_case light or moves LIGHT RESULT, or things_case time, lamps "
+        "or many CASE...");
 }

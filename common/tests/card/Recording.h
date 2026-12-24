@@ -10,6 +10,7 @@
 #include <cstring>
 #include <fstream>
 #include <sstream>
+#include <utility>
 
 namespace recording
 {
@@ -57,6 +58,13 @@ inline bool LoadPicture(const std::string& path, card::Picture& p)
     {
         p.kind = kind == "DXT1" ? card::Kind::Dxt1 : kind == "DXT3" ? card::Kind::Dxt3 : card::Kind::Dxt5;
         p.bytes.assign(file.begin() + 128, file.end());
+    }
+    else if (number(88) == 32) // Blue, green, red and alpha, a byte each.
+    {
+        p.kind = card::Kind::Bytes;
+        p.bytes.assign(file.begin() + 128, file.end());
+        for (std::size_t i = 0; i + 3 < p.bytes.size(); i += 4)
+            std::swap(p.bytes[i], p.bytes[i + 2]);
     }
     else // One byte of grey for each dot.
     {

@@ -723,7 +723,7 @@ private:
                                      nullptr, 0, nullptr, 1, &b);
             });
         VkSamplerCreateInfo info{VK_STRUCTURE_TYPE_SAMPLER_CREATE_INFO};
-        const bool smooth = p.kind != Kind::Floats;
+        const bool smooth = p.kind != Kind::Floats || p.smooth;
         info.magFilter = info.minFilter = smooth ? VK_FILTER_LINEAR : VK_FILTER_NEAREST;
         info.mipmapMode = smooth ? VK_SAMPLER_MIPMAP_MODE_LINEAR : VK_SAMPLER_MIPMAP_MODE_NEAREST;
         info.addressModeU = info.addressModeV = info.addressModeW =
