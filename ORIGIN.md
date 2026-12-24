@@ -170,6 +170,12 @@ One row per source file. "Contact" is any earlier contact of the author with the
 | `core/src/Camera.cpp` | timtim32, with Claude, session `render-part` | `core/SIGHT.md`; two views are held apart by the theorem of the separating axis, known from books | None |
 | `core/tests/TestSight.cpp` | timtim32, with Claude, session `render-part` | Own; what it expects follows from `core/SIGHT.md` | None |
 | `core/tools/SightTime.cpp` | timtim32, with Claude, session `render-part` | Own | None |
+| `core/include/septim/core/Files.h` | timtim32, with Claude, session `render-part` | `core/FILES.md` | None |
+| `core/src/Files.cpp` | timtim32, with Claude, session `render-part` | `core/FILES.md`; the public documentation of POSIX and of Windows | None |
+| `core/tests/TempFolder.h` | timtim32, with Claude, session `render-part` | Own | None |
+| `core/tests/TestFiles.cpp` | timtim32, with Claude, session `render-part` | Own; what it expects follows from `core/FILES.md`; the public documentation of POSIX and of Windows | None |
+| `core/tools/FilesCompare.cpp` | timtim32, with Claude, session `render-part` | Own; `core/FILES.md`; the layout of the measurements of the describing side | None |
+| `core/tools/FilesTime.cpp` | timtim32, with Claude, session `render-part` | Own | None |
 | `pictures/include/septim/pictures/Format.h` | timtim32, with Claude, session in `~/Projects/septim-parts` | `pictures/BEHAVIOUR.md`; the public names of Vulkan | None |
 | `pictures/include/septim/pictures/Picture.h` | timtim32, with Claude, session in `~/Projects/septim-parts` | `pictures/BEHAVIOUR.md` | None |
 | `pictures/src/Format.cpp` | timtim32, with Claude, session in `~/Projects/septim-parts` | `pictures/BEHAVIOUR.md` | None |
@@ -465,6 +471,7 @@ What could only be learned from the source of a replaced library is not passed o
 | `core/BEHAVIOUR.md` | timtim32, with Claude, 2026-12-24: the builder, after a description by the describing side | That description, which rests on Project Septim's program and on answers of its functions |
 | `core/LISTS.md` | timtim32, with Claude, 2026-12-24: the builder, after a description by the describing side | That description, which rests on the behaviour of Project Septim's program and on its lists used as a closed box |
 | `core/SIGHT.md` | timtim32, with Claude, 2026-12-24: the builder, after a description by the describing side | That description, which rests on Project Septim's program and on answers of its functions |
+| `core/FILES.md` | timtim32, with Claude, 2026-12-24: the builder, after a description by the describing side | That description, which rests on the behaviour of Project Septim's program and on its files used as a closed box |
 | `pictures/BEHAVIOUR.md` | timtim32, with Claude, 2026-12-23: the builder, after a description by the describing side | That description, which rests on Project Septim's program and the picture files of the game |
 | `picture-store/BEHAVIOUR.md` | timtim32, with Claude, 2026-12-24: the builder, after a description by the describing side | That description, which rests on Project Septim's program and on recordings of the running game |
 | `numbers/BEHAVIOUR.md` | timtim32, with Claude, 2026-12-24: the builder, after a description by the describing side | That description, which rests on Project Septim's program and on counting in the running game |

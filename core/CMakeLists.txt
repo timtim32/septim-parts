@@ -1,12 +1,23 @@
-# septim_core: points, matrices, turns, placements, colours, balls and planes, sight, camera and rays, and lists. Its
+# septim_core: points, matrices, turns, placements, colours, balls and planes, sight, camera and rays, lists and files. Its
 # headers can be read by C++14.
-add_library(septim_core STATIC src/Camera.cpp src/Matrix.cpp src/Placement.cpp src/Points.cpp src/Shapes.cpp src/Turn.cpp)
+add_library(septim_core STATIC src/Camera.cpp src/Files.cpp src/Matrix.cpp src/Placement.cpp src/Points.cpp src/Shapes.cpp
+            src/Turn.cpp)
 target_include_directories(septim_core PUBLIC include)
 set_target_properties(septim_core PROPERTIES CXX_STANDARD 14)
+
+if(PROJECT_IS_TOP_LEVEL OR SEPTIM_PARTS_TESTS)
+    find_package(Threads REQUIRED)
+endif()
 
 if(PROJECT_IS_TOP_LEVEL)
     add_executable(core_compare tools/CoreCompare.cpp)
     target_link_libraries(core_compare PRIVATE septim_core)
+
+    add_executable(files_compare tools/FilesCompare.cpp)
+    target_link_libraries(files_compare PRIVATE septim_core)
+
+    add_executable(files_time tools/FilesTime.cpp)
+    target_link_libraries(files_time PRIVATE septim_core Threads::Threads)
 
     add_executable(lists_compare tools/ListsCompare.cpp)
     target_link_libraries(lists_compare PRIVATE septim_core)
@@ -19,9 +30,8 @@ if(PROJECT_IS_TOP_LEVEL)
 endif()
 
 if(SEPTIM_PARTS_TESTS)
-    find_package(Threads REQUIRED)
-    add_executable(core_tests tests/TestBits.cpp tests/TestCore.cpp tests/TestLists.cpp tests/TestSight.cpp
-                   tests/TestTables.cpp)
+    add_executable(core_tests tests/TestBits.cpp tests/TestCore.cpp tests/TestFiles.cpp tests/TestLists.cpp
+                   tests/TestSight.cpp tests/TestTables.cpp)
     target_link_libraries(core_tests PRIVATE septim_core septim_test Threads::Threads)
     add_test(NAME core COMMAND core_tests)
 endif()
