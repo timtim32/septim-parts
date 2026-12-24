@@ -1,0 +1,97 @@
+# Bodies: what they must do
+
+Loose things, traps, hanging things and the dead: how they fall, slide, roll, swing and lie down. The part may use Jolt Physics, and
+nothing else.
+
+Lengths are game units: 70 are a metre. Speeds are units a second, z is up. All numbers were measured in the running game or read from its
+files [measured] [file]. The game decides what happens and how hard; the part carries it out.
+
+## Exact
+
+- Steps of 1/60 second, whatever the frame rate. The game asks for them. A picture between two steps shows a place in between.
+- Gravity is 515 units a second squared.
+- Nothing falls through a floor, also not a thin one, at any speed that the game can give. Triangles stop things from both sides: in the files half
+  of them face down.
+- What was just loaded sleeps and stays where it is, also when it hangs a little in the air or stands a little in something.
+- A place or speed that is not a number is refused, and the body stays where it was.
+- The number and order of the bodies of a model never change: saves count on it.
+- A trigger and the hit of a trap are told once for each touch.
+
+The rest is feel: a player would call it the same as today.
+
+## Falling asleep and waking
+
+- A thing sleeps about a second after it came to rest, a dead body after half a second.
+- It wakes when something moving touches it, when what it lies on is taken away, when the game pushes, holds or lets it go, and as long as the game
+  gives it a share of gravity of its own.
+- Put elsewhere, it goes on sleeping.
+
+## Feel
+
+- Nearly everything has a friction and a bounce of 0.3; what differs is form and weight. Only how weights compare matters.
+- Little bounce: 1 to 3 units after a fall of 100, now and then 17 when a rim hits just right.
+- Friction holds on 12 degrees and not on 25.
+- After a fall of 100 a plate or sword lies still in 1 to 2 seconds, dropped from the hand in half a second.
+- A roll of cloth pushed at 80 rolls 415 far, at 150 it rolls 771; pushed along its length at 100 it slides 44, at 250 it slides 178.
+- A stack stays up and settles within half a second.
+- Things at rest lie in each other by a tenth of a unit at most.
+- The top spin in the files is 31.4 radians a second, and things pass it: up to 75 after a hit.
+
+## What the game does to a body
+
+- **A push at a point**: so much weight times speed. Beside the middle it also turns the body. A blow, an arrow, a spell, somebody who walks into it.
+- **A speed added**, whatever it weighs, and **a force for one step**: a blast, wind.
+- **Held**: a point of the body is pulled softly to a place that moves. It hangs 0.7 units under it, a light thing like a heavy one. In a quarter turn in half a
+  second it trails 23 to 25 units. It never goes faster than about 450 units a second. It does not go through a wall. Let go, it keeps its speed: that is how
+  players throw.
+- **In water** the game gives a body its own share of gravity, and brakes for up and down, sideways and spin. The water may carry it beside its middle, and then
+  it turns.
+- **Driven** to a place, at the speed that takes, and nothing stops it. Then let go with that speed. Persons are driven too.
+- **Another weight, top speed or size**, while it is there.
+
+## What meets
+
+- The game answers for each two bodies. The answer may change at any time.
+- What never moves, and what is driven, do not stop each other. But a person against a driven trap is told.
+- A zone stops nothing.
+
+## What the game is told
+
+- **A touch, once**, when it begins: both bodies, which piece of each and its material, the point, the direction of the surface, how fast each went there, and how
+  fast they came together. That is for the sound and for the harm that a trap does; a second time would hurt twice. Lying, sliding and rolling on are not new touches.
+- **When it ends.** Falling asleep is no end.
+- The same for coming into a zone and leaving it.
+- What came close and passed is not told.
+- Always in the same order.
+- **What a line hits first, or a shape moved along a line**: body, piece, material, point, direction of the surface. Zones are not found.
+
+## Joints
+
+All angles are in radians, as the files have them [measured: a shoulder with 1.0 stops at 57 degrees].
+
+- **Hinge** (elbow, knee, chain link, trap arm): one axis, a lowest and a highest angle. The angle turns from the last direction of the other body to that of the one: 0
+  is a straight knee, 2.09 a bent one.
+- **Limb** (hip, shoulder, neck, spine): a point on a point. The two lengths open so far to all sides; the length of the one leaves the plane across the plane direction
+  of the other so far to each side; and the one turns so far about its own length.
+- **Ball, distance, slide, fixed**: a chain, a rope, a shaft, two that are one.
+- Friction in a joint brakes every turning. A lamp swings once or twice and hangs still within 2 to 3 seconds.
+- **Limits give way.** In 13 dead men a joint at rest stood up to 0.05 past its limit, and up to 0.3 in the middle of the fall. With hard limits a dead deer stays up on
+  stiff legs. The points stay together within a hair, also in the wind.
+- Two bodies that hang together do not touch each other, unless their joint says so.
+- Joints can be made stiff as they stand, and free again: somebody who is paralysed.
+
+## The dead
+
+- They go limp from the pose they had, with the speed of that moment. From there they only fall.
+- A man is down within a second and lies still after 2 to 2.5 seconds on the flat. From 25 degrees on he slides down a slope.
+- They sleep half a second after they came to rest.
+- A dead man hardly answers a blade, an arrow or a spell: the limb that is hit jerks, the body stays. Only a blast throws him.
+- Held in the hand by one limb he drags along, and cannot be lifted. Trunk, head and foot come along about as far (26 to 48 units), though the one weighs over three times the
+  other. A pull that is the same for each limb gives that; it is less than his whole weight.
+
+## Saves
+
+- For each body, in the order of the model: its place in game units, its turning as four numbers, whether it is awake, and if so its speed and spin. The files of the game have the
+  speed in physics units: 6.99904 game units each. The game reads and writes them; the part takes and gives game units.
+- What was saved asleep is asleep after loading and does not move first. What was awake goes on with its speed.
+- Loading wakes nobody, and a place that is saved and loaded a hundred times stays where it is.

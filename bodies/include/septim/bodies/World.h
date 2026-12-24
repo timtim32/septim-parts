@@ -1,0 +1,274 @@
+// The world of loose things. The game puts bodies in it, asks for steps of a 60th of a second, and reads where they
+// are.
+//
+// Lengths are game units, 70 to a metre; speeds are units a second, spins radians a second; z is up. Weights have the
+// unit of the files: only how they compare matters.
+//
+// One thread changes a world or lets it step. Between steps any number of threads may read.
+#ifndef SEPTIM_BODIES_WORLD_H
+#define SEPTIM_BODIES_WORLD_H
+
+#include "septim/bodies/Joint.h"
+#include "septim/bodies/Shape.h"
+
+namespace JPH
+{
+class JobSystem;
+class PhysicsSystem;
+} // namespace JPH
+
+namespace septim
+{
+namespace bodies
+{
+constexpr float STEP = 1.0f / 60.0f; // Seconds. There is no other step.
+
+// A body as the game knows it.
+struct Named
+{
+    BodyId body;
+    std::uint64_t user = 0;  // Body::user
+    std::uint32_t layer = 0; // and Body::layer.
+};
+
+// The game says which bodies may meet: by their layers, because they are neighbouring limbs, or for any other reason.
+class Meetings
+{
+public:
+    virtual ~Meetings() = default;
+    // Asked in each step for all that come near each other, from the threads that do the step, so it must be quick and
+    // change nothing. Another answer than before counts from the next step on.
+    virtual bool MayMeet(const Named& one, const Named& other) const = 0;
+};
+
+struct Settings
+{
+    float unit = 1.0f / 70.0f; // One game unit in metres.
+    Vec gravity{0, 0, -515};
+
+    // Room that is taken at once. When the last two are too small a step says so: then things fell through others.
+    std::uint32_t mostBodies = 32768;
+    std::uint32_t mostPairs = 32768;   // Bodies that are near each other while one of them moves.
+    std::uint32_t mostTouches = 16384; // Bodies that touch.
+
+    const Meetings* meetings = nullptr; // Without it everything meets. It must live as long as the world.
+};
+
+enum class Motion
+{
+    Still,  // Never moves.
+    Driven, // Goes where the game says, and nothing stops it: what follows an animation, and persons.
+    Loose,  // Falls and rolls. Only what has a weight can.
+};
+
+// How soon a body that lies still falls asleep: when it stayed within this way for this long.
+struct Rest
+{
+    float seconds = 1.0f;
+    float way = 1.0f;
+};
+
+struct Body
+{
+    Shape shape;
+    Place place; // Of the body as its model has it, not of its middle.
+    Vec speed;   // Of its middle.
+    Vec spin;
+    bool awake = false; // What was just loaded sleeps, even when it hangs in the air.
+
+    Motion motion = Motion::Loose; // Without a weight that means still.
+    bool zone = false;             // Stops nothing and only watches who is in it. It does not see what sleeps.
+    std::uint32_t layer = 0;       // For Meetings.
+
+    // 0 never moves by itself. Everything from here to `rest` is only for what has a weight.
+    float weight = 0;
+    // As the files have them: where its middle is, and how hard it is to turn about that, in weight times square game
+    // units, row after row. Without a sensible inertia both come from the shape.
+    Vec middle;
+    float inertia[9] = {};
+    float damping = 0.1f;      // The share of its speed that it loses in a second
+    float spinDamping = 0.05f; // and of its spin.
+    float topSpeed = 70000;
+    float topSpin = 31.4f; // As the files have it. Three times this is really the top, as today.
+    Rest rest;
+
+    float friction = 0.3f;
+    float bounce = 0.3f;
+    std::uint32_t rounds = 0; // How often the solver goes round for it: 4 for the dead. 0 is as Jolt does it, 10.
+
+    std::uint64_t user = 0; // For the game.
+};
+
+struct State
+{
+    BodyId body;
+    std::uint64_t user = 0;
+    Place place;
+    Vec speed;
+    Vec spin;
+    bool awake = false;
+};
+
+// Two bodies that begin or end to touch, or to be in a zone. As long as they stay together, lying, sliding or rolling,
+// or lose each other for less than two steps, nothing more is told.
+struct Touch
+{
+    bool begins = true; // An end has nothing but its two sides, and those may be gone.
+
+    struct Side
+    {
+        Named who;
+        std::uint32_t part = 0; // Which piece of its shape,
+        std::uint32_t material = 0;
+        Vec speed; // and how fast it goes at that point.
+    };
+    Side one, other;
+    bool zone = false; // One of the two is a zone.
+    Vec point;
+    Vec away;        // From the other to the one, straight off the surface. Of length 1.
+    float speed = 0; // Towards each other. Just before they met; 0 or a little when one rolls onto the next.
+};
+
+// Pulls a point of a body to a place in the world, softly. The numbers are for each unit of its weight, so that light
+// and heavy things hang the same; who wants the heavy ones to be harder to lift gives less `most`.
+struct Grip
+{
+    Vec point;             // In the body.
+    float stiffness = 735; // Speed gained in a second for each unit away. At 735 a thing hangs 0.7 under the place.
+    float braking = 40;    // Speed lost in a second for each unit a second.
+    float most = 9000; // It never pulls harder than this: speed gained in a second. With `loses` it gives 450 at most.
+    float loses = 0.25f; // The share of its speed that a held thing loses in a step. It turns freely.
+};
+
+// What a body moves in, instead of air: water.
+struct Medium
+{
+    float gravity = 1; // The share of its weight that is left. Below 0 it goes up.
+    float brakeUp = 0; // The share of its speed that it loses in a second, up and down,
+    float brakeSideways = 0;
+    float brakeSpin = 0;
+    Vec beside; // It is carried this far from its middle, in the body, so that it turns until that is over its middle.
+};
+
+// What a ray or a moving shape hits first.
+struct Found
+{
+    explicit operator bool() const { return static_cast<bool>(who.body); }
+
+    Named who;
+    std::uint32_t part = 0;
+    std::uint32_t material = 0;
+    Vec point;
+    Vec away;        // Straight off the surface, towards where it came from. Of length 1.
+    float share = 1; // Of the way that was free.
+};
+
+// Leaves bodies out of a search. Zones are never found.
+class Choice
+{
+public:
+    virtual ~Choice() = default;
+    virtual bool Sees(const Named& body) const = 0;
+};
+
+// Whether the things that lie on a body notice that it goes. No is for a piece of the world that is let go as a whole.
+enum class Others
+{
+    Wake,
+    Sleep,
+};
+
+class World
+{
+public:
+    struct Inside; // What it is made of, for this part itself.
+
+    explicit World(const Settings& its = Settings());
+    ~World();
+    World(const World&) = delete;
+    World& operator=(const World&) = delete;
+
+    // An invalid one when something in it is not a number or does not go together, and `wrong` says what.
+    BodyId Add(const Body& body, std::string* wrong = nullptr);
+    void Remove(BodyId body, Others others = Others::Wake);
+
+    // Out of the world: it touches nothing, stays where it is and can be put back. False when it was so already.
+    bool TakeOut(BodyId body, Others others = Others::Wake);
+    bool PutBack(BodyId body);
+
+    // One step of a 60th of a second. With `workers` it is spread over the threads of the caller; the outcome is the
+    // same. False when there was too little room: see Settings.
+    bool Step(JPH::JobSystem* workers = nullptr);
+
+    // What moved, woke or fell asleep in the last step.
+    const std::vector<State>& Moved() const { return moved; }
+
+    // What began and ended to touch in it: first by the numbers of the bodies, so always in the same order.
+    const std::vector<Touch>& Touches() const { return touches; }
+
+    bool Has(BodyId body) const;
+    // Of a body that is not there, a state without a body.
+    State Read(BodyId body) const;
+    // For the picture: where it was a part of the way from the step before (0) to the last one (1).
+    Place Between(BodyId body, float share) const;
+
+    // These say no, and change nothing, when the body is not there or something is not a number.
+
+    // There at once. It goes on sleeping or keeps its speed, and is not seen on the way.
+    bool Put(BodyId body, const Place& place, Others others = Others::Wake);
+    // As `Read` or `Moved` told it, from a save: its place, and its speed and spin when it was awake. Asleep it stays
+    // exactly there. It wakes nobody. Give all bodies of a thing before the next step.
+    bool Load(const State& state);
+    bool SetSpeed(BodyId body, const Vec& speed, const Vec& spin); // Wakes it, unless both are 0.
+    bool Wake(BodyId body);
+    bool Sleep(BodyId body);
+    bool SetWeight(BodyId body, float weight); // Only of what has one, and never 0. It turns as much harder.
+    bool SetTopSpeed(BodyId body, float speed, float spin);
+
+    bool SetSize(BodyId body, float size); // Times what its shape was made as. Its weight stays.
+
+    // Still, or let go: with the speed that it had when it was driven. To loose only what has a weight, and no mesh.
+    bool SetMotion(BodyId body, Motion motion);
+    // Only of what is driven: be there after the next step, at the speed that takes. Without it, it stands.
+    bool Drive(BodyId body, const Place& place);
+
+    // These wake it, and are only for what is loose.
+
+    // A blow: so much weight times speed, at a point in the world. It turns when that is beside its middle.
+    bool Push(BodyId body, const Vec& push, const Vec& point);
+    bool AddSpeed(BodyId body, const Vec& speed, const Vec& spin = Vec()); // Whatever it weighs.
+    // Wind: weight times speed in a second, on its middle, for the next step only.
+    bool Blow(BodyId body, const Vec& force);
+    // As long as it is held it stays awake. A second hold takes the place of the first.
+    bool Hold(BodyId body, const Grip& grip, const Vec& to);
+    bool MoveHold(BodyId body, const Vec& to);
+    bool LetGo(BodyId body); // It keeps its speed.
+    // As long as it is in it, it stays awake.
+    bool Enter(BodyId body, const Medium& medium);
+    bool Leave(BodyId body);
+
+    // Between bodies as they stand now: what is out of its place or over its limits is pulled there. It wakes nobody.
+    // When one of the two is removed the joint goes too.
+    JointId AddJoint(const Joint& joint, std::string* wrong = nullptr);
+    bool RemoveJoint(JointId joint); // Wakes both.
+    // Stiff as the two stand now, and free again: somebody who is paralysed.
+    bool Lock(JointId joint, bool locked);
+
+    // What is hit first on the way, sleeping or not. Not during a step. Something that begins inside a body finds that
+    // one at once.
+    Found Ray(const Vec& from, const Vec& to, const Choice* choice = nullptr) const;
+    Found Sweep(const Shape& shape, const Place& from, const Vec& to, const Choice* choice = nullptr) const;
+
+    // For what else works on the same world, such as the walking part. Its user data and listeners belong to this part.
+    JPH::PhysicsSystem& Physics();
+    const JPH::PhysicsSystem& Physics() const;
+
+private:
+    std::unique_ptr<Inside> inside;
+    std::vector<State> moved;
+    std::vector<Touch> touches;
+};
+} // namespace bodies
+} // namespace septim
+
+#endif
