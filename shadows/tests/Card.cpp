@@ -440,9 +440,8 @@ private:
         stages[0].stage = VK_SHADER_STAGE_VERTEX_BIT;
         stages[0].module = Shader(corners ? "corners_" + vertex : vertex);
         stages[0].pName = "main";
-        const VkBool32 same = d.onlyTheSame;
-        const VkSpecializationMapEntry entry{ONLY_THE_SAME, 0, sizeof(same)};
-        const VkSpecializationInfo constants{1, &entry, sizeof(same), &same};
+        const VkSpecializationMapEntry entry{HOLES_TEST, 0, sizeof(d.test)};
+        const VkSpecializationInfo constants{1, &entry, sizeof(d.test), &d.test};
         const bool holes = HasHoles(d.shape) && !corners;
         if (holes)
         {
@@ -507,12 +506,13 @@ private:
 
     VkDescriptorImageInfo Load(const Picture& p)
     {
-        if (p.kind != Kind::Alpha8 && !blocks)
+        const std::size_t bytesOfOne = p.kind == Kind::Alpha8 ? 1 : p.kind == Kind::AlphaHalf ? 2 : 0;
+        if (bytesOfOne == 0 && !blocks)
             throw std::runtime_error("this card cannot read DXT");
         static const VkFormat formats[] = {VK_FORMAT_R8_UNORM, VK_FORMAT_BC1_RGBA_UNORM_BLOCK,
-                                           VK_FORMAT_BC2_UNORM_BLOCK, VK_FORMAT_BC3_UNORM_BLOCK};
+                                           VK_FORMAT_BC2_UNORM_BLOCK, VK_FORMAT_BC3_UNORM_BLOCK, VK_FORMAT_R16_SFLOAT};
         VkComponentMapping read{};
-        if (p.kind == Kind::Alpha8)
+        if (bytesOfOne > 0)
             read.a = VK_COMPONENT_SWIZZLE_R;
         const Image image = MakeImage(formats[static_cast<int>(p.kind)], p.width, p.height, p.levels, read,
                                       VK_IMAGE_USAGE_SAMPLED_BIT | VK_IMAGE_USAGE_TRANSFER_DST_BIT);
@@ -527,7 +527,7 @@ private:
             copy.imageExtent = {std::max(1u, p.width >> level), std::max(1u, p.height >> level), 1};
             copies.push_back(copy);
             const std::size_t w = copy.imageExtent.width, h = copy.imageExtent.height;
-            at += p.kind == Kind::Alpha8 ? w * h : (w + 3) / 4 * ((h + 3) / 4) * (p.kind == Kind::Dxt1 ? 8 : 16);
+            at += bytesOfOne > 0 ? w * h * bytesOfOne : (w + 3) / 4 * ((h + 3) / 4) * (p.kind == Kind::Dxt1 ? 8 : 16);
         }
         if (at > p.bytes.size())
             throw std::runtime_error("a picture with too few bytes");

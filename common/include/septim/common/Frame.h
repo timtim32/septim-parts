@@ -12,9 +12,11 @@ namespace septim
 {
 namespace common
 {
-// The cut-off as the game gives it, 0 to 255: a pixel counts when its alpha times 255 is above it. The number lies a
-// little above a whole step of alpha, so that a picture with exactly that alpha gives the same on every card.
-constexpr float CutOffFor(std::uint8_t value) { return (static_cast<float>(value) + 1.0f / 64) / 255; }
+// The cut-off as the game gives it, 0 to 255: a pixel counts when its alpha, brought to the nearest whole step of 255,
+// is above it. So from half a step above the cut-off on, and that is the number: the shader only compares, and need not
+// round. Every whole step lies half a step away from it, so a picture with exactly that alpha gives the same on every
+// card.
+constexpr float CutOffFor(std::uint8_t value) { return (static_cast<float>(value) + 0.5f) / 255; }
 
 // The light of the sky and of the sun, and the fog. Colours are light and may be above 1.
 struct Light

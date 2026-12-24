@@ -10,8 +10,8 @@ game, `[card]` seen in depth pictures that the graphics card made, `[own]` our c
 
 For the shadows of the sun, everything that throws one is drawn into two to four square pictures, seen from the sun.
 Only the depth counts: how far away the nearest thing is. Lamps do the same with six squares each. The part holds the
-shaders for that, and what a program needs to feed them. Leaves are not here yet: they wait for the leaves in the
-picture itself, so that a leaf and its shadow move together. `[own]`
+shaders for that, and what a program needs to feed them. Leaves are in `foliage`, with the leaves of the picture itself,
+so that a leaf and its shadow move together. `[own]`
 
 Not its work: which maps there are and where they lie, what is drawn in them, and what reads them.
 
@@ -23,6 +23,8 @@ Not its work: which maps there are and where they lie, what is drawn in them, an
   `[code]`
 - The pixel in column c and row r holds the depth at exactly c, r, and not at the middle of the pixel. So the picture
   lies half a pixel to the right and down. What reads the maps counts on it. `[card]`
+- What is nearer than the nearest depth of the map is cut off. A map of the sun begins far before the world that it
+  serves, and with a lamp it is usually the lamp itself. `[code]`
 - It must work in any rectangle of a larger picture, and without a colour picture beside it. `[own]`
 
 ## The shapes
@@ -37,8 +39,12 @@ the last row is 0, 0, 0, 1; for a lamp it is not. `[counted]`
 | Body | at most 18 bones of three rows. A corner is the weighted middle of where its four bones put it. Three weights are given; the fourth is what is missing from 1, and may be a hair below 0 `[counted]` |
 | Body with holes | both |
 
-- **The cut-off** is a whole number from 0 to 255, against alpha times 255. The test is "above"; rarely "at or above" or
-  "the same". `[counted]` "Above 255" draws nothing.
+- **The cut-off** is a whole number from 0 to 255. The alpha is first brought to the nearest whole step of 255 and then
+  compared `[code]`: so "above 84" is from 84.5 on, just as "at or above 85", and "the same as 84" is from 83.5 to 84.5.
+  An alpha of exactly the cut-off is left out by "above", and always lies half a step from the border.
+- **The test** is "above" in nearly every draw, rarely "at or above" or "the same". `[counted]` The file of an object
+  can name any of eight: also below, at or below, not the same, always and never. `[code]` "Always" is a solid thing,
+  and "never" and "above 255" draw nothing.
 - The picture repeats, and is read smoothly, also between its levels, with up to 8 samples for a surface seen on edge:
   the player's setting. `[code]`
 - **The same corner must land on the same spot in every shape,** or light shines through where two meshes touch. So all

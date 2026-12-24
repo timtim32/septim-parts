@@ -6,18 +6,28 @@ namespace shadows
 {
 CutOff CutOffFor(Test test, std::uint8_t value) noexcept
 {
-    // More than a card is off when it reads a picture, and far less than a step.
-    constexpr float BESIDE = 1.0f / 64;
+    // The borders lie halfway between two whole steps.
+    const float under = (static_cast<float>(value) - 0.5f) / 255, over = common::CutOffFor(value);
     switch (test)
     {
     case Test::Above:
-        return {value == 255 ? Kept::Nothing : Kept::Holes, (value + BESIDE) / 255};
+        return {value == 255 ? Kept::Nothing : Kept::Holes, over};
     case Test::AtOrAbove:
-        return {value == 0 ? Kept::Everything : Kept::Holes, (value - BESIDE) / 255};
+        return {value == 0 ? Kept::Everything : Kept::Holes, under};
     case Test::Same:
+        return {Kept::HolesSame, static_cast<float>(value) / 255};
+    case Test::NotSame:
+        return {Kept::HolesNotSame, static_cast<float>(value) / 255};
+    case Test::Below:
+        return {value == 0 ? Kept::Nothing : Kept::HolesBelow, under};
+    case Test::AtOrBelow:
+        return {value == 255 ? Kept::Everything : Kept::HolesBelow, over};
+    case Test::Never:
+        return {Kept::Nothing, 0};
+    case Test::Always:
         break;
     }
-    return {Kept::HolesSame, value / 255.0f};
+    return {Kept::Everything, 0};
 }
 
 Viewport ViewportFor(std::int32_t x, std::int32_t y, std::uint32_t width, std::uint32_t height) noexcept

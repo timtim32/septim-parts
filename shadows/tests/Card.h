@@ -17,7 +17,8 @@ enum class Kind
     Alpha8, // One byte a point, read as alpha.
     Dxt1,
     Dxt3,
-    Dxt5
+    Dxt5,
+    AlphaHalf // A number of 16 bits a point, read as alpha. Also what lies between two whole steps.
 };
 
 struct Picture
@@ -41,7 +42,7 @@ struct Mesh
 struct Draw
 {
     septim::shadows::Shape shape = septim::shadows::Shape::Solid;
-    bool onlyTheSame = false;
+    std::uint32_t test = 0; // From TestNumber.
     const Mesh* mesh = nullptr;
     septim::shadows::Numbers numbers = {};
     std::vector<float> boneRows; // Of the whole frame.

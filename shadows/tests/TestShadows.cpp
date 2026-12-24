@@ -18,26 +18,45 @@ TEST_CASE("the numbers stand where the shaders read them")
     CHECK_EQ(BytesOf(Shape::BodyHoles), 72u);
 }
 
-TEST_CASE("a cut-off keeps every whole alpha that it should")
+TEST_CASE("an alpha is brought to the nearest whole step and then compared, with every test")
 {
-    for (int cut = 0; cut < 256; ++cut)
-    {
-        const CutOff above = CutOffFor(Test::Above, static_cast<std::uint8_t>(cut));
-        const CutOff from = CutOffFor(Test::AtOrAbove, static_cast<std::uint8_t>(cut));
-        const CutOff same = CutOffFor(Test::Same, static_cast<std::uint8_t>(cut));
-        CHECK(above.kept == (cut == 255 ? Kept::Nothing : Kept::Holes));
-        CHECK(from.kept == (cut == 0 ? Kept::Everything : Kept::Holes));
-        CHECK(same.kept == Kept::HolesSame);
-        bool good = true;
-        for (int a = 0; a < 256; ++a)
+    CHECK(CutOffFor(Test::Above, 84).number == CutOffFor(Test::AtOrAbove, 85).number);
+    CHECK(TestNumber(CutOffFor(Test::Above, 84).kept) == 0); // What the shader does without being told.
+    for (const Test test : {Test::Above, Test::AtOrAbove, Test::Same, Test::NotSame, Test::Below, Test::AtOrBelow,
+                            Test::Always, Test::Never})
+        for (int cut = 0; cut < 256; ++cut)
         {
-            const float alpha = static_cast<float>(a) / 255; // And as holes.frag compares.
-            good &= (alpha > above.number) == (a > cut);
-            good &= (alpha > from.number) == (a >= cut);
-            good &= (std::fabs(alpha - same.number) < 0.5f / 255) == (a == cut);
+            const CutOff off = CutOffFor(test, static_cast<std::uint8_t>(cut));
+            bool good = true, all = true, none = true;
+            for (int tenths = 0; tenths <= 2550; ++tenths)
+            {
+                if (tenths % 10 == 5) // On the border itself rounding decides.
+                    continue;
+                const int a = (tenths + 5) / 10;
+                const bool want = test == Test::Above       ? a > cut
+                                  : test == Test::AtOrAbove ? a >= cut
+                                  : test == Test::Same      ? a == cut
+                                  : test == Test::NotSame   ? a != cut
+                                  : test == Test::Below     ? a < cut
+                                  : test == Test::AtOrBelow ? a <= cut
+                                                            : test == Test::Always;
+                // As holes.frag does it.
+                const float alpha = static_cast<float>(tenths) / 2550;
+                const bool same = std::fabs(alpha - off.number) < 0.5f / 255;
+                const std::uint32_t number = TestNumber(off.kept);
+                const bool stays =
+                    off.kept != Kept::Nothing && (off.kept == Kept::Everything || (number == 0   ? alpha > off.number
+                                                                                   : number == 1 ? same
+                                                                                   : number == 2 ? alpha < off.number
+                                                                                                 : !same));
+                good &= stays == want;
+                all &= want;
+                none &= !want;
+            }
+            CHECK(good);
+            CHECK((off.kept == Kept::Everything) == all);
+            CHECK((off.kept == Kept::Nothing) == none);
         }
-        CHECK(good);
-    }
 }
 
 TEST_CASE("bones stand behind each other, and nothing is written that does not fit")

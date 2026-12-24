@@ -32,7 +32,7 @@ constexpr std::uint32_t BONE_NUMBERS = 3;  // Four whole numbers of a byte. Bodi
 constexpr std::uint32_t BONES_SET = 0;   // A storage buffer with the bone rows of the frame. Bodies.
 constexpr std::uint32_t PICTURE_SET = 1; // The colour picture with its sampler. With holes.
 
-constexpr std::uint32_t ONLY_THE_SAME = 0; // The number of the constant in holes.frag.
+constexpr std::uint32_t HOLES_TEST = 0; // The number of the constant in holes.frag. Its value is from TestNumber.
 
 // ---- The numbers of a draw ----
 
@@ -50,20 +50,33 @@ constexpr std::uint32_t BytesOf(Shape shape) { return shape == Shape::Solid ? 64
 
 // ---- Holes ----
 
+// Which pixels stay, by their alpha against the cut-off. The file of an object names one of these.
 enum class Test : std::uint8_t
 {
-    Above,
+    Above, // Nearly always.
     AtOrAbove,
-    Same
+    Same,
+    NotSame,
+    Below,
+    AtOrBelow,
+    Always,
+    Never
 };
 
 enum class Kept : std::uint8_t
 {
     Nothing,    // Leave the draw out.
     Everything, // Draw it as a solid thing.
-    Holes,
-    HolesSame // With ONLY_THE_SAME.
+    Holes,      // This and what follows with holes.frag, each with its own TestNumber.
+    HolesSame,
+    HolesBelow,
+    HolesNotSame
 };
+// For the constant HOLES_TEST of holes.frag. Without a value it is 0, for Holes.
+constexpr std::uint32_t TestNumber(Kept kept)
+{
+    return kept == Kept::HolesSame ? 1u : kept == Kept::HolesBelow ? 2u : kept == Kept::HolesNotSame ? 3u : 0u;
+}
 
 struct CutOff
 {
@@ -71,8 +84,9 @@ struct CutOff
     float number; // For Numbers.
 };
 
-// The cut-off as the game gives it, 0 to 255. The number lies a little beside a whole step of alpha, so that a picture
-// with exactly that alpha gives the same on every card.
+// The cut-off as the game gives it, 0 to 255. An alpha is first brought to the nearest whole step of 255, and then
+// compared: "above 84" is from 84.5 on, just as "at or above 85". Every whole step lies half a step away from such a
+// border, so a picture with exactly that alpha gives the same on every card. See common::CutOffFor.
 CutOff CutOffFor(Test test, std::uint8_t value) noexcept;
 
 // ---- Bodies ----
