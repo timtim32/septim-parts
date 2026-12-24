@@ -701,15 +701,20 @@ Player::Way Player::WayOf(const Slot& slot) noexcept
 // Everyone who has a track for something. For the way of the root only those that came from somewhere in the last step,
 // as one that joins starts to count its way at that step and does not hold up the others.
 template <Player::Asks ASKS, typename TrackOf>
-std::size_t Player::Gather(Part* parts, TrackOf trackOf, std::size_t bone) const noexcept
+std::size_t Player::Gather(Part* parts, TrackOf trackOf, [[maybe_unused]] std::size_t bone) const noexcept
 {
     std::size_t count = 0;
     int waits = -1, highest = -1;
     for (const Slot& slot : m_slots)
     {
-        if (!slot.binding || slot.playing.state == State::Off || (ASKS == Asks::Way && !slot.moved) ||
-            (ASKS == Asks::Aim && !Stays(slot.playing.state)))
+        if (!slot.binding || slot.playing.state == State::Off)
             continue;
+        if constexpr (ASKS == Asks::Way)
+            if (!slot.moved)
+                continue;
+        if constexpr (ASKS == Asks::Aim)
+            if (!Stays(slot.playing.state))
+                continue;
         const std::int32_t track = trackOf(slot);
         if (track < 0)
             continue;
@@ -725,14 +730,23 @@ std::size_t Player::Gather(Part* parts, TrackOf trackOf, std::size_t bone) const
             continue;
         }
         highest = std::max(highest, static_cast<int>(part.priority));
-        part.weight = ASKS == Asks::Aim ? slot.playing.weight : slot.weight;
-        part.ease = ASKS == Asks::Aim ? 1 : slot.ease;
-        parts[count++] = part;
-        if (ASKS != Asks::Aim && bone < slot.frozen.size())
+        if constexpr (ASKS == Asks::Aim)
         {
-            part.frozen = true;
-            part.weight = slot.playing.weight - slot.weight;
+            part.weight = slot.playing.weight;
+            part.ease = 1;
             parts[count++] = part;
+        }
+        else
+        {
+            part.weight = slot.weight;
+            part.ease = slot.ease;
+            parts[count++] = part;
+            if (bone < slot.frozen.size())
+            {
+                part.frozen = true;
+                part.weight = slot.playing.weight - slot.weight;
+                parts[count++] = part;
+            }
         }
     }
     if (waits >= highest)
