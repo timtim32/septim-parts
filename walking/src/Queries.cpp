@@ -69,16 +69,28 @@ private:
 class Nearest final : public JPH::CastShapeCollector
 {
 public:
-    Nearest(JPH::Vec3Arg goes, float up, float most) : way(goes), minimumUp(up), deepest(most) {}
+    Nearest(JPH::Vec3Arg goes, float up, float most, JPH::Vec3Arg front)
+        : way(goes), ahead(front), minimumUp(up), deepest(most)
+    {
+    }
     void AddHit(const JPH::ShapeCastResult& result) override
     {
         const float early = result.GetEarlyOutFraction();
         if (found && early >= hit.GetEarlyOutFraction())
             return;
         if (result.mFraction == 0 && result.mPenetrationDepth > deepest)
-            return; // His middle is inside it. It does not hold him, so that he can get out.
+        {
+            // His middle is inside it. It does not hold him, so that he can get out.
+            within = result.mBodyID2;
+            return;
+        }
         JPH::Vec3 towards = -result.mPenetrationAxis.NormalizedOr(JPH::Vec3::sAxisZ());
-        if (towards.Dot(way * result.mFraction - result.mContactPointOn2) < 0)
+        // Seen from the middle of him that is nearest to it.
+        JPH::Vec3 from = way * result.mFraction - result.mContactPointOn2;
+        const float along = ahead.LengthSq();
+        if (along > 0)
+            from -= ahead * JPH::Clamp(from.Dot(ahead) / along, -1.0f, 1.0f);
+        if (towards.Dot(from) < 0)
             towards = -towards;
         if (towards.Dot(way) > -1e-4f * way.Length() || towards.GetZ() < minimumUp)
             return;
@@ -88,11 +100,12 @@ public:
         UpdateEarlyOutFraction(early);
     }
     bool found = false;
+    JPH::BodyID within;
     JPH::ShapeCastResult hit;
     JPH::Vec3 normal = JPH::Vec3::sAxisZ();
 
 private:
-    JPH::Vec3 way;
+    JPH::Vec3 way, ahead;
     float minimumUp, deepest;
 };
 } // namespace
@@ -109,6 +122,20 @@ Hit Queries::CastDown(const JPH::Shape& shape, const Vec& middle, float way, flo
 
 Hit Queries::CastTo(const JPH::Shape& shape, const Vec& middle, const Vec& way, float minimumUp, Who who) const
 {
+    Hit hit = CastOnce(shape, middle, way, minimumUp, who);
+    const float far = Length(way);
+    if (!hit.found || hit.part > 0 || Dot(hit.normal, way) > -0.9999f * far)
+        return hit;
+    // Straight against him from the start: so it says of what he only touches, too. From a little back it knows better.
+    constexpr float BACK = 0.1f;
+    const Vec before = way * (BACK / far);
+    hit = CastOnce(shape, middle - before, way + before, minimumUp, who);
+    hit.part = std::max(0.0f, (hit.part * (far + BACK) - BACK) / far);
+    return hit;
+}
+
+Hit Queries::CastOnce(const JPH::Shape& shape, const Vec& middle, const Vec& way, float minimumUp, Who who) const
+{
     const JPH::RVec3 base = ToJolt(middle);
     const JPH::Vec3 goes(ToJolt(way));
     const JPH::RShapeCast cast =
@@ -116,10 +143,13 @@ Hit Queries::CastTo(const JPH::Shape& shape, const Vec& middle, const Vec& way, 
     JPH::ShapeCastSettings settings;
     settings.mBackFaceModeTriangles = JPH::EBackFaceMode::CollideWithBackFaces;
     settings.mReturnDeepestPoint = true;
-    Nearest nearest(goes, minimumUp, deepest * world.unit);
+    const float ahead = length * world.unit;
+    Nearest nearest(goes, minimumUp, deepest * world.unit,
+                    ahead > 0 ? JPH::Vec3(std::sin(turned) * ahead, std::cos(turned) * ahead, 0) : JPH::Vec3::sZero());
     world.query->CastShape(cast, settings, base, nearest, Or(world.broadPhase, allBroadPhase),
                            Or(world.layers, allLayers), Counts(world, who));
     Hit hit;
+    hit.within = nearest.within;
     if (!nearest.found)
         return hit;
     hit.found = true;
@@ -128,6 +158,8 @@ Hit Queries::CastTo(const JPH::Shape& shape, const Vec& middle, const Vec& way, 
     hit.normal = {nearest.normal.GetX(), nearest.normal.GetY(), nearest.normal.GetZ()};
     hit.body = nearest.hit.mBodyID2;
     hit.id = nearest.hit.mSubShapeID2;
+    if (hit.part <= 0)
+        hit.deep = nearest.hit.mPenetrationDepth / world.unit;
     return hit;
 }
 
@@ -159,7 +191,7 @@ Hit Queries::Ray(const Vec& from, const Vec& way) const
     return hit;
 }
 
-bool Queries::PushOut(const JPH::Shape& shape, const Vec& middle, float most, Vec& out) const
+bool Queries::PushOut(const JPH::Shape& shape, const Vec& middle, float most, Vec& out, float gap) const
 {
     out = {};
     for (int round = 0; round < 8; ++round)
@@ -167,29 +199,35 @@ bool Queries::PushOut(const JPH::Shape& shape, const Vec& middle, float most, Ve
         const JPH::RVec3 base = ToJolt(middle + out);
         JPH::CollideShapeSettings settings;
         settings.mBackFaceMode = JPH::EBackFaceMode::CollideWithBackFaces;
+        settings.mMaxSeparationDistance = gap / 2 * world.unit;
         JPH::ClosestHitCollisionCollector<JPH::CollideShapeCollector> hits; // The deepest.
         world.query->CollideShape(
             &shape, JPH::Vec3::sReplicate(1), Upright(base, turned).PreTranslated(shape.GetCenterOfMass()), settings,
             base, hits, Or(world.broadPhase, allBroadPhase), Or(world.layers, allLayers), Counts(world, Who::Standing));
-        const float deep = hits.HadHit() ? hits.mHit.mPenetrationDepth / world.unit : 0;
-        if (deep < 0.02f)
+        if (!hits.HadHit())
             return true;
+        float deep = hits.mHit.mPenetrationDepth / world.unit;
         const JPH::Vec3 normal = -hits.mHit.mPenetrationAxis.NormalizedOr(JPH::Vec3::sZero());
+        // Beside a wall he gets the whole gap back: of two shapes that just touch, a cast does not know the normal.
+        if (gap > 0 && std::abs(normal.GetZ()) < 0.1f)
+            deep += gap;
+        else if (deep < 0.02f)
+            return true;
         // Sideways only. Against a floor or a ceiling the nearest way is up or down, so there it goes from the point.
         Vec side{normal.GetX(), normal.GetY(), 0};
-        float length = Length(side), step = 0;
-        if (length > 0.3f)
-            step = deep / length;
+        float flat = Length(side), step = 0;
+        if (flat > 0.3f)
+            step = deep / flat;
         else
         {
             const Vec point = ToGame(hits.mHit.mContactPointOn2);
             side = {-point.x, -point.y, 0};
-            length = Length(side);
+            flat = Length(side);
             step = 1;
         }
-        if (length < 1e-3f)
+        if (flat < 1e-3f)
             return false;
-        out = out + side * ((step + 0.02f) / length);
+        out = out + side * ((step + 0.02f) / flat);
         if (Length(out) > most)
             return false;
     }
@@ -208,12 +246,25 @@ float Queries::Depth(const JPH::Shape& shape, const Vec& middle, Who who) const
     return hits.HadHit() ? hits.mHit.mPenetrationDepth / world.unit : 0;
 }
 
+bool Queries::Touches(const JPH::Shape& shape, const Vec& middle, Who who) const
+{
+    const JPH::RVec3 base = ToJolt(middle);
+    JPH::CollideShapeSettings settings;
+    settings.mBackFaceMode = JPH::EBackFaceMode::CollideWithBackFaces;
+    JPH::AnyHitCollisionCollector<JPH::CollideShapeCollector> hits;
+    world.query->CollideShape(&shape, JPH::Vec3::sReplicate(1),
+                              Upright(base, turned).PreTranslated(shape.GetCenterOfMass()), settings, base, hits,
+                              Or(world.broadPhase, allBroadPhase), Or(world.layers, allLayers), Counts(world, who));
+    return hits.HadHit();
+}
+
 bool Queries::OnBody(const JPH::BodyID& body, const Vec& point, JPH::Vec3& there) const
 {
     if (body.IsInvalid())
         return false;
     const JPH::BodyLockRead lock(*world.bodies, body);
-    if (!lock.Succeeded())
+    // A loose thing shoots away from under him, and does not take him along.
+    if (!lock.Succeeded() || lock.GetBody().IsDynamic())
         return false;
     there = JPH::Vec3(lock.GetBody().GetWorldTransform().InversedRotationTranslation() * ToJolt(point));
     return true;

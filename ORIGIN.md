@@ -9,6 +9,7 @@ One row per source file. "Contact" is any earlier contact of the author with the
 | `common/tests/TestCheck.cpp` | timtim32, with Claude | Own | Not a replacement |
 | `tools/bsa.py` | timtim32, with Claude (session `tree-reader-9de358`) | Own; the archive layout from UESP, [BSA File Format](https://en.uesp.net/wiki/Oblivion_Mod:BSA_File_Format) | Not a replacement |
 | `tools/check_origin.py` | timtim32, with Claude | Own | Not a replacement |
+| `tools/test_check_origin.py` | timtim32, with Claude, session in `~/Projects/septim-parts` | Own | Not a replacement |
 | `movie/include/septim/movie/Place.h` | timtim32, with Claude, session in `~/Projects/septim-parts` | `movie/BEHAVIOUR.md` | None |
 | `movie/src/Place.cpp` | timtim32, with Claude, session in `~/Projects/septim-parts` | `movie/BEHAVIOUR.md` | None |
 | `movie/tests/TestPlace.cpp` | timtim32, with Claude, session in `~/Projects/septim-parts` | `movie/BEHAVIOUR.md` | None |
@@ -208,6 +209,9 @@ One row per source file. "Contact" is any earlier contact of the author with the
 | `walking/tools/Scene.h` | timtim32, with Claude, session in `~/Projects/septim-parts` | The describing side's page about its files; calls Jolt Physics (MIT), nothing copied from it | None |
 | `walking/tools/Scene.cpp` | timtim32, with Claude, session in `~/Projects/septim-parts` | The describing side's page about its files; calls Jolt Physics (MIT), nothing copied from it | None |
 | `walking/tools/Routes.cpp` | timtim32, with Claude, session in `~/Projects/septim-parts` | The describing side's page about its files | None |
+| `walking/tools/Wander.h` | timtim32, with Claude, session in `~/Projects/septim-parts` | Own work; calls Jolt Physics (MIT), nothing copied from it | None |
+| `walking/tools/Wander.cpp` | timtim32, with Claude, session in `~/Projects/septim-parts` | Own work; calls Jolt Physics (MIT), nothing copied from it | None |
+| `walking/tools/WanderMain.cpp` | timtim32, with Claude, session in `~/Projects/septim-parts` | Own work; calls Jolt Physics (MIT), nothing copied from it | None |
 | `walking/tools/compare.py` | timtim32, with Claude, session in `~/Projects/septim-parts` | The describing side's page about its files | None |
 | `walking/tests/TestWalking.cpp` | timtim32, with Claude, session in `~/Projects/septim-parts` | `walking/BEHAVIOUR.md`; the places are made up | None |
 
