@@ -80,6 +80,15 @@ TEST_CASE("the rounding lies outside the size")
     CHECK(Near(RestsAt({hull}), 4.7f, 0.1f));
 }
 
+TEST_CASE("a loose thing of flat triangles has its rounding as thickness")
+{
+    Piece poster = Of(Piece::Kind::Mesh);
+    poster.points = {{-10, -10, 0}, {10, -10, 0}, {10, 10, 0}, {-10, 10, 0}};
+    poster.corners = {0, 1, 2, 0, 2, 3};
+    poster.rounding = 0.7f;
+    CHECK(Near(RestsAt({poster}), 0.7f, 0.1f));
+}
+
 TEST_CASE("a piece lies where it is put in the body")
 {
     Piece box = Of(Piece::Kind::Box);

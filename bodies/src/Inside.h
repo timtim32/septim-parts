@@ -5,6 +5,7 @@
 #include "septim/bodies/World.h"
 
 #include "Convert.h"
+#include "Rounding.h"
 #include "Touching.h"
 
 #include <Jolt/Core/JobSystemSingleThreaded.h>
@@ -155,6 +156,7 @@ struct World::Inside
         float size = 1;
         JPH::RefConst<JPH::Shape> shape; // At size 1.
         Named name;
+        float rounding = 0;                  // The largest of its triangles, in metres.
         float reach = 0;                     // From its middle to its furthest corner, in metres.
         JPH::Vec3 core = JPH::Vec3::sZero(); // A place inside it, from its middle, in metres.
         std::uint32_t back = 0;              // The last one in which it was turned back.
@@ -172,6 +174,17 @@ struct World::Inside
         system.SetCombineRestitution(
             [](const JPH::Body& a, const JPH::SubShapeID&, const JPH::Body& b, const JPH::SubShapeID&)
             { return Combine(a.GetRestitution(), b.GetRestitution()); });
+        // Jolt gives the one that moves first, and only the other one can have triangles.
+        system.SetSimCollideBodyVsBody(
+            [this](const JPH::Body& a, const JPH::Body& b, JPH::Mat44Arg placeA, JPH::Mat44Arg placeB,
+                   JPH::CollideShapeSettings& how, JPH::CollideShapeCollector& found, const JPH::ShapeFilter& filter)
+            {
+                if (a.IsSensor() || b.IsSensor() || !Mine(b) || !(Of(b).rounding > 0))
+                    return JPH::PhysicsSystem::sDefaultSimCollideBodyVsBody(a, b, placeA, placeB, how, found, filter);
+                Rounding rounded(found, *b.GetShape(), Of(b).size, how.mMaxSeparationDistance);
+                how.mMaxSeparationDistance += Of(b).rounding;
+                JPH::PhysicsSystem::sDefaultSimCollideBodyVsBody(a, b, placeA, placeB, how, rounded, filter);
+            });
         JPH::PhysicsSettings physics;
         physics.mMinVelocityForRestitution = LEAST_BOUNCE;
         physics.mNumVelocitySteps = ROUNDS;
@@ -345,7 +358,7 @@ struct World::Inside
     void WakeOthers(const JPH::Body& body)
     {
         JPH::CollideShapeSettings close;
-        close.mMaxSeparationDistance = LIES_ON * settings.unit;
+        close.mMaxSeparationDistance = LIES_ON * settings.unit + Of(body).rounding;
         close.mBackFaceMode = JPH::EBackFaceMode::CollideWithBackFaces;
         JPH::AllHitCollisionCollector<JPH::CollideShapeCollector> found;
         system.GetNarrowPhaseQueryNoLock().CollideShape(

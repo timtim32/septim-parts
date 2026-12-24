@@ -35,12 +35,14 @@ inline Vec From(JPH::Vec3 v, float unit = 1)
 }
 inline Turn From(JPH::Quat q) { return {q.GetX(), q.GetY(), q.GetZ(), q.GetW()}; }
 
-// The game's number of a material.
+// The game's number of a material, and for triangles how far they are rounded, in metres. All else is rounded in its
+// shape.
 class Material final : public JPH::PhysicsMaterial
 {
 public:
-    explicit Material(std::uint32_t its) : number(its) {}
+    explicit Material(std::uint32_t its, float round = 0) : number(its), rounding(round) {}
     const std::uint32_t number;
+    const float rounding;
 };
 
 struct Shape::Data
@@ -48,6 +50,7 @@ struct Shape::Data
     JPH::RefConst<JPH::Shape> shape;     // The user data of each piece is its number.
     JPH::Vec3 core = JPH::Vec3::sZero(); // The middle of its largest piece, in metres: a place that is inside.
     bool hasMesh = false;
+    float rounding = 0; // The largest of its triangles, in metres.
     float unit = 1;
 };
 } // namespace bodies

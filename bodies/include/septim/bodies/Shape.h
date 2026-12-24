@@ -49,7 +49,7 @@ struct Piece
     Vec half;                             // Box.
     Vec ends[2];                          // Capsule: the middles of its round ends. Cylinder: of its flat ends.
     float radius = 0;                     // Sphere, capsule, cylinder.
-    float rounding = 0;                   // Box, cylinder, hull: a skin this thick outside the size given.
+    float rounding = 0;                   // Box, cylinder, hull, mesh: a skin this thick outside the size given.
     std::vector<Vec> points;              // Hull, mesh.
     std::vector<std::uint32_t> corners;   // Mesh: three numbers of points for each triangle.
     std::vector<std::uint32_t> materials; // Mesh: one for each triangle, at most 32 different ones; empty: `material`.
