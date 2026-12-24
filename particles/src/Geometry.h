@@ -26,6 +26,14 @@ inline Vec3 Turned(const Place& p, const Vec3& v)
             m[6] * v.x + m[7] * v.y + m[8] * v.z};
 }
 
+// The other way, of a direction.
+inline Vec3 TurnedBack(const Place& p, const Vec3& v)
+{
+    const float* m = p.turned;
+    return {m[0] * v.x + m[3] * v.y + m[6] * v.z, m[1] * v.x + m[4] * v.y + m[7] * v.z,
+            m[2] * v.x + m[5] * v.y + m[8] * v.z};
+}
+
 inline void PutAt(const Place& p, const double (&from)[3], double (&to)[3])
 {
     for (int i = 0; i < 3; ++i)

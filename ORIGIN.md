@@ -105,6 +105,7 @@ One row per source file. "Contact" is any earlier contact of the author with the
 | `particles/tools/Json.h` | timtim32, with Claude (an agent for `particles`, started from the session of the movie part) | Own | None |
 | `particles/tools/Measure.h` | timtim32, with Claude (an agent for `particles`, started from the session of the movie part) | The measurement format of the describing side | None |
 | `particles/tools/ParticleMeasure.cpp` | timtim32, with Claude (an agent for `particles`, started from the session of the movie part) | The measurement format of the describing side | None |
+| `particles/tools/ParticleTime.cpp` | timtim32, with Claude, session in `~/Projects/septim-parts` | Own; FNV-1a, public domain | None |
 | `particles/measured/compare_particles.py` | timtim32, with Claude (the describing side) | From the describing side, with its measurements | Written by the describing side, not by a builder |
 | `common/tests/Json.h` | timtim32, with Claude (an agent for `particles`, started from the session of the movie part) | Own; the same as `particles/tools/Json.h` | Not a replacement |
 | `geometry/include/septim/geometry/Layout.h` | timtim32, with Claude, session in `~/Projects/septim-parts` | `geometry/BEHAVIOUR.md` | None |

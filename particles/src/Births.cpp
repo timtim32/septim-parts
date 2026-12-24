@@ -164,8 +164,8 @@ bool System::BirthOnMesh(const Mesh& mesh, Random& random, Vec3& place, Vec3& di
 void System::Remove(std::size_t kept, std::size_t i)
 {
     generation[kept] = generation[i];
-    for (std::vector<float>* v : {&x, &y, &z, &vx, &vy, &vz, &age, &life, &size, &angle, &turning})
-        (*v)[kept] = (*v)[i];
+    for (float* row : {x, y, z, vx, vy, vz, age, life, size, angle, turning})
+        row[kept] = row[i];
 }
 
 // Particles whose life ends in the coming seconds.
@@ -187,7 +187,7 @@ void System::EndAndLeave(double seconds)
 {
     const std::size_t old = living;
     // Lives may be so short that one leaves another many times in a step; there must be an end to that.
-    int budget = 4 * static_cast<int>(x.size()) + 4096;
+    int budget = 4 * static_cast<int>(room) + 4096;
     for (std::size_t i = 0; i < old; ++i)
         if (age[i] + static_cast<float>(seconds) <= life[i])
             Advance(i, i + 1, 0, seconds, seconds);
@@ -223,7 +223,7 @@ void System::Leave(std::size_t i, double at, double seconds, int& budget)
     const std::uint8_t next = static_cast<std::uint8_t>(generation[i] + 1);
     for (int n = 0; n < many && --budget > 0; ++n)
     {
-        if (n > 0 && living >= x.size())
+        if (n > 0 && living >= room)
             return;
         const std::size_t k = n == 0 ? i : living++;
         // Aside by an angle that is even up to its most, to any side.
@@ -272,7 +272,7 @@ double System::Birth(double at, double seconds, double& alive)
         --waiting;
         --alive;
     }
-    if (alive >= static_cast<double>(x.size()))
+    if (alive >= static_cast<double>(room))
         return waiting > 0 ? *top + FREE_AFTER : NEVER;
 
     // Always the same draws in the same order, so that a particle depends on the seed and its number alone.
@@ -340,7 +340,7 @@ void System::Bear(double seconds, double longest)
                        : births->BornInRound() * (std::floor(seconds / round) + 2);
     }
     // With room for all there is no need to know when each place comes free.
-    const bool tight = alive + most > static_cast<double>(x.size());
+    const bool tight = alive + most > static_cast<double>(room);
     if (tight && dies && !others)
     {
         for (std::size_t i = 0; i < living; ++i)
@@ -366,7 +366,7 @@ void System::Bear(double seconds, double longest)
 
     const Timeline& t = *births;
     const double after = t.Wrap(moment + seconds);
-    if (most <= 0 || x.empty())
+    if (most <= 0 || room == 0)
     {
         moment = after;
         return;
@@ -376,7 +376,7 @@ void System::Bear(double seconds, double longest)
     double m = passed > 0 ? t.Wrap(moment + passed) : moment;
     moment = after;
     // Lives may be so short that places come free all the time; there must be an end to that.
-    double tries = 4.0 * static_cast<double>(x.size()) + 4096;
+    double tries = 4.0 * static_cast<double>(room) + 4096;
     for (;;)
     {
         const bool last = t.Once() || m + (seconds - passed) <= t.End();

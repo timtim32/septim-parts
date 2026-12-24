@@ -205,8 +205,7 @@ struct Bounce
     bool ends = false; // The particle ends when it hits.
 };
 
-// A particle takes part of the speed of the system that carries it. Only for particles that stay in the world: the
-// others move along anyhow.
+// A particle takes part of the speed of the system that carries it. Those that move with the model get it on top of that.
 struct SpeedOfCarrier
 {
     float part = 1;

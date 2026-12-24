@@ -6,6 +6,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <cstring>
 #include <limits>
 #include <utility>
 #include <variant>
@@ -25,27 +26,6 @@ constexpr double LONGEST_STEP = 1e6;
 constexpr double NEAR = 4096;
 constexpr float OUT_OF_THE_WORLD = 1e12f;
 
-double Mixed(double a, double b, double part) { return a + (b - a) * part; }
-
-Colour ColourAt(const std::vector<ColourMoment>& moments, float passed)
-{
-    if (!(passed > moments.front().moment))
-        return moments.front().colour;
-    for (std::size_t i = 1; i < moments.size(); ++i)
-    {
-        const ColourMoment &a = moments[i - 1], &b = moments[i];
-        if (passed < b.moment)
-        {
-            const double part = (static_cast<double>(passed) - a.moment) / (static_cast<double>(b.moment) - a.moment);
-            return {static_cast<float>(Mixed(a.colour.r, b.colour.r, part)),
-                    static_cast<float>(Mixed(a.colour.g, b.colour.g, part)),
-                    static_cast<float>(Mixed(a.colour.b, b.colour.b, part)),
-                    static_cast<float>(Mixed(a.colour.a, b.colour.a, part))};
-        }
-    }
-    return moments.back().colour;
-}
-
 // How fast the speed fades under a drag, so that after 1/60 s 1 - part / 2 of it is left, as measured. That is the
 // natural logarithm of what is left, by its series.
 double Fade(float part)
@@ -58,6 +38,16 @@ double Fade(float part)
         sum += power / n;
     }
     return 60 * sum;
+}
+
+// To the bit, so that what is worked out from it is the same to the bit.
+bool Same(const Place& a, const Place& b) { return std::memcmp(&a, &b, sizeof(Place)) == 0; }
+
+// The others stand nowhere: their place does nothing.
+bool HasNode(const RuleKind& kind)
+{
+    return std::holds_alternative<Pull>(kind) || std::holds_alternative<Drag>(kind) ||
+           std::holds_alternative<septim::particles::Push>(kind) || std::holds_alternative<Bounce>(kind);
 }
 } // namespace
 
@@ -101,10 +91,16 @@ void System::Prepare(const SystemDescription& description, std::shared_ptr<const
     forces.reserve(description.rules.size());
     walls.reserve(bounces);
     before.resize(2 + description.rules.size());
-    const std::size_t room = static_cast<std::size_t>(std::max(0, description.room));
-    for (std::vector<float>* v : {&x, &y, &z, &vx, &vy, &vz, &age, &life, &size, &angle, &turning})
-        v->resize(room);
-    generation.resize(room);
+    room = static_cast<std::size_t>(std::max(0, description.room));
+    // Eleven rows of numbers, and behind them a byte for each particle.
+    rows = std::make_unique<float[]>(11 * room + (room + 3) / 4);
+    float* next = rows.get();
+    for (float** row : {&x, &y, &z, &vx, &vy, &vz, &age, &life, &size, &angle, &turning})
+    {
+        *row = next;
+        next += room;
+    }
+    generation = reinterpret_cast<std::uint8_t*>(next);
     ends.resize(room);
 }
 
@@ -125,7 +121,7 @@ void System::Repair()
     {
         if (!Usable(now.rules[i].strength))
             now.rules[i].strength = about->rules[i].start.strength;
-        if (!Usable(now.rules[i].place))
+        if (HasNode(about->rules[i].kind) && !Usable(now.rules[i].place))
             now.rules[i].place = about->rules[i].start.place;
     }
     const Lines* lines = std::get_if<Lines>(&about->source.shape);
@@ -150,31 +146,45 @@ void System::MoveAnchor(const Place& to)
         anchor[k] = to.at[k];
 }
 
+// Where a node was and is. `parentsStand`: what it hangs under has not moved since the last step.
+Moving System::Next(std::size_t node, const Place& inModel, const Place& whole, bool parentsStand)
+{
+    Node& last = before[node];
+    Moving m;
+    if (placed && parentsStand && Same(last.inModel, inModel))
+        m.from = m.to = last.place;
+    else
+    {
+        m.to = about->staysInWorld ? Within(whole, inModel) : SeenFrom(now.place, inModel);
+        m.from = placed ? last.place : m.to;
+        last = {inModel, m.to};
+    }
+    for (int k = 0; about->staysInWorld && k < 3; ++k)
+    {
+        m.from.at[k] -= anchor[k];
+        m.to.at[k] -= anchor[k];
+    }
+    return m;
+}
+
 // Works out where everything is and which rules count in this step.
 void System::Ready(const StepInput& input, double seconds)
 {
     const Place whole = Usable(input.model) ? input.model : Place();
     const bool stays = about->staysInWorld;
     const Place previous = world;
-    world = Within(whole, now.place);
+    const bool modelStands = placed && Same(modelBefore, whole), systemStands = placed && Same(placeBefore, now.place);
+    const bool parentsStand = stays ? modelStands : systemStands;
+    if (!modelStands || !systemStands)
+        world = Within(whole, now.place);
+    modelBefore = whole;
+    placeBefore = now.place;
     unit = stays ? world.scale : 1;
     if (stays)
         MoveAnchor(placed ? previous : world);
 
-    const auto next = [&](std::size_t i, const Place& inModel)
-    {
-        const Place place = stays ? Within(whole, inModel) : SeenFrom(now.place, inModel);
-        Moving m{placed ? before[i] : place, place};
-        before[i] = place;
-        for (int k = 0; stays && k < 3; ++k)
-        {
-            m.from.at[k] -= anchor[k];
-            m.to.at[k] -= anchor[k];
-        }
-        return m;
-    };
-    source = next(0, now.sourcePlace);
-    model = next(1, Place());
+    source = Next(0, now.sourcePlace, whole, parentsStand);
+    model = Next(1, Place(), whole, parentsStand);
 
     dies = moves = false;
     turn = nullptr;
@@ -189,23 +199,35 @@ void System::Ready(const StepInput& input, double seconds)
     carried = Vec3();
     for (std::size_t i = 0; i < now.rules.size(); ++i)
     {
-        const Moving node = next(2 + i, now.rules[i].place);
+        const RuleKind& kind = about->rules[i].kind;
+        if (HasNode(kind))
+        {
+            // Also while the rule is off, so that it knows where it came from.
+            const Moving node = Next(2 + i, now.rules[i].place, whole, parentsStand);
+            if (now.rules[i].on)
+                AddForce(i, node);
+            continue;
+        }
         if (!now.rules[i].on)
             continue;
-        if (const SpeedOfCarrier* c = std::get_if<SpeedOfCarrier>(&about->rules[i].kind))
+        if (const SpeedOfCarrier* c = std::get_if<SpeedOfCarrier>(&kind))
         {
-            if (stays && placed && seconds > 0)
+            if (placed && seconds > 0)
             {
                 const double by = c->part / seconds;
                 carried = {static_cast<float>((world.at[0] - previous.at[0]) * by),
                            static_cast<float>((world.at[1] - previous.at[1]) * by),
                            static_cast<float>((world.at[2] - previous.at[2]) * by)};
+                // Who moves with the model gets it on top of that, in the space of the system.
+                if (!stays)
+                    carried = TurnedBack(world, carried) *
+                              (1 / std::max(1e-6f, std::fabs(world.scale)) * (world.scale < 0 ? -1.0f : 1.0f));
             }
             else if (!(seconds > 0))
                 carried = last;
         }
         else
-            AddRule(i, node, input.wind);
+            AddRule(i, input.wind);
     }
     fine = !walls.empty();
     for (const Force& f : forces)
@@ -213,13 +235,10 @@ void System::Ready(const StepInput& input, double seconds)
     placed = true;
 }
 
-void System::AddRule(std::size_t rule, const Moving& node, const Vec3& wind)
+// A rule that has no place of its own.
+void System::AddRule(std::size_t rule, const Vec3& wind)
 {
     const RuleKind& kind = about->rules[rule].kind;
-    const double strength = now.rules[rule].strength;
-    const double lengths = std::max(1e-6, static_cast<double>(std::fabs(unit))); // Lengths are in units of the model.
-    Force f;
-    f.node = node;
     dies = dies || std::holds_alternative<EndOfLife>(kind);
     moves = moves || std::holds_alternative<Move>(kind);
     if (const Turn* t = std::get_if<Turn>(&kind))
@@ -230,7 +249,23 @@ void System::AddRule(std::size_t rule, const Moving& node, const Vec3& wind)
         colours = c;
     else if (const LeaveOthers* l = std::get_if<LeaveOthers>(&kind))
         others = l;
-    else if (const Pull* p = std::get_if<Pull>(&kind))
+    else if (std::holds_alternative<Wind>(kind) && Usable(wind))
+    {
+        const Vec3 blows = wind * static_cast<float>(WIND * now.rules[rule].strength * unit);
+        // Into the space of the system, for particles that are kept there.
+        steady = steady + (about->staysInWorld ? blows : TurnedBack(world, blows));
+    }
+}
+
+// A rule that works from its node.
+void System::AddForce(std::size_t rule, const Moving& node)
+{
+    const RuleKind& kind = about->rules[rule].kind;
+    const double strength = now.rules[rule].strength;
+    const double lengths = std::max(1e-6, static_cast<double>(std::fabs(unit))); // Lengths are in units of the model.
+    Force f;
+    f.node = node;
+    if (const Pull* p = std::get_if<Pull>(&kind))
     {
         f.axis = p->axis;
         f.strength = strength * PULL * unit;
@@ -267,16 +302,6 @@ void System::AddRule(std::size_t rule, const Moving& node, const Vec3& wind)
         const float half = std::fabs(node.to.scale) / 2;
         walls.push_back({b, node, std::fabs(b->width) * half, std::fabs(b->height) * half});
     }
-    else if (std::holds_alternative<Wind>(kind) && Usable(wind))
-    {
-        const Vec3 blows = wind * static_cast<float>(WIND * strength * unit);
-        // Into the space of the system, for particles that are kept there.
-        const float* m = world.turned;
-        steady = steady + (about->staysInWorld ? blows
-                                               : Vec3{m[0] * blows.x + m[3] * blows.y + m[6] * blows.z,
-                                                      m[1] * blows.x + m[4] * blows.y + m[7] * blows.z,
-                                                      m[2] * blows.x + m[5] * blows.y + m[8] * blows.z});
-    }
 }
 
 void System::Reset()
@@ -306,36 +331,6 @@ void System::Step(const StepInput& input)
     Measure();
 }
 
-// Where a particle is in the world.
-void System::At(std::size_t i, double (&place)[3]) const
-{
-    const double inside[3] = {x[i], y[i], z[i]};
-    if (about->staysInWorld)
-        for (int k = 0; k < 3; ++k)
-            place[k] = anchor[k] + inside[k];
-    else
-        PutAt(world, inside, place);
-}
-
-float System::HalfSide(std::size_t i) const
-{
-    float grown = 1;
-    if (grow)
-    {
-        if (grow->grow > 0 && generation[i] == grow->growGeneration)
-            grown = std::min(grown, age[i] / grow->grow);
-        if (grow->shrink > 0 && generation[i] == grow->shrinkGeneration)
-            grown = std::min(grown, (life[i] - age[i]) / grow->shrink);
-        grown = std::max(grown, 0.001f);
-    }
-    return size[i] * grown * world.scale;
-}
-
-Colour System::ColourOf(std::size_t i) const
-{
-    return colours ? ColourAt(colours->moments, age[i] / life[i]) : about->source.colour;
-}
-
 Particle System::Look(std::size_t i) const
 {
     Particle p;
@@ -351,6 +346,25 @@ Particle System::Look(std::size_t i) const
     p.age = age[i];
     p.life = life[i];
     return p;
+}
+
+void System::Write(Drawn* out, const double (&origin)[3]) const
+{
+    for (std::size_t i = 0; i < living; ++i)
+    {
+        double place[3];
+        At(i, place);
+        const Colour colour = ColourOf(i);
+        Drawn& d = out[i];
+        for (int k = 0; k < 3; ++k)
+            d.place[k] = static_cast<float>(place[k] - origin[k]);
+        d.halfSide = HalfSide(i);
+        d.angle = static_cast<float>(angle[i] - 2 * PI * std::floor(angle[i] / (2 * PI) + 0.5));
+        d.colour[0] = colour.r;
+        d.colour[1] = colour.g;
+        d.colour[2] = colour.b;
+        d.colour[3] = colour.a;
+    }
 }
 
 // The box, and an end to particles that hit a wall that ends them or left the world: their numbers would soon be none.

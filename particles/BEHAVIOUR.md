@@ -224,8 +224,14 @@ that looks like a mistake, the last chapter says what we do instead.
   such a switch and a fixed rate lose more than a tenth; the small torch and one of the smoking torches lose almost half of
   their sparks. **Keep this**, or those flames get fuller than they were.
 - A switch that is off gives no births. The number in a round is births a second x the time that the switch is on, rounded
-  **down, always**: 6.6 gives 6, and 8.9999991 gives 8. The files are full of the second kind (2.6999998 a second for
-  3.3333333 s), and the game has always shown 8.
+  **down**: 6.6 gives 6, and 8.9999991 gives 8 (2.6999998 a second for 3.3333333 s). But a number that lies below a whole one
+  by less than about 4 parts in 100 million counts as that whole one: 24.9999994 gives 25, 9.99999978 gives 10, 29.9999995
+  gives 30. From 5 parts in 100 million on it is rounded down. The files are full of both kinds, about sixty systems of the
+  first. The four clouds of `se10aqueduct`, `se09breathactivate`, two blood sprays and `sigilstone01` show the difference.
+- **A birth that falls on the very end of a round**, such as the 45th of 30 a second in a round of 1.5 s: the present program loses
+  it in some rounds and not in others, depending on the clock. See "What we do otherwise".
+- **Rounds of only a few steps** (4 births in every 1/30 s): how many come, 2 to 4 a round, depends on the frame rate and on the
+  clock as well. At 240 steps a second all of them come. See "What we do otherwise".
 - **At most 15 per step per system.** At 60 steps a second that is 900 a second, at 30 only 450. It shows in the blood sprays
   (1900 a second asked, 91 drops at 60 steps instead of 190) and in the water splash (3500 and 3000 asked: 91 and 61 drops
   instead of 350 and 200). `sky-snow` asks for 1202, but the game never runs that model: it builds its snow from the numbers, see
@@ -254,8 +260,8 @@ that looks like a mistake, the last chapter says what we do instead.
 | Box | evenly in the box, its middle on the node |
 | Cylinder | evenly over the height, middle on the node; the distance from the axis is even from 0 to the radius, so it is denser near the axis |
 | Ball | the distance from the middle is even from 0 to the radius, and both angles are even from 0 to a full turn; so denser in the middle and toward the upper and lower pole |
-| Mesh | every triangle has the same chance, whatever its size. A triangle that names a point twice (strips are full of them) passes its chance on to the next one in the list. On its face evenly, in its middle, on one of its edges or in the middle of one, or on a point |
-| Nodes (the fire ball's) | one of the nodes below the source by chance, and there a point on the straight line to the node above it. The direction is that of the emitter, not of the line |
+| Mesh | every triangle of every mesh of the source has the same chance, whatever its size. A triangle that names a point twice (strips are full of them) passes its chance on to the next one in the list. On its face (how far toward the second corner is even from 0 to 1, the other two corners share the rest, so nearer to the second corner), in its middle, on one of its edges or in the middle of one, or on a point |
+| Nodes (the fire ball's) | one of the nodes below the source by chance, and there a point on the straight line to the node above it. The direction is the upward axis of the system, not that of the emitter's node nor of the line |
 
 A mesh gives the direction by its normals, the mean of the triangle's or edge's points. Two more ways exist in the format:
 any direction by chance, and along a fixed axis.
@@ -297,7 +303,7 @@ Units are units of the model, per second. "Strength" is the number in the file.
 | Range of a drag | whole within the range, then in a straight line to nothing at the falloff distance. Distance to the node in all directions |
 | Wind | speed grows by 100 x strength x the weather's wind (0 to 1) per second, in the wind's direction. The weather's wind is the same for all effects. In the files the strength is 0, so **the wind does nothing**, also not to the ash of the Shivering Isles |
 | Push | not one push but a steady one: speed grows by strength per second as long as it is on. Away from a point, straight away from a line (the axis through the node), or away from a plane on both sides (the axis stands on it). Weakening in a straight line (1 - distance / decay) or by e to the power of -(distance / decay); both only within the decay distance |
-| Carrier | a particle always moves along with that part of the carrier's speed: when born it gets it, and when the carrier's speed changes, all living particles change too |
+| Carrier | a particle always moves along with that part of the carrier's speed: when born it gets it, and when the carrier's speed changes, all living particles change too. Particles that move with the model get it as well, on top of moving along |
 | Bounce | the part of the speed toward the rectangle turns around, then the **whole** speed is multiplied by the bounce, also the part along the rectangle. Works from both sides. Beside the rectangle it flies on |
 | Particles that leave others | never used in the files. Where it is on: the others go on in the same direction, up to "direction chaos" x 180 degrees aside, at 1 to 1 + "speed chaos" times the speed |
 
@@ -337,6 +343,7 @@ In the first second or so after a start the old one is a little uneven, because 
 | Turbulence depends on the length of the step | The spread it has at 60 steps a second, at every frame rate |
 | A pull toward a node with turbulence is not what it should be: without decay it pulls harder with the distance, with decay it pulls along the axis instead of toward the node | The rule of the table under "Forces". Nothing of the game changes: only six systems have both, and in two of them the strength is 0, in the other four the decay is 512, so that the pull is gone at a hundredth of a unit. `[measured]` A mod could show a difference |
 | A changing birth rate is rounded in every step | The surface under the line, in whole particles |
+| A birth on the very end of a round, or in a round of a few steps, is lost now and then | Always born. Flames with such rounds have 2% to 4% more than they had |
 | Whole rounds of the birth switch are lost in a gap | After a gap shorter than the life, births as if the effect had run on |
 
 ## What the game gives and takes `[own]`

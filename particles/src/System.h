@@ -6,6 +6,8 @@
 #include "Random.h"
 #include "septim/particles/Effect.h"
 
+#include <algorithm>
+#include <cmath>
 #include <cstddef>
 #include <cstdint>
 #include <memory>
@@ -66,18 +68,28 @@ struct System
 
     // The particles, in the order of their births. Their places are in the world, seen from `anchor`, or in the space
     // of the system.
-    std::size_t living = 0;
-    std::vector<float> x, y, z, vx, vy, vz, age, life, size, angle, turning;
-    std::vector<std::uint8_t> generation;
+    std::size_t living = 0, room = 0;
+    // One row of `room` numbers for each, all in one piece of memory: most systems are small, and a computer fetches
+    // one piece much faster than twelve.
+    float *x = nullptr, *y = nullptr, *z = nullptr, *vx = nullptr, *vy = nullptr, *vz = nullptr;
+    float *age = nullptr, *life = nullptr, *size = nullptr, *angle = nullptr, *turning = nullptr;
+    std::uint8_t* generation = nullptr;
+    std::unique_ptr<float[]> rows;
     std::vector<double> ends; // Working memory: when in this step a place comes free. The first `waiting` count.
     std::size_t waiting = 0;
 
     double anchor[3] = {0, 0, 0};
     Place world; // Of the system, after the last step.
-    // After the last step: the source, the model, and the node of each rule. In the world or in the system.
-    std::vector<Place> before;
-    std::vector<Line> linesBefore; // In the model.
-    bool placed = false;           // Whether the last three are filled.
+    // After the last step: the source, the model, and the node of each rule that has one. In the world or in the
+    // system, and what they were worked out from: what did not change is not worked out again.
+    struct Node
+    {
+        Place inModel, place;
+    };
+    std::vector<Node> before;
+    Place modelBefore, placeBefore; // Of the model in the world and of the system in the model.
+    std::vector<Line> linesBefore;  // In the model.
+    bool placed = false;            // Whether the last four are filled.
     std::optional<Bounds> box;
 
     // Which rules are on in this step. The last of a kind counts, except for those that change the speed: these add up.
@@ -101,13 +113,16 @@ struct System
     void At(std::size_t i, double (&place)[3]) const;
     float HalfSide(std::size_t i) const;
     Colour ColourOf(std::size_t i) const;
+    void Write(Drawn* out, const double (&origin)[3]) const;
     Particle Look(std::size_t i) const;
 
     // Before a step.
     void Repair();
     void Ready(const StepInput& input, double seconds);
+    Moving Next(std::size_t node, const Place& inModel, const Place& whole, bool parentsStand);
     void MoveAnchor(const Place& to);
-    void AddRule(std::size_t rule, const Moving& node, const Vec3& wind);
+    void AddRule(std::size_t rule, const Vec3& wind);
+    void AddForce(std::size_t rule, const Moving& node);
 
     // Movement, in Forces.cpp. `from` is the moment in the step where it begins, and `whole` how long the step is.
     void Advance(std::size_t first, std::size_t last, double from, double seconds, double whole);
@@ -126,6 +141,59 @@ struct System
     void Remove(std::size_t kept, std::size_t i);
     void Measure();
 };
+
+// Asked for every particle in every picture, so they are here, where a compiler can put them into the loops.
+
+inline double Mixed(double a, double b, double part) { return a + (b - a) * part; }
+
+inline Colour ColourAt(const std::vector<ColourMoment>& moments, float passed)
+{
+    if (!(passed > moments.front().moment))
+        return moments.front().colour;
+    for (std::size_t i = 1; i < moments.size(); ++i)
+    {
+        const ColourMoment &a = moments[i - 1], &b = moments[i];
+        if (passed < b.moment)
+        {
+            const double part = (static_cast<double>(passed) - a.moment) / (static_cast<double>(b.moment) - a.moment);
+            return {static_cast<float>(Mixed(a.colour.r, b.colour.r, part)),
+                    static_cast<float>(Mixed(a.colour.g, b.colour.g, part)),
+                    static_cast<float>(Mixed(a.colour.b, b.colour.b, part)),
+                    static_cast<float>(Mixed(a.colour.a, b.colour.a, part))};
+        }
+    }
+    return moments.back().colour;
+}
+
+// Where a particle is in the world.
+inline void System::At(std::size_t i, double (&place)[3]) const
+{
+    const double inside[3] = {x[i], y[i], z[i]};
+    if (about->staysInWorld)
+        for (int k = 0; k < 3; ++k)
+            place[k] = anchor[k] + inside[k];
+    else
+        PutAt(world, inside, place);
+}
+
+inline float System::HalfSide(std::size_t i) const
+{
+    float grown = 1;
+    if (grow)
+    {
+        if (grow->grow > 0 && generation[i] == grow->growGeneration)
+            grown = std::min(grown, age[i] / grow->grow);
+        if (grow->shrink > 0 && generation[i] == grow->shrinkGeneration)
+            grown = std::min(grown, (life[i] - age[i]) / grow->shrink);
+        grown = std::max(grown, 0.001f);
+    }
+    return size[i] * grown * world.scale;
+}
+
+inline Colour System::ColourOf(std::size_t i) const
+{
+    return colours ? ColourAt(colours->moments, age[i] / life[i]) : about->source.colour;
+}
 } // namespace septim::particles::detail
 
 #endif
