@@ -5,13 +5,21 @@
 #define LAMPS 0
 #endif
 // With -DMATT, for both halves too, no shine comes from the lamps, and less has to go from one half to the other.
-#ifdef MATT
+#if defined(MATT) || defined(SKIN)
 const int WAYS = 1;
 #else
 const int WAYS = 2;
 #endif
 // With -DDEPTH, for both halves too, it is stone with depth: the alpha of its picture is a height.
 // With -DFINE, not together with -DMATT, for both halves too, the ways of the light are worked out at each pixel instead of at the corners.
+// With -DHAIR, for the pixel half alone, it is hair; its vertex half is one with -DFINE.
+// With -DSKIN, for both halves too, it is skin: light along its edges, two pictures more, and no shine.
+#ifdef HAIR
+#define FINE
+#endif
+#if (defined(DEPTH) || defined(SKIN)) && !defined(FINE)
+#define EYE_WAY // Goes from one half to the other.
+#endif
 #include "../../common/shaders/rows.glsl"
 
 layout(push_constant, row_major) uniform Numbers
@@ -27,11 +35,17 @@ layout(push_constant, row_major) uniform Numbers
 const uint CORNER_COLOURS = 1u, FOG = 2u, SHINE = 4u;
 bool Has(uint what) { return (has & what) != 0u; }
 
+#ifdef SKIN
+bool Shines() { return false; }
+#else
+bool Shines() { return Has(SHINE); }
+#endif
+
 vec3 SunWay() { return rows[thing].xyz; } // Toward the sun, 1 long.
 float Solid() { return rows[thing].w; }
 vec3 Eye() { return rows[thing + 1u].xyz; }
 float ShinePower() { return rows[thing + 1u].w; }
-vec3 OwnLight() { return rows[thing + 2u].xyz; }
+vec3 OwnLight() { return rows[thing + 2u].xyz; } // With HAIR the hair colour.
 float ShineLeft() { return rows[thing + 2u].w; }
 
 vec3 OneLong(vec3 way) { return way * inversesqrt(max(dot(way, way), 1e-12)); }

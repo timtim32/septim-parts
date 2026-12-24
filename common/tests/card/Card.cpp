@@ -18,7 +18,7 @@ namespace
 {
 constexpr VkFormat DEPTH = VK_FORMAT_D32_SFLOAT;
 constexpr VkFormat COLOUR = VK_FORMAT_R32G32B32A32_SFLOAT;
-constexpr std::uint32_t ROWS_SET = 0, PICTURES_SET = 1, SEEN_SET = 2, MOST_PICTURES = 4;
+constexpr std::uint32_t ROWS_SET = 0, PICTURES_SET = 1, SEEN_SET = 2, MOST_PICTURES = 10;
 constexpr VkShaderStageFlags BOTH = VK_SHADER_STAGE_VERTEX_BIT | VK_SHADER_STAGE_FRAGMENT_BIT;
 
 void Must(VkResult result, const char* what)
@@ -445,14 +445,15 @@ private:
     }
 
     Image MakeImage(VkFormat format, std::uint32_t width, std::uint32_t height, std::uint32_t levels,
-                    VkImageUsageFlags usage)
+                    VkImageUsageFlags usage, bool cube = false)
     {
         VkImageCreateInfo info{VK_STRUCTURE_TYPE_IMAGE_CREATE_INFO};
         info.imageType = VK_IMAGE_TYPE_2D;
         info.format = format;
         info.extent = {width, height, 1};
         info.mipLevels = levels;
-        info.arrayLayers = 1;
+        info.arrayLayers = cube ? 6 : 1;
+        info.flags = cube ? VkImageCreateFlags{VK_IMAGE_CREATE_CUBE_COMPATIBLE_BIT} : 0;
         info.samples = VK_SAMPLE_COUNT_1_BIT;
         info.usage = usage;
         Image i;
@@ -464,11 +465,11 @@ private:
         Must(vkBindImageMemory(device, i.image, Take(needs, VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT), 0), "a picture");
         VkImageViewCreateInfo view{VK_STRUCTURE_TYPE_IMAGE_VIEW_CREATE_INFO};
         view.image = i.image;
-        view.viewType = VK_IMAGE_VIEW_TYPE_2D;
+        view.viewType = cube ? VK_IMAGE_VIEW_TYPE_CUBE : VK_IMAGE_VIEW_TYPE_2D;
         view.format = format;
         view.subresourceRange = {format == DEPTH ? VkImageAspectFlags{VK_IMAGE_ASPECT_DEPTH_BIT}
                                                  : VkImageAspectFlags{VK_IMAGE_ASPECT_COLOR_BIT},
-                                 0, levels, 0, 1};
+                                 0, levels, 0, info.arrayLayers};
         Must(vkCreateImageView(device, &view, nullptr, &i.view), "a picture");
         const VkImageView seen = i.view;
         Later([=] { vkDestroyImageView(device, seen, nullptr); });
@@ -685,7 +686,8 @@ private:
                                            VK_FORMAT_BC1_RGBA_UNORM_BLOCK, VK_FORMAT_BC2_UNORM_BLOCK,
                                            VK_FORMAT_BC3_UNORM_BLOCK};
         const Image image = MakeImage(formats[static_cast<int>(p.kind)], p.width, p.height, p.levels,
-                                      VK_IMAGE_USAGE_SAMPLED_BIT | VK_IMAGE_USAGE_TRANSFER_DST_BIT);
+                                      VK_IMAGE_USAGE_SAMPLED_BIT | VK_IMAGE_USAGE_TRANSFER_DST_BIT, p.cube);
+        const std::uint32_t sides = p.cube ? 6 : 1;
         const Buffer bytes = MakeBuffer(p.bytes.size(), VK_BUFFER_USAGE_TRANSFER_SRC_BIT, p.bytes.data());
         std::vector<VkBufferImageCopy> copies;
         std::size_t at = 0;
@@ -695,7 +697,8 @@ private:
             copy.bufferOffset = at;
             copy.imageSubresource = {VK_IMAGE_ASPECT_COLOR_BIT, level, 0, 1};
             copy.imageExtent = {std::max(1u, p.width >> level), std::max(1u, p.height >> level), 1};
-            copies.push_back(copy);
+            for (; copy.imageSubresource.baseArrayLayer < sides; ++copy.imageSubresource.baseArrayLayer)
+                copies.push_back(copy);
             const std::size_t w = copy.imageExtent.width, h = copy.imageExtent.height;
             at += loose ? w * h * (p.kind == Kind::Bytes ? 4 : 16)
                         : (w + 3) / 4 * ((h + 3) / 4) * (p.kind == Kind::Dxt1 ? 8 : 16);
@@ -710,7 +713,7 @@ private:
                 b.newLayout = VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL;
                 b.srcQueueFamilyIndex = b.dstQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED;
                 b.image = image.image;
-                b.subresourceRange = {VK_IMAGE_ASPECT_COLOR_BIT, 0, p.levels, 0, 1};
+                b.subresourceRange = {VK_IMAGE_ASPECT_COLOR_BIT, 0, p.levels, 0, sides};
                 vkCmdPipelineBarrier(c, VK_PIPELINE_STAGE_TOP_OF_PIPE_BIT, VK_PIPELINE_STAGE_TRANSFER_BIT, 0, 0,
                                      nullptr, 0, nullptr, 1, &b);
                 vkCmdCopyBufferToImage(c, bytes.buffer, image.image, b.newLayout,
@@ -801,6 +804,8 @@ private:
             throw std::runtime_error("too many pictures");
         for (std::uint32_t i = 0; i < d.pictures.size(); ++i)
         {
+            if (!d.pictures[i])
+                continue;
             const VkDescriptorImageInfo image = Once(loaded, d.pictures[i], [&] { return Load(*d.pictures[i]); });
             give(PICTURES_SET, i, nullptr, &image);
         }

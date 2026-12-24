@@ -26,6 +26,7 @@ struct Picture
     float onEdge = 1;                // Samples for a surface seen on edge.
     bool smooth = false;
     bool repeats = true; // In both directions. Otherwise its edge goes on.
+    bool cube = false;   // Six times the same, for the sides of a cube.
 };
 
 struct Value
@@ -58,7 +59,7 @@ struct Draw
     std::vector<std::uint8_t> numbers;              // Push constants, at most 128 bytes.
     std::vector<float> rows;                        // The storage buffer of set 0.
     const std::vector<float>* sharedRows = nullptr; // Instead of `rows`: one buffer for all draws that name the same.
-    std::vector<const Picture*> pictures;           // The bindings of set 1.
+    std::vector<const Picture*> pictures;           // The bindings of set 1; null where nothing is.
     Laid laid = Laid::Covers;
     bool backs = true;   // Triangles whose corners run with the clock are drawn too.
     bool points = false; // Each corner as one pixel, instead of triangles. For a "seen_" vertex half.

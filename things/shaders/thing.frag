@@ -2,11 +2,14 @@
 #extension GL_GOOGLE_include_directive : require
 // A thing or a body in the picture: light with bumps, shine, lamps, glow and fog, all in one draw. Compile it with -DHOLES for
 // a draw with a cut-off, and without for all others, so that the card can leave out early what lies behind. With -DGLOW it has
-// a glow picture. For -DLAMPS, -DMATT, -DDEPTH and -DFINE see numbers.glsl.
+// a glow picture. For -DLAMPS, -DMATT, -DDEPTH, -DFINE, -DSKIN and -DHAIR see numbers.glsl.
 // With -DADDED it is for a draw that is added on top of another one of the same thing: with more lamps, or with shine alone. It
 // leaves out all that must count once for a pixel, so the light of the sky, and fades out in the fog.
-#if defined(HOLES) && defined(DEPTH)
-#error "The alpha of a stone with depth is a height and makes no holes."
+#if defined(DEPTH) && (defined(HOLES) || defined(SKIN))
+#error "The alpha of a stone with depth is a height: it makes no holes and is no skin."
+#endif
+#if defined(HAIR) && (defined(FINE) || defined(DEPTH) || defined(SKIN) || defined(GLOW) || defined(MATT))
+#error "Hair goes with LAMPS, HOLES and ADDED alone."
 #endif
 #if defined(FINE) && defined(MATT)
 #error "Leave out MATT: with FINE a thing without shine takes no less room."
@@ -18,6 +21,14 @@ layout(set = 1, binding = 0) uniform sampler2D picture;
 layout(set = 1, binding = 1) uniform sampler2D bumps; // The way a spot faces; in alpha how much it shines.
 #ifdef GLOW
 layout(set = 1, binding = 2) uniform sampler2D glow; // Where the thing gives light of its own.
+#endif
+#ifdef SKIN
+layout(set = 1, binding = 8) uniform sampler2D faceTone;   // Added to the colour, or taken away.
+layout(set = 1, binding = 9) uniform sampler2D faceDetail; // Times the colour.
+#endif
+#ifdef HAIR
+layout(set = 1, binding = 8) uniform sampler2D layer; // Lies over the colour, by its alpha.
+layout(set = 1, binding = 9) uniform sampler2D band;  // How strong the shine of the sun is, in its alpha.
 #endif
 layout(location = 0) in vec3 atAndFog;
 layout(location = 1) in vec3 tint;
@@ -32,7 +43,7 @@ layout(location = 5) in vec3 sunMiddle;
 #if LAMPS > 0
 layout(location = 6) in vec3 lampWays[WAYS * LAMPS];
 #endif
-#ifdef DEPTH
+#ifdef EYE_WAY
 layout(location = 6 + WAYS * LAMPS) in vec3 eyeWay;
 #endif
 #endif
@@ -60,13 +71,13 @@ Ways LampWays(int lamp) { return WaysTo(LampPlace(lamp).xyz - spot); }
 // the light that the game shows.
 Ways SunWays() { return Ways(sunWay, sunMiddle); }
 #if LAMPS > 0
-#ifdef MATT
+#if defined(MATT) || defined(SKIN)
 Ways LampWays(int lamp) { return Ways(lampWays[lamp], vec3(0.0)); }
 #else
 Ways LampWays(int lamp) { return Ways(lampWays[2 * lamp], lampWays[2 * lamp + 1]); }
 #endif
 #endif
-#ifdef DEPTH
+#ifdef EYE_WAY
 vec3 EyeWay() { return OneLong(eyeWay); }
 #endif
 #endif
@@ -88,7 +99,37 @@ struct Spot
 {
     vec3 faces;   // 1 long, as its surface sees it.
     float shines; // 0 to 1.
+#ifdef HAIR
+    vec3 dye; // What the hair colour does here: 1 is nothing.
+#endif
 };
+
+// What a light gives more because of where the eye is, wherever that light itself stands: on skin a soft one along the edge.
+float Edge(Spot s)
+{
+#ifdef SKIN
+    const float away = 1.0 - max(dot(s.faces, EyeWay()), 0.0);
+    return 0.5 * away * away * away;
+#else
+    return 0.0;
+#endif
+}
+
+#ifdef HAIR
+// The shine of hair runs across the locks in bands. For that it is smoother than its bumps. It depends on how much the hair looks
+// to the light and how much to the middle between light and eye.
+vec3 Bands(Spot s, Ways ways, bool lamp)
+{
+    const vec3 soft = OneLong(s.faces + vec3(0.0, 0.0, 2.0));
+    const vec2 first = max(vec2(dot(soft, ways.to), dot(soft, ways.middle)), 0.0);
+    if (lamp)
+        return vec3(0.7 * pow(1.0 - min(abs(first.x - first.y), 1.0), 30.0));
+    // The second one lies 3 degrees further from the right, and has the colour of the hair.
+    const vec3 leans = OneLong(soft - vec3(0.05, 0.0, 0.0));
+    const vec2 second = max(vec2(dot(leans, ways.to), dot(leans, ways.middle)), 0.0);
+    return 0.7 * textureLod(band, first, 0.0).a + s.dye * textureLod(band, second, 0.0).a;
+}
+#endif
 
 // What one light gives here, before a shadow takes its share.
 struct Shed
@@ -97,16 +138,21 @@ struct Shed
 };
 
 // `strength`: what arrives of the light.
-Shed ShedOn(Spot s, Ways ways, vec3 strength, bool shines)
+Shed ShedOn(Spot s, Ways ways, vec3 strength, float edge, bool shines, bool lamp)
 {
     const float angle = dot(s.faces, ways.to);
-    Shed shed = Shed(strength * max(angle, 0.0), vec3(0.0));
+    Shed shed = Shed(strength * (max(angle, 0.0) + edge), vec3(0.0));
+#ifdef HAIR
+    // None where the surface looks away, whatever its bumps say.
+    shed.shine = strength * (ShineLeft() * s.shines * max(ways.to.z, 0.0)) * Bands(s, ways, lamp);
+#else
     if (shines)
     {
         const float seen = dot(s.faces, OneLong(ways.middle));
         const float turned = angle * inversesqrt(max(dot(ways.to, ways.to), 1e-12));
         shed.shine = min(strength * (ShineLeft() * Shine(seen, ShinePower(), turned) * s.shines), 1.0);
     }
+#endif
     return shed;
 }
 
@@ -118,15 +164,29 @@ void main()
 #ifdef DEPTH
     seen.a = 1.0;
 #endif
+#ifdef SKIN
+    seen.rgb = max(seen.rgb + 2.0 * texture(faceTone, at).rgb - 1.0, 0.0) * 4.0 * texture(faceDetail, at).rgb;
+#endif
 #ifdef HOLES
     if (!(seen.a > cutOff))
         discard;
 #endif
     const vec4 bump = texture(bumps, at);
     const vec3 leans = bump.xyz * 2.0 - 1.0;
-    const Spot s = Spot(leans * inversesqrt(max(dot(leans, leans), 1e-8)), bump.a);
+    const vec3 faces = leans * inversesqrt(max(dot(leans, leans), 1e-8));
+#ifdef HAIR
+    const vec4 over = texture(layer, at);
+    seen.rgb = mix(seen.rgb, over.rgb, over.a);
+    // The green of a corner says how much it is hair: a ribbon keeps its colour, and has no bands.
+    const Spot s = Spot(faces, bump.a * tint.g, 2.0 * mix(vec3(0.5), OwnLight(), tint.g));
+    seen.rgb *= s.dye;
+#else
+    const Spot s = Spot(faces, bump.a);
+    seen.rgb *= tint;
+#endif
 
-    Shed sun = ShedOn(s, SunWays(), SunLight(), Has(SHINE));
+    const float edge = Edge(s);
+    Shed sun = ShedOn(s, SunWays(), SunLight(), edge, Shines(), false);
     const float left = SunLeft(spot, sun.light + sun.shine);
     sun.light *= left;
     vec3 light = sun.light;
@@ -141,7 +201,7 @@ void main()
         const float part = LampPartOf(LampPlace(i), spot, unused);
         if (part > 0.0)
         {
-            const Shed lamp = ShedOn(s, LampWays(i), LampLight(i) * part, WAYS == 2 && Has(SHINE));
+            const Shed lamp = ShedOn(s, LampWays(i), LampLight(i) * part, edge, WAYS == 2 && Shines(), true);
             const float lampLeft = LampLeft(i, spot, lamp.light + lamp.shine);
             light += lamp.light * lampLeft;
             shine += lamp.shine * lampLeft;
@@ -152,7 +212,7 @@ void main()
 #ifdef GLOW
     light += OwnLight() * texture(glow, at).rgb;
 #endif
-    const vec3 all = seen.rgb * tint * light + shine; // Shine takes neither the colour nor the tint.
+    const vec3 all = seen.rgb * light + shine; // Shine does not take the colour.
 #ifdef ADDED
     colour = vec4(all * (1.0 - clamp(atAndFog.z, 0.0, 1.0)), seen.a * Solid());
 #else
