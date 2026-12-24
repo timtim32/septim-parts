@@ -26,6 +26,16 @@ GLSL for Vulkan 1.0 and later, in [shaders](shaders). Compile them with `glslc`,
 `thing.frag` is the pixel half of both. Compile it a second time with `-DHOLES` for draws with a cut-off: a card can leave out early what
 lies behind something else, but not when the shader may throw pixels away.
 
+| Word for the compiler | Gives |
+|---|---|
+| `-DLAMPS=n`, 1 to 8, the same for both halves | room for so many lamps. A draw says how many there are, so 0, 1, 4 and 8 are enough |
+| `-DHOLES`, pixel half | the cut-off |
+| `-DGLOW`, pixel half | a glow picture, at binding 2 |
+| `-DMATT`, the same for both halves | no shine from the lamps; the sun still shines. Quicker for a thing without shine and with many lamps |
+
+**Room for lamps costs room between the two halves:** 22 locations for 8 lamps, 88 numbers, or 14 with `-DMATT`. Every card of a normal computer has 124 or more,
+but Vulkan only promises 64, enough for 5, and with `-DMATT` for 8: look at `maxVertexOutputComponents` and `maxFragmentInputComponents`.
+
 - **The numbers of a draw are push constants,** 84 bytes; every card takes 128. What a thing has, such as fog or shine, is a number too,
   so one pipeline serves things with and without.
 - **All else stands in one storage buffer** for the whole frame, that is bound once.
@@ -36,7 +46,7 @@ lies behind something else, but not when the shader may throw pixels away.
 |---|---:|---|
 | `Numbers` | 84 | draw |
 | `Light` | 48 | place: the same for all things under one sky |
-| `Thing` | 32 | thing and frame |
+| `Thing` | 48, and 32 for each lamp | thing and frame |
 | Bones | 48 each | body and frame; the shadow maps use the same rows |
 
 ## Use
@@ -51,12 +61,13 @@ SetFog(light, 4096, 150000);
 numbers.light = rows.Put(light); // Once for all things.
 
 Thing thing{};
-... // The sun and the eye as seen from the thing.
-numbers.thing = rows.Put(thing);
+... // The sun, the eye and the lamps as seen from the thing.
+lamps[0].fade = LampFade(reach);
+numbers.thing = rows.Put(thing, lamps, 3);
 numbers.firstBone = rows.PutBones(bones, 18); // Bodies.
 if (numbers.thing == NONE)
     ... // The buffer is too small: the caller must know, or the thing is not there.
-numbers.has = CORNER_COLOURS | FOG | SHINE;
+numbers.has = CORNER_COLOURS | FOG | SHINE | HasLamps(3);
 numbers.cutOff = CutOffFor(84); // With HOLES.
 vkCmdPushConstants(commands, layout, VERTEX | FRAGMENT, 0, sizeof(numbers), &numbers);
 ```
@@ -65,12 +76,14 @@ The settings of a pipeline: depth test "less or equal"; the front is the side wh
 unless the draw asks for both. The viewport is that of `ViewportFor` of `shadows`. For a thing that fades: mix by the alpha that comes out.
 
 **Shine that is added on top** of a plain thing needs no shader of its own: a black picture, no sky, and adding instead of covering. With
-fog it must fade out in it, so give it black fog.
+fog it must fade out in it, so give it black fog. **More than eight lamps** go the same way: a second draw with the other lamps, the picture
+as it is, no sky, no sun, black fog, and adding.
 
 ### What a program can hang in
 
-`openings.glsl` holds functions for what Septim adds itself: the shadow of the sun, light of the sky by direction, and more light, such as
-that of lava. Beside those it calls `Begin` before everything else and `End` after it. By itself all this adds nothing. To add something, write an `openings.glsl` of your own and name its folder first:
+`openings.glsl` holds functions for what Septim adds itself: the shadow of the sun and of each lamp, light of the sky by direction, and more
+light, such as that of lava. `Begin` is called before everything else and `End` after it. By itself all this adds nothing. To add something,
+write an `openings.glsl` of your own and name its folder first:
 
     glslc -I my/shaders -I things/shaders things/shaders/thing.frag -o thing.frag.spv
 
@@ -91,19 +104,19 @@ On an Apple M5 Pro, through MoltenVK. `things_card_tests` draws made-up things a
 side. `tools/compare_cases.py` draws the recorded draws of the game and lets the `compare.py` of the describing side judge them, each twice: as
 the card drew it, and worked out slowly from what the vertex half gives.
 
-| Recorded draws without lamps or glow, 16 cases, as parts of the middle brightness | Allowed | Worst on the card |
-|---|---:|---:|
-| Covered pixels that differ | 1 %, holes 5 % | 0 %, holes 0.2 % |
-| The colour of the whole | 3.5 % | 1.2 % |
-| Blocks of 8 x 8 pixels | 4 % | 1.3 % |
-| Single pixels | 10 % | 1.8 % |
-| Corners | 0.01 pixel | 0.0003 |
+| Recorded draws, 29 cases, as parts of the middle brightness | Allowed | Worst without lamps or glow | Worst with |
+|---|---:|---:|---:|
+| Covered pixels that differ | 1 %, holes 5 % | 0 %, holes 0.2 % | 0 % |
+| The colour of the whole | 3.5 % | 1.2 % | 1.8 % |
+| Blocks of 8 x 8 pixels | 4 % | 1.3 % | 2.1 % |
+| Single pixels | 10 % | 1.8 % | 8.9 % |
+| Corners | 0.01 pixel | 0.0003 | 0.0006 |
 
-The 17th case, `shine-alone-sun`, has only 495 pixels and wider limits, and is 3.7 % off as a whole, where 5 % is allowed.
-Worked out instead of drawn it is 0.1 % off.
+The 30th case, `shine-alone-sun`, has only 495 pixels and wider limits, and is 3.7 % off as a whole, where 5 % is allowed. Worked out instead
+of drawn it is 0.1 % off.
 
-The 200 single points of light without lamps or glow, put through both halves on the card, are all right. The worst are 6.3 % off, where the
-shine ends; 20 % is allowed there.
+The 340 single points of light, put through both halves on the card, are all right. The worst are 6.3 % off, where the shine ends; 20 % is
+allowed there.
 
 | Time on the card for one draw | Microseconds | Corners | Pixels |
 |---|---:|---:|---:|
@@ -112,7 +125,21 @@ shine ends; 20 % is allowed there.
 | A stone close by (`plain-stone-near`) | 2.5 | 80 | 23,637 |
 | A body (`plain-body`) | 1.4 | 410 | 744 |
 | A body with shine (`shine-body`) | 3.9 | 962 | 20,643 |
+| A body with shine and a lamp (`shine-lamp-body`) | 7.5 | 1,075 | 82,310 |
 
-`things_case time` draws a case 200 times in one pass and takes the quickest of 15 passes, while other programs use the card too.
+| Microseconds, by the number of lamps that reach the whole thing | 0 | 1 | 2 | 4 | 8 |
+|---|---:|---:|---:|---:|---:|
+| The house | 3.1 | 4.1 | 4.7 | 7.4 | 15.6 |
+| The house, `-DMATT` | | 3.5 | 4.1 | 5.8 | 10.3 |
+| The body | 1.4 | 2.5 | 3.0 | 4.2 | 13.1 |
+| The body, `-DMATT` | | 2.0 | 2.5 | 3.1 | 5.4 |
+
+So take the shaders with the least room that is enough, and those for matt things where there is no shine.
+
+`things_case time`, and `things_case lamps` for the second table, draw a case 200 times in one pass and take the quickest of 15 passes, while
+other programs use the card too.
+
+**No recording has** three lamps or more, glow with a lamp or on a body, or shine alone on a body. `things_card_tests` has made-up ones of
+each: they follow the rules of the description, not a picture of the game.
 
 **Not checked:** in the game, on another real card, and next to the old shaders for time.

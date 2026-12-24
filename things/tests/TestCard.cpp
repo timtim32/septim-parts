@@ -10,6 +10,8 @@
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#include <string>
+#include <vector>
 
 using namespace septim::things;
 
@@ -44,7 +46,7 @@ struct Row
     std::uint8_t bones[4];
 };
 
-constexpr std::uint32_t SIDE = 9, SEEN = 22;
+constexpr std::uint32_t SIDE = 9;
 constexpr float DEGREE = 3.14159265f / 180;
 
 // A way that is turned from straight out of the surface toward its right, or toward its up.
@@ -62,7 +64,10 @@ struct Square
     Thing thing{};
     Four colour{1, 1, 1, 1}, bump{0.5f, 0.5f, 1, 1};
     std::vector<float> bones; // A body when there are any.
-    const char* pixel = "thing.frag";
+    std::vector<Lamp> lamps;
+    Four glow{0, 0, 0, 1};
+    int slots = 0; // For lamps in the vertex half.
+    std::string pixel = "thing_0.frag";
     card::Laid laid = card::Laid::Covers;
     bool backs = false;
 
@@ -86,6 +91,20 @@ struct Square
     {
         for (int i = 0; i < 3; ++i)
             thing.eye[i] = from[static_cast<std::size_t>(i)] * 1e6f;
+    }
+    // With shaders that have room for so many.
+    void Room(int count, const char* kind = "")
+    {
+        slots = count;
+        pixel = "thing_" + std::to_string(count) + kind + ".frag";
+    }
+    void Shine(const Three& place, float reach, const Three& strength)
+    {
+        Lamp l{};
+        Set(l.place, place);
+        l.fade = LampFade(reach);
+        Set(l.light, strength);
+        lamps.push_back(l);
     }
     void Sun(const Three& way, const Three& strength = {1, 1, 1})
     {
@@ -112,12 +131,15 @@ struct Square
         draw.rows.assign(400, 1e9f);
         Rows to(draw.rows.data(), draw.rows.size() * 4);
         to.Put(Light{});
-        numbers.thing = to.Put(thing);
+        const std::uint32_t count = static_cast<std::uint32_t>(lamps.size());
+        numbers.thing = to.Put(thing, lamps.data(), count);
+        numbers.has = (numbers.has & 0xFFFF) | HasLamps(count);
         numbers.light = to.Put(light);
         numbers.firstBone = to.PutBones(bones.data(), static_cast<std::uint32_t>(bones.size() / 12));
         draw.numbers.resize(sizeof(numbers));
         std::memcpy(draw.numbers.data(), &numbers, sizeof(numbers));
-        draw.vertex = bones.empty() ? "thing.vert" : "body.vert";
+        draw.vertex = (bones.empty() ? "thing_" : "body_") + std::to_string(slots) +
+                      (pixel.find("_matt") != std::string::npos ? "_matt.vert" : ".vert");
         draw.pixel = pixel;
         draw.mesh = &mesh;
         draw.laid = laid;
@@ -141,9 +163,9 @@ Four Seen(card::Card& card, Square square, std::size_t x = SIDE / 2, std::size_t
 {
     card::Mesh mesh;
     card::Draw draw;
-    const card::Picture colour = OneDot(square.colour), bump = OneDot(square.bump);
+    const card::Picture colour = OneDot(square.colour), bump = OneDot(square.bump), glow = OneDot(square.glow);
     CHECK(square.Give(mesh, draw));
-    draw.pictures = {&colour, &bump};
+    draw.pictures = {&colour, &bump, &glow};
     std::vector<float> seen, depth, alpha;
     std::string error;
     if (!card.Render(SIDE, SIDE, {0, 0, SIDE, SIDE}, {draw}, &seen, depth, error, &alpha))
@@ -412,7 +434,7 @@ TEST_CASE("a pixel at or below the cut-off is a hole")
     if (!card)
         return;
     Square s;
-    s.pixel = "thing_holes.frag";
+    s.pixel = "thing_0_holes.frag";
     s.Sun({0, 0, 1});
     s.numbers.cutOff = CutOffFor(84);
     s.colour[3] = 84.0f / 255;
@@ -468,10 +490,10 @@ TEST_CASE("a body turns with its bones, and so does its light")
     card::Mesh mesh;
     card::Draw draw;
     REQUIRE(s.Give(mesh, draw));
-    draw.vertex = "seen_body.vert";
+    draw.vertex = "seen_body_0.vert";
     std::vector<float> seen;
     std::string error;
-    REQUIRE(card->Corners(draw, SEEN, seen, error));
+    REQUIRE(card->Corners(draw, 22, seen, error));
     CHECK(Near(seen[0], -c, 1e-5f)); // The first corner was at -1, -1.
     CHECK(Near(seen[1], -1.25f, 1e-5f));
 
@@ -482,8 +504,8 @@ TEST_CASE("a body turns with its bones, and so does its light")
         r.bones[1] = 0;
     }
     REQUIRE(s.Give(mesh, draw));
-    draw.vertex = "seen_body.vert";
-    REQUIRE(card->Corners(draw, SEEN, seen, error));
+    draw.vertex = "seen_body_0.vert";
+    REQUIRE(card->Corners(draw, 22, seen, error));
     CHECK(Near(seen[0], -(1 + c) / 2, 1e-5f));
     CHECK(Near(seen[1], -(1 + 1.25f) / 2, 1e-5f));
 }
@@ -494,14 +516,247 @@ TEST_CASE("a program can hang in shadows, a sky of its own and more light")
     if (!card)
         return;
     Square s;
+    s.slots = 2;
     s.pixel = "opened_thing.frag";
     s.numbers.has = SHINE;
     Set(s.light.sky, {0.5f, 0.5f, 0.5f});
     s.Sun({0, 0, 1});
     CHECK(Near(Seen(*card, s, 6), 2.5f, 2.5f, 2.5f));
     CHECK(Near(Seen(*card, s, 2), 1.125f, 1, 1));
-    s.pixel = "thing.frag";
+    s.Room(2);
     CHECK(Near(Seen(*card, s, 2), 2.5f, 2.5f, 2.5f));
+    // Nothing is left of the first lamp and its shine, and half of the second.
+    s.pixel = "opened_thing.frag";
+    s.Sun({0, 0, 1}, {0, 0, 0});
+    s.Shine({0, 0, 1000}, 1e6f, {0, 1, 0});
+    s.Shine({0, 0, 1000}, 1e6f, {0, 0, 1});
+    CHECK(Near(Seen(*card, s, 6), 0.5f, 2.5f, 2.5f));
+    CHECK(Near(Seen(*card, s, 2), 0.625f, 0.5f, 1.5f));
+}
+
+TEST_CASE("a lamp counts by its distance and its angle")
+{
+    card::Card* card = Here();
+    if (!card)
+        return;
+    const float table[][2] = {{0.1f, 0.99f}, {0.2f, 0.96f}, {0.3f, 0.91f}, {0.4f, 0.84f}, {0.5f, 0.75f}, {0.6f, 0.64f},
+                              {0.7f, 0.51f}, {0.8f, 0.36f}, {0.9f, 0.19f}, {1, 0},        {1.1f, 0}};
+    for (const auto& [part, want] : table)
+    {
+        Square s;
+        s.Room(1);
+        s.Shine({0, 0, part * 1e4f}, 1e4f, {1, 0.5f, 2});
+        CHECK(Near(Seen(*card, s), want, want / 2, want * 2, 0.02f));
+    }
+    const float angles[][2] = {{0, 0.75f}, {45, 0.53f}, {75, 0.19f}, {90, 0}, {120, 0}};
+    for (const auto& [angle, want] : angles)
+    {
+        Square s;
+        s.Room(1);
+        const Three way = Right(angle);
+        s.Shine({way[0] * 5000, 0, way[2] * 5000}, 1e4f, {1, 1, 1});
+        CHECK(Near(Seen(*card, s)[0], want));
+    }
+}
+
+TEST_CASE("up to eight lamps add up in one draw, each with its own way, light and shine")
+{
+    card::Card* card = Here();
+    if (!card)
+        return;
+    for (const int room : {1, 2, 4, 8})
+        for (int count = 0; count <= room; ++count)
+        {
+            Square s;
+            s.Room(room);
+            s.numbers.has = SHINE;
+            s.colour = {0.5f, 0.5f, 0.5f, 1};
+            s.Sun(Right(60), {0.5f, 0, 0});
+            // Every lamp stands somewhere else and has a colour and a distance of its own; some stand low or behind.
+            float want[3] = {0.125f, 0, 0};
+            const float sunShine = 0.5f * std::pow(std::cos(30 * DEGREE), 30.0f);
+            want[0] += sunShine;
+            for (int i = 0; i < count; ++i)
+            {
+                const float angle = 15.0f * static_cast<float>(i) * (i & 1 ? 1.0f : -1.0f),
+                            part = 0.1f * static_cast<float>(i + 1);
+                const Three way = i == 6 ? Three{0, 0, -1} : i & 2 ? Up(angle) : Right(angle);
+                Three light{};
+                light[static_cast<std::size_t>(i % 3)] = 0.5f + 0.4f * static_cast<float>(i);
+                s.Shine({way[0] * part * 1e5f, way[1] * part * 1e5f, way[2] * part * 1e5f}, 1e5f, light);
+                const float strength = light[static_cast<std::size_t>(i % 3)] * (1 - part * part);
+                const float faced = way[2], half = std::sqrt((1 + faced) / 2);
+                if (faced > 0) // The eye is straight above, so the middle way leans by half the angle.
+                    want[i % 3] += 0.5f * strength * faced + std::min(strength * std::pow(half, 30.0f), 1.0f);
+            }
+            CHECK(Near(Seen(*card, s), want[0], want[1], want[2], 0.012f));
+        }
+}
+
+TEST_CASE("the shine of a lamp fades with the distance, and is held at 1 for each lamp")
+{
+    card::Card* card = Here();
+    if (!card)
+        return;
+    const float table[][2] = {{1, 0.75f}, {2, 1}, {4, 1}};
+    for (const auto& [strength, want] : table)
+    {
+        Square s;
+        s.Room(4);
+        s.numbers.has = SHINE;
+        s.colour = {0, 0, 0, 1};
+        s.Shine({0, 0, 5000}, 1e4f, {strength, 0, 0});
+        CHECK(Near(Seen(*card, s)[0], want));
+        s.Shine({0, 0, 5000}, 1e4f, {strength, 0, 0});
+        s.Shine({0, 0, 5000}, 1e4f, {strength, 0, 0});
+        CHECK(Near(Seen(*card, s)[0], 3 * want));
+        s.Sun({0, 0, 1}, {1, 0, 0});
+        CHECK(Near(Seen(*card, s)[0], 3 * want + 1));
+        s.bump[3] = 0;
+        CHECK(Near(Seen(*card, s)[0], 0));
+    }
+}
+
+TEST_CASE("glow takes the colour of the thing and comes on top of the light")
+{
+    card::Card* card = Here();
+    if (!card)
+        return;
+    for (const float own : {0.0f, 0.5f, 1.0f})
+    {
+        Square s;
+        s.Room(0, "_glow");
+        s.glow = {1, 1, 0.5f, 1};
+        Set(s.thing.ownLight, {own, 2 * own, own});
+        CHECK(Near(Seen(*card, s), own, 2 * own, own / 2));
+        s.colour = {0.5f, 0.5f, 0.5f, 1};
+        CHECK(Near(Seen(*card, s), own / 2, own, own / 4));
+        s.numbers.has = CORNER_COLOURS;
+        for (Row& r : s.rows)
+            r.colour = {0, 0.5f, 1};
+        CHECK(Near(Seen(*card, s), 0, own / 2, own / 4));
+    }
+    Square s;
+    s.Room(0, "_glow");
+    s.Sun({0, 0, 1});
+    Set(s.light.sky, {0.4f, 0.4f, -3});
+    Set(s.thing.ownLight, {1, 1, 1});
+    s.glow = {0, 0.5f, 1, 1};
+    CHECK(Near(Seen(*card, s), 1.4f, 1.9f, 1));
+}
+
+TEST_CASE("glow and lamps go together, on things and on bodies, in fog and while they fade")
+{
+    card::Card* card = Here();
+    if (!card)
+        return;
+    for (const bool body : {false, true})
+    {
+        Square s;
+        s.Room(4, "_glow");
+        if (body)
+            s.bones = {1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0};
+        s.colour = {0.5f, 1, 1, 0.5f};
+        s.glow = {1, 0, 0, 1};
+        Set(s.thing.ownLight, {1, 1, 1});
+        Set(s.light.sky, {0.2f, 0.2f, 0.2f});
+        s.Shine({0, 0, 5000}, 1e4f, {1, 0, 0});
+        s.Shine({5000, 0, 0}, 1e4f, {9, 9, 9}); // From the side: nothing.
+        s.Shine({0, 0, 5000}, 1e4f, {0, 1, 0});
+        CHECK(Near(Seen(*card, s), 0.975f, 0.95f, 0.2f));
+        s.numbers.has = SHINE;
+        CHECK(Near(Seen(*card, s), 1.725f, 1.7f, 0.2f));
+
+        // Half in the fog: the way of the camera makes every corner 3000 away.
+        s.numbers.has = SHINE | FOG;
+        for (auto& row : s.numbers.toScreen)
+            for (float& number : row)
+                number *= 3000 / std::sqrt(3.0f);
+        Set(s.light.fog, {0, 0, 1});
+        s.thing.solid = 0.5f;
+        const Four seen = Seen(*card, s);
+        CHECK(Near(seen, 0.8625f, 0.85f, 0.6f));
+        CHECK(Near(seen[3], 0.25f));
+        s.laid = card::Laid::Mixes;
+        CHECK(Near(Seen(*card, s), 0.2156f, 0.2125f, 0.15f));
+    }
+}
+
+TEST_CASE("shine can be added on top of a plain thing or body")
+{
+    card::Card* card = Here();
+    if (!card)
+        return;
+    for (const bool body : {false, true})
+    {
+        Square s;
+        s.Room(1);
+        if (body)
+            s.bones = {1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0};
+        s.colour = {0.5f, 0.5f, 0.5f, 1};
+        s.Sun(Right(45));
+        s.Shine({3000, 0, 4000}, 1e4f, {1, 1, 1});
+        s.Look(Right(-20));
+        Set(s.light.sky, {0.1f, 0.1f, 0.1f});
+        s.numbers.has = SHINE;
+        const float once = Seen(*card, s)[0];
+        Square plain = s, loose = s;
+        plain.numbers.has = 0;
+        loose.colour = {0, 0, 0, 1};
+        Set(loose.light.sky, {0, 0, 0});
+        loose.laid = card::Laid::Adds;
+        CHECK(Near(Seen(*card, plain)[0] + Seen(*card, loose)[0], once, 1e-4f));
+        CHECK(Seen(*card, loose)[0] > 0.3f);
+    }
+}
+
+TEST_CASE("every shader puts a corner on the same spot to the last bit")
+{
+    card::Card* card = Here();
+    if (!card)
+        return;
+    for (const bool body : {false, true})
+    {
+        Square s;
+        s.numbers.has = SHINE | FOG;
+        const float some[4][4] = {{0.876713644f, 0.17201264f, -0.948841761f, -13.6899619f},
+                                  {1.50554578f, -1.33449822f, 1.14917155f, 5.40504755f},
+                                  {-0.35391053f, -0.806820717f, -0.473273385f, 35.2247792f},
+                                  {-0.353875139f, -0.806740035f, -0.473226058f, 35.3212567f}};
+        std::memcpy(s.numbers.toScreen, some, sizeof(some));
+        if (body)
+            s.bones = {0.9f, 0.1f, 0.3f, 7.7f, -0.2f, 1.1f, 0.13f, 3.1f, 0.31f, 0.07f, 0.93f, -1.9f,
+                       0.7f, 0.3f, 0.5f, 1.3f, 0.21f, 0.9f, 0.17f, 0.7f, 0.11f, 0.23f, 1.07f, 2.3f};
+        for (std::size_t i = 0; i < 4; ++i)
+        {
+            const float f = static_cast<float>(i);
+            s.rows[i].place = {1.37f * f - 2.1f, 3.3f / (f + 1.7f), 0.77f * f * f};
+            s.rows[i].weights = {0.31f, 0.17f + 0.1f * f, 0.23f};
+            s.rows[i].bones[1] = s.rows[i].bones[3] = 1;
+        }
+        std::vector<float> first;
+        for (const int room : {0, 1, 2, 4, 8})
+        {
+            s.Room(room);
+            s.lamps.clear();
+            for (int i = 0; i < room; ++i)
+                s.Shine({5, 6, 7}, 100, {1, 1, 1});
+            card::Mesh mesh;
+            card::Draw draw;
+            REQUIRE(s.Give(mesh, draw));
+            draw.vertex = "seen_" + draw.vertex;
+            const std::size_t floats = 22 + 6 * static_cast<std::size_t>(room);
+            std::vector<float> seen;
+            std::string error;
+            REQUIRE(card->Corners(draw, static_cast<std::uint32_t>(floats), seen, error));
+            std::vector<float> spots;
+            for (std::size_t i = 0; i < 4; ++i)
+                spots.insert(spots.end(), &seen[i * floats], &seen[i * floats] + 4);
+            if (first.empty())
+                first = spots;
+            CHECK(std::memcmp(first.data(), spots.data(), 64) == 0);
+        }
+    }
 }
 
 TEST_CASE("a program hears how much a shadow can take, and at the end how much of the light was sun")
@@ -517,13 +772,49 @@ TEST_CASE("a program hears how much a shadow can take, and at the end how much o
     SetFog(s.light, 0, 1);
     Set(s.light.sky, {0, 0.5f, 0});
     s.Sun({0, 0, 1}, {0.8f, 0, 0});
-    const Three lit[3] = {{0.8f, 0, 0}, {0.8f, 0.5f, 0}, {1.2f, 0, 0}};
-    const Three shaded[3] = {{0.2f, 0, 0}, {0.325f, 0.5f, 0}, {1.2f, 0, 0}};
-    const char* const pixels[3] = {"shown1_thing.frag", "shown2_thing.frag", "shown3_thing.frag"};
-    for (std::size_t show = 0; show < 3; ++show)
+    s.Room(2);
+    s.Shine({0, 0, 1000}, 1e6f, {0, 0, 0.25f});
+    s.Shine({0, 0, 1000}, 1e6f, {0, 0, 1});
+    const Three lit[4] = {{0.8f, 0, 0}, {0.8f, 0.5f, 1.25f}, {1.2f, 0, 0}, {0, 0, 1.5f}};
+    const Three shaded[4] = {{0.2f, 0, 0}, {0.325f, 0.5f, 0.5f}, {1.2f, 0, 0}, {0, 0, 1.5f}};
+    const char* const pixels[4] = {"shown1_thing.frag", "shown2_thing.frag", "shown3_thing.frag", "shown4_thing.frag"};
+    for (std::size_t show = 0; show < 4; ++show)
     {
         s.pixel = pixels[show];
         CHECK(Near(Seen(*card, s, 6), lit[show][0], lit[show][1], lit[show][2]));
         CHECK(Near(Seen(*card, s, 2), shaded[show][0], shaded[show][1], shaded[show][2]));
     }
+}
+
+TEST_CASE("a matt thing gets the same light from its lamps, and no shine of theirs")
+{
+    card::Card* card = Here();
+    if (!card)
+        return;
+    for (const int room : {1, 2, 4, 8})
+        for (const bool body : {false, true})
+        {
+            Square s;
+            s.Room(room);
+            if (body)
+                s.bones = {1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0};
+            s.Sun(Right(30), {0.5f, 0.5f, 0.5f});
+            s.bump = {0.6f, 0.45f, 0.9f, 1};
+            for (int i = 0; i < room; ++i)
+                s.Shine({3000.0f * static_cast<float>(i % 3), -900.0f * static_cast<float>(i), 4000}, 1e4f,
+                        {0.2f, 0.3f, 1});
+            const Four want = Seen(*card, s);
+            s.Room(room, "_matt");
+            CHECK(Near(Seen(*card, s), want[0], want[1], want[2], 1e-5f));
+            s.lamps.clear();
+            s.numbers.has = SHINE; // That of the sun stays.
+            s.colour = {0, 0, 0, 1};
+            s.bump = {0.5f, 0.5f, 1, 1};
+            s.Look(Right(-30));
+            CHECK(Near(Seen(*card, s)[0], 0.5f));
+            s.Sun(Right(30), {0, 0, 0});
+            s.Shine({0, 0, 5000}, 1e4f, {1, 1, 1});
+            s.Look({0, 0, 1});
+            CHECK(Near(Seen(*card, s)[0], 0));
+        }
 }

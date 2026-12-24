@@ -6,6 +6,7 @@
 #include "septim/common/Frame.h"
 
 #include <cstdint>
+#include <cstring>
 
 namespace septim
 {
@@ -29,6 +30,7 @@ constexpr std::uint32_t ROWS_SET = 0; // Binding 0: a storage buffer with the ro
 constexpr std::uint32_t PICTURES_SET = 1;
 constexpr std::uint32_t PICTURE = 0; // Bindings, each with its sampler.
 constexpr std::uint32_t BUMPS = 1;
+constexpr std::uint32_t GLOW = 2; // Only for a shader with -DGLOW.
 
 // ---- The numbers of a draw ----
 
@@ -36,6 +38,10 @@ constexpr std::uint32_t BUMPS = 1;
 constexpr std::uint32_t CORNER_COLOURS = 1;
 constexpr std::uint32_t FOG = 2;
 constexpr std::uint32_t SHINE = 4;
+
+// Lamps in one draw. A shader has room for as many as its -DLAMPS says, and skips what is not there.
+constexpr std::uint32_t MOST_LAMPS = 8;
+constexpr std::uint32_t HasLamps(std::uint32_t count) { return count << 16; }
 
 // Push constants, for both halves.
 struct Numbers
@@ -64,8 +70,19 @@ struct Thing
     float solid = 1; // Less while it fades in or out: the alpha that comes out.
     float eye[3];    // Only with SHINE, as the next.
     float shinePower;
+    float ownLight[3]; // Only with a glow picture. Own light without one belongs in the light of the sky.
+    float unused;
 };
-static_assert(sizeof(Thing) == 32, "the shaders count on this");
+static_assert(sizeof(Thing) == 48, "the shaders count on this");
+
+struct Lamp
+{
+    float place[3], fade; // From LampFade.
+    float light[3], unused;
+};
+static_assert(sizeof(Lamp) == 32, "the shaders count on this");
+
+using common::LampFade; // From its reach.
 
 using common::MOST_BONES;
 using common::NONE;
@@ -77,7 +94,19 @@ public:
     using common::Rows::Rows;
 
     using common::Rows::Put; // Light.
-    std::uint32_t Put(const Thing& thing) noexcept { return PutBytes(&thing, sizeof(thing)); }
+    // A thing and the lamps that shine on it, at most MOST_LAMPS. NONE, with nothing written, with more.
+    std::uint32_t Put(const Thing& thing, const Lamp* lamps = nullptr, std::uint32_t count = 0) noexcept
+    {
+        if (count > MOST_LAMPS || (count > 0 && !lamps))
+            return NONE;
+        void* const to = Take(sizeof(thing) + count * sizeof(Lamp));
+        if (!to)
+            return NONE;
+        std::memcpy(to, &thing, sizeof(thing));
+        if (count > 0)
+            std::memcpy(static_cast<unsigned char*>(to) + sizeof(thing), lamps, count * sizeof(Lamp));
+        return static_cast<std::uint32_t>((BytesUsed() - sizeof(thing) - count * sizeof(Lamp)) / 16);
+    }
 };
 } // namespace things
 } // namespace septim

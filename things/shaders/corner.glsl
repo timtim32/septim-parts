@@ -13,6 +13,9 @@ layout(location = 3) out vec3 facingThere;
 // right, up, and straight out of it. Each is 1 long here and gets shorter in between.
 layout(location = 4) out vec3 sunWay;
 layout(location = 5) out vec3 sunMiddle;
+#if LAMPS > 0
+layout(location = 6) out vec3 lampWays[WAYS * LAMPS]; // For each lamp the same two, or with MATT the first.
+#endif
 
 struct Surface
 {
@@ -34,5 +37,17 @@ void Give(vec3 place, Surface surface)
     spot = place;
     facingThere = surface.facing;
     sunWay = SeenFrom(surface, SunWay());
-    sunMiddle = Has(SHINE) ? SeenFrom(surface, SunWay() + OneLong(Eye() - place)) : vec3(0.0);
+    const vec3 toEye = OneLong(Eye() - place);
+    sunMiddle = Has(SHINE) ? SeenFrom(surface, SunWay() + toEye) : vec3(0.0);
+#if LAMPS > 0
+    for (int i = 0; i < LAMPS; ++i)
+    {
+        const bool there = i < LampCount();
+        const vec3 way = there ? OneLong(LampPlace(i).xyz - place) : vec3(0.0);
+        lampWays[WAYS * i] = there ? SeenFrom(surface, way) : vec3(0.0);
+#ifndef MATT
+        lampWays[WAYS * i + 1] = there && Has(SHINE) ? SeenFrom(surface, way + toEye) : vec3(0.0);
+#endif
+    }
+#endif
 }

@@ -1,7 +1,6 @@
 """python3 -I things/tools/compare_cases.py PROGRAM PLAIN: draws the recorded things and bodies of the describing side on the
 graphics card, and lets its compare.py judge them. PROGRAM is things_case, PLAIN the folder with compare.py, light.json, cases and
-pictures. The recordings come from the game and are not in this repository. Those with lamps or with a glow picture are left out:
-the shaders do not have that yet."""
+pictures. The recordings come from the game and are not in this repository."""
 import concurrent.futures
 import glob
 import importlib.util
@@ -13,7 +12,6 @@ import subprocess
 import sys
 import tempfile
 
-SEEN = 22  # Numbers that the vertex half gives for a corner.
 GROUPS = ('plain', 'lamps', 'shine', 'glow', 'fog', 'fading')
 
 
@@ -62,15 +60,23 @@ def thing(case, compare):
             return None
         faces = unit([2 * x - 1 for x in bump[:3]])
         light, bright = list(n['sky light']), [0] * 3
-        for way, middle, strength in ((at[12:15], at[15:18], n['sun light']),):
+        lights = [n['sun light']]
+        for lamp in n['lamps']:
+            away = [a - b for a, b in zip(lamp['place'], at[6:9])]
+            part = max(1 - dot(away, away) / lamp['reach'] ** 2, 0)
+            lights.append([part * x for x in lamp['light']])
+        for i, strength in enumerate(lights):
+            way, middle = at[12 + 6 * i:15 + 6 * i], at[15 + 6 * i:18 + 6 * i]
             angle = dot(faces, way)
             light = [a + b * max(angle, 0) for a, b in zip(light, strength)]
             if n['has shine']:
                 part = shine(dot(faces, unit(middle)), n['shine power'], dot(faces, unit(way))) * bump[3]
                 bright = [a + min(b * part, 1) for a, b in zip(bright, strength)]
+        own = [a * b for a, b in zip(look.get('glow', (0, 0, 0)), n['own light'])]
+        light = [max(a, 0) + b for a, b in zip(light, own)]
         far = min(max(at[2], 0), 1)
         alpha = colour[3] * n['solid'] if case['laid'] == 'mixes' else 1
-        return tuple(((colour[k] * at[3 + k] * max(light[k], 0) + bright[k]) * (1 - far) + n['fog colour'][k] * far) * alpha
+        return tuple(((colour[k] * at[3 + k] * light[k] + bright[k]) * (1 - far) + n['fog colour'][k] * far) * alpha
                      for k in range(3))
     return shade
 
@@ -82,7 +88,7 @@ def seen(program, folder, path):
     with tempfile.TemporaryDirectory() as temporary:
         out = [os.path.join(temporary, n) for n in ('result', 'seen')]
         run(program, 'draw', path, *out)
-        colours, corners = floats(out[0], 3), floats(out[1], SEEN)
+        colours, corners = floats(out[0], 3), floats(out[1], os.path.getsize(out[1]) // 4 // len(case['corners']))
     width = case['colours']['width']
     places, values = [c[:4] for c in corners], [c[4:] for c in corners]
     return [('card', *compare.judge(case, {(i % width, i // width): c for i, c in enumerate(colours) if c[0] >= 0})),
@@ -93,38 +99,27 @@ def seen(program, folder, path):
 def points(program, folder, path):
     compare = load(folder)
     with open(path, encoding='utf-8') as f:
-        every = {g: [p for p in points if not p['lamps'] and not any(p['own light'])] for g, points in json.load(f).items() if g in GROUPS}
-    counts = {g: len(p) for g, p in every.items()}
+        counts = {g: len(p) for g, p in json.load(f).items() if g in GROUPS}
     with tempfile.TemporaryDirectory() as temporary:
-        out, path = (os.path.join(temporary, n) for n in ('light', 'some'))
-        with open(path, 'w', encoding='utf-8') as f:
-            json.dump(every, f)
+        out = os.path.join(temporary, 'light')
         run(program, 'light', path, out)
         results = floats(out, 4)
-        return judge(compare, path, counts, results)
-
-
-def judge(compare, path, counts, results):
     judged, first = [], 0
-    for group in [g for g in GROUPS if counts[g]]:
+    for group in GROUPS:
         rest, last = iter(results[first:first + counts[group]]), [None, None]
 
         def give(point):  # Asked more than once for each point.
             if last[0] is not point:
                 last[:] = point, next(rest)
             return last[1]
-        judged.append(('light', *compare.light(group, give, path)))
+        judged.append(('light', *compare.light(group, give)))
         first += counts[group]
     return judged
 
 
 def main(program, folder):
     cases = [(points, os.path.join(folder, 'light.json'))]
-    for path in sorted(glob.glob(os.path.join(folder, 'cases', '*.json'))):
-        with open(path, encoding='utf-8') as f:
-            case = json.load(f)
-        if not case['numbers']['lamps'] and 'glow' not in case['pictures']:
-            cases.append((seen, path))
+    cases += [(seen, p) for p in sorted(glob.glob(os.path.join(folder, 'cases', '*.json')))]
     bad = 0
     with concurrent.futures.ProcessPoolExecutor(3) as pool:
         for results in pool.map(call, [(f, program, folder, p) for f, p in cases]):

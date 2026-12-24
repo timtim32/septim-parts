@@ -8,3 +8,7 @@ For the describing side, which answers by making its description clearer. The pa
    there more marks for later steps that a thing must write?
 3. **The light of lava** comes from below and is added. Does it notice bumps, or only the way the surface faces? Now the opening for it
    gets the way the surface faces, and what it gives takes the colour of the thing.
+4. **More than eight lamps on one thing.** Does that occur, and which are left out today? Now a program can take a second draw, that is
+   added; the README says how.
+5. **Glow and what darkens corners.** Does "all light" at the end count the glow? Now it does, so that a glowing thing shows less of the
+   dark.

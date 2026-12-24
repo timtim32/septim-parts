@@ -20,9 +20,10 @@ eyes, stones with depth, and what reads the shadow maps.
 Colours are light and may be far above 1. They are handed on like that. `[code]`
 
 - **The sun** goes by the cosine of the angle between the way a spot faces and the sun: nothing from behind. `[point]`
+- **A lamp** does the same by its angle, times 1 less the square of the distance as a part of its reach: 0.75 at half its reach. `[point]`
 - **The sky** gives the same on every side and does not notice bumps. It may be a little below 0 in a dark mood, and takes from the
   other light then; the sum is never below 0. `[point]`
-- Lights add up and nothing is held at 1. `[point]`
+- Lights add up and nothing is held at 1. `[point]` All lamps are in one draw, where the game takes several. `[own]`
 
 **Bumps.** The bump picture says for each pixel which way it faces: half is nothing, red goes to the right in the picture on the
 surface, green up, blue straight out. Only the direction counts. A bump can see the sun although the surface looks away. `[point]`
@@ -30,6 +31,10 @@ surface, green up, blue straight out. Only the direction counts. A bump can see 
 **The way to a light belongs to the corners.** Each corner measures it against its own right, up and facing, as they are, and makes
 what comes out 1 long. `[tried]` In between it is spread and gets shorter; it is not made 1 long again, or a rock with few corners is
 10 % too bright. `[card]` The spots of the bump picture are per pixel.
+
+**Glow.** A second picture says where the thing gives light of its own, and a colour of the material how much. It comes on top of the
+other light and takes the colour of the thing like that. `[point]` Own light without such a picture belongs in the light of the sky, and the
+program puts it there. `[code]`
 
 **Colour.** The light times the picture, times the corner colour if the thing says that it has those. `[point]`
 
@@ -39,14 +44,15 @@ A bright spot where the eye sees a light mirrored: the cosine between the way a 
 light, to a power that belongs to the material. `[point]`
 
 - That middle way belongs to the corners as well. In between it **is** made 1 long again. `[tried]`
-- Times the alpha of the bump picture, times the light, and at most 1 for each colour and each light. `[point]`
-- It comes on top: neither the picture nor the corner colour counts. The sky gives none. `[point]`
+- Times the alpha of the bump picture, times the light, and at most 1 for each colour and each light. For a lamp the distance counts as for its
+  light, before it is held at 1. `[point]`
+- It comes on top: neither the picture nor the corner colour counts. Sky and glow give none. `[point]`
 - Where the light goes down it ends: all of it up to about 73 degrees, half at 90, nothing from 120. The game has a step at 78; here
   it is smooth. `[point]` `[own]`
 
 ## Fog
 
-From its near to its far end the thing gives way to the colour of the fog, light and shine alike. Alpha does not change. The distance
+From its near to its far end the thing gives way to the colour of the fog, light, shine and glow alike. Alpha does not change. The distance
 is taken after the camera, where the edges are pulled outward: at the edge of the picture there is more fog. Everything around does
 the same, so a thing must too. `[point]` A thing says whether it takes fog.
 
@@ -67,7 +73,7 @@ in `foliage`, there is a call before everything else and one after it, and a sha
 ## Bodies
 
 Each corner goes along with four of at most 18 bones: three weights, and the rest for the fourth. Its right, up and facing turn along, and
-only their direction counts: bones may be stretched. `[counted]` `[point]` Sun and eye are given as seen from the body.
+only their direction counts: bones may be stretched. `[counted]` `[point]` Sun, lamps and eye are given as seen from the body.
 
 ## Every draw puts a corner on the same spot
 

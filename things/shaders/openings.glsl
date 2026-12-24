@@ -10,6 +10,10 @@ void Begin() {}
 // the colour of the thing: where it is 0 there is nothing to look up.
 float SunLeft(vec3 place, vec3 sun) { return 1.0; }
 
+// The shadow of a lamp, 0 for the first of this draw: the share of its light and of its shine that is left. `light` is what the
+// answer will make less.
+float LampLeft(int lamp, vec3 place, vec3 light) { return 1.0; }
+
 // The light of the sky by direction, with dark corners, in place of the plain one.
 vec3 SkyOn(vec3 facing, vec3 place, vec3 plain) { return plain; }
 
