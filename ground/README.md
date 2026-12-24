@@ -234,7 +234,7 @@ each. Every one is the quickest of 15 passes, and for the field the middle one o
 | Solid, in any order | 0.62 | 0.05 |
 | Solid, near draws first | 0.62 | 0.04 |
 
-So drawing it solid is no quicker on this card. One recorded draw of 228 copies takes 9 to 25 microseconds.
+So drawing it solid is no quicker on this card. While other programs kept the card busier, all four took 0.74 to 0.80 ms. One recorded draw of 228 copies takes 9 to 25 microseconds.
 
 **No recording has** the hills in the mirror of water, more than one lamp, glow with a lamp, or grass that fades. `ground_card_tests` has made-up ones of each.
 

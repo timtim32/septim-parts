@@ -55,7 +55,8 @@ enum class Laid
 {
     Covers,
     Adds,
-    Mixes // By its alpha.
+    Mixes,      // By its alpha.
+    AddsByAlpha // Its colour times its alpha.
 };
 
 struct Draw
@@ -70,7 +71,8 @@ struct Draw
     bool oneSampler = false; // Binding 0 of set 1 is a sampler, that of the first picture, and the pictures have none
                              // of their own. They begin at binding 1.
     Laid laid = Laid::Covers;
-    bool backs = true;   // Triangles whose corners run with the clock are drawn too.
+    bool backs = true; // Triangles whose corners run with the clock are drawn too.
+    bool writesDepth = true;
     bool points = false; // Each corner as one pixel, instead of triangles. For a "seen_" vertex half.
 };
 
@@ -98,10 +100,11 @@ public:
     // Draws into a rectangle of an empty picture of width x height, half a pixel to the right and down, and gives that
     // whole picture back, from the top. Depth: 1 is empty. Colour: red, green, blue as floats, -1 where nothing was
     // drawn; without `colour` there is no colour picture at all. Draws that add or mix start from black. `alpha`: what
-    // the pixel half gave for it.
+    // the pixel half gave for it. `ground`: the picture begins with this in red, green and blue instead, and comes back
+    // as it is: for what is drawn at the far end, where the depth does not tell what was drawn.
     virtual bool Render(std::uint32_t width, std::uint32_t height, const Rectangle& to, const std::vector<Draw>& draws,
                         std::vector<float>* colour, std::vector<float>& depth, std::string& error,
-                        std::vector<float>* alpha = nullptr) = 0;
+                        std::vector<float>* alpha = nullptr, const float* ground = nullptr) = 0;
 
     // What a "seen_" vertex half wrote down: `floats` numbers for each row of the mesh, and all that for each copy.
     virtual bool Corners(const Draw& draw, std::uint32_t floats, std::vector<float>& seen, std::string& error) = 0;
