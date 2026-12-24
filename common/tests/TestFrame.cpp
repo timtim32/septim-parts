@@ -1,0 +1,40 @@
+#include "Check.h"
+#include "septim/common/Frame.h"
+
+#include <vector>
+
+using namespace septim::common;
+
+TEST_CASE("frame: fog rises from its near to its far end")
+{
+    Light light{};
+    SetFog(light, 1000, 5000);
+    CHECK_EQ(light.fogStart, 1000.0f);
+    CHECK_EQ((3000 - light.fogStart) * light.fogRise, 0.5f);
+    SetFog(light, 100, 100); // A wall of fog, and no division by nothing.
+    CHECK((101 - light.fogStart) * light.fogRise >= 1);
+    CHECK_EQ(LampFade(4), 1.0f / 16);
+    CHECK_EQ(LampFade(0), 0.0f);
+}
+
+TEST_CASE("frame: light and bones stand behind each other, and nothing is written that does not fit")
+{
+    std::vector<float> memory(3 * 4 + 2 * 12 + 4, -1.0f), bones(MOST_BONES * 12, 5.0f);
+    Rows rows(memory.data(), memory.size() * 4);
+    Light light{};
+    light.sky[0] = 0.25f;
+    const std::uint32_t first = rows.Put(light); // CHECK_EQ works out twice what it is given.
+    CHECK_EQ(first, 0u);
+    CHECK_EQ(memory[0], 0.25f);
+    CHECK(rows.PutBones(bones.data(), 3) == NONE);
+    CHECK_EQ(memory[12], -1.0f);
+    const std::uint32_t second = rows.PutBones(bones.data(), 2);
+    CHECK_EQ(second, 3u);
+    CHECK(rows.Put(light) == NONE);
+    CHECK_EQ(rows.BytesUsed(), std::size_t{3 * 16 + 2 * BONE_BYTES});
+    CHECK_EQ(memory.back(), -1.0f);
+    CHECK(rows.PutBones(bones.data(), 0) == NONE);
+    CHECK(rows.PutBones(nullptr, 1) == NONE);
+    Rows none(nullptr, 1000);
+    CHECK(none.Put(light) == NONE);
+}

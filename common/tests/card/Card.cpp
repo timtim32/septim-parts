@@ -16,7 +16,7 @@ namespace
 {
 constexpr VkFormat DEPTH = VK_FORMAT_D32_SFLOAT;
 constexpr VkFormat COLOUR = VK_FORMAT_R32G32B32A32_SFLOAT;
-constexpr std::uint32_t ROWS_SET = 0, PICTURES_SET = 1, SEEN_SET = 2, MOST_PICTURES = 2;
+constexpr std::uint32_t ROWS_SET = 0, PICTURES_SET = 1, SEEN_SET = 2, MOST_PICTURES = 4;
 constexpr VkShaderStageFlags BOTH = VK_SHADER_STAGE_VERTEX_BIT | VK_SHADER_STAGE_FRAGMENT_BIT;
 
 void Must(VkResult result, const char* what)
@@ -87,7 +87,8 @@ public:
     std::string Name() const override { return properties.deviceName; }
 
     bool Render(std::uint32_t width, std::uint32_t height, const Rectangle& to, const std::vector<Draw>& draws,
-                std::vector<float>* colour, std::vector<float>& depth, std::string& error) override
+                std::vector<float>* colour, std::vector<float>& depth, std::string& error,
+                std::vector<float>* alpha) override
     {
         return Try(error,
                    [&]
@@ -97,12 +98,16 @@ public:
                        const Buffer deep = MakeBuffer(pixels * 4, VK_BUFFER_USAGE_TRANSFER_DST_BIT);
                        const Buffer seen = MakeBuffer(colour ? pixels * 16 : 0, VK_BUFFER_USAGE_TRANSFER_DST_BIT);
                        std::vector<Step> steps;
+                       bool covers = true;
                        for (const Draw& d : draws)
-                           steps.push_back(Prepare(d, colour != nullptr, false, 0));
+                       {
+                           steps.push_back(Prepare(d, colour != nullptr, d.laid, 0));
+                           covers = covers && d.laid == Laid::Covers;
+                       }
                        Run(
                            [&](VkCommandBuffer c)
                            {
-                               Pass(c, t, to, steps, 1);
+                               Pass(c, t, to, steps, 1, covers ? -1.0f : 0.0f);
                                Copy(c, t.depth, VK_IMAGE_ASPECT_DEPTH_BIT, width, height, deep);
                                if (colour)
                                    Copy(c, t.colour, VK_IMAGE_ASPECT_COLOR_BIT, width, height, seen);
@@ -113,9 +118,16 @@ public:
                            return;
                        const float* four = static_cast<const float*>(seen.memory);
                        colour->resize(pixels * 3);
+                       if (alpha)
+                           alpha->resize(pixels);
                        for (std::size_t i = 0; i < pixels; ++i)
-                           std::copy(four + 4 * i, four + 4 * i + 3,
-                                     colour->begin() + static_cast<std::ptrdiff_t>(3 * i));
+                       {
+                           const bool empty = !covers && !(z[i] < 1);
+                           for (std::size_t k = 0; k < 3; ++k)
+                               (*colour)[3 * i + k] = empty ? -1 : four[4 * i + k];
+                           if (alpha)
+                               (*alpha)[i] = four[4 * i + 3];
+                       }
                    });
     }
 
@@ -129,7 +141,7 @@ public:
                        d.pixel.clear();
                        const std::size_t count = std::size_t{d.mesh->Rows()} * floats;
                        Buffer out;
-                       const Step step = Prepare(d, false, false, count * 4, &out);
+                       const Step step = Prepare(d, false, Laid::Covers, count * 4, &out);
                        const Target t = MakeTarget(4, 4, false);
                        Run([&](VkCommandBuffer c) { Pass(c, t, {0, 0, 4, 4}, {step}, 1); });
                        seen.resize(count);
@@ -146,7 +158,7 @@ public:
                        if (!clock)
                            throw std::runtime_error("this card has no clock");
                        const Target t = MakeTarget(width, height, colour);
-                       const Step step = Prepare(draw, colour, true, 0);
+                       const Step step = Prepare(draw, colour, Laid::Adds, 0);
                        VkQueryPoolCreateInfo info{VK_STRUCTURE_TYPE_QUERY_POOL_CREATE_INFO};
                        info.queryType = VK_QUERY_TYPE_TIMESTAMP;
                        info.queryCount = 2;
@@ -288,7 +300,7 @@ private:
 
     void MakeLayouts()
     {
-        // The rows, two pictures, and what a "seen_" vertex half writes.
+        // The rows, the pictures, and what a "seen_" vertex half writes.
         const VkDescriptorType types[3] = {VK_DESCRIPTOR_TYPE_STORAGE_BUFFER, VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER,
                                            VK_DESCRIPTOR_TYPE_STORAGE_BUFFER};
         for (std::uint32_t i = 0; i < 3; ++i)
@@ -451,12 +463,12 @@ private:
     }
 
     static void Pass(VkCommandBuffer c, const Target& t, const Rectangle& to, const std::vector<Step>& steps,
-                     std::uint32_t times)
+                     std::uint32_t times, float ground = -1)
     {
         VkClearValue empty[2] = {};
         empty[0].depthStencil.depth = 1;
         for (float& x : empty[1].color.float32)
-            x = -1;
+            x = ground;
         VkRenderPassBeginInfo begin{VK_STRUCTURE_TYPE_RENDER_PASS_BEGIN_INFO};
         begin.renderPass = t.pass;
         begin.framebuffer = t.frame;
@@ -528,7 +540,7 @@ private:
         return module;
     }
 
-    VkPipeline Pipeline(const Draw& d, bool colour, bool add)
+    VkPipeline Pipeline(const Draw& d, bool colour, Laid laid)
     {
         VkPipelineShaderStageCreateInfo stages[2] = {{VK_STRUCTURE_TYPE_PIPELINE_SHADER_STAGE_CREATE_INFO},
                                                      {VK_STRUCTURE_TYPE_PIPELINE_SHADER_STAGE_CREATE_INFO}};
@@ -547,7 +559,7 @@ private:
         const VkVertexInputBindingDescription row{0, d.mesh->rowBytes, VK_VERTEX_INPUT_RATE_VERTEX};
         std::vector<VkVertexInputAttributeDescription> values;
         for (const Value& v : d.mesh->values)
-            values.push_back({v.location, 0, floats[v.floats - 1], v.offset});
+            values.push_back({v.location, 0, v.floats > 0 ? floats[v.floats - 1] : VK_FORMAT_R8G8B8A8_UINT, v.offset});
         VkPipelineVertexInputStateCreateInfo input{VK_STRUCTURE_TYPE_PIPELINE_VERTEX_INPUT_STATE_CREATE_INFO};
         input.vertexBindingDescriptionCount = 1;
         input.pVertexBindingDescriptions = &row;
@@ -561,7 +573,8 @@ private:
         viewport.viewportCount = viewport.scissorCount = 1;
         VkPipelineRasterizationStateCreateInfo raster{VK_STRUCTURE_TYPE_PIPELINE_RASTERIZATION_STATE_CREATE_INFO};
         raster.polygonMode = VK_POLYGON_MODE_FILL;
-        raster.cullMode = VK_CULL_MODE_NONE;
+        raster.cullMode = d.backs ? VK_CULL_MODE_NONE : VK_CULL_MODE_BACK_BIT;
+        raster.frontFace = VK_FRONT_FACE_COUNTER_CLOCKWISE;
         raster.lineWidth = 1;
         VkPipelineMultisampleStateCreateInfo samples{VK_STRUCTURE_TYPE_PIPELINE_MULTISAMPLE_STATE_CREATE_INFO};
         samples.rasterizationSamples = VK_SAMPLE_COUNT_1_BIT;
@@ -569,10 +582,12 @@ private:
         depth.depthTestEnable = depth.depthWriteEnable = VK_TRUE;
         depth.depthCompareOp = VK_COMPARE_OP_LESS_OR_EQUAL;
         VkPipelineColorBlendAttachmentState mix{};
-        mix.blendEnable = add;
-        mix.srcColorBlendFactor = mix.dstColorBlendFactor = VK_BLEND_FACTOR_ONE;
-        mix.srcAlphaBlendFactor = mix.dstAlphaBlendFactor = VK_BLEND_FACTOR_ONE;
-        mix.colorWriteMask = VK_COLOR_COMPONENT_R_BIT | VK_COLOR_COMPONENT_G_BIT | VK_COLOR_COMPONENT_B_BIT;
+        mix.blendEnable = laid != Laid::Covers;
+        mix.srcColorBlendFactor = laid == Laid::Mixes ? VK_BLEND_FACTOR_SRC_ALPHA : VK_BLEND_FACTOR_ONE;
+        mix.dstColorBlendFactor = laid == Laid::Mixes ? VK_BLEND_FACTOR_ONE_MINUS_SRC_ALPHA : VK_BLEND_FACTOR_ONE;
+        mix.srcAlphaBlendFactor = VK_BLEND_FACTOR_ONE; // The alpha of the last draw stays.
+        mix.colorWriteMask =
+            VK_COLOR_COMPONENT_R_BIT | VK_COLOR_COMPONENT_G_BIT | VK_COLOR_COMPONENT_B_BIT | VK_COLOR_COMPONENT_A_BIT;
         VkPipelineColorBlendStateCreateInfo blend{VK_STRUCTURE_TYPE_PIPELINE_COLOR_BLEND_STATE_CREATE_INFO};
         blend.attachmentCount = 1;
         blend.pAttachments = &mix;
@@ -650,7 +665,8 @@ private:
         const bool smooth = p.kind != Kind::Floats;
         info.magFilter = info.minFilter = smooth ? VK_FILTER_LINEAR : VK_FILTER_NEAREST;
         info.mipmapMode = smooth ? VK_SAMPLER_MIPMAP_MODE_LINEAR : VK_SAMPLER_MIPMAP_MODE_NEAREST;
-        info.addressModeU = info.addressModeV = info.addressModeW = VK_SAMPLER_ADDRESS_MODE_REPEAT;
+        info.addressModeU = info.addressModeV = info.addressModeW =
+            p.repeats ? VK_SAMPLER_ADDRESS_MODE_REPEAT : VK_SAMPLER_ADDRESS_MODE_CLAMP_TO_EDGE;
         info.maxLod = VK_LOD_CLAMP_NONE;
         info.anisotropyEnable = anisotropy && p.onEdge > 1;
         info.maxAnisotropy = std::min(p.onEdge, properties.limits.maxSamplerAnisotropy);
@@ -661,11 +677,11 @@ private:
     }
 
     // Makes all that a draw needs, and gives back what draws it. `seen`: bytes for a "seen_" vertex half to write in.
-    Step Prepare(const Draw& d, bool colour, bool add, std::size_t seen, Buffer* out = nullptr)
+    Step Prepare(const Draw& d, bool colour, Laid laid, std::size_t seen, Buffer* out = nullptr)
     {
         if (d.points && !writes)
             throw std::runtime_error("this card cannot write from a vertex shader");
-        const VkPipeline pipeline = Pipeline(d, colour, add);
+        const VkPipeline pipeline = Pipeline(d, colour, laid);
         const Mesh& m = *d.mesh;
         const Buffer rows = MakeBuffer(m.rows.size(), VK_BUFFER_USAGE_VERTEX_BUFFER_BIT, m.rows.data());
         const Buffer triangles =

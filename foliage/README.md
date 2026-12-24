@@ -13,7 +13,8 @@ shaders.
 
 ## The shaders
 
-GLSL for Vulkan 1.0 and later, in [shaders](shaders). Compile them with `glslc`, or with `glslangValidator -V`:
+GLSL for Vulkan 1.0 and later, in [shaders](shaders). Compile them with `glslc`, or with `glslangValidator -V`. What other parts need as well
+stands in [common/shaders](../common/shaders); they find it by themselves, as long as the folders of this repository stay together.
 
     glslc -I foliage/shaders foliage/shaders/leaves_shadow.vert -o leaves_shadow.vert.spv
 

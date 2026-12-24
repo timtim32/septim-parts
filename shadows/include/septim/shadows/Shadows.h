@@ -3,6 +3,8 @@
 #ifndef SEPTIM_SHADOWS_SHADOWS_H
 #define SEPTIM_SHADOWS_SHADOWS_H
 
+#include "septim/common/Frame.h"
+
 #include <cstddef>
 #include <cstdint>
 
@@ -75,28 +77,20 @@ CutOff CutOffFor(Test test, std::uint8_t value) noexcept;
 
 // ---- Bodies ----
 
-constexpr std::uint32_t MOST_BONES = 18; // In one draw.
-constexpr std::uint32_t BONE_BYTES = 48; // Three rows of four floats; the fourth holds the move.
-constexpr std::uint32_t NONE = 0xFFFFFFFF;
+using common::BONE_BYTES; // Three rows of four floats; the fourth holds the move.
+using common::MOST_BONES; // In one draw.
+using common::NONE;
 
-// Puts the bones of the bodies of a frame behind each other in memory of the caller. That may be memory of the card: it
-// is written once, in rising order, and never read. For one thread at a time.
-class BoneRows
+// Puts the bones of the bodies of a frame behind each other: common::Rows, for a program that has nothing else to put
+// there.
+class BoneRows : private common::Rows
 {
 public:
-    // The memory must begin where the storage buffer is bound.
-    BoneRows(void* memory, std::size_t bytes) noexcept;
+    using common::Rows::BytesUsed;
+    using common::Rows::Rows;
 
-    // The number for Numbers::firstBoneRow. It is the same for a body in every map, so put its bones only once. NONE,
-    // with nothing written, when it does not fit, or without bones or with more than MOST_BONES. Bone numbers in the
-    // mesh must be below `bones`: the shader does not look.
-    std::uint32_t Put(const float* rows, std::uint32_t bones) noexcept;
-
-    std::size_t BytesUsed() const noexcept { return used; }
-
-private:
-    unsigned char* data;
-    std::size_t size, used = 0;
+    // The number for Numbers::firstBoneRow: see PutBones.
+    std::uint32_t Put(const float* rows, std::uint32_t bones) noexcept { return PutBones(rows, bones); }
 };
 
 // ---- The place in the picture ----

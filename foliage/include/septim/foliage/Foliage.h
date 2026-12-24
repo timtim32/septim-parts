@@ -3,7 +3,8 @@
 #ifndef SEPTIM_FOLIAGE_FOLIAGE_H
 #define SEPTIM_FOLIAGE_FOLIAGE_H
 
-#include <cstddef>
+#include "septim/common/Frame.h"
+
 #include <cstdint>
 
 namespace septim
@@ -40,9 +41,7 @@ struct Numbers
 };
 static_assert(sizeof(Numbers) == 88, "the shaders count on this");
 
-// The cut-off as the game gives it, 0 to 255: a pixel counts when its alpha times 255 is above it. The number lies a
-// little above a whole step of alpha, so that a picture with exactly that alpha gives the same on every card.
-constexpr float CutOffFor(std::uint8_t value) { return (static_cast<float>(value) + 1.0f / 64) / 255; }
+using common::CutOffFor;
 
 // ---- What stands in the rows ----
 
@@ -79,17 +78,9 @@ static_assert(sizeof(Corners) == 384, "the shaders count on this");
 // ---- For the picture ----
 
 // The light of the sky and of the sun, and the fog. The game gives leaves another sun than trunks, so there are two of
-// these in a frame. Colours are light and may be above 1.
-struct Light
-{
-    float sky[3], fogStart;
-    float sun[3], fogRise; // Of fog for each unit of distance.
-    float fog[3], unused;
-};
-static_assert(sizeof(Light) == 48, "the shaders count on this");
-
-// No fog up to `from`, which may lie behind the player, and all fog beyond `to`.
-void SetFog(Light& light, float from, float to) noexcept;
+// these in a frame.
+using common::Light;
+using common::SetFog;
 
 // The light on one tree. All zero is a tree without a lamp, without shine, and without our own light on leaves.
 struct TreeLight
@@ -108,31 +99,19 @@ static_assert(sizeof(TreeLight) == 96, "the shaders count on this");
 void SetLamp(TreeLight& tree, const float (&light)[3], const float (&place)[3], float reach) noexcept;
 void SetCrown(TreeLight& tree, const float (&middle)[3], float radius) noexcept;
 
-constexpr std::uint32_t NONE = 0xFFFFFFFF;
+using common::NONE;
 
-// Puts what the draws of a frame need behind each other in memory of the caller. That may be memory of the card: it is
-// written once, in rising order, and never read. For one thread at a time.
-class Rows
+// See common::Rows.
+class Rows : public common::Rows
 {
 public:
-    // The memory must begin where the storage buffer is bound.
-    Rows(void* memory, std::size_t bytes) noexcept;
+    using common::Rows::Rows;
 
-    // The number for Numbers. NONE, with nothing written, when it does not fit.
-    std::uint32_t Put(const Wind& wind) noexcept { return Put(&wind, sizeof(wind)); }
-    std::uint32_t Put(const Card& card) noexcept { return Put(&card, sizeof(card)); }
-    std::uint32_t Put(const Corners& corners) noexcept { return Put(&corners, sizeof(corners)); }
-
-    std::uint32_t Put(const Light& light) noexcept { return Put(&light, sizeof(light)); }
-    std::uint32_t Put(const TreeLight& tree) noexcept { return Put(&tree, sizeof(tree)); }
-
-    std::size_t BytesUsed() const noexcept { return used; }
-
-private:
-    std::uint32_t Put(const void* from, std::size_t bytes) noexcept;
-
-    unsigned char* data;
-    std::size_t size, used = 0;
+    using common::Rows::Put; // Light.
+    std::uint32_t Put(const Wind& wind) noexcept { return PutBytes(&wind, sizeof(wind)); }
+    std::uint32_t Put(const Card& card) noexcept { return PutBytes(&card, sizeof(card)); }
+    std::uint32_t Put(const Corners& corners) noexcept { return PutBytes(&corners, sizeof(corners)); }
+    std::uint32_t Put(const TreeLight& tree) noexcept { return PutBytes(&tree, sizeof(tree)); }
 };
 } // namespace foliage
 } // namespace septim

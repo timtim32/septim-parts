@@ -1,0 +1,91 @@
+// What the shaders of all parts share, in common/shaders: one buffer with rows of four numbers for a whole frame, and
+// the light and fog in it. Nothing here talks to a graphics card. A program in C++14 can read this header.
+#ifndef SEPTIM_COMMON_FRAME_H
+#define SEPTIM_COMMON_FRAME_H
+
+#include <algorithm>
+#include <cstddef>
+#include <cstdint>
+#include <cstring>
+
+namespace septim
+{
+namespace common
+{
+// The cut-off as the game gives it, 0 to 255: a pixel counts when its alpha times 255 is above it. The number lies a
+// little above a whole step of alpha, so that a picture with exactly that alpha gives the same on every card.
+constexpr float CutOffFor(std::uint8_t value) { return (static_cast<float>(value) + 1.0f / 64) / 255; }
+
+// The light of the sky and of the sun, and the fog. Colours are light and may be above 1.
+struct Light
+{
+    float sky[3], fogStart;
+    float sun[3], fogRise; // Of fog for each unit of distance.
+    float fog[3], unused;
+};
+static_assert(sizeof(Light) == 48, "the shaders count on this");
+
+// No fog up to `from`, which may lie behind the player, and all fog beyond `to`.
+inline void SetFog(Light& light, float from, float to) noexcept
+{
+    light.fogStart = from;
+    light.fogRise = 1 / std::max(to - from, 1e-3f);
+}
+
+// What the shaders want of a lamp, behind its place: 1 / the square of its reach.
+inline float LampFade(float reach) noexcept { return reach > 0 ? 1 / (reach * reach) : 0; }
+
+constexpr std::uint32_t MOST_BONES = 18; // In one draw.
+constexpr std::uint32_t BONE_BYTES = 48;
+constexpr std::uint32_t NONE = 0xFFFFFFFF;
+
+// Puts what the draws of a frame need behind each other in memory of the caller. That may be memory of the card: it is
+// written once, in rising order, and never read. For one thread at a time. A part adds what it puts there itself.
+class Rows
+{
+public:
+    // The memory must begin where the storage buffer is bound.
+    Rows(void* memory, std::size_t bytes) noexcept : data(static_cast<unsigned char*>(memory)), size(memory ? bytes : 0)
+    {
+    }
+
+    // The number of the first row. NONE, with nothing written, when it does not fit.
+    std::uint32_t Put(const Light& light) noexcept { return PutBytes(&light, sizeof(light)); }
+
+    // The bones of a body, three rows of four floats each; the fourth holds the move. They are the same for the picture
+    // and for every shadow map, so put them once. NONE also without bones or with more than MOST_BONES. Bone numbers in
+    // the mesh must be below `bones`: the shader does not look.
+    std::uint32_t PutBones(const float* from, std::uint32_t bones) noexcept
+    {
+        return from && bones > 0 && bones <= MOST_BONES ? PutBytes(from, std::size_t{bones} * BONE_BYTES) : NONE;
+    }
+
+    std::size_t BytesUsed() const noexcept { return used; }
+
+protected:
+    // Whole rows: 16 bytes each.
+    std::uint32_t PutBytes(const void* from, std::size_t bytes) noexcept
+    {
+        void* const to = Take(bytes);
+        if (!to)
+            return NONE;
+        std::memcpy(to, from, bytes);
+        return static_cast<std::uint32_t>((used - bytes) / 16);
+    }
+    // Room for them, for the part itself to fill, or nothing.
+    void* Take(std::size_t bytes) noexcept
+    {
+        if (size - used < bytes || used / 16 >= NONE)
+            return nullptr;
+        used += bytes;
+        return data + (used - bytes);
+    }
+
+private:
+    unsigned char* data;
+    std::size_t size, used = 0;
+};
+} // namespace common
+} // namespace septim
+
+#endif

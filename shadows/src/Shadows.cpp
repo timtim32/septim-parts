@@ -1,7 +1,5 @@
 #include "septim/shadows/Shadows.h"
 
-#include <cstring>
-
 namespace septim
 {
 namespace shadows
@@ -20,24 +18,6 @@ CutOff CutOffFor(Test test, std::uint8_t value) noexcept
         break;
     }
     return {Kept::HolesSame, value / 255.0f};
-}
-
-BoneRows::BoneRows(void* memory, std::size_t bytes) noexcept
-    : data(static_cast<unsigned char*>(memory)), size(memory ? bytes : 0)
-{
-}
-
-std::uint32_t BoneRows::Put(const float* rows, std::uint32_t bones) noexcept
-{
-    const std::size_t bytes = std::size_t{bones} * BONE_BYTES;
-    if (!rows || bones == 0 || bones > MOST_BONES || size - used < bytes)
-        return NONE;
-    const std::size_t row = used / 16;
-    if (row >= NONE - 3 * MOST_BONES)
-        return NONE;
-    std::memcpy(data + used, rows, bytes);
-    used += bytes;
-    return static_cast<std::uint32_t>(row);
 }
 
 Viewport ViewportFor(std::int32_t x, std::int32_t y, std::uint32_t width, std::uint32_t height) noexcept

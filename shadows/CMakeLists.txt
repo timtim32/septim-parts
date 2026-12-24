@@ -1,6 +1,7 @@
 # septim_shadows: what a program gives to the shaders in shaders/. Its header can be read by C++14.
 add_library(septim_shadows STATIC src/Shadows.cpp)
 target_include_directories(septim_shadows PUBLIC include)
+target_link_libraries(septim_shadows PUBLIC septim_common)
 set_target_properties(septim_shadows PROPERTIES CXX_STANDARD 14)
 
 if(SEPTIM_PARTS_TESTS)
@@ -23,7 +24,7 @@ endif()
 set(from ${CMAKE_CURRENT_SOURCE_DIR}/shaders)
 set(compiled ${CMAKE_CURRENT_BINARY_DIR}/compiled)
 file(MAKE_DIRECTORY ${compiled})
-file(GLOB pieces CONFIGURE_DEPENDS ${from}/*.glsl)
+file(GLOB pieces CONFIGURE_DEPENDS ${from}/*.glsl ../common/shaders/*.glsl)
 set(outputs)
 function(shadows_compile source name)
     add_custom_command(
