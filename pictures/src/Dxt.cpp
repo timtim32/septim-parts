@@ -389,6 +389,66 @@ void UnpackBlock(Format format, const std::uint8_t* block, std::uint8_t (&points
     }
 }
 
+void HalveBlocks(Format format, const std::uint8_t* blocks, std::size_t count, std::uint16_t* to,
+                 std::size_t stride) noexcept
+{
+    const bool one = format == Format::Dxt1, four = format == Format::Dxt2 || format == Format::Dxt3;
+    for (std::size_t n = 0; n < count; ++n, blocks += one ? 8 : 16)
+    {
+        // Four sums in one number, 16 bits each: four times 255 is far below the next one.
+        const std::uint8_t* colours = one ? blocks : blocks + 8;
+        Colour p[4];
+        const bool hole = Palette(Word(colours), Word(colours + 2), one, p);
+        std::uint64_t wide[4];
+        for (int i = 0; i < 4; ++i)
+        {
+            const std::uint16_t lanes[4] = {static_cast<std::uint16_t>(p[i].r), static_cast<std::uint16_t>(p[i].g),
+                                            static_cast<std::uint16_t>(p[i].b),
+                                            static_cast<std::uint16_t>(one && !(hole && i == 3) ? 255 : 0)};
+            std::memcpy(&wide[i], lanes, 8);
+        }
+        std::uint16_t sums[4][4];
+        for (int half = 0; half < 2; ++half)
+        {
+            const unsigned picks = Word(colours + 4 + 2 * half);
+            const std::uint64_t left =
+                wide[picks & 3] + wide[picks >> 2 & 3] + wide[picks >> 8 & 3] + wide[picks >> 10 & 3];
+            const std::uint64_t right =
+                wide[picks >> 4 & 3] + wide[picks >> 6 & 3] + wide[picks >> 12 & 3] + wide[picks >> 14];
+            std::memcpy(sums[2 * half], &left, 8);
+            std::memcpy(sums[2 * half + 1], &right, 8);
+        }
+        if (four)
+            for (int half = 0; half < 2; ++half)
+            {
+                // Two points of one row in a byte, 4 bits each.
+                const std::uint8_t* a = blocks + 4 * half;
+                const auto both = [](unsigned v) { return (v & 15) + (v >> 4); };
+                sums[2 * half][3] = static_cast<std::uint16_t>((both(a[0]) + both(a[2])) * 17);
+                sums[2 * half + 1][3] = static_cast<std::uint16_t>((both(a[1]) + both(a[3])) * 17);
+            }
+        else if (!one)
+        {
+            int alpha[8];
+            AlphaPalette(blocks[0], blocks[1], alpha);
+            for (int half = 0; half < 2; ++half)
+            {
+                const std::uint8_t* a = blocks + 2 + 3 * half;
+                const std::uint32_t bits = a[0] | std::uint32_t{a[1]} << 8 | std::uint32_t{a[2]} << 16;
+                const auto two = [&](int at) { return alpha[bits >> at & 7] + alpha[bits >> (at + 3) & 7]; };
+                sums[2 * half][3] = static_cast<std::uint16_t>(two(0) + two(12));
+                sums[2 * half + 1][3] = static_cast<std::uint16_t>(two(6) + two(18));
+            }
+        }
+        std::memcpy(to + 8 * n, sums[0], 16);
+        std::memcpy(to + stride + 8 * n, sums[2], 16);
+    }
+    // From sums of four bytes to means with 16 bits, where a byte v stands for 257 v.
+    for (std::size_t row = 0; row < 2; ++row, to += stride)
+        for (std::size_t i = 0; i < 8 * count; ++i)
+            to[i] = static_cast<std::uint16_t>((to[i] * 257u + 2) / 4);
+}
+
 void PackBlock(Format format, const float (&points)[16][4], std::uint8_t* block) noexcept
 {
     if (format == Format::Dxt1)

@@ -1,5 +1,6 @@
 // Making the smaller levels. What is expected follows from pictures/BEHAVIOUR.md.
 #include "Check.h"
+#include "Dxt.h"
 #include "Made.h"
 
 #include "septim/pictures/Points.h"
@@ -196,4 +197,37 @@ TEST_CASE("levels: from loose points")
     REQUIRE(q);
     CHECK((Bytes(q->At(0).bytes, q->At(0).bytes + 8) == Bytes{3, 2, 1, 255, 6, 5, 4, 255}));
     CHECK(q->levels == 1 && q->made == 0);
+}
+
+TEST_CASE("levels: halving blocks gives the same as unpacking them first")
+{
+    constexpr std::size_t COUNT = 500;
+    for (const Format f : {Format::Dxt1, Format::Dxt2, Format::Dxt3, Format::Dxt4, Format::Dxt5})
+    {
+        const std::size_t size = f == Format::Dxt1 ? 8 : 16;
+        Bytes blocks(COUNT * size);
+        std::uint32_t chance = 7;
+        for (std::uint8_t& b : blocks)
+        {
+            chance = chance * 1664525 + 1013904223;
+            b = static_cast<std::uint8_t>(chance >> 24);
+        }
+        constexpr std::size_t STRIDE = COUNT * 8 + 3;
+        std::vector<std::uint16_t> to(STRIDE * 2, 4321);
+        detail::HalveBlocks(f, blocks.data(), COUNT, to.data(), STRIDE);
+        std::size_t wrong = 0;
+        for (std::size_t n = 0; n < COUNT; ++n)
+        {
+            std::uint8_t p[16][4];
+            detail::UnpackBlock(f, &blocks[n * size], p);
+            for (std::size_t i = 0; i < 16; ++i)
+            {
+                const std::size_t x = i / 4 % 2, y = i / 8, c = i % 4, at = 8 * y + 2 * x;
+                const std::uint32_t sum = std::uint32_t{p[at][c]} + p[at + 1][c] + p[at + 4][c] + p[at + 5][c];
+                wrong += to[y * STRIDE + 8 * n + 4 * x + c] != (sum * 257 + 2) / 4;
+            }
+        }
+        CHECK_EQ(wrong, 0u);
+        CHECK(to[STRIDE - 1] == 4321 && to[STRIDE * 2 - 1] == 4321); // Nothing beside its own place.
+    }
 }

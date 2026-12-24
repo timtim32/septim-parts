@@ -10,6 +10,7 @@ endif()
 
 if(SEPTIM_PARTS_TESTS)
     add_executable(pictures_tests tests/TestDds.cpp tests/TestLevels.cpp tests/TestOthers.cpp tests/TestPoints.cpp)
+    target_include_directories(pictures_tests PRIVATE src)
     target_link_libraries(pictures_tests PRIVATE septim_pictures septim_test)
     add_test(NAME pictures COMMAND pictures_tests)
 endif()
