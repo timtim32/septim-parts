@@ -50,6 +50,8 @@ World::World(const Settings& its)
 
 World::~World()
 {
+    for (auto& [number, tied] : inside->joints)
+        inside->Untie(tied);
     JPH::BodyIDVector all;
     inside->system.GetBodies(all);
     for (const JPH::BodyID& body : all)
@@ -80,7 +82,7 @@ BodyId World::Add(const Body& body, std::string* wrong)
         return fail("the speed, spin or middle is not a number");
     if (!Size(body.weight) || !Size(body.friction) || !Size(body.bounce) || !Size(body.damping) ||
         !Size(body.spinDamping) || !Size(body.topSpeed) || !Size(body.topSpin) || !Size(body.rest.seconds) ||
-        !Size(body.rest.way))
+        !Size(body.rest.way) || body.rounds > MOST_ROUNDS)
         return fail("a weight, friction, bounce, damping, top speed or rest is not a number, or below 0");
 
     const bool canFall = body.weight > 0;
@@ -140,6 +142,7 @@ BodyId World::Add(const Body& body, std::string* wrong)
         settings.mCollideKinematicVsNonDynamic = true; // A person in a zone, or against a trap that moves.
     }
     settings.mIsSensor = body.zone;
+    settings.mNumVelocityStepsOverride = body.rounds;
     settings.mFriction = body.friction;
     settings.mRestitution = body.bounce;
     settings.mUserData = body.user;
@@ -153,6 +156,7 @@ BodyId World::Add(const Body& body, std::string* wrong)
     its.motion = motion;
     its.zone = body.zone;
     its.canFall = canFall;
+    its.rounds = body.rounds;
     its.shape = shape;
     its.name = {Id(made->GetID()), body.user, body.layer};
     made->SetCollisionGroup(JPH::CollisionGroup(inside->asking, made->GetID().GetIndex(), 0));
@@ -174,6 +178,8 @@ void World::Remove(BodyId body, Others others)
         return;
     TakeOut(body, others);
     inside->pulls.all.erase(body.value);
+    while (!inside->Of(*inside->Find(body)).joints.empty())
+        RemoveJoint({inside->Of(*inside->Find(body)).joints.back()});
     inside->Of(*inside->Find(body)).shape = nullptr;
     inside->Bodies().DestroyBody(Id(body));
 }
@@ -186,6 +192,7 @@ bool World::TakeOut(BodyId body, Others others)
     if (others == Others::Wake && !its->IsSensor())
         inside->WakeOthers(*its);
     inside->Bodies().RemoveBody(its->GetID());
+    inside->EnableAll(*its);
     inside->Remember(inside->Of(*its), *its);
     return true;
 }
@@ -196,6 +203,7 @@ bool World::PutBack(BodyId body)
     if (its == nullptr || its->IsInBroadPhase())
         return false;
     inside->Bodies().AddBody(its->GetID(), JPH::EActivation::DontActivate);
+    inside->EnableAll(*its);
     return true;
 }
 
@@ -374,6 +382,8 @@ bool World::SetSize(BodyId body, float size)
     kept.reach *= grown;
     kept.core *= grown;
     kept.size = size;
+    for (const std::uint32_t number : kept.joints)
+        inside->Tie(number, inside->joints.at(number));
     Inside::Remember(kept, *its);
     if (its->IsDynamic())
         inside->WakeIt(*its);

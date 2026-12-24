@@ -15,6 +15,7 @@
 #include <Jolt/Physics/Collision/CollisionCollectorImpl.h>
 #include <Jolt/Physics/Collision/NarrowPhaseQuery.h>
 #include <Jolt/Physics/Collision/RayCast.h>
+#include <Jolt/Physics/Constraints/Constraint.h>
 #include <Jolt/Physics/PhysicsStepListener.h>
 #include <Jolt/Physics/PhysicsSystem.h>
 
@@ -32,7 +33,8 @@ constexpr float LEAST_BOUNCE = 0.2f; // Metres a second: what comes down slower 
 constexpr float SLACK = 0.001f;      // Metres that things may stay in each other. With 0.005 a high stack slides apart.
 constexpr JPH::uint ROUNDS = 20;     // Of the solver. With the 10 of Jolt a stack of ten things wanders and falls.
 constexpr float LIES_ON = 1.0f;      // Game units: what is this close to a body lies on it.
-constexpr float LARGEST = 1e7f;      // Game units: no place in any game.
+constexpr std::uint32_t MOST_ROUNDS = 200;
+constexpr float LARGEST = 1e7f; // Game units: no place in any game.
 
 constexpr JPH::ObjectLayer STILL = 0, MOVES = 1;
 
@@ -148,6 +150,8 @@ struct World::Inside
         bool awake = false;      // Held or in water: it may not sleep.
         std::uint32_t drive = 0; // The step that it was last driven for.
         std::uint32_t puts = 0;  // How often it was put somewhere.
+        std::uint32_t rounds = 0;
+        std::vector<std::uint32_t> joints; // Their numbers.
         float size = 1;
         JPH::RefConst<JPH::Shape> shape; // At size 1.
         Named name;
@@ -205,6 +209,21 @@ struct World::Inside
     JPH::BodyInterface& Bodies() { return system.GetBodyInterfaceNoLock(); }
     Kept& Of(const JPH::Body& body) { return kept[body.GetID().GetIndex()]; }
     const Kept& Of(const JPH::Body& body) const { return kept[body.GetID().GetIndex()]; }
+
+    struct Tied
+    {
+        Joint joint;
+        bool locked = false;
+        JPH::Ref<JPH::Constraint> holds, turning, lock;
+    };
+    std::map<std::uint32_t, Tied> joints;
+    std::uint32_t lastJoint = 0;
+
+    // See Joining.cpp.
+    void Tie(std::uint32_t number, Tied& tied); // Anew, when it was tied already.
+    void Untie(Tied& tied);
+    void Enable(const Tied& tied);
+    void EnableAll(const JPH::Body& body);
 
     static void Settle(Kept& its, const JPH::Body& body)
     {

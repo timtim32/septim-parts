@@ -8,6 +8,7 @@
 #ifndef SEPTIM_BODIES_WORLD_H
 #define SEPTIM_BODIES_WORLD_H
 
+#include "septim/bodies/Joint.h"
 #include "septim/bodies/Shape.h"
 
 namespace JPH
@@ -21,16 +22,6 @@ namespace septim
 namespace bodies
 {
 constexpr float STEP = 1.0f / 60.0f; // Seconds. There is no other step.
-
-// Which body. The game may hold an old one: it finds nothing, until its place was used 255 times again.
-struct BodyId
-{
-    std::uint32_t value = 0xffffffffu;
-
-    explicit operator bool() const { return value != 0xffffffffu; }
-    bool operator==(BodyId other) const { return value == other.value; }
-    bool operator!=(BodyId other) const { return value != other.value; }
-};
 
 // A body as the game knows it.
 struct Named
@@ -103,6 +94,7 @@ struct Body
 
     float friction = 0.3f;
     float bounce = 0.3f;
+    std::uint32_t rounds = 0; // How often the solver goes round for it: 4 for the dead. 0 is as Jolt does it, 10.
 
     std::uint64_t user = 0; // For the game.
 };
@@ -251,6 +243,13 @@ public:
     // As long as it is in it, it stays awake.
     bool Enter(BodyId body, const Medium& medium);
     bool Leave(BodyId body);
+
+    // Between bodies as they stand now: what is out of its place or over its limits is pulled there. It wakes nobody.
+    // When one of the two is removed the joint goes too.
+    JointId AddJoint(const Joint& joint, std::string* wrong = nullptr);
+    bool RemoveJoint(JointId joint); // Wakes both.
+    // Stiff as the two stand now, and free again: somebody who is paralysed.
+    bool Lock(JointId joint, bool locked);
 
     // What is hit first on the way, sleeping or not. Not during a step. Something that begins inside a body finds that
     // one at once.

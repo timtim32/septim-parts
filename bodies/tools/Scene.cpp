@@ -1,5 +1,6 @@
 #include "Scene.h"
 
+#include <algorithm>
 #include <cmath>
 #include <sstream>
 
@@ -52,7 +53,8 @@ std::string Read(std::istream& in, Scene& scene)
             Item item;
             std::string skipped;
             int awake = 0;
-            line >> skipped >> item.reference >> item.name >> skipped >> skipped >> skipped >> item.layer >> awake;
+            line >> skipped >> item.reference >> item.name >> item.recorded >> skipped >> skipped >> item.layer >>
+                awake;
             if (!Take(line, f, 12))
                 return where + "a body without a place";
             item.body.place = {Long(f + 9), TurnOf(f)};
@@ -60,7 +62,53 @@ std::string Read(std::istream& in, Scene& scene)
             scene.items.push_back(item);
             continue;
         }
-        if (what == "joint" || what == "soft" || what == "apart" || what == "water")
+        if (what == "soft") // How soft is not used: see compare.py.
+            line >> f[0] >> f[1] >> what;
+        if (what == "joint")
+        {
+            Scene::Tie tie;
+            std::string kind;
+            line >> tie.one >> tie.other >> kind;
+            Joint& joint = tie.joint;
+            if ((kind != "ragdoll" && kind != "hinge") || tie.one < 0)
+            {
+                ++scene.left;
+                continue;
+            }
+            if (!Take(line, f, 24))
+                return where + "a joint has 24 numbers";
+            const auto way = [&](int at) { return Vec{f[at], f[at + 1], f[at + 2]}; };
+            joint.its = {Long(f), way(3), way(6)};
+            if (kind == "ragdoll")
+            {
+                joint.kind = Joint::Kind::Limb;
+                joint.others = {Long(f + 9), way(12), way(15)};
+                joint.cone = f[18];
+                joint.leanLow = f[19];
+                joint.leanHigh = f[20];
+                joint.low = f[21];
+                joint.high = f[22];
+            }
+            else
+            {
+                joint.kind = Joint::Kind::Hinge;
+                joint.its.across = way(9);
+                joint.others = {Long(f + 12), way(15), way(18)};
+                joint.low = f[21];
+                joint.high = f[22];
+            }
+            joint.friction = f[23] * FILE_UNIT * FILE_UNIT;
+            scene.ties.push_back(tie);
+            continue;
+        }
+        if (what == "apart")
+        {
+            int one = 0, other = 0;
+            line >> one >> other;
+            scene.apart.insert(std::minmax(one, other));
+            continue;
+        }
+        if (what == "water")
         {
             ++scene.left;
             continue;

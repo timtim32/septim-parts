@@ -267,11 +267,15 @@ One row per source file. "Contact" is any earlier contact of the author with the
 | `common/jolt/include/septim/jolt/Start.h` | timtim32, with Claude (session `bodies-part`) | Own; calls Jolt Physics (MIT), nothing copied from it | None |
 | `common/jolt/src/Start.cpp` | timtim32, with Claude (session `bodies-part`) | Own; calls Jolt Physics (MIT), nothing copied from it | None |
 | `bodies/include/septim/bodies/Shape.h` | timtim32, with Claude (session `bodies-part`) | The describing side's page on loose things, and `bodies/BEHAVIOUR.md` | None |
+| `bodies/include/septim/bodies/Joint.h` | timtim32, with Claude (session `bodies-part`) | The describing side's page on loose things: what the joints of the files allow | None |
 | `bodies/include/septim/bodies/World.h` | timtim32, with Claude (session `bodies-part`) | The describing side's page on loose things, and `bodies/BEHAVIOUR.md` | None |
 | `bodies/src/Convert.h` | timtim32, with Claude (session `bodies-part`) | Own; calls Jolt Physics (MIT), nothing copied from it | None |
 | `bodies/src/Shape.cpp` | timtim32, with Claude (session `bodies-part`) | The describing side's page on loose things; calls Jolt Physics (MIT), nothing copied from it | None |
 | `bodies/src/Looking.cpp` | timtim32, with Claude (session `bodies-part`) | Own; calls Jolt Physics (MIT), nothing copied from it | None |
 | `bodies/src/Pulls.cpp` | timtim32, with Claude (session `bodies-part`) | The describing side's page on loose things: how hard a hand pulls; the soft spring is worked out by hand, calls Jolt Physics (MIT), nothing copied from it | None |
+| `bodies/src/Joining.cpp` | timtim32, with Claude (session `bodies-part`) | The describing side's page on loose things; calls Jolt Physics (MIT), nothing copied from it | None |
+| `bodies/src/Turning.h` | timtim32, with Claude (session `bodies-part`) | The describing side's page on loose things: how far joints turn, and how they give | None |
+| `bodies/src/Turning.cpp` | timtim32, with Claude (session `bodies-part`) | The same page; the turns are worked out by hand and checked against the measured poses; calls Jolt Physics (MIT), nothing copied from it | None |
 | `bodies/src/Touching.h` | timtim32, with Claude (session `bodies-part`) | Own; calls Jolt Physics (MIT), nothing copied from it | None |
 | `bodies/src/Touching.cpp` | timtim32, with Claude (session `bodies-part`) | Own; calls Jolt Physics (MIT), nothing copied from it | None |
 | `bodies/src/Inside.h` | timtim32, with Claude (session `bodies-part`) | The describing side's page on loose things; calls Jolt Physics (MIT), nothing copied from it. The numbers at the top were tried out against the measured cases | None |
@@ -285,6 +289,7 @@ One row per source file. "Contact" is any earlier contact of the author with the
 | `bodies/tests/TestWorld.cpp` | timtim32, with Claude (session `bodies-part`) | `bodies/BEHAVIOUR.md`; the places are made up | None |
 | `bodies/tests/TestThrows.cpp` | timtim32, with Claude (session `bodies-part`) | `bodies/BEHAVIOUR.md`; the places are made up | None |
 | `bodies/tests/TestPulls.cpp` | timtim32, with Claude (session `bodies-part`) | `bodies/BEHAVIOUR.md`; the places are made up | None |
+| `bodies/tests/TestJoints.cpp` | timtim32, with Claude (session `bodies-part`) | `bodies/BEHAVIOUR.md`; the man and the chains are made up | None |
 | `bodies/tests/TestTouches.cpp` | timtim32, with Claude (session `bodies-part`) | `bodies/BEHAVIOUR.md`; the places are made up | None |
 
 **ByroRedux and the tree files.** `trees/` rests on the notes and the tag table in `crates/spt` of

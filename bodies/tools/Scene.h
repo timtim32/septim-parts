@@ -5,7 +5,9 @@
 #include "septim/bodies/World.h"
 
 #include <istream>
+#include <set>
 #include <string>
+#include <utility>
 #include <vector>
 
 namespace scene
@@ -16,6 +18,7 @@ struct Item
 {
     std::string reference, name;
     int layer = 0;
+    bool recorded = false; // Its way is known.
     std::vector<septim::bodies::Piece> pieces;
     septim::bodies::Body body; // Without its shape.
 };
@@ -32,7 +35,15 @@ struct Scene
 {
     std::vector<Item> items;
     std::vector<Hold> holds; // One step after the other.
-    int left = 0;            // Lines of a kind that this step of the part does not know.
+    // `one` and `other` are filled in when the bodies are there. Below 0 is the world.
+    struct Tie
+    {
+        int one = -1, other = -1;
+        septim::bodies::Joint joint;
+    };
+    std::vector<Tie> ties;
+    std::set<std::pair<int, int>> apart; // Never touch each other, the lower number first.
+    int left = 0;                        // Lines of a kind that this step of the part does not know.
 };
 
 // What is wrong, or nothing.

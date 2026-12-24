@@ -5,7 +5,7 @@ Loose things that fall, slide and roll through the world, on [Jolt Physics](http
 - [BEHAVIOUR.md](BEHAVIOUR.md): what it must do.
 - [QUESTIONS.md](QUESTIONS.md): what is open.
 
-Built so far: the world with loose bodies, what the game does to them, what may meet and what the game is told of it. Joints and the dead come next, then saves.
+Built so far: the world with loose bodies, what the game does to them, what may meet and what the game is told of it, joints and the dead. Saves come next.
 
 ## Use
 
@@ -54,6 +54,21 @@ for (const Touch& touch : world.Touches())          // After each step.
         PlaySound(touch.one.material, touch.other.material, touch.speed, touch.point);
 ```
 
+```cpp
+Joint knee;
+knee.kind = Joint::Kind::Hinge;
+knee.one = calf;
+knee.other = thigh;
+knee.its = {{0, 0, 0}, {0, 1, 0}, {1, 0, 0}};       // In the calf: where, the axis, and the direction whose angle counts;
+knee.others = {{30, 0, 0}, {0, 1, 0}, {1, 0, 0}};   // the same in the thigh.
+knee.low = 0;
+knee.high = 2.09f;
+world.AddJoint(knee);
+```
+
+- **Somebody dies**: his limbs are `Driven` along the animation, and `SetMotion(limb, Motion::Loose)` lets each go with the speed it had. Give the limbs of the dead
+  `rounds = 4`, `rest.seconds = 0.5` and `rest.way = 3`: they stir a little for long. In the hand every limb is pulled equally hard,
+  whatever it weighs: `Grip::most = 225000 / weight`.
 - A person is a `Driven` body, which gets a new place in each step. Then zones and traps see them.
 - A zone does not see what already slept when it came.
 - Other parts may put bodies of their own into the world. They stop these and are stopped, but nothing is told of them and no ray finds them.
@@ -69,6 +84,8 @@ for (const Touch& touch : world.Touches())          // After each step.
 - **The rounding** goes around a hull by moving each of its faces out.
 - **The hand** is a spring that is worked out from where it will be after the step, so that it never swings up, whatever its strength. A held thing loses
   a quarter of its speed in each step, which gives it its top speed; its spin is left alone.
+- **Limits of angles** are this part's own ([Turning.h](src/Turning.h)), because those of Jolt are hard and the same to both sides. Each is a spring that just does not swing, with a most that it
+  can do. The points are held by Jolt.
 - **Touches** are kept by pair of bodies, not by piece. Jolt also tells of what is only near; that counts when the two would meet within the half step.
 - **Falling asleep**: Jolt has one time for everything; here each body has its own. The part looks itself how long each body stayed in its place, and
   Jolt only sees to it that what touches falls asleep together.

@@ -24,6 +24,11 @@ AT_ONCE = 3
 CASES = ("plate", "sword", "plateslope", "swordslope", "barrel", "stack", "dropped", "bookarrow", "bookblade", "bookspell",
          "clotharrow", "clothblade", "clothspell",
          "hand", "handthrow", "handsword")
+DEAD = ("man", "deer", "rat", "manslope", "manstairs", "pushed", "deadbladetrunk", "deadarrowtrunk", "deadspelltrunk",
+        "deadblasttrunk", "killblade", "killarrow", "killspell", "killblast", "deadhandtrunk", "deadhandhead",
+        "deadhandfoot")
+# Several bodies that are one thing, and hang.
+TIED = ("hanging", "mace", "traplogs")
 # Margin as a size and as a share: how far outside today's spread still looks the same.
 NUMBERS = {
     "still after, s": (0.35, 0.2),
@@ -34,6 +39,8 @@ NUMBERS = {
     "turned, rounds": (0.2, 0.2),
     "top speed": (5, 0.05),
     "top spin, rad/s": (3, 0.25),
+    "lies high": (4, 0.1),
+    "lies wide": (10, 0.1),
 }
 
 
@@ -103,13 +110,32 @@ def numbers(way):
     return out
 
 
-def with_weight(scene):
-    """The numbers of the bodies in a scene that can move."""
+def in_scene(scene):
+    """The bodies in a scene: number, the thing that it belongs to, and whether it can move."""
     number, out = -1, []
     for line in scene.read_text(errors="replace").splitlines():
-        number += line.startswith("body")
+        if line.startswith("body"):
+            number += 1
+            out.append((number, line.split()[2], False))
         if line.startswith("weight"):
-            out.append(number)
+            out[-1] = (*out[-1][:2], True)
+    return out
+
+
+def as_one(ways):
+    """The numbers of somebody dead, from the ways of all limbs."""
+    each = [numbers(way) for way in ways]
+    out = {name: max(one[name] for one in each) for name in ("still after, s", "asleep after, s")
+           if all(name in one for one in each)}
+    out |= {name: max(one[name] for one in each) for name in ("top speed", "top spin, rad/s")}
+    out["turned, rounds"] = statistics.mean(one["turned, rounds"] for one in each)
+    middle = lambda i: [statistics.mean(way[i][1][axis] for way in ways) for axis in range(3)]
+    first, last = middle(0), middle(-1)
+    out["went"] = math.dist(first[:2], last[:2])
+    out["fell"] = first[2] - last[2]
+    end = [way[-1][1] for way in ways]
+    out["lies high"] = max(p[2] for p in end) - min(p[2] for p in end)
+    out["lies wide"] = max(math.dist(a[:2], b[:2]) for a in end for b in end)
     return out
 
 
@@ -130,7 +156,16 @@ def scenes(measured, case, rate):
         return today, [(later, None)]
     if whole.exists():
         return today, [(whole, None)]
-    return today, [(measured / f"{name}.scene.{ref}", bodies) for ref, bodies in names.items()]
+    starts = []
+    for ref, bodies in names.items():
+        one = measured / "jolt" / f"{name}.scene.{ref}.later.held"
+        if not one.exists():
+            one = measured / "jolt" / f"{name}.scene.{ref}.later"
+        if not one.exists():
+            one = measured / f"{name}.scene.{ref}"
+        if one.exists():
+            starts.append((one, bodies))
+    return today, starts
 
 
 def first_step(pairs):
@@ -144,7 +179,7 @@ def main():
         print(__doc__)
         return 2
     program, measured, out = sys.argv[1], pathlib.Path(sys.argv[2]), pathlib.Path(sys.argv[3])
-    cases = sys.argv[4].split(",") if len(sys.argv) == 5 else CASES
+    cases = sys.argv[4].split(",") if len(sys.argv) == 5 else CASES + DEAD + TIED
     out.mkdir(parents=True, exist_ok=True)
     jobs, lines = [], []
     for case in cases:
@@ -154,10 +189,13 @@ def main():
             today, starts = scenes(measured, case, rate)
             for scene, bodies in starts:
                 pairs = []  # Body in the scene, today's way.
-                for i, number in enumerate(with_weight(scene)):
+                inside = in_scene(scene)
+                if bodies is not None:
                     # A scene of one thing names its bodies in the order of the way; others may stand in it too.
+                    inside = [one for one in inside if one[1] in scene.name]
+                for i, (number, _, weight) in enumerate(inside):
                     other = number if bodies is None else (bodies[i] if i < len(bodies) else None)
-                    if len(today.get(other, ())) > 1:
+                    if weight and len(today.get(other, ())) > 1:
                         pairs.append((number, today[other]))
                 steps = max((len(way) for _, way in pairs), default=0)
                 new = out / f"{scene.name}.csv"
@@ -178,9 +216,12 @@ def main():
         ways, _ = rows(new)
         pairs = [(way, ways[number]) for number, way in pairs if number in ways]
         start = first_step(pairs) if pairs else 0
-        for way, mine in pairs:
-            way = way[start:]
-            for who, numbered in ((rate, numbers(way)), ("new", numbers(mine[:len(way)]))):
+        pairs = [(way[start:], mine[:len(way) - start]) for way, mine in pairs]
+        both = [(numbers(way), numbers(mine)) for way, mine in pairs]
+        if case in DEAD:
+            both = [(as_one([way for way, _ in pairs]), as_one([mine for _, mine in pairs]))] if pairs else []
+        for old, new in both:
+            for who, numbered in ((rate, old), ("new", new)):
                 for name, value in numbered.items():
                     if name != "bounce" or not case.startswith("hand"):  # The hand lifts it, so it says nothing.
                         table[case, name][who].append(value)

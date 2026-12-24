@@ -65,6 +65,30 @@ The rest is feel: a player would call it the same as today.
 - Always in the same order.
 - **What a line hits first, or a shape moved along a line**: body, piece, material, point, direction of the surface. Zones are not found.
 
+## Joints
+
+All angles are in radians, as the files have them [measured: a shoulder with 1.0 stops at 57 degrees].
+
+- **Hinge** (elbow, knee, chain link, trap arm): one axis, a lowest and a highest angle. The angle turns from the last direction of the other body to that of the one: 0
+  is a straight knee, 2.09 a bent one.
+- **Limb** (hip, shoulder, neck, spine): a point on a point. The two lengths open so far to all sides; the length of the one leaves the plane across the plane direction
+  of the other so far to each side; and the one turns so far about its own length.
+- **Ball, distance, slide, fixed**: a chain, a rope, a shaft, two that are one.
+- Friction in a joint brakes every turning. A lamp swings once or twice and hangs still within 2 to 3 seconds.
+- **Limits give way.** In 13 dead men a joint at rest stood up to 0.05 past its limit, and up to 0.3 in the middle of the fall. With hard limits a dead deer stays up on
+  stiff legs. The points stay together within a hair, also in the wind.
+- Two bodies that hang together do not touch each other, unless their joint says so.
+- Joints can be made stiff as they stand, and free again: somebody who is paralysed.
+
+## The dead
+
+- They go limp from the pose they had, with the speed of that moment. From there they only fall.
+- A man is down within a second and lies still after 2 to 2.5 seconds on the flat. From 25 degrees on he slides down a slope.
+- They sleep half a second after they came to rest.
+- A dead man hardly answers a blade, an arrow or a spell: the limb that is hit jerks, the body stays. Only a blast throws him.
+- Held in the hand by one limb he drags along, and cannot be lifted. Trunk, head and foot come along about as far (26 to 48 units), though the one weighs over three times the
+  other. A pull that is the same for each limb gives that; it is less than his whole weight.
+
 ## Still to be built, and described when it is
 
-Joints, ragdolls and traps; saves.
+Saves.

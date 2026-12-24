@@ -114,6 +114,12 @@ bool Asking::CanCollide(const JPH::CollisionGroup& one, const JPH::CollisionGrou
     if ((a.motion != Motion::Loose && b.motion == Motion::Still && !b.zone) ||
         (b.motion != Motion::Loose && a.motion == Motion::Still && !a.zone) || (a.zone && b.zone))
         return false;
+    // Two that hang together, unless their joint says that they touch.
+    const std::vector<std::uint32_t>& fewest = a.joints.size() < b.joints.size() ? a.joints : b.joints;
+    const std::vector<std::uint32_t>& most = a.joints.size() < b.joints.size() ? b.joints : a.joints;
+    for (const std::uint32_t joint : fewest)
+        if (std::find(most.begin(), most.end(), joint) != most.end() && !inside.joints.at(joint).joint.meet)
+            return false;
     return inside.settings.meetings == nullptr || inside.settings.meetings->MayMeet(a.name, b.name);
 }
 } // namespace bodies
