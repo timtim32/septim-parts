@@ -31,6 +31,10 @@ constexpr std::uint32_t PICTURES_SET = 1;
 constexpr std::uint32_t PICTURE = 0; // Bindings, each with its sampler.
 constexpr std::uint32_t BUMPS = 1;
 constexpr std::uint32_t GLOW = 2; // Only for a shader with -DGLOW.
+constexpr std::uint32_t FACE_TONE =
+    8; // The two more of a shader with -DSKIN. Where a body part has none: a picture that
+constexpr std::uint32_t FACE_DETAIL = 9; // is 0.5 everywhere for the tone, and one that is 0.25 for the detail.
+constexpr std::uint32_t MIRROR = 1;      // Of mirror.frag, in place of BUMPS: a cube.
 
 // ---- The numbers of a draw ----
 
@@ -75,6 +79,18 @@ struct Thing
 };
 static_assert(sizeof(Thing) == 48, "the shaders count on this");
 
+// In place of Thing, for the mirror over an eye. In the space of the world, or in any other that does not turn with the
+// head.
+struct Mirror
+{
+    float toWorld[3][4]; // From the space of the thing. Row by row, as in Numbers.
+    float eye[3];        // Of who looks.
+    float strength;
+    float middle[3], unused1; // Of the ball that this eye is.
+    float light[3], unused2;
+};
+static_assert(sizeof(Mirror) == 96, "the shaders count on this");
+
 struct Lamp
 {
     float place[3], fade; // From LampFade.
@@ -106,6 +122,14 @@ public:
         if (count > 0)
             std::memcpy(static_cast<unsigned char*>(to) + sizeof(thing), lamps, count * sizeof(Lamp));
         return static_cast<std::uint32_t>((BytesUsed() - sizeof(thing) - count * sizeof(Lamp)) / 16);
+    }
+    std::uint32_t Put(const Mirror& mirror) noexcept
+    {
+        void* const to = Take(sizeof(mirror));
+        if (!to)
+            return NONE;
+        std::memcpy(to, &mirror, sizeof(mirror));
+        return static_cast<std::uint32_t>((BytesUsed() - sizeof(mirror)) / 16);
     }
 };
 } // namespace things

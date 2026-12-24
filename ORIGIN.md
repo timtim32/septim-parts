@@ -246,6 +246,9 @@ One row per source file. "Contact" is any earlier contact of the author with the
 | `things/shaders/thing.vert` | timtim32, with Claude, session `tree-part` | `things/BEHAVIOUR.md`; the public specification of GLSL | None |
 | `things/shaders/body.vert` | timtim32, with Claude, session `tree-part` | `things/BEHAVIOUR.md`; the public specification of GLSL | None |
 | `things/shaders/thing.frag` | timtim32, with Claude, session `tree-part` | `things/BEHAVIOUR.md`; the public specification of GLSL | None |
+| `things/shaders/eye.glsl` | timtim32, with Claude, session `tree-part` | `things/BEHAVIOUR.md`; the public specification of GLSL | None |
+| `things/shaders/mirror.vert` | timtim32, with Claude, session `tree-part` | `things/BEHAVIOUR.md`; the public specification of GLSL | None |
+| `things/shaders/mirror.frag` | timtim32, with Claude, session `tree-part` | `things/BEHAVIOUR.md`; the public specification of GLSL | None |
 | `things/shaders/openings.glsl` | timtim32, with Claude, session `tree-part` | Own | None |
 | `things/tests/openings/openings.glsl` | timtim32, with Claude, session `tree-part` | Own | None |
 | `things/tests/TestCard.cpp` | timtim32, with Claude, session `tree-part` | Own; what it expects follows from `things/BEHAVIOUR.md` | None |

@@ -20,7 +20,7 @@ layout(location = 5) out vec3 sunMiddle;
 #if LAMPS > 0
 layout(location = 6) out vec3 lampWays[WAYS * LAMPS]; // For each lamp the same two, or with MATT the first.
 #endif
-#ifdef DEPTH
+#ifdef EYE_WAY
 layout(location = 6 + WAYS * LAMPS) out vec3 eyeWay; // Toward the eye, as this surface sees it.
 #endif
 #endif
@@ -48,18 +48,18 @@ void Give(vec3 place, Surface surface)
 #else
     sunWay = SeenFrom(surface, SunWay());
     const vec3 toEye = OneLong(Eye() - place);
-#ifdef DEPTH
+#ifdef EYE_WAY
     eyeWay = SeenFrom(surface, toEye);
 #endif
-    sunMiddle = Has(SHINE) ? SeenFrom(surface, SunWay() + toEye) : vec3(0.0);
+    sunMiddle = Shines() ? SeenFrom(surface, SunWay() + toEye) : vec3(0.0);
 #if LAMPS > 0
     for (int i = 0; i < LAMPS; ++i)
     {
         const bool there = i < LampCount();
         const vec3 way = there ? OneLong(LampPlace(i).xyz - place) : vec3(0.0);
         lampWays[WAYS * i] = there ? SeenFrom(surface, way) : vec3(0.0);
-#ifndef MATT
-        lampWays[WAYS * i + 1] = there && Has(SHINE) ? SeenFrom(surface, way + toEye) : vec3(0.0);
+#if !defined(MATT) && !defined(SKIN)
+        lampWays[WAYS * i + 1] = there && Shines() ? SeenFrom(surface, way + toEye) : vec3(0.0);
 #endif
     }
 #endif

@@ -1,6 +1,6 @@
 """python3 -I things/tools/compare_cases.py PROGRAM FOLDER: draws the recorded things and bodies of the describing side on the
 graphics card, and lets its compare.py judge them. PROGRAM is things_case, FOLDER the one of a page, with compare.py, light.json, cases
-and pictures: that of plain things, or that of stone with depth. The recordings come from the game and are not in this repository."""
+and pictures: that of plain things, of stone with depth, or of people. The recordings come from the game and are not in this repository."""
 import concurrent.futures
 import glob
 import importlib.util
@@ -12,7 +12,9 @@ import subprocess
 import sys
 import tempfile
 
-GROUPS = ('plain', 'lamps', 'stone', 'lamp', 'shine', 'glow', 'fog', 'fading', 'all lamps', 'all lamps, shine')
+GROUPS = ('plain', 'lamps', 'stone', 'lamp', 'shine', 'glow', 'fog', 'fading', 'all lamps', 'all lamps, shine',
+          'skin', 'skin, lamp', 'skin, fog', 'eyes')
+LATER = 'hair'  # A kind that the shaders do not have yet.
 
 
 def run(program, *words):
@@ -56,6 +58,7 @@ def here(at, way):
 def thing(case, compare):
     """The pixel half once more, for compare.draw: what comes in is what the vertex half gave."""
     n, pictures, stone = case['numbers'], compare.pictures(case), case.get('kind', '').startswith('stone')
+    skin = case.get('kind', '').startswith('skin')
     fine = case.get('kind', '').startswith('all lamps')  # What comes in is then how the surface lies, in place of the ways.
 
     def shade(at, right, below):
@@ -69,7 +72,11 @@ def thing(case, compare):
         if case['cut-off'] is not None and not stone and colour[3] * 255 <= case['cut-off']:
             return None
         faces = unit([2 * x - 1 for x in bump[:3]])
-        light, bright = list(n['sky light']), [0] * 3
+        light, bright, edge = list(n['sky light']), [0] * 3, 0
+        if skin:  # What comes in last is the way to the eye.
+            edge = .5 * (1 - max(dot(faces, unit(at[-3:])), 0)) ** 3
+            tone, detail = look.get('face tone', [.5] * 3), look.get('face detail', [.25] * 3)
+            colour = [max(a + 2 * b - 1, 0) * 4 * c for a, b, c in zip(look.get('colour', [1] * 3), tone, detail)] + [1]
         lights, toward = [n['sun light']], [n['sun way']]
         for lamp in n['lamps']:
             away = [a - b for a, b in zip(lamp['place'], at[6:9])]
@@ -83,17 +90,33 @@ def thing(case, compare):
                 middle = here(at, [a + b for a, b in zip(unit(toward[i]), eye)])
             else:
                 way, middle = at[12 + 6 * i:15 + 6 * i], at[15 + 6 * i:18 + 6 * i]
+                if skin and i:  # One way for each lamp, behind the two of the sun.
+                    way, middle = at[15 + 3 * i:18 + 3 * i], (0, 0, 0)
             angle = dot(faces, way)
-            light = [a + b * max(angle, 0) for a, b in zip(light, strength)]
-            if n['has shine']:
+            light = [a + b * (max(angle, 0) + edge) for a, b in zip(light, strength)]
+            if n.get('has shine'):
                 part = shine(dot(faces, unit(middle)), n['shine power'], dot(faces, unit(way))) * bump[3]
                 bright = [a + min(b * part, 1) for a, b in zip(bright, strength)]
         own = [a * b for a, b in zip(look.get('glow', (0, 0, 0)), n['own light'])]
         light = [max(a, 0) + b for a, b in zip(light, own)]
         far = min(max(at[2], 0), 1)
         alpha = colour[3] * n['solid'] if case['laid'] == 'mixes' else 1
+        if hasattr(compare, 'band'):  # Of people: there the mixing is done in draw, and it wants the alpha too.
+            alpha = 1
         return tuple(((colour[k] * at[3 + k] * light[k] + bright[k]) * (1 - far) + n['fog colour'][k] * far) * alpha
-                     for k in range(3))
+                     for k in range(3)) + ((colour[3] * n['solid'],) if hasattr(compare, 'band') else ())
+    return shade
+
+
+def eye(case, compare):
+    """The same for the mirror over an eye."""
+    n, pictures = case['numbers'], compare.pictures(case)
+
+    def shade(at, right, below):
+        toward, faces = unit(at[9:12]), at[6:9]
+        way = [2 * dot(faces, toward) * a - b for a, b in zip(faces, toward)]
+        part = 3 * at[2] * n['strength'] * compare.read(pictures['colour'], at, right, below)[3]
+        return (*(part * a * b * c for a, b, c in zip(compare.side(pictures['mirror'], way), n['light'], at[3:6])), 1)
     return shade
 
 
@@ -108,7 +131,7 @@ def seen(program, folder, path):
     width = case['colours']['width']
     places, values = [c[:4] for c in corners], [c[4:] for c in corners]
     return [('card', *compare.judge(case, {(i % width, i // width): c for i, c in enumerate(colours) if c[0] >= 0})),
-            ('worked out', *compare.judge(case, compare.draw(case, places, values, thing(case, compare)))),
+            ('worked out', *compare.judge(case, compare.draw(case, places, values, (eye if 'middle in world' in case['numbers'] else thing)(case, compare)))),
             ('corners', *compare.corners(case, places))]
 
 
@@ -144,7 +167,9 @@ def points(program, folder, path):
 def main(program, folder):
     cases = [(points, os.path.join(folder, 'light.json'))]
     for path in sorted(glob.glob(os.path.join(folder, 'cases', '*.json'))):
-        cases.append((seen, path))
+        with open(path, encoding='utf-8') as f:
+            if not json.load(f)['kind'].startswith(LATER) if 'people' in folder else True:
+                cases.append((seen, path))
     bad = 0
     with concurrent.futures.ProcessPoolExecutor(3) as pool:
         for results in pool.map(call, [(f, program, folder, p) for f, p in cases]):

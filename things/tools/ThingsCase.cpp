@@ -30,7 +30,15 @@ using namespace recording;
 namespace
 {
 // Numbers that the vertex half gives for a corner.
-std::uint32_t SeenWith(std::uint32_t slots, bool deep) { return 22 + 6 * slots + (deep ? 3 : 0); }
+std::uint32_t SeenWith(const std::string& vertex, std::uint32_t slots)
+{
+    const auto has = [&](const char* word) { return vertex.find(word) != std::string::npos; };
+    if (has("mirror"))
+        return 16;
+    if (has("_fine"))
+        return 22;
+    return 22 + (has("_skin") ? 3 : 6) * slots + (has("_depth") || has("_skin") ? 3 : 0);
+}
 
 // For how many lamps the shaders are compiled that take this number of them.
 std::uint32_t SlotsFor(std::size_t lamps)
@@ -71,7 +79,19 @@ std::uint32_t Give(const json::Value& n, Numbers& numbers, Rows& rows, const std
     if (others)
         lamps = *others;
     const std::uint32_t count = static_cast<std::uint32_t>(lamps.size());
-    numbers.thing = rows.Put(thing, lamps.data(), count);
+    if (!n["middle in world"].list.empty())
+    {
+        Mirror mirror{};
+        for (std::size_t r = 0; r < 3; ++r)
+            Fill(mirror.toWorld[r], n["to world"].list.at(r));
+        Fill(mirror.eye, n["eye in world"]);
+        mirror.strength = n["strength"].Float();
+        Fill(mirror.middle, n["middle in world"]);
+        Fill(mirror.light, n["light"]);
+        numbers.thing = rows.Put(mirror);
+    }
+    else
+        numbers.thing = rows.Put(thing, lamps.data(), count);
 
     numbers.has = (n["has corner colours"].number != 0 ? CORNER_COLOURS : 0) | (n["has fog"].number != 0 ? FOG : 0) |
                   (n["has shine"].number != 0 ? SHINE : 0) | HasLamps(count);
@@ -82,11 +102,10 @@ struct Case
 {
     json::Value c;
     card::Mesh mesh;
-    card::Picture pictures[3];
+    card::Picture pictures[5];
     card::Draw draw;
     std::uint32_t slots = 0;             // For lamps.
     bool deep = false;                   // Stone with depth.
-    bool fine = false;                   // The ways of the light at each pixel.
     std::uint32_t width = 0, height = 0; // Of the whole picture.
 
     bool Read(const std::string& path, std::string& error, const std::vector<Lamp>* lamps = nullptr)
@@ -124,12 +143,21 @@ struct Case
         draw.numbers = BytesOf(PutIn(rows, lamps));
         const bool holes = c["cut-off"].kind == json::Value::Kind::Number;
         draw.mesh = &mesh;
-        deep = c["kind"].text.compare(0, 5, "stone") == 0;
-        fine = c["kind"].text.compare(0, 9, "all lamps") == 0;
-        const std::string with = "_" + std::to_string(slots) + (deep ? "_depth" : fine ? "_fine" : "");
-        const bool glows = !c["pictures"]["glow"].text.empty();
+        const auto kind = [&](const char* begins) { return c["kind"].text.rfind(begins, 0) == 0; };
+        deep = kind("stone");
+        const bool eyes = kind("eyes"), skin = kind("skin"), glows = !c["pictures"]["glow"].text.empty();
+        const std::string with = "_" + std::to_string(slots) +
+                                 (deep                ? "_depth"
+                                  : skin              ? "_skin"
+                                  : kind("all lamps") ? "_fine"
+                                                      : "");
         draw.vertex = (body ? "body" : "thing") + with + ".vert";
         draw.pixel = "thing" + with + (holes && !deep ? "_holes" : glows ? "_glow" : "") + ".frag";
+        if (eyes)
+        {
+            draw.vertex = "mirror.vert";
+            draw.pixel = "mirror.frag";
+        }
         draw.backs = c["sides"].text == "both";
         draw.laid = c["laid"].text == "adds"    ? card::Laid::Adds
                     : c["laid"].text == "mixes" ? card::Laid::Mixes
@@ -137,20 +165,42 @@ struct Case
 
         const std::size_t slash = path.find_last_of("/\\");
         const std::string folder = (slash == std::string::npos ? "" : path.substr(0, slash + 1)) + "../pictures/";
-        const char* const names[3] = {"colour", "bump", "glow"};
-        for (int i = 0; i < (glows ? 3 : 2); ++i)
+        // What a kind reads, at which binding, and what stands there when the case has no such picture. Loose shine is
+        // a black thing, and skin that is light only a white one.
+        struct Use
         {
-            const std::string& file = c["pictures"][names[i]].text;
+            const char* name;
+            std::uint32_t binding;
+            bool used;
+            float without;
+        };
+        const Use uses[] = {{"colour", PICTURE, true, skin ? 1.0f : 0.0f},
+                            {"bump", BUMPS, !eyes, 0},
+                            {"mirror", MIRROR, eyes, 0},
+                            {"glow", GLOW, glows, 0},
+                            {"face tone", FACE_TONE, skin, 0.5f},
+                            {"face detail", FACE_DETAIL, skin, 0.25f}};
+        draw.pictures.assign(10, nullptr);
+        std::size_t next = 0;
+        for (const Use& use : uses)
+        {
+            if (!use.used)
+                continue;
+            card::Picture& picture = pictures[next++];
+            const std::string& file = c["pictures"][use.name].text;
             if (file.empty())
-                pictures[i] = OneDot({0, 0, 0, 1}); // Loose shine: a black thing.
-            else if (!LoadPicture(folder + file, pictures[i]))
+                picture = OneDot({use.without, use.without, use.without, 1});
+            else if (!LoadPicture(folder + file, picture))
             {
                 error = "no picture " + file;
                 return false;
             }
             else
-                pictures[i].repeats = c["repeats"][names[i]].number != 0;
-            draw.pictures.push_back(&pictures[i]);
+                picture.repeats = c["repeats"][use.name].number != 0;
+            picture.cube = use.binding == MIRROR && eyes;
+            if (picture.cube)
+                picture.onEdge = 1;
+            draw.pictures[use.binding] = &picture;
         }
         return true;
     }
@@ -193,7 +243,7 @@ int DrawOne(card::Card& card, char** words)
     card::Draw corners = one.draw;
     corners.vertex = "seen_" + corners.vertex;
     if (!card.Render(one.width, one.height, {0, 0, one.width, one.height}, {one.draw}, &colour, depth, error) ||
-        !card.Corners(corners, one.fine ? 22 : SeenWith(one.slots, one.deep), seen, error))
+        !card.Corners(corners, SeenWith(corners.vertex, one.slots), seen, error))
         return Fail(error);
     const json::Value& d = one.c["colours"];
     for (std::uint32_t y = 0; y < Whole(d["height"]); ++y)
@@ -234,19 +284,21 @@ int LightAll(card::Card& card, const char* from, const char* to, bool moves)
         float place[3], picture[2], facing[3], right[3], up[3], colour[3];
     };
     std::vector<json::Value> points;
-    std::size_t fineFrom = 0; // From this one on the ways of the light are worked out at the pixel.
-    for (const char* group :
-         {"plain", "lamps", "stone", "lamp", "shine", "glow", "fog", "fading", "all lamps", "all lamps, shine"})
+    std::size_t fineFrom = 0, fineTo = 0; // For these the ways of the light are worked out at the pixel.
+    for (const char* group : {"plain", "lamps", "stone", "lamp", "shine", "glow", "fog", "fading", "all lamps",
+                              "all lamps, shine", "skin", "skin, lamp", "skin, fog", "eyes"})
     {
         if (std::strcmp(group, "all lamps") == 0)
             fineFrom = points.size();
+        if (std::strcmp(group, "skin") == 0)
+            fineTo = points.size();
         for (const json::Value& p : all[group].list)
             if (!moves || !p["colour slope"].list.empty())
                 points.push_back(p);
     }
     const std::uint32_t width = static_cast<std::uint32_t>(points.size());
     std::vector<card::Mesh> meshes(points.size());
-    std::vector<card::Picture> pictures(3 * points.size());
+    std::vector<card::Picture> pictures(5 * points.size());
     std::vector<card::Draw> draws(points.size());
     for (std::size_t i = 0; i < points.size(); ++i)
     {
@@ -282,18 +334,27 @@ int LightAll(card::Card& card, const char* from, const char* to, bool moves)
                     std::memcpy(parts[0], across, sizeof(across));
                     std::memcpy(parts[1], down, sizeof(down));
                 }
-                pictures[3 * i + k] = Slope(parts, at);
+                pictures[5 * i + k] = Slope(parts, at);
                 continue;
             }
-            pictures[3 * i + k] = OneDot(four);
+            pictures[5 * i + k] = OneDot(four);
+        }
+        const bool skin = !p["face tone"].list.empty(), eyes = !p["mirror"].list.empty();
+        for (std::size_t k = 0; k < 2 && (skin || eyes); ++k)
+        {
+            float four[4] = {0, 0, 0, 1};
+            Fill(four, p[eyes ? "mirror" : k == 0 ? "face tone" : "face detail"]);
+            pictures[5 * i + 3 + k] = OneDot(four);
+            pictures[5 * i + 3 + k].cube = eyes;
         }
 
         // It lands on pixel i, as far away for the fog as its own "to screen" puts it.
         double far = 0;
         for (const std::size_t r : {0, 1, 3})
         {
-            float own[4] = {};
-            Fill(own, p["to screen"].list.at(r));
+            float own[4] = {0, 0, 0, 1}; // For an eye, which has none.
+            if (!p["to screen"].list.empty())
+                Fill(own, p["to screen"].list.at(r));
             const double x =
                 double{own[0]} * row.place[0] + double{own[1]} * row.place[1] + double{own[2]} * row.place[2] + own[3];
             far += x * x;
@@ -306,9 +367,10 @@ int LightAll(card::Card& card, const char* from, const char* to, bool moves)
         draw.rows.assign(100, 0.0f);
         Rows rows(draw.rows.data(), draw.rows.size() * 4);
         const std::string with = "_" + std::to_string(Give(p, numbers, rows)) +
-                                 (deep            ? "_depth"
-                                  : i >= fineFrom ? "_fine"
-                                                  : "");
+                                 (deep                          ? "_depth"
+                                  : skin                        ? "_skin"
+                                  : i >= fineFrom && i < fineTo ? "_fine"
+                                                                : "");
         if (moves)
         {
             Light white{};
@@ -318,10 +380,20 @@ int LightAll(card::Card& card, const char* from, const char* to, bool moves)
         }
         draw.numbers = BytesOf(numbers);
         draw.vertex = "seen_thing" + with + ".vert";
-        draw.pixel = "thing" + with + (deep ? ".frag" : "_glow.frag"); // Without own light it gives none.
+        draw.pixel = "thing" + with + (deep || skin ? ".frag" : "_glow.frag"); // Without own light it gives none.
         draw.points = true;
         draw.mesh = &mesh;
-        draw.pictures = {&pictures[3 * i], &pictures[3 * i + 1], &pictures[3 * i + 2]};
+        draw.pictures = {&pictures[5 * i], &pictures[5 * i + 1], &pictures[5 * i + 2]};
+        if (skin)
+            draw.pictures = {
+                &pictures[5 * i],     &pictures[5 * i + 1], nullptr, nullptr, nullptr, nullptr, nullptr, nullptr,
+                &pictures[5 * i + 3], &pictures[5 * i + 4]};
+        if (eyes)
+        {
+            draw.vertex = "seen_mirror.vert";
+            draw.pixel = "mirror.frag";
+            draw.pictures = {&pictures[5 * i], &pictures[5 * i + 3]};
+        }
     }
     std::vector<float> colour, depth, alpha, result;
     std::string error;
