@@ -89,15 +89,19 @@ public:
     }
 };
 
+// The loose things that a body meets.
 class OnlyLoose final : public JPH::BodyFilter
 {
 public:
-    explicit OnlyLoose(JPH::BodyID itself) : body(itself) {}
-    bool ShouldCollide(const JPH::BodyID& other) const override { return other != body; }
-    bool ShouldCollideLocked(const JPH::Body& other) const override { return other.IsDynamic(); }
+    explicit OnlyLoose(const JPH::Body& itself) : body(itself) {}
+    bool ShouldCollide(const JPH::BodyID& other) const override { return other != body.GetID(); }
+    bool ShouldCollideLocked(const JPH::Body& other) const override
+    {
+        return other.IsDynamic() && body.GetCollisionGroup().CanCollide(other.GetCollisionGroup());
+    }
 
 private:
-    JPH::BodyID body;
+    const JPH::Body& body;
 };
 
 // What a body may not pass: no zone, and nothing that it does not meet.
@@ -234,6 +238,8 @@ struct World::Inside
     std::vector<Kept> kept;
     std::vector<JPH::BodyID> movedLast, awakeBefore; // The last step.
     std::vector<JPH::BodyID> drivenLast, drivenNext;
+    std::vector<JPH::BodyID> zones;
+    float roundest = 0; // The largest rounding of triangles that any body had, in metres.
     std::uint32_t steps = 0;
 
     JPH::Body* Find(BodyId body) const
@@ -260,6 +266,13 @@ struct World::Inside
     void Enable(const Tied& tied);
     void EnableAll(const JPH::Body& body);
     void Forget(const JPH::Body& body); // How hard its joints pulled in the last step, for it is elsewhere now.
+
+    // From its middle to its furthest corner, in metres.
+    static float Reach(const JPH::Shape& shape)
+    {
+        const JPH::AABox bounds = shape.GetLocalBounds(); // About its middle.
+        return JPH::Vec3::sMax(bounds.mMin.Abs(), bounds.mMax.Abs()).Length();
+    }
 
     static void Settle(Kept& its, const JPH::Body& body)
     {
@@ -382,6 +395,12 @@ struct World::Inside
         material = static_cast<const Material*>(body.GetShape()->GetMaterial(where))->number;
     }
 
+    // In metres, and 0 for all but triangles.
+    float RoundingOf(const JPH::Body& body, JPH::SubShapeID where) const
+    {
+        return static_cast<const Material*>(body.GetShape()->GetMaterial(where))->rounding * Of(body).size;
+    }
+
     State Tell(const JPH::Body& body) const
     {
         State state;
@@ -407,9 +426,16 @@ struct World::Inside
         system.GetNarrowPhaseQueryNoLock().CollideShape(
             body.GetShape(), JPH::Vec3::sOne(), body.GetCenterOfMassTransform(), close, body.GetPosition(), found,
             JPH::SpecifiedBroadPhaseLayerFilter(JPH::BroadPhaseLayer(MOVES)), JPH::SpecifiedObjectLayerFilter(MOVES),
-            OnlyLoose(body.GetID()));
+            OnlyLoose(body));
         for (const JPH::CollideShapeResult& hit : found.mHits)
             WakeIt(*Find(hit.mBodyID2));
+    }
+
+    // Two driven bodies that both stand touch nobody new. So who was put somewhere else counts as moving for a moment.
+    void Stir(JPH::Body& body)
+    {
+        if (body.IsKinematic())
+            WakeIt(body);
     }
 
     void WakeIt(JPH::Body& body)

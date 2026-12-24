@@ -13,8 +13,11 @@
 
 namespace JPH
 {
+class Body;
+class BodyID;
 class JobSystem;
 class PhysicsSystem;
+class SubShapeID;
 } // namespace JPH
 
 namespace septim
@@ -77,7 +80,7 @@ struct Body
     bool awake = false; // What was just loaded sleeps, even when it hangs in the air.
 
     Motion motion = Motion::Loose; // Without a weight that means still.
-    bool zone = false;             // Stops nothing and only watches who is in it. It does not see what sleeps.
+    bool zone = false;             // Stops nothing and only watches who is in it, awake or asleep.
     std::uint32_t layer = 0;       // For Meetings.
 
     // 0 never moves by itself. Everything from here to `rest` is only for what has a weight.
@@ -158,17 +161,31 @@ struct Found
     Named who;
     std::uint32_t part = 0;
     std::uint32_t material = 0;
+    bool zone = false;
     Vec point;
     Vec away;        // Straight off the surface, towards where it came from. Of length 1.
     float share = 1; // Of the way that was free.
 };
 
-// Leaves bodies out of a search. Zones are never found.
+// What a search in World::Physics() came upon.
+struct Met
+{
+    explicit operator bool() const { return static_cast<bool>(who.body); }
+
+    Named who;
+    bool zone = false; // Then nothing is stopped by it.
+    std::uint32_t part = 0;
+    std::uint32_t material = 0;
+};
+
+// Leaves bodies out of a search.
 class Choice
 {
 public:
     virtual ~Choice() = default;
     virtual bool Sees(const Named& body) const = 0;
+    // Asked of zones instead. Without a choice none is found.
+    virtual bool SeesZone(const Named&) const { return false; }
 };
 
 // Whether the things that lie on a body notice that it goes. No is for a piece of the world that is let go as a whole.
@@ -214,7 +231,8 @@ public:
 
     // These say no, and change nothing, when the body is not there or something is not a number.
 
-    // There at once. It goes on sleeping or keeps its speed, and is not seen on the way.
+    // There at once, also for a ray before the next step. It goes on sleeping or keeps its speed, and is not seen on
+    // the way. For people and animals, whom the walking part moves between steps.
     bool Put(BodyId body, const Place& place, Others others = Others::Wake);
     // As `Read` or `Moved` told it, from a save: its place, and its speed and spin when it was awake. Asleep it stays
     // exactly there. It wakes nobody. Give all bodies of a thing before the next step.
@@ -226,6 +244,8 @@ public:
     bool SetTopSpeed(BodyId body, float speed, float spin);
 
     bool SetSize(BodyId body, float size); // Times what its shape was made as. Its weight stays.
+    // Another shape for the same body, at the same place and size: somebody who sits down. Only of what has no weight.
+    bool SetShape(BodyId body, const Shape& shape);
 
     // Still, or let go: with the speed that it had when it was driven. To loose only what has a weight, and no mesh.
     bool SetMotion(BodyId body, Motion motion);
@@ -254,14 +274,25 @@ public:
     // Stiff as the two stand now, and free again: somebody who is paralysed.
     bool Lock(JointId joint, bool locked);
 
-    // What is hit first on the way, sleeping or not. Not during a step. Something that begins inside a body finds that
-    // one at once.
+    // What is hit first on the way, sleeping or not. Not during a step; from any thread.
+
+    // It meets triangles from their front only, and no solid piece that it begins in.
     Found Ray(const Vec& from, const Vec& to, const Choice* choice = nullptr) const;
+    // What it touches at its start stops it only when it goes further in, not when it leaves or slides along.
     Found Sweep(const Shape& shape, const Place& from, const Vec& to, const Choice* choice = nullptr) const;
+    // Everything on the way, from near to far: each piece of each body once, where it is met first.
+    void RayThrough(const Vec& from, const Vec& to, std::vector<Found>& all, const Choice* choice = nullptr) const;
+    void SweepThrough(const Shape& shape, const Place& from, const Vec& to, std::vector<Found>& all,
+                      const Choice* choice = nullptr) const;
 
     // For what else works on the same world, such as the walking part. Its user data and listeners belong to this part.
     JPH::PhysicsSystem& Physics();
     const JPH::PhysicsSystem& Physics() const;
+    // Who that is, for who searches there himself. Quick, takes no lock and only reads, so it may be asked from inside
+    // a search, on any thread; not during a step. Of a body of another part, nobody. The second one knows the piece
+    // too.
+    Met WhoIs(const JPH::BodyID& body) const;
+    Met WhoIs(const JPH::Body& body, const JPH::SubShapeID& piece) const;
 
 private:
     std::unique_ptr<Inside> inside;

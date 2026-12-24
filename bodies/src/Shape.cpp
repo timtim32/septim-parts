@@ -244,6 +244,8 @@ private:
             return Fail("a mesh without triangles");
         if (!piece.materials.empty() && piece.materials.size() != piece.corners.size() / 3)
             return Fail("a mesh needs a material for each triangle");
+        if (!piece.fronts.empty() && piece.fronts.size() != piece.corners.size() / 3)
+            return Fail("a mesh needs a front for each triangle");
 
         // Points at the same place become one.
         std::map<std::array<float, 3>, std::uint32_t> known;
@@ -264,7 +266,8 @@ private:
         std::vector<std::uint32_t> materialOf;
         JPH::PhysicsMaterialList materials;
         std::map<std::uint32_t, std::uint32_t> materialPlace;
-        std::map<Triangle, bool> seen;
+        std::vector<JPH::Vec3> fronts; // Of length 1 or 0, in the body.
+        std::map<Triangle, size_t> seen;
         for (size_t t = 0; t < piece.corners.size() / 3; ++t)
         {
             Triangle triangle{};
@@ -276,13 +279,29 @@ private:
             }
             Triangle sorted = triangle;
             std::sort(sorted.begin(), sorted.end());
-            if (sorted[0] == sorted[1] || sorted[1] == sorted[2] || !seen.emplace(sorted, true).second)
+            if (sorted[0] == sorted[1] || sorted[1] == sorted[2])
                 continue;
+            JPH::Vec3 front = JPH::Vec3::sZero();
+            if (!piece.fronts.empty())
+            {
+                if (!Sane(piece.fronts[t]))
+                    return Fail("the front of a triangle is not a number");
+                front = To(piece.place.turn) * To(piece.fronts[t]).NormalizedOr(JPH::Vec3::sZero());
+            }
+            const auto twice = seen.emplace(sorted, triangles.size());
+            if (!twice.second) // The same one again. Facing the other way it makes both sides stop rays.
+            {
+                JPH::Vec3& first = fronts[twice.first->second];
+                if (first.Dot(front) <= 0)
+                    first = JPH::Vec3::sZero();
+                continue;
+            }
             const std::uint32_t name = piece.materials.empty() ? piece.material : piece.materials[t];
             const auto found = materialPlace.emplace(name, static_cast<std::uint32_t>(materials.size()));
             if (found.second)
                 materials.push_back(new Material(name, piece.rounding * unit));
             triangles.push_back(triangle);
+            fronts.push_back(front);
             materialOf.push_back(found.first->second);
         }
         FaceTogether(triangles);
@@ -293,10 +312,12 @@ private:
             for (size_t t = 0; t < triangles.size(); ++t)
             {
                 const Triangle& c = triangles[t];
-                list.push_back(back ? JPH::IndexedTriangle(c[0], c[2], c[1], materialOf[t])
-                                    : JPH::IndexedTriangle(c[0], c[1], c[2], materialOf[t]));
+                const std::uint32_t front = fronts[t] == JPH::Vec3::sZero() ? 0 : Pack(fronts[t]);
+                list.push_back(back ? JPH::IndexedTriangle(c[0], c[2], c[1], materialOf[t], front)
+                                    : JPH::IndexedTriangle(c[0], c[1], c[2], materialOf[t], front));
             }
             JPH::MeshShapeSettings settings(points, list, materials);
+            settings.mPerTriangleUserData = !piece.fronts.empty();
             if (settings.mIndexedTriangles.empty())
                 return Fail("a mesh of which no triangle has a size");
             if (!Keep(std::move(settings), piece, number))
