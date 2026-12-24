@@ -1,8 +1,18 @@
 # Questions about the core
 
-For the describing side, which answers by making its description clearer. Nothing is open.
+For the describing side, which answers by making its description clearer.
 
-Answered on 2026-12-24, and the part stays as it was built:
+## The lists, open
+
+1. **Counting pointers in a set.** Now they are let go at once when they are taken out, as in the other lists. The description says
+   that in the present sets such an object may live on until its place is used again, and to ask before changing that. Is letting
+   go at once good, or must the set keep the object for a while?
+2. **In which order does a list that is cleared let its objects go?** Now an array and a set go from the last to the first, and a list
+   from the first to the last. Does anything depend on it?
+
+## The mathematics, answered
+
+On 2026-12-24, and the part stays as it was built:
 
 1. **A turn whose length is not 1** does not count: every caller gives one of length 1.
 2. **The direction of a cross product of numbers over 10^19** does not count either; numbers up to 10^12 do. The right

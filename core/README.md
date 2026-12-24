@@ -1,9 +1,11 @@
 # Core
 
-Points, matrices, turns, placements, colours, balls and planes: the mathematics under everything in the game. Plain data in floats,
-no dependencies, no global state. The headers can be read by C++14, and everything short is inline.
+Points, matrices, turns, placements, colours, balls and planes: the mathematics under everything in the game. And the lists that
+hold everything: array, set and list. Plain data, no dependencies, no global state. The headers can be read by C++14, and everything
+short is inline.
 
-- [BEHAVIOUR.md](BEHAVIOUR.md): what the part must do.
+- [BEHAVIOUR.md](BEHAVIOUR.md): what the mathematics must do.
+- [LISTS.md](LISTS.md): what the lists must do.
 - [QUESTIONS.md](QUESTIONS.md): what is open.
 
 ## Use
@@ -47,3 +49,49 @@ ARM also on what stands in one expression. So:
 - Not checked: GCC on ARM, and the sine and cosine of Windows and Linux.
 
 `core_compare FOLDER [FUNCTION]` shows for each function how far it is off, and for one function each case that is wrong.
+
+## Lists
+
+```cpp
+#include "septim/core/Array.h"
+#include "septim/core/List.h"
+#include "septim/core/Set.h"
+
+Array<Light*> lights(8, 4);                       // Room for 8, and 4 more than needed when it is full.
+const std::uint32_t place = lights.AddFirstEmpty(sun); // This number stays right: what is taken out leaves a hole.
+for (std::uint32_t i = 0; i < lights.Size(); ++i)
+    if (lights[i] != nullptr)
+        Shine(*lights[i]);
+
+List<Actor*> actors;
+const List<Actor*>::Position rat = actors.AddEnd(aRat); // Good until this item goes.
+for (auto p = actors.Front(); p != nullptr;)
+    p = IsDead(p->value) ? actors.RemovePosition(p) : p->Next();
+```
+
+- **Array:** places that may be empty. **Set:** values one after another, where the last one fills the gap. **List:** positions that
+  stay good.
+- `SetAt` does not check the room; `SetAtGrow` makes it.
+- What goes out is let go at once, and after it is out: an object that looks at the list while it ends finds it right.
+- An array and a set can be copied. A list can only be moved, because positions point into it.
+- **Memory:** each list has its own, in pieces that grow. So two lists never wait for each other. A list that is cleared keeps at
+  most 4 KB.
+
+**Checked**
+
+- All 3,880 steps in 98 cases of the describing side, with `lists_compare FOLDER`: the same answers and the same contents.
+- Counting pointers, objects that use the list again while they go, 200,000 items, values out of the list itself, many random
+  actions against a plain model, and threads with lists of their own, in the tests. Also with the checks for memory, undefined
+  behaviour and threads.
+- The time, with `lists_time`, on an Apple M5 Pro with other work running, for pointers:
+
+| | 10 items | 1,000 | 100,000 |
+|---|---|---|---|
+| Array: add, take out | 4.4 and 0.4 ns | 1.7 and 0.3 ns | 1.8 and 0.3 ns |
+| Set: add, take out | 3.5 and 0.4 ns | 0.4 and 0.3 ns | 0.5 and 0.2 ns |
+| List: add, take out | 2.0 and 1.3 ns | 1.6 and 2.1 ns | 1.6 and 1.7 ns |
+
+  Memory for a new list is in the time for adding. Finding looks at one item after another: 0.1 ns for each in an array or a set, 0.3
+  in a list. The present lists were timed by another program: 1.7 ns for adding to an array, and 4.3 ns for adding at the end of a
+  list and taking out at the front, which takes 0.6 ns here.
+- Not checked: in the game, and with the memory of the game.

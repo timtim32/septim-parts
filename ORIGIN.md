@@ -139,6 +139,14 @@ One row per source file. "Contact" is any earlier contact of the author with the
 | `core/src/Placement.cpp` | timtim32, with Claude, session in `~/Projects/septim-parts` | `core/BEHAVIOUR.md` | None |
 | `core/src/Shapes.cpp` | timtim32, with Claude, session in `~/Projects/septim-parts` | `core/BEHAVIOUR.md`; the order of the sums was found by trying against measured answers | None |
 | `core/tests/TestBits.cpp` | timtim32, with Claude, session in `~/Projects/septim-parts` | Own; FNV-1a, public domain | None |
+| `core/include/septim/core/Array.h` | timtim32, with Claude, session in `~/Projects/septim-parts` | `core/LISTS.md` | None |
+| `core/include/septim/core/Set.h` | timtim32, with Claude, session in `~/Projects/septim-parts` | `core/LISTS.md` | None |
+| `core/include/septim/core/Slots.h` | timtim32, with Claude, session in `~/Projects/septim-parts` | Own | None |
+| `core/include/septim/core/List.h` | timtim32, with Claude, session in `~/Projects/septim-parts` | `core/LISTS.md` | None |
+| `core/tests/Counted.h` | timtim32, with Claude, session in `~/Projects/septim-parts` | Own | None |
+| `core/tests/TestLists.cpp` | timtim32, with Claude, session in `~/Projects/septim-parts` | Own; what it expects follows from `core/LISTS.md` | None |
+| `core/tools/ListsCompare.cpp` | timtim32, with Claude, session in `~/Projects/septim-parts` | Own; the layout of the measurements of the describing side | None |
+| `core/tools/ListsTime.cpp` | timtim32, with Claude, session in `~/Projects/septim-parts` | Own | None |
 | `core/tests/TestCore.cpp` | timtim32, with Claude, session in `~/Projects/septim-parts` | Own; what it expects follows from `core/BEHAVIOUR.md` | None |
 | `core/tools/CoreCompare.cpp` | timtim32, with Claude, session in `~/Projects/septim-parts` | Own; the limits of `core/BEHAVIOUR.md` | None |
 | `pictures/include/septim/pictures/Format.h` | timtim32, with Claude, session in `~/Projects/septim-parts` | `pictures/BEHAVIOUR.md`; the public names of Vulkan | None |
@@ -206,5 +214,6 @@ What could only be learned from the source of a replaced library is not passed o
 | `particles/BEHAVIOUR.md`, `particles/measured/` | timtim32, with Claude, 2026-12-23 | Project Septim's program, the files of the game, and the present particles measured as a closed box |
 | `geometry/BEHAVIOUR.md`, `geometry/tests/cases.json`, `geometry/tests/layouts.csv` | timtim32, with Claude, 2026-12-23 | Project Septim's program and its behaviour, and the model files of the game; the cases are made up |
 | `core/BEHAVIOUR.md` | timtim32, with Claude, 2026-12-24: the builder, after a description by the describing side | That description, which rests on Project Septim's program and on answers of its functions |
+| `core/LISTS.md` | timtim32, with Claude, 2026-12-24: the builder, after a description by the describing side | That description, which rests on the behaviour of Project Septim's program and on its lists used as a closed box |
 | `pictures/BEHAVIOUR.md` | timtim32, with Claude, 2026-12-23: the builder, after a description by the describing side | That description, which rests on Project Septim's program and the picture files of the game |
 | `numbers/BEHAVIOUR.md` | timtim32, with Claude, 2026-12-24: the builder, after a description by the describing side | That description, which rests on Project Septim's program and on counting in the running game |
