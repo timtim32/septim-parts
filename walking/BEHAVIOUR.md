@@ -81,6 +81,9 @@ Today's game does nothing for a person who lies stuck while he plays. Only when 
 inside something, and then it puts him on the nearest path. So bringing him back is better than today and wanted: to where he himself last stood well,
 only when he tries to go, and never to a place he had not reached.
 
+Who is set down partly inside a rock or a block is let out by itself, without asking anything, at a side near him. Measured today, at two rocks: once he
+went up 71 within half a second, once aside 20 and down off the rock within a second. So "there, to the unit" holds where there is room.
+
 ## Lifts and doors
 
 - What carries him takes him along, up, down, sideways and round, in the same frame. His height over it does not change. A jump from it begins
