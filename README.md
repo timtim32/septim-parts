@@ -15,6 +15,7 @@ Everything here can be used under the [MIT licence](LICENSE), in Septim or anywh
 | [geometry](geometry) | Turns meshes into rows for the graphics card, and shares out buffers | Built, not yet used by the game |
 | [core](core) | Points, matrices, turns and the other mathematics under everything | Built, not yet used by the game |
 | [pictures](pictures) | Reads picture files and says where each level is | Built, not yet used by the game |
+| [numbers](numbers) | Keeps the numbers that shaders read, and says which bytes are new | Built, not yet used by the game |
 | common | What more than one part needs, such as the test helper | Started |
 
 More parts may follow: physics.
