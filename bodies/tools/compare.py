@@ -21,9 +21,12 @@ STEP = 1 / 60
 HAIR = 0.05  # Of a unit. A step that moves a thing less than this, or turns it less than so many radians, is no movement.
 RATES = (30, 60, 144)
 AT_ONCE = 3
+UNIT = 6.99904  # Game units in one of the scenes.
 CASES = ("plate", "sword", "plateslope", "swordslope", "barrel", "stack", "dropped", "bookarrow", "bookblade", "bookspell",
          "clotharrow", "clothblade", "clothspell",
          "hand", "handthrow", "handsword")
+# Their scene begins before the blow, which is not in it.
+STRUCK_LATER = ("clotharrow",)
 DEAD = ("man", "deer", "rat", "manslope", "manstairs", "pushed", "deadbladetrunk", "deadarrowtrunk", "deadspelltrunk",
         "deadblasttrunk", "killblade", "killarrow", "killspell", "killblast", "deadhandtrunk", "deadhandhead",
         "deadhandfoot")
@@ -168,6 +171,26 @@ def scenes(measured, case, rate):
     return today, starts
 
 
+def from_the_blow(scene, way, new):
+    """The scene again, with its first body as it went just after it was struck. For a scene that begins before that."""
+    settled = 60  # It falls onto the floor first.
+    blow = max(range(settled, len(way)), key=lambda i: math.dist(way[i][3], way[i - 1][3]))
+    _, middle, (x, y, z, w), speed, spin, _ = way[blow]
+    turn = [[1 - 2 * (y * y + z * z), 2 * (x * y - w * z), 2 * (x * z + w * y)],
+            [2 * (x * y + w * z), 1 - 2 * (x * x + z * z), 2 * (y * z - w * x)],
+            [2 * (x * z - w * y), 2 * (y * z + w * x), 1 - 2 * (x * x + y * y)]]
+    lines = scene.read_text(errors="replace").splitlines()
+    first = next(i for i, line in enumerate(lines) if line.startswith("body"))
+    weight = next(i for i, line in enumerate(lines) if line.startswith("weight"))
+    body, its = lines[first].split(), lines[weight].split()
+    inside = [float(v) for v in its[9:12]]  # Where its middle is.
+    at = [middle[a] / UNIT - sum(turn[a][b] * inside[b] for b in range(3)) for a in range(3)]
+    lines[first] = " ".join(body[:-12] + [repr(turn[a][b]) for b in range(3) for a in range(3)] + [repr(v) for v in at])
+    lines[weight] = " ".join(its[:-6] + [repr(v / UNIT) for v in speed] + [repr(v) for v in spin])
+    new.write_text("\n".join(lines) + "\n")
+    return new
+
+
 def first_step(pairs):
     """Where today's things pass the start of the scene, all together: the step in which they are nearest to the new ones."""
     steps = min(len(old) for old, _ in pairs)
@@ -197,6 +220,8 @@ def main():
                     other = number if bodies is None else (bodies[i] if i < len(bodies) else None)
                     if weight and len(today.get(other, ())) > 1:
                         pairs.append((number, today[other]))
+                if case in STRUCK_LATER and pairs:
+                    scene = from_the_blow(scene, pairs[0][1], out / scene.name)
                 steps = max((len(way) for _, way in pairs), default=0)
                 new = out / f"{scene.name}.csv"
                 lines.append(f"{scene} {new} {steps}\n")
