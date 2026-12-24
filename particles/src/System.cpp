@@ -214,14 +214,14 @@ void System::Ready(const StepInput& input, double seconds)
         {
             if (placed && seconds > 0)
             {
-                const double by = c->part / seconds;
+                // The speed in the world, times the scale of the system.
+                const double by = c->part * static_cast<double>(world.scale) / seconds;
                 carried = {static_cast<float>((world.at[0] - previous.at[0]) * by),
                            static_cast<float>((world.at[1] - previous.at[1]) * by),
                            static_cast<float>((world.at[2] - previous.at[2]) * by)};
                 // Who moves with the model gets it on top of that, in the space of the system.
-                if (!stays)
-                    carried = TurnedBack(world, carried) *
-                              (1 / std::max(1e-6f, std::fabs(world.scale)) * (world.scale < 0 ? -1.0f : 1.0f));
+                if (!stays && world.scale != 0)
+                    carried = TurnedBack(world, carried) * (1 / world.scale);
             }
             else if (!(seconds > 0))
                 carried = last;

@@ -468,6 +468,23 @@ TEST_CASE("rules: a particle takes part of the speed of what carries it, as long
     }
 }
 
+TEST_CASE("rules: a system of half the size takes over half the speed of the carrier")
+{
+    auto copy = CopyOf({With(SpeedOfCarrier{1})});
+    REQUIRE(copy);
+    StepInput input = For(1.0 / 60);
+    input.model.scale = 0.5f;
+    StepInput begin = input;
+    begin.seconds = 0;
+    copy->Step(begin);
+    for (int i = 1; i <= 60; ++i)
+    {
+        input.model.at[0] = 100.0 * i / 60;
+        copy->Step(input);
+    }
+    CHECK(Near(copy->Look(0, 0).velocity.x, 50, 0.1));
+}
+
 TEST_CASE("rules: particles that move with the model take the speed of the carrier on top of that")
 {
     SystemDescription s = With(SpeedOfCarrier{1});
@@ -475,7 +492,7 @@ TEST_CASE("rules: particles that move with the model take the speed of the carri
     auto copy = CopyOf({s});
     REQUIRE(copy);
     StepInput input = For(1.0 / 60);
-    // Turned and twice as large: the way in the world is the same.
+    // Turned, and twice as large: then it takes over twice as much.
     const float turned[9] = {0, -1, 0, 1, 0, 0, 0, 0, 1};
     std::copy(turned, turned + 9, input.model.turned);
     input.model.scale = 2;
@@ -488,8 +505,8 @@ TEST_CASE("rules: particles that move with the model take the speed of the carri
         copy->Step(input);
     }
     const Particle p = copy->Look(0, 0);
-    CHECK(Near(p.velocity.x, 100, 0.1) && Near(p.velocity.y, 0, 0.1));
-    CHECK(Near(p.place[0], 100 + 100 * p.age, 0.1) && Near(p.place[1], 0, 0.1));
+    CHECK(Near(p.velocity.x, 200, 0.2) && Near(p.velocity.y, 0, 0.1));
+    CHECK(Near(p.place[0], 100 + 200 * p.age, 0.2) && Near(p.place[1], 0, 0.1));
 }
 
 TEST_CASE("rules: who ends leaves others")
