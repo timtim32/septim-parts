@@ -145,8 +145,9 @@ own, such as one for what `End` is given, goes to location 1 or later.
 ## Design
 
 - **One draw for a thing.** Light, shine and fog are in one shader; what a thing has not is skipped.
-- **The ways of the light come from the corners** and are not made 1 long in between, except the one for the shine. So a round thing with
-  few corners looks as it does in the game.
+- **The ways of the light come from the corners.** The one to the sun is not made 1 long in between, so a round thing with few corners looks as
+  it does in the game. Those to the lamps and those for the shine are: they count as a direction only. A floor of two triangles
+  right under a lamp is as bright in its middle as the lamp makes it.
 - **With `-DFINE` the corners give how the surface lies,** its right, up and facing, and each is made 1 long again at the pixel before the ways
   are measured against them.
 - **Depth is one read of the picture more,** and no search along the way to the eye, as in the game.
@@ -185,7 +186,7 @@ drawn, is 0.6 % off as a whole and 10.4 % in single pixels, where 20 % is allowe
 differently between the sizes of it. All 100 single points are right.
 
 **Skin and eyes,** 11 recorded draws: all right on the card. Without a lamp, and with light only, skin is at most 0.3 % off as a whole and 0.4 % in
-single pixels. The two small pieces with a lamp, of 313 and 517 pixels, are 2.9 % and 2.1 % off as a whole, where 5 % and 3.5 % are allowed. The mirror over an eye is 1.8 % off as
+single pixels. The two small pieces with a lamp, of 313 and 517 pixels, are 0.4 % off as a whole, where 5 % and 3.5 % are allowed. The mirror over an eye is 1.8 % off as
 a whole and 7.3 % in single pixels, where 10 % is allowed. All 210 single points are right.
 
 **Hair,** 5 recorded draws: all right on the card, 0.4 % off or less as a whole for the three that are close by. `hair-1`, of 2,612 pixels, is 1.8 % off as a whole and 3.1 %
