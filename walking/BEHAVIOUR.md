@@ -98,6 +98,10 @@ went up 71 within half a second, once aside 20 and down off the rock within a se
 - In the frame in which he begins to swim his place becomes 5 under the surface. From then on it lies 97 higher over his feet than on land, so his feet meet
   things 100 under his place. When he stands again it goes back.
 - Water ends a fall at once, and it does not count as a hard one.
+- Out of deep water he can jump only when his feet are at most 101 under the surface; at 102.6 and deeper he cannot. That is a place at most about 4 under
+  it. Who asks nothing up or down stays at the depth where he is, usually with his feet 108 to 118 under it, so he must swim up before he can jump.
+- That jump lifts his feet as high as one on land: 64.6 where a jump on land gives 64.6 to 65.6, from the depth that they had. At 30 frames a second.
+- The game may ask for the jump only where he could make it today. So a part that also lets him jump from a little deeper does no harm.
 - Today who walks in from the shore is dragged down along the bottom. That is a fault, and not to be copied.
 
 ## Knocks
@@ -108,6 +112,12 @@ lift him.
 ## Others
 
 - Nobody stands on somebody else.
+- **Down on somebody by a wall** (measured in a fight in the arena, 30 frames a second): who jumps up against a wall and comes down on an animal beside it
+  slides off it today, and is on his way again. The longest that he stood still while he wanted to go was 1.7 to 2.5 seconds, in three goes of 25 seconds with a
+  wolf that attacked. Here he once stood still for 9.6 seconds and once for 110, 40 to 45 over the ground, on the ground by his state, whatever way he wanted;
+  one jump in those 110 seconds brought him back to the same place. That is a fault: nobody may be held.
+- **Out of somebody.** In a fight of two minutes with six others today's game never moved the player more than 14 units in one frame of a 30th. Here it was
+  once 55, on the flat, when he had been in somebody. He should get out without a leap that is seen.
 - **Persons are soft.** Who runs straight into one comes on at a quarter of his speed, with the other before him, and drifts aside until he is past. From 20 beside the
   middle he goes round.
 - **Animals stand firm.** Their middle stays some 75 from a person's.
