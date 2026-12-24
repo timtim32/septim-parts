@@ -13,9 +13,8 @@ fetched=${FETCHED:-/var/cache/apt/archives}
 mkdir -p "$folder"
 
 if ls "$folder"/*.deb > /dev/null 2>&1; then
-    # --no-download would refuse these files too. A server that is not there only stops what would come from outside.
-    if sudo apt-get -o Acquire::http::Proxy=http://127.0.0.1:1 -o Acquire::Retries=0 install -y --no-install-recommends \
-        "$folder"/*.deb; then
+    # Not with apt-get: that asks its server for some of them, although they are here.
+    if sudo dpkg --install "$folder"/*.deb; then
         echo "FFmpeg: from the packages that were kept"
         exit 0
     fi
@@ -23,12 +22,13 @@ if ls "$folder"/*.deb > /dev/null 2>&1; then
     rm -f "$folder"/*.deb
 fi
 
+# --fix-broken below is for what a failed dpkg leaves behind.
 sudo apt-get clean
 for try in 1 2 3; do
     # A server that is slow, not only one that is silent, counts as failed.
     if sudo timeout 40 apt-get -o Acquire::http::Timeout=15 update &&
-        sudo timeout 80 apt-get -o Acquire::http::Timeout=15 install -y --no-install-recommends --download-only $packages; then
-        sudo apt-get install -y --no-install-recommends $packages
+        sudo timeout 80 apt-get -o Acquire::http::Timeout=15 install -y --fix-broken --no-install-recommends --download-only $packages; then
+        sudo apt-get install -y --fix-broken --no-install-recommends $packages
         cp "$fetched"/*.deb "$folder"/
         echo "FFmpeg: fetched at try $try"
         exit 0
