@@ -3,7 +3,7 @@
 Written by the builder, after the page of the describing side. The surface of the water itself is not in this part yet.
 
 A picture of waves tells for each spot of the water how it leans: red to +x, green to +y, blue up; 0.5, 0.5, 1 is flat. The rows run to +y.
-It is 1365 units wide and fits to itself on all sides. The water itself stays a flat sheet.
+It is 4096/3 units wide, so that three fit one piece of land exactly `[card]`, and fits to itself on all sides. The water itself stays a flat sheet.
 
 ## Waves
 

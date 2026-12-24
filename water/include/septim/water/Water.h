@@ -13,7 +13,8 @@ namespace water
 // Descriptor sets: the rows of the frame, and the pictures that a pass reads.
 constexpr std::uint32_t ROWS_SET = 0, PICTURES_SET = 1;
 
-constexpr float WAVES_SIZE = 1365.0f; // Game units that a picture of waves is wide, whatever its number of dots.
+// Game units that a picture of waves or rain is wide, whatever its number of dots: three fit one piece of land.
+constexpr float WAVES_SIZE = 4096.0f / 3.0f;
 
 // ---- Waves ----
 

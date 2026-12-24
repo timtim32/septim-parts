@@ -26,5 +26,5 @@ void main()
         n += Turned(middle, here + more).x;
     }
     // What is below 0 is turned up: round hills, with sharp creases between them.
-    leaning = Leaning(vec2(abs(e) - abs(w), abs(n) - abs(s)) * (128.0 / (2.0 * 1365.0)));
+    leaning = Leaning(vec2(abs(e) - abs(w), abs(n) - abs(s)) * (128.0 / (2.0 * 4096.0 / 3.0)));
 }
