@@ -23,12 +23,12 @@ endif()
 set(from ${CMAKE_CURRENT_SOURCE_DIR}/shaders)
 set(compiled ${CMAKE_CURRENT_BINARY_DIR}/compiled)
 file(MAKE_DIRECTORY ${compiled})
-file(GLOB pieces CONFIGURE_DEPENDS ${from}/*.glsl)
+file(GLOB pieces CONFIGURE_DEPENDS ${from}/*.glsl tests/openings/*.glsl)
 set(outputs)
 function(foliage_compile source name)
     add_custom_command(
         OUTPUT ${compiled}/${name}.spv
-        COMMAND ${Vulkan_GLSLC_EXECUTABLE} --target-env=vulkan1.1 -Werror -O -I ${from} ${source} -o ${compiled}/${name}.spv
+        COMMAND ${Vulkan_GLSLC_EXECUTABLE} --target-env=vulkan1.1 -Werror -O ${ARGN} -I ${from} ${source} -o ${compiled}/${name}.spv
         DEPENDS ${source} ${pieces})
     set(outputs ${outputs} ${compiled}/${name}.spv PARENT_SCOPE)
 endfunction()
@@ -59,6 +59,10 @@ void main()
 endmacro()
 foliage_vertex(leaves_shadow 2 "at.x, at.y")
 foliage_compile(${from}/leaves_shadow.frag leaves_shadow.frag)
+foliage_vertex(leaves 11
+    "at.x, at.y, parts.x, parts.y, parts.z, parts.w, through.x, through.y, spot.x, spot.y, spot.z")
+foliage_compile(${from}/leaves.frag leaves.frag)
+foliage_compile(${from}/leaves.frag opened_leaves.frag -I ${CMAKE_CURRENT_SOURCE_DIR}/tests/openings)
 add_custom_target(foliage_shaders DEPENDS ${outputs})
 
 add_library(foliage_card STATIC tests/Card.cpp)

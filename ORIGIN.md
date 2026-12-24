@@ -210,6 +210,12 @@ One row per source file. "Contact" is any earlier contact of the author with the
 | `foliage/shaders/leaf.glsl` | timtim32, with Claude, session `tree-part` | `foliage/BEHAVIOUR.md`; the public specification of GLSL | None |
 | `foliage/shaders/leaves_shadow.vert` | timtim32, with Claude, session `tree-part` | `foliage/BEHAVIOUR.md`; the public specification of GLSL | None |
 | `foliage/shaders/leaves_shadow.frag` | timtim32, with Claude, session `tree-part` | `foliage/BEHAVIOUR.md`; the public specification of GLSL | None |
+| `foliage/shaders/light.glsl` | timtim32, with Claude, session `tree-part` | `foliage/BEHAVIOUR.md`; the public specification of GLSL | None |
+| `foliage/shaders/leaf_light.glsl` | timtim32, with Claude, session `tree-part` | `foliage/BEHAVIOUR.md`; after `leaf_light.glsl`, which is Project Septim's own work and was given with the description to be used freely | None |
+| `foliage/shaders/openings.glsl` | timtim32, with Claude, session `tree-part` | Own | None |
+| `foliage/shaders/leaves.vert` | timtim32, with Claude, session `tree-part` | `foliage/BEHAVIOUR.md`; the public specification of GLSL | None |
+| `foliage/shaders/leaves.frag` | timtim32, with Claude, session `tree-part` | `foliage/BEHAVIOUR.md`; the public specification of GLSL | None |
+| `foliage/tests/openings/openings.glsl` | timtim32, with Claude, session `tree-part` | Own | None |
 | `foliage/tests/TestFoliage.cpp` | timtim32, with Claude, session `tree-part` | Own; what it expects follows from `foliage/BEHAVIOUR.md` | None |
 | `foliage/tests/TestCard.cpp` | timtim32, with Claude, session `tree-part` | Own; what it expects follows from `foliage/BEHAVIOUR.md` | None |
 | `foliage/tests/Card.h` | timtim32, with Claude, session `tree-part` | Own; begun as `shadows/tests/Card.h` | None |

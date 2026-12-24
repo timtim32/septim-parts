@@ -1,6 +1,6 @@
-"""python3 -I foliage/tools/compare_cases.py PROGRAM SHADOWS: draws the recorded leaves of the describing side on the graphics
-card, and lets its compare.py judge them. PROGRAM is foliage_case, SHADOWS the folder of the shadows with compare.py, cases and
-pictures. The recordings come from the game and are not in this repository."""
+"""python3 -I foliage/tools/compare_cases.py PROGRAM SHADOWS TREES: draws the recorded leaves of the describing side on the graphics
+card, and lets its compare.py judge them. PROGRAM is foliage_case, SHADOWS and TREES the folders of the
+shadows and of the picture, each with compare.py, cases and pictures. The recordings come from the game and are not in this repository."""
 import concurrent.futures
 import glob
 import importlib.util
@@ -58,16 +58,59 @@ def shadow(program, folder, path):
     return results
 
 
-def main(program, shadows):
+def leaf(case, compare):
+    """The pixel half of leaves once more, for compare.draw: what comes in is what the vertex half gave."""
+    n, picture = case['numbers'], compare.pictures(case)['colour']
+    sky, sun, lamp, fog = (n[k] for k in ('sky light', 'sun light', 'lamp light', 'fog colour'))
+
+    def shade(at, right, below):
+        colour = compare.read(picture, at, right, below)
+        if colour[3] * 255 <= n['cut-off']:
+            return None
+        shade, direct, near, far, wrap, through = at[2:8]
+        far = min(max(far, 0), 1)
+        light = [sky[k] * shade + sun[k] * (direct + wrap + through * (1.15, 1, .45)[k]) + lamp[k] * near for k in range(3)]
+        return tuple(colour[k] * light[k] * (1 - far) + fog[k] * far for k in range(3))
+    return shade
+
+
+def seen(program, folder, path):
+    compare = load('trees', folder)
+    with open(path, encoding='utf-8') as f:
+        case = json.load(f)
+    colours, corners, _ = draw(program, path, 3)  # Recorded is only a piece of the picture.
+    width = case['colours']['width']
+    places, values = [c[:4] for c in corners], [c[4:] for c in corners]
+    results = [('card', *compare.judge(case, {(i % width, i // width): c for i, c in enumerate(colours) if c[0] >= 0})),
+               ('worked out', *compare.judge(case, compare.draw(case, places, values, leaf(case, compare))))]
+    if 'corners' in case:
+        results.append(('corners', *compare.corners(case, places)))
+    return results
+
+
+def points(program, folder, path):
+    compare = load('trees', folder)
+    with tempfile.TemporaryDirectory() as temporary:
+        out = os.path.join(temporary, 'light')
+        run = subprocess.run([program, 'light', path, out], capture_output=True, text=True)
+        if run.returncode:
+            sys.exit('%s: %s' % (path, run.stderr.strip()))
+        light = iter(floats(out, 3))
+    return [('light', *compare.light('leaves', lambda point: next(light)))]
+
+
+def main(program, shadows, trees):
     cases = [(shadow, shadows, p) for p in sorted(glob.glob(os.path.join(shadows, 'cases', 'leaves-*.json')))]
+    cases += [(seen, trees, p) for p in sorted(glob.glob(os.path.join(trees, 'cases', 'leaves-*.json')))]
+    cases.append((points, trees, os.path.join(trees, 'light.json')))
     bad = 0
     with concurrent.futures.ProcessPoolExecutor(3) as pool:
         for results in pool.map(call, [(f, program, folder, p) for f, folder, p in cases]):
             for what, good, text in results:
                 bad += not good
                 print('good ' if good else 'WRONG', '%-10s' % what, text, flush=True)
-    print('%d draws, %d wrong' % (len(cases), bad))
-    return 1 if bad or not cases else 0
+    print('%d draws and light.json, %d wrong' % (len(cases) - 1, bad))
+    return 1 if bad or len(cases) < 2 else 0
 
 
 def call(work):
@@ -75,6 +118,6 @@ def call(work):
 
 
 if __name__ == '__main__':
-    if len(sys.argv) != 3:
+    if len(sys.argv) != 4:
         sys.exit(__doc__)
     sys.exit(main(*(os.path.abspath(a) for a in sys.argv[1:])))

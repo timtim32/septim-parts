@@ -16,6 +16,7 @@ namespace foliage
 constexpr std::uint32_t PLACE = 0;         // Three.
 constexpr std::uint32_t PICTURE_PLACE = 1; // Two.
 constexpr std::uint32_t TREE_VALUES = 2;   // Four: the leaf values.
+constexpr std::uint32_t FACING = 3;        // Three. Only in the picture.
 
 // Descriptor sets.
 constexpr std::uint32_t ROWS_SET = 0;     // Binding 0: a storage buffer with the rows of the whole frame. Bind it once.
@@ -30,9 +31,11 @@ struct Numbers
     std::uint32_t wind;   // From Rows::Put, as the next two.
     std::uint32_t card;
     std::uint32_t corners;
-    float cutOff; // From CutOffFor.
+    float cutOff;        // From CutOffFor.
+    std::uint32_t light; // From Rows::Put. The shaders of a shadow do not read these two.
+    std::uint32_t tree;
 };
-static_assert(sizeof(Numbers) == 80, "the shaders count on this");
+static_assert(sizeof(Numbers) == 88, "the shaders count on this");
 
 // The cut-off as the game gives it, 0 to 255: a pixel counts when its alpha times 255 is above it. The number lies a
 // little above a whole step of alpha, so that a picture with exactly that alpha gives the same on every card.
@@ -46,7 +49,8 @@ struct Wind
     float group[4][3][4];      // The matrices of the four groups, without their last row 0, 0, 0, 1.
     float way[2], bob, sway;   // Septim's own wind: where it blows, how far branches bob (0: no own wind) and sway.
     float bobPhase, swayPhase; // In radians.
-    float delay, push;         // The delay for each unit away from the trunk, and the steady push.
+    float delay,
+        push;                  // The delay for each unit away from the trunk, and the steady push.
     float rock, rockPhase;     // Leaves only: an angle in radians, and a phase of which 2 is a whole swing. Keep phases
     float rustle, rustlePhase; // small: at a phase of thousands a float has no steps left for a smooth swing.
 };
@@ -69,6 +73,37 @@ struct Corners
 };
 static_assert(sizeof(Corners) == 384, "the shaders count on this");
 
+// ---- For the picture ----
+
+// The light of the sky and of the sun, and the fog. The game gives leaves another sun than trunks, so there are two of
+// these in a frame. Colours are light and may be above 1.
+struct Light
+{
+    float sky[3], fogStart;
+    float sun[3], fogRise; // Of fog for each unit of distance.
+    float fog[3], unused;
+};
+static_assert(sizeof(Light) == 48, "the shaders count on this");
+
+// No fog up to `from`, which may lie behind the player, and all fog beyond `to`.
+void SetFog(Light& light, float from, float to) noexcept;
+
+// The light on one tree. All zero is a tree without a lamp and without our own light on leaves.
+struct TreeLight
+{
+    float sunWay[3], bulge; // Toward the sun, 1 long. How far the corners of a leaf lean outward: 2.5 in the game.
+    float eye[3];           // The player.
+    float softCrown;        // The share of the crown in the way a leaf faces, 0 to 1. 0: none.
+    float lampLight[3];
+    float through;                // The strength of the light through the leaves. 0: none.
+    float lampPlace[3], lampFade; // From SetLamp.
+    float crown[3], crownNarrow;  // From SetCrown.
+};
+static_assert(sizeof(TreeLight) == 80, "the shaders count on this");
+
+void SetLamp(TreeLight& tree, const float (&light)[3], const float (&place)[3], float reach) noexcept;
+void SetCrown(TreeLight& tree, const float (&middle)[3], float radius) noexcept;
+
 constexpr std::uint32_t NONE = 0xFFFFFFFF;
 
 // Puts what the draws of a frame need behind each other in memory of the caller. That may be memory of the card: it is
@@ -83,6 +118,9 @@ public:
     std::uint32_t Put(const Wind& wind) noexcept { return Put(&wind, sizeof(wind)); }
     std::uint32_t Put(const Card& card) noexcept { return Put(&card, sizeof(card)); }
     std::uint32_t Put(const Corners& corners) noexcept { return Put(&corners, sizeof(corners)); }
+
+    std::uint32_t Put(const Light& light) noexcept { return Put(&light, sizeof(light)); }
+    std::uint32_t Put(const TreeLight& tree) noexcept { return Put(&tree, sizeof(tree)); }
 
     std::size_t BytesUsed() const noexcept { return used; }
 

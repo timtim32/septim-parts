@@ -35,6 +35,32 @@ from four leaf values:
 
 How the swing is spread over the cards is free. Here the phase of a card follows from its place in the tree. `[own]`
 
+### Its light in the picture
+
+What a leaf gives back is its picture times the light on it. `[code]` `[card]` Colours are light and may be above 1.
+
+- **The sky's** light falls on every leaf alike. **The sun's** goes by the cosine of the angle between the way the leaf faces and
+  the sun: nothing from behind. Both are less by the shade of the leaf. `[measured]`
+- **Corners lean outward,** so that a flat card looks like a small round tuft. The way a corner is lit is the way the leaf
+  faces plus 2.5 times the way to that corner. That way is taken from the list of corners in the tree's own space: right is
+  the second axis of the tree, up the third. So the light does not change when the player walks around the tree. `[code]`
+  The rule was found from the angles that the describing side measured.
+- **A lamp,** at most one: by the same angle, and by 1 less the square of the distance as a part of its reach. The shade does
+  not count. Distance and way are those of the corner after wind and turning. `[measured]` `[card]`
+- **Our own light** `[own]`: a soft round crown, and light that comes through the leaves against the sun. The program gives the
+  shares; 0 is none.
+
+## Fog
+
+None up to the near distance, all at the far one, an even rise in between, over the finished colour. The distance of a point is
+its depth, counted longer toward the edge: times the root of 1 + x² + y², where x and y are 1 at the sides of the picture. It
+must be the fog of everything around the tree. `[measured]`
+
+## What a program can hang in `[own]`
+
+The sun's shadow takes away the sun's share, and the light through the leaves wholly. So sky, sun and lamp stay apart until the
+end of the pixel half.
+
 ## Wind
 
 In this order, for every point of a tree `[code]`:
@@ -62,3 +88,13 @@ The other order looks as good, but then everywhere: trunk, leaves and both shado
 | The size of the swing | 8 % |
 | Swing of each card for itself | at least 45 % |
 | Covered area while it swings | 10 %, its middle 1 pixel and 2 units of depth |
+
+| Picture, as a part of the middle brightness | Leaves at rest | Leaves that move |
+|---|---:|---:|
+| Covered pixels that differ | 5 % | 8 % of the area |
+| The colour of the whole | 2 % | 4 % |
+| Blocks of 8 x 8 pixels, on average | 3 % | 10 % |
+| Single pixels, on average | 10 % | - |
+| Corners | 0.01 pixel | - |
+
+Single points of light: 2 % of the brightest light in the point.

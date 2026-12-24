@@ -1,6 +1,7 @@
 #include "Check.h"
 #include "septim/foliage/Foliage.h"
 
+#include <cmath>
 #include <cstring>
 #include <vector>
 
@@ -15,6 +16,14 @@ TEST_CASE("the numbers stand where the shaders read them")
     CHECK_EQ(offsetof(Wind, way), std::size_t{12 * 16});
     CHECK_EQ(offsetof(Wind, bobPhase), std::size_t{13 * 16});
     CHECK_EQ(offsetof(Wind, rock), std::size_t{14 * 16});
+    CHECK_EQ(offsetof(Numbers, light), std::size_t{80});
+    CHECK_EQ(offsetof(Numbers, tree), std::size_t{84});
+    CHECK_EQ(offsetof(Light, sun), std::size_t{16});
+    CHECK_EQ(offsetof(Light, fog), std::size_t{32});
+    CHECK_EQ(offsetof(TreeLight, eye), std::size_t{16});
+    CHECK_EQ(offsetof(TreeLight, lampLight), std::size_t{32});
+    CHECK_EQ(offsetof(TreeLight, lampPlace), std::size_t{48});
+    CHECK_EQ(offsetof(TreeLight, crown), std::size_t{64});
     CHECK_EQ(offsetof(Card, up), std::size_t{16});
 }
 
@@ -40,6 +49,30 @@ TEST_CASE("no wind leaves every point where it is")
     CHECK_EQ(w.bob, 0.0f);
     CHECK_EQ(w.rock, 0.0f);
     CHECK_EQ(w.rustle, 0.0f);
+}
+
+TEST_CASE("fog rises from near to far, and a lamp or crown without size does nothing")
+{
+    Light light{};
+    SetFog(light, -750, 10000);
+    CHECK_EQ(light.fogStart, -750.0f);
+    CHECK(std::fabs((10000 - light.fogStart) * light.fogRise - 1) < 1e-6f);
+    SetFog(light, 500, 500);
+    CHECK((501 - light.fogStart) * light.fogRise >= 1);
+    CHECK((499 - light.fogStart) * light.fogRise <= 0);
+    TreeLight tree{};
+    SetLamp(tree, {1, 2, 3}, {4, 5, 6}, 200);
+    CHECK_EQ(tree.lampLight[2], 3.0f);
+    CHECK_EQ(tree.lampPlace[0], 4.0f);
+    CHECK(std::fabs(tree.lampFade * 40000 - 1) < 1e-6f);
+    SetLamp(tree, {1, 2, 3}, {4, 5, 6}, 0);
+    CHECK_EQ(tree.lampLight[2], 0.0f);
+    CHECK_EQ(tree.lampFade, 0.0f);
+    SetCrown(tree, {7, 8, 9}, 4);
+    CHECK_EQ(tree.crown[1], 8.0f);
+    CHECK_EQ(tree.crownNarrow, 0.25f);
+    SetCrown(tree, {7, 8, 9}, 0);
+    CHECK_EQ(tree.crownNarrow, 0.0f);
 }
 
 TEST_CASE("things stand behind each other, and nothing is written that does not fit")

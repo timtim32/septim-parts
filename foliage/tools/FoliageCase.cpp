@@ -2,6 +2,8 @@
 //     foliage_case draw CASE RESULT SEEN [ROCK RUSTLE]
 //         RESULT: the piece that the case names. SEEN: what the vertex half gives for each corner. Both plain floats.
 //         ROCK and RUSTLE are added to the phases.
+//     foliage_case light LIGHT RESULT
+//         The light on the single points of light.json, three floats each.
 //     foliage_case time CASE...
 //         The time on the card for one draw of each.
 #include "Card.h"
@@ -76,13 +78,32 @@ int Fail(const std::string& why)
     return 1;
 }
 
+// From the numbers of a case, or of a point of light.json.
+TreeLight TreeLightOf(const json::Value& n)
+{
+    TreeLight tree{};
+    Fill(tree.sunWay, n["sun way"]);
+    tree.bulge = n["bulge"].Float();
+    Fill(tree.eye, n["eye"]);
+    tree.softCrown = n["soft crown"].Float();
+    tree.through = n["through"].Float();
+    float light[3] = {}, place[3] = {}, middle[3] = {};
+    Fill(light, n["lamp light"]);
+    Fill(place, n["lamp place"]);
+    SetLamp(tree, light, place, n["lamp reach"].Float());
+    Fill(middle, n["crown middle"]);
+    SetCrown(tree, middle, n["crown radius"].Float());
+    return tree;
+}
+
 struct Case
 {
     json::Value c;
     card::Mesh mesh;
     card::Picture pictures[2];
     card::Draw draw;
-    std::uint32_t width = 0, height = 0, floats = 0; // Of the whole picture; what the vertex half gives for a corner.
+    std::uint32_t width = 0, height = 0,
+                  floats = 0; // Of the whole picture; what the vertex half gives for a corner.
     bool shadow = false;
 
     bool Read(const std::string& path, float rock, float rustle, std::string& error)
@@ -105,10 +126,12 @@ struct Case
         Add("place", PLACE, 3);
         Add("picture place", PICTURE_PLACE, 2);
         Add("leaf", TREE_VALUES, 4);
+        if (!shadow)
+            Add("facing", FACING, 3);
 
-        draw.vertex = "leaves_shadow.vert";
-        draw.pixel = "leaves_shadow.frag";
-        floats = 6;
+        draw.vertex = shadow ? "leaves_shadow.vert" : "leaves.vert";
+        draw.pixel = shadow ? "leaves_shadow.frag" : "leaves.frag";
+        floats = shadow ? 6 : 15;
 
         Numbers numbers{};
         for (std::size_t r = 0; r < 4; ++r)
@@ -137,6 +160,16 @@ struct Case
         numbers.corners = rows.Put(corners);
         numbers.card = rows.Put(card);
         numbers.wind = rows.Put(wind);
+        if (!shadow)
+        {
+            Light light{};
+            Fill(light.sky, n["sky light"]);
+            Fill(light.sun, n["sun light"]);
+            Fill(light.fog, n["fog colour"]);
+            SetFog(light, n["fog near"].Float(), n["fog far"].Float());
+            numbers.light = rows.Put(light);
+            numbers.tree = rows.Put(TreeLightOf(n));
+        }
         numbers.cutOff = CutOffFor(static_cast<std::uint8_t>((shadow ? c["picture"]["cut_off"] : n["cut-off"]).number));
         draw.numbers.resize(sizeof(numbers));
         std::memcpy(draw.numbers.data(), &numbers, sizeof(numbers));
@@ -200,6 +233,80 @@ int DrawOne(card::Card& card, char** words, float rock, float rustle)
     return Save(words[1], piece) && Save(words[2], seen) ? 0 : Fail("cannot write");
 }
 
+// Each point is a corner of its own that lands on one pixel, with everything as light.json gives it. So the light comes
+// from both halves as they are.
+int LightAll(card::Card& card, const char* from, const char* to)
+{
+    json::Value all;
+    if (!json::Reader::Read(Load(from), all))
+        return Fail("no light.json");
+    struct Row
+    {
+        float place[3], picture[2], values[4], facing[3];
+    };
+    const std::vector<json::Value>& points = all["leaves"].list;
+    const std::uint32_t width = static_cast<std::uint32_t>(points.size());
+    std::vector<card::Mesh> meshes(points.size());
+    std::vector<card::Picture> pictures(points.size());
+    std::vector<card::Draw> draws(points.size());
+    for (std::size_t i = 0; i < points.size(); ++i)
+    {
+        const json::Value& p = points[i];
+        Row row{};
+        Fill(row.place, p["place"]);
+        Fill(row.facing, p["facing"]);
+        row.values[2] = p["shade"].Float(); // Corner 0.
+        row.values[3] = 1;
+        card::Mesh& mesh = meshes[i];
+        mesh.rowBytes = sizeof(row);
+        mesh.rows.resize(sizeof(row));
+        std::memcpy(mesh.rows.data(), &row, sizeof(row));
+        mesh.values = {{PLACE, 3, offsetof(Row, place)},
+                       {PICTURE_PLACE, 2, offsetof(Row, picture)},
+                       {TREE_VALUES, 4, offsetof(Row, values)},
+                       {FACING, 3, offsetof(Row, facing)}};
+        card::Picture& picture = pictures[i];
+        picture.width = picture.height = 1;
+        picture.bytes.assign(4, 255);
+
+        Numbers numbers{};
+        numbers.toScreen[0][3] = 2 * static_cast<float>(i) / static_cast<float>(width) - 1;
+        numbers.toScreen[1][3] = numbers.toScreen[3][3] = 1;
+        Corners corners{};
+        Fill(corners.at[0], p["corner"]);
+        Light light{};
+        Fill(light.sky, p["sky light"]);
+        Fill(light.sun, p["sun light"]);
+        TreeLight tree = TreeLightOf(p);
+        float lamp[3] = {}, place[3] = {};
+        Fill(lamp, p["lamp light"]);
+        Fill(place, p["lamp from corner"]);
+        for (int k = 0; k < 3; ++k)
+            place[k] += row.place[k];
+        SetLamp(tree, lamp, place, p["lamp reach"].Float());
+        card::Draw& draw = draws[i];
+        draw.rows.assign(400, 0.0f);
+        Rows rows(draw.rows.data(), draw.rows.size() * 4);
+        numbers.corners = rows.Put(corners);
+        numbers.card = rows.Put(Card{}); // Of no size: the corner is where the point is.
+        numbers.wind = rows.Put(NoWind());
+        numbers.light = rows.Put(light);
+        numbers.tree = rows.Put(tree);
+        draw.numbers.resize(sizeof(numbers));
+        std::memcpy(draw.numbers.data(), &numbers, sizeof(numbers));
+        draw.vertex = "seen_leaves.vert";
+        draw.pixel = "leaves.frag";
+        draw.points = true;
+        draw.mesh = &mesh;
+        draw.pictures = {&picture};
+    }
+    std::vector<float> colour, depth;
+    std::string error;
+    if (!card.Render(width, 1, {0, 0, width, 1}, draws, &colour, depth, error))
+        return Fail(error);
+    return Save(to, colour) ? 0 : Fail("cannot write");
+}
+
 int TimeOne(card::Card& card, const char* path)
 {
     Case one;
@@ -230,6 +337,8 @@ int main(int count, char** words)
     if (what == "draw" && (count == 5 || count == 7))
         return DrawOne(*card, words + 2, count == 7 ? std::strtof(words[5], nullptr) : 0,
                        count == 7 ? std::strtof(words[6], nullptr) : 0);
+    if (what == "light" && count == 4)
+        return LightAll(*card, words[2], words[3]);
     if (what == "time" && count > 2)
     {
         for (int i = 2; i < count; ++i)
@@ -237,5 +346,6 @@ int main(int count, char** words)
                 return 1;
         return 0;
     }
-    return Fail("foliage_case draw CASE RESULT SEEN [ROCK RUSTLE], or foliage_case time CASE...");
+    return Fail("foliage_case draw CASE RESULT SEEN [ROCK RUSTLE], foliage_case light LIGHT RESULT, or foliage_case "
+                "time CASE...");
 }

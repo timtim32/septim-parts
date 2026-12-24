@@ -19,9 +19,10 @@ GLSL for Vulkan 1.0 and later, in [shaders](shaders). Compile them with `glslc`,
 
 | Shape | Vertex half | Pixel half | Reads |
 |---|---|---|---|
+| Leaves in the picture | `leaves.vert` | `leaves.frag` | place, picture place, leaf values, facing |
 | Leaves in a shadow map | `leaves_shadow.vert` | `leaves_shadow.frag` | place, picture place, leaf values |
 
-- **The numbers of a draw are push constants,** 80 bytes; every card takes 128.
+- **The numbers of a draw are push constants,** 88 bytes, 80 for a shadow; every card takes 128.
 - **All else stands in one storage buffer** for the whole frame, that is bound once. A draw says at which row its own begin.
   So the wind of a tree is written once for its trunk, its leaves and all their shadows, and the corners once for a kind of
   tree.
@@ -31,6 +32,8 @@ GLSL for Vulkan 1.0 and later, in [shaders](shaders). Compile them with `glslc`,
 | `Wind` | 240 | tree and frame |
 | `Card` | 32 | view: the picture, and each shadow map |
 | `Corners` | 384 | kind of tree |
+| `Light` | 48 | frame: one for leaves, one for trunks |
+| `TreeLight` | 80 | tree and frame |
 
 - **The rows of a mesh** stay as `geometry` makes them. Give each location of
   [Foliage.h](include/septim/foliage/Foliage.h) the offset that the layout of the mesh says; never a fixed one.
@@ -51,6 +54,12 @@ if (numbers.wind == NONE)
     ... // The buffer is too small: the caller must know, or the tree is not there.
 std::memcpy(numbers.toScreen, toScreen, 64);
 numbers.cutOff = CutOffFor(84);
+
+// And for the picture:
+SetFog(light, 4096, 150000);
+numbers.light = rows.Put(light); // Once for all leaves.
+SetLamp(tree, lampLight, lampPlace, reach);
+numbers.tree = rows.Put(tree); // Once for a tree.
 vkCmdPushConstants(commands, layout, VERTEX | FRAGMENT, 0, sizeof(numbers), &numbers);
 ```
 
@@ -58,7 +67,21 @@ The settings of a pipeline: depth test "less or equal", depth written, no bias, 
 begins half a pixel to the right and down with up being up, and the scissor is the rectangle itself, as `ViewportFor` of
 `shadows` gives it.
 
+In the picture the alpha is not written: leave it out of the colour mask. No mixing.
+
+### What a program can hang in
+
+`openings.glsl` holds a function for what Septim adds itself, such as the sun's shadow, and adds nothing. To add something, write
+an `openings.glsl` of your own and name its folder first:
+
+    glslc -I my/shaders -I foliage/shaders foliage/shaders/leaves.frag -o leaves.frag.spv
+
+It may use descriptor sets from 2 on, and more push constants behind the 88 bytes.
+
 ## Design
+
+- **Light is worked out at the corners** of a leaf and spread over the card. The three kinds go to the pixel half as shares, one
+  number each, so a shadow can still take its part there.
 
 - **The place of a card gives its phase.** So no number for it has to be stored, all four corners agree, and a leaf and its
   shadow swing as one.
@@ -80,6 +103,24 @@ worked out slowly by `compare.py` from what the vertex half gives.
 | The size of the swing | 8 % | under 2 % |
 | Swing of each card for itself | at least 45 % | 98 % |
 | Covered area while it swings | 10 % | 4.7 %, 2 of 43 pixels |
+
+| Leaves in the picture, 12 cases, as parts of the middle brightness | At rest: allowed | Worst | Moving: allowed | Worst |
+|---|---:|---:|---:|---:|
+| Covered pixels that differ | 5 % | 0.3 % | 8 % of the area | 3.8 % |
+| The colour of the whole | 2 % | 0.5 % | 4 % | 0.8 % |
+| Blocks of 8 x 8 pixels | 3 % | 0.5 % | 10 % | 3.1 % |
+| Single pixels | 10 % | 0.6 % | - | |
+| Corners | 0.01 pixel | 0.0002 | - | |
+
+The 80 single points of light for leaves, put through both halves on the card, are all right: the worst is 0.0 % off.
+
+| Time on the card for one draw | Microseconds | Corners |
+|---|---:|---:|
+| Leaves in a shadow map, 10 cases | 2.6 to 9.8 | 200 to 1,248 |
+| Leaves in the picture, 12 cases | 4.3 to 14.3 | 968 to 2,620 |
+
+`foliage_case time` draws a case 200 times in one pass and takes the quickest of 15 passes, while other programs use the card too.
+The slowest are trees that are small on the screen, probably because all copies fall on the same few pixels there.
 
 GitHub runs the made-up draws on Linux, on a graphics card in software.
 

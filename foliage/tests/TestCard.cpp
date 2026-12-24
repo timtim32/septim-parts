@@ -49,7 +49,8 @@ card::Mesh MeshOf(const std::vector<LeafRow>& corners)
     m.rowBytes = sizeof(LeafRow);
     m.values = {{PLACE, 3, offsetof(LeafRow, place)},
                 {PICTURE_PLACE, 2, offsetof(LeafRow, picture)},
-                {TREE_VALUES, 4, offsetof(LeafRow, share)}};
+                {TREE_VALUES, 4, offsetof(LeafRow, share)},
+                {FACING, 3, offsetof(LeafRow, facing)}};
     m.rows.resize(corners.size() * sizeof(LeafRow));
     std::memcpy(m.rows.data(), corners.data(), m.rows.size());
     for (std::size_t i = 0; i + 3 < corners.size(); i += 4)
@@ -90,6 +91,8 @@ struct Tree
     Wind wind = NoWind();
     Card card{{1, 0, 0}, 0, {0, 0, 1}, 0};
     Corners corners = List();
+    Light light{};
+    TreeLight tree{};
 
     // To screen as pixels: x across, z up from the lower edge, y the depth from 0 to 100.
     Tree(float width, float height)
@@ -106,6 +109,8 @@ struct Tree
         numbers.corners = rows.Put(corners);
         numbers.wind = rows.Put(wind);
         numbers.card = rows.Put(card);
+        numbers.light = rows.Put(light);
+        numbers.tree = rows.Put(tree);
         d.numbers.resize(sizeof(numbers));
         std::memcpy(d.numbers.data(), &numbers, sizeof(numbers));
         d.vertex = vertex;
@@ -115,7 +120,7 @@ struct Tree
     }
 };
 
-constexpr std::uint32_t SHADOW_FLOATS = 6;
+constexpr std::uint32_t SHADOW_FLOATS = 6, LEAF_FLOATS = 15;
 
 // Where the shadow half puts each corner, in the tree's own space.
 bool Spots(card::Card& card, Tree tree, const card::Mesh& mesh, std::vector<Three>& spots)
@@ -131,6 +136,28 @@ bool Spots(card::Card& card, Tree tree, const card::Mesh& mesh, std::vector<Thre
         spots.push_back({seen[i], seen[i + 1], seen[i + 2]});
     return true;
 }
+
+card::Picture Plain(std::uint8_t red, std::uint8_t green, std::uint8_t blue)
+{
+    card::Picture p;
+    p.width = p.height = 1;
+    p.bytes = {red, green, blue, 255};
+    return p;
+}
+
+// Draws into 32 x 32 pixels.
+bool Colours(card::Card& card, const card::Draw& draw, std::vector<Three>& pixels)
+{
+    std::vector<float> colour, depth;
+    std::string error;
+    if (!card.Render(32, 32, {0, 0, 32, 32}, {draw}, &colour, depth, error))
+        return false;
+    pixels.resize(32 * 32);
+    for (std::size_t i = 0; i < pixels.size(); ++i)
+        pixels[i] = {colour[3 * i], colour[3 * i + 1], colour[3 * i + 2]};
+    return true;
+}
+constexpr std::size_t MIDDLE = 16 * 32 + 16;
 
 float Between(const Three& a, const Three& b) { return std::hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]); }
 } // namespace
@@ -292,4 +319,198 @@ TEST_CASE("the shadow of a leaf has the holes of its picture, also without a col
     CHECK_EQ(at(21, 21), 1.0f);
     CHECK_EQ(at(3, 11), 1.0f);
     CHECK_EQ(at(28, 11), 1.0f);
+}
+
+TEST_CASE("a leaf gets the sky's light, the sun's by its angle, both less by its shade, and the lamp's")
+{
+    card::Card* card = Here();
+    if (!card)
+        return;
+    std::vector<LeafRow> rows;
+    AddCard(rows, {16, 50, 16});
+    const card::Mesh mesh = MeshOf(rows);
+    const card::Picture picture = Plain(255, 51, 255);
+    Tree tree(32, 32);
+    tree.light = {{0.1f, 0.2f, 0.3f}, 0, {1, 2, 3}, 0, {9, 9, 9}, 0};
+    tree.tree.sunWay[0] = 0.5f;
+    tree.tree.sunWay[1] = std::sqrt(0.75f);
+    std::vector<Three> pixels;
+    const auto draw = [&]
+    {
+        card::Draw d = tree.Draw(mesh, "leaves.vert", "leaves.frag");
+        d.pictures = {&picture};
+        return Colours(*card, d, pixels);
+    };
+    REQUIRE(draw());
+    CHECK(Between(pixels[MIDDLE], {0.75f * 0.6f, 0.75f * 1.2f * 0.2f, 0.75f * 1.8f}) < 1e-5f); // Above 1 is fine.
+    CHECK_EQ(pixels[0][0], -1.0f);
+    tree.tree.sunWay[0] = -1; // From behind.
+    tree.tree.sunWay[1] = 0;
+    SetLamp(tree.tree, {0.5f, 0.5f, 1}, {10016, 50, 16}, 20000);
+    REQUIRE(draw());
+    CHECK(Between(pixels[MIDDLE], {0.075f + 0.375f, (0.15f + 0.375f) * 0.2f, 0.225f + 0.75f}) < 1e-4f);
+    SetLamp(tree.tree, {0.5f, 0.5f, 1}, {10016, 50, 16}, 9900);
+    REQUIRE(draw());
+    CHECK(Between(pixels[MIDDLE], {0.075f, 0.03f, 0.225f}) < 1e-5f);
+}
+
+TEST_CASE("corners lean outward in the tree's own space, however the card is turned")
+{
+    card::Card* card = Here();
+    if (!card)
+        return;
+    std::vector<LeafRow> rows;
+    AddCard(rows, {16, 50, 16});
+    const card::Mesh mesh = MeshOf(rows);
+    Tree tree(32, 32);
+    tree.tree.bulge = 2.5f;
+    std::string error;
+    for (const bool turned : {false, true})
+    {
+        if (turned)
+            tree.card = {{0, 1, 0}, 0, {0.6f, 0, 0.8f}, 0};
+        for (const bool front : {true, false})
+        {
+            // From the front all corners are lit alike. From the side only two are.
+            tree.tree.sunWay[0] = front;
+            tree.tree.sunWay[1] = !front;
+            std::vector<float> seen;
+            REQUIRE(card->Corners(tree.Draw(mesh, "seen_leaves.vert", ""), LEAF_FLOATS, seen, error));
+            const float in = 1 / std::sqrt(7.25f), beside = 2.5f / std::sqrt(2.0f) * in;
+            for (std::size_t i = 0; i < 4; ++i)
+                CHECK(std::fabs(seen[i * LEAF_FLOATS + 7] - 0.75f * (front              ? in
+                                                                     : i == 0 || i == 3 ? beside
+                                                                                        : 0)) < 1e-5f);
+        }
+    }
+}
+
+TEST_CASE("our own light: a round crown, and light through the leaves against the sun")
+{
+    card::Card* card = Here();
+    if (!card)
+        return;
+    std::vector<LeafRow> rows;
+    AddCard(rows, {16, 50, 16});
+    const card::Mesh mesh = MeshOf(rows);
+    Tree tree(32, 32);
+    std::string error;
+    std::vector<float> seen;
+    const auto look = [&]() -> bool
+    { return card->Corners(tree.Draw(mesh, "seen_leaves.vert", ""), LEAF_FLOATS, seen, error); };
+    // The leaf faces right and sits at the upper edge of its crown. The sun is above.
+    tree.tree.sunWay[2] = 1;
+    SetCrown(tree.tree, {16, 50, -84}, 100);
+    REQUIRE(look());
+    CHECK(std::fabs(seen[7]) < 1e-6f);
+    tree.tree.softCrown = 1;
+    REQUIRE(look());
+    CHECK(std::fabs(seen[7] - 0.75f) < 1e-5f);
+    CHECK_EQ(seen[10], 0.0f);
+    CHECK_EQ(seen[11], 0.0f);
+    // From below one looks into the sun, from above away from it.
+    tree.tree.softCrown = 0;
+    tree.tree.through = 0.5f;
+    tree.tree.eye[0] = 16;
+    tree.tree.eye[1] = 50;
+    tree.tree.eye[2] = -1000;
+    REQUIRE(look());
+    CHECK(std::fabs(seen[10] - 0.75f * 0.5f * 0.2f) < 1e-5f);
+    CHECK(std::fabs(seen[11] - 0.75f * 0.5f * 1.2f) < 1e-3f);
+    tree.tree.eye[2] = 1000;
+    REQUIRE(look());
+    CHECK(std::fabs(seen[11]) < 1e-5f);
+}
+
+TEST_CASE("fog lies over a leaf, and counts longer toward the edge")
+{
+    card::Card* card = Here();
+    if (!card)
+        return;
+    std::vector<LeafRow> rows;
+    AddCard(rows, {16, 50, 16}, 0, 0, 1.6f);
+    const card::Mesh mesh = MeshOf(rows);
+    const card::Picture picture = Plain(255, 255, 255);
+    Tree tree(32, 32);
+    tree.light = {{0.5f, 0.5f, 0.5f}, 0, {0, 0, 0}, 0, {0.25f, 0.5f, 2}, 0};
+    std::string error;
+    std::vector<float> seen;
+    SetFog(tree.light, -1, 9);
+    REQUIRE(card->Corners(tree.Draw(mesh, "seen_leaves.vert", ""), LEAF_FLOATS, seen, error));
+    CHECK(std::fabs(seen[9] - (std::sqrt(3.0f) + 1) / 10) < 1e-5f); // Its corners are those of the picture.
+    std::vector<Three> pixels;
+    const float white = 0.75f * 0.5f;
+    for (const auto& [from, to, part] : {std::array<float, 3>{0.2f, 0.4f, 1}, {5, 9, 0}})
+    {
+        SetFog(tree.light, from, to);
+        card::Draw d = tree.Draw(mesh, "leaves.vert", "leaves.frag");
+        d.pictures = {&picture};
+        REQUIRE(Colours(*card, d, pixels));
+        CHECK(Between(pixels[MIDDLE], {white + part * (0.25f - white), white + part * (0.5f - white),
+                                       white + part * (2 - white)}) < 1e-5f);
+    }
+}
+
+TEST_CASE("a leaf and its shadow are at the same place to the last bit, in any wind")
+{
+    card::Card* card = Here();
+    if (!card)
+        return;
+    std::mt19937 random(8);
+    std::uniform_real_distribution<float> any(-1, 1);
+    std::vector<LeafRow> rows;
+    for (int i = 0; i < 300; ++i)
+        AddCard(rows, {300 * any(random), 300 * any(random), 500 * any(random)}, 0.3f + 0.3f * any(random),
+                static_cast<float>(i % 4 * 4), 1.5f + 0.3f * any(random), static_cast<float>(i % 12 * 4));
+    const card::Mesh mesh = MeshOf(rows);
+    Tree tree(1280, 720);
+    for (auto& group : tree.wind.group)
+        for (auto& row : group)
+            for (float& x : row)
+                x += 0.05f * any(random);
+    tree.wind.way[0] = 0.6f;
+    tree.wind.way[1] = 0.8f;
+    tree.wind.bob = tree.wind.sway = tree.wind.push = 0.01f;
+    tree.wind.rock = tree.wind.rustle = 0.2f;
+    std::vector<float> leaf, shadow;
+    std::string error;
+    REQUIRE(card->Corners(tree.Draw(mesh, "seen_leaves.vert", ""), LEAF_FLOATS, leaf, error));
+    REQUIRE(card->Corners(tree.Draw(mesh, "seen_leaves_shadow.vert", ""), SHADOW_FLOATS, shadow, error));
+    bool same = true;
+    for (std::size_t i = 0; i < rows.size(); ++i)
+        same &= std::memcmp(&leaf[i * LEAF_FLOATS], &shadow[i * SHADOW_FLOATS], 16) == 0;
+    CHECK(same);
+}
+
+TEST_CASE("what a program hangs in takes its share of the sun, and nothing of sky and lamp")
+{
+    card::Card* card = Here();
+    if (!card)
+        return;
+    std::vector<LeafRow> rows;
+    AddCard(rows, {0, 50, 16});
+    const card::Mesh mesh = MeshOf(rows);
+    const card::Picture picture = Plain(255, 255, 255);
+    Tree tree(32, 32);
+    tree.numbers.toScreen[0][3] = 0; // x = 0 in the middle of the picture.
+    tree.light = {{0.1f, 0.1f, 0.1f}, 0, {1, 1, 1}, 0, {0, 0, 0}, 0};
+    tree.tree.sunWay[0] = 1;
+    std::vector<Three> open, plain;
+    for (const float through : {0.0f, 1.0f})
+    {
+        tree.tree.through = through;
+        tree.tree.eye[0] = -1000;
+        tree.tree.eye[1] = 50;
+        tree.tree.eye[2] = 16;
+        for (const bool opened : {false, true})
+        {
+            card::Draw d = tree.Draw(mesh, "leaves.vert", opened ? "opened_leaves.frag" : "leaves.frag");
+            d.pictures = {&picture};
+            REQUIRE(Colours(*card, d, opened ? open : plain));
+        }
+        CHECK(Between(open[MIDDLE + 5], plain[MIDDLE + 5]) < 1e-6f);
+        CHECK(Between(plain[MIDDLE - 5], plain[MIDDLE + 5]) < (through > 0 ? 0.1f : 1e-6f));
+        CHECK(std::fabs(open[MIDDLE - 5][0] - 0.75f * (0.1f + 0.25f)) < 1e-5f);
+        CHECK(through == 0 || plain[MIDDLE][0] > 0.75f * 1.1f + 0.3f);
+    }
 }
