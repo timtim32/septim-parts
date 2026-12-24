@@ -458,3 +458,46 @@ TEST_CASE("the same start gives the same way, on one thread or on four")
         CHECK(Far(once[i], spread[i]) == 0);
     }
 }
+
+TEST_CASE("what creeps falls asleep, and what rolls on does not")
+{
+    for (const float speed : {0.5f, 20.0f})
+    {
+        World world;
+        AddStill(world, Box({400, 400, 10}), {0, 0, -10});
+        Piece ball;
+        ball.kind = Piece::Kind::Sphere;
+        ball.radius = 5;
+        Body body = Thing({ball}, {0, 0, 4.93f}, 5);
+        body.damping = body.spinDamping = 0;
+        body.awake = true;
+        body.speed = {speed, 0, 0};
+        body.spin = {0, speed / 5, 0};
+        const BodyId id = world.Add(body);
+        Steps(world, 240);
+        CHECK_EQ(world.Read(id).awake, speed > 1);
+    }
+}
+
+TEST_CASE("what rolls slowly does not speed up by itself, and comes to rest")
+{
+    for (const float speed : {0.5f, 4.0f})
+    {
+        World world;
+        AddStill(world, Box({400, 400, 10}), {0, 0, -10});
+        Piece roll;
+        roll.kind = Piece::Kind::Cylinder;
+        roll.ends[0] = {0, -20, 0};
+        roll.ends[1] = {0, 20, 0};
+        roll.radius = 5;
+        Body body = Thing({roll}, {0, 0, 4.93f}, 5);
+        body.speed = {speed, 0, 0};
+        body.spin = {0, speed / 5, 0};
+        const BodyId id = world.Add(body);
+        float fastest = 0;
+        Steps(world, 300, [&] { fastest = std::max(fastest, world.Read(id).speed.x); });
+        CHECK(fastest < speed * 1.1f);
+        CHECK(world.Read(id).speed.x < speed * 0.8f);
+        CHECK_EQ(world.Read(id).awake, speed > 1);
+    }
+}

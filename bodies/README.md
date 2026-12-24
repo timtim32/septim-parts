@@ -90,8 +90,11 @@ world.AddJoint(knee);
 - **Limits of angles** are this part's own ([Turning.h](src/Turning.h)), because those of Jolt are hard and the same to both sides. Each is a spring that just does not swing, with a most that it
   can do. The points are held by Jolt.
 - **Touches** are kept by pair of bodies, not by piece. Jolt also tells of what is only near; that counts when the two would meet within the half step.
-- **Falling asleep**: Jolt has one time for everything; here each body has its own. The part looks itself how long each body stayed in its place, and
+- **Falling asleep**: Jolt has one time for everything; here each body has its own. The part looks itself how long each body stayed in its place, or crept
+  so slowly that nobody sees it, and
   Jolt only sees to it that what touches falls asleep together.
+- **Touches are used again only while two bodies hardly moved**, 0.02 millimetre: of something that rolls the old point lies behind its middle and
+  pushes it on. With the millimetre of Jolt everything round ended up rolling at 8 units a second for ever.
 
 ## Build
 

@@ -270,10 +270,10 @@ TEST_CASE("a dead man drags along with the hand, and cannot be lifted")
                   for (const Joint& joint : man.joints)
                       gap = std::max(gap, Gap(world, joint));
               });
+        const float went = world.Read(man.limbs[0]).place.at.y - before.at.y;
+        CHECK(went > 5 && went < 100); // The hand went 84.
         CHECK(world.LetGo(held));
         Steps(world, 600);
-        const float went = world.Read(man.limbs[0]).place.at.y - before.at.y;
-        CHECK(went > 5 && went < 120);
         CHECK(lifted < 8); // Lying on the floor the ends of his limbs are 3 to 10 up.
         CHECK(gap < 3);
         for (const BodyId limb : man.limbs)
