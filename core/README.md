@@ -1,7 +1,7 @@
 # Core
 
 Points, matrices, turns, placements, colours, balls and planes: the mathematics under everything in the game. And the lists that
-hold everything: array, set and list. Plain data, no dependencies, no global state. The headers can be read by C++14, and everything
+hold everything: array, set, list, table and pool. Plain data, no dependencies, no global state. The headers can be read by C++14, and everything
 short is inline.
 
 - [BEHAVIOUR.md](BEHAVIOUR.md): what the mathematics must do.
@@ -55,7 +55,9 @@ ARM also on what stands in one expression. So:
 ```cpp
 #include "septim/core/Array.h"
 #include "septim/core/List.h"
+#include "septim/core/Pool.h"
 #include "septim/core/Set.h"
+#include "septim/core/TextTable.h"
 
 Array<Light*> lights(8, 4);                       // Room for 8, and 4 more than needed when it is full.
 const std::uint32_t place = lights.AddFirstEmpty(sun); // This number stays right: what is taken out leaves a hole.
@@ -67,19 +69,37 @@ List<Actor*> actors;
 const List<Actor*>::Position rat = actors.AddEnd(aRat); // Good until this item goes.
 for (auto p = actors.Front(); p != nullptr;)
     p = IsDead(p->value) ? actors.RemovePosition(p) : p->Next();
+
+Table<std::uint32_t, Form*> forms(5039);          // The number decides the order of a walk, for good.
+forms.Set(0x14, player);
+for (auto& item : forms)                          // Always in the same order.
+    if (IsOld(item.value))
+        forms.Remove(item.Key());                 // The item that the walk has just given may go.
+
+TextTable<Node*> nodes;                           // Keeps a copy of each text. BorrowedTextTable keeps yours.
+nodes.Set("Bip01 Head", head);
+
+Pool<Message> messages;
+Message* const message = messages.Take();         // Holds what it held before.
+messages.GiveBack(message);
 ```
 
 - **Array:** places that may be empty. **Set:** values one after another, where the last one fills the gap. **List:** positions that
-  stay good.
+  stay good. **Table:** from a key to a value. **Pool:** objects that are used again.
+- A table can have rules of its own: a type like `PlainRules` in [Table.h](include/septim/core/Table.h), with what differs.
+- "Torch" and "torch" are equal in a table of text, but only when they come in the same row; otherwise they are two items. The game
+  depends on it, see [LISTS.md](LISTS.md).
 - `SetAt` does not check the room; `SetAtGrow` makes it.
 - What goes out is let go at once, and after it is out: an object that looks at the list while it ends finds it right.
-- An array and a set can be copied. A list can only be moved, because positions point into it.
+- An array and a set can be copied. A list and a table can only be moved, because positions and
+  items point into them. A pool stays where it is.
 - **Memory:** each list has its own, in pieces that grow. So two lists never wait for each other. A list that is cleared keeps at
   most 4 KB.
 
 **Checked**
 
-- All 3,880 steps in 98 cases of the describing side, with `lists_compare FOLDER`: the same answers and the same contents.
+- All 5,657 steps in 126 cases of the describing side, with `lists_compare FOLDER`: the same answers and the same
+  contents, and for the tables the same order. For the pool the rules were checked, because it may give another object.
 - Counting pointers, objects that use the list again while they go, 200,000 items, values out of the list itself, many random
   actions against a plain model, and threads with lists of their own, in the tests. Also with the checks for memory, undefined
   behaviour and threads.
@@ -93,5 +113,19 @@ for (auto p = actors.Front(); p != nullptr;)
 
   Memory for a new list is in the time for adding. Finding looks at one item after another: 0.1 ns for each in an array or a set, 0.3
   in a list. The present lists were timed by another program: 1.7 ns for adding to an array, and 4.3 ns for adding at the end of a
-  list and taking out at the front, which takes 0.6 ns here.
+  list and taking out at the front, which takes 0.6 to 1.9 ns here, depending on the build.
+- The tables, with whole numbers as keys. "Again" is taking one out and adding it:
+
+| | add | find | walk | take out | again |
+|---|---|---|---|---|---|
+| 37 rows, 20 items | 2.2 ns | 0.5 | 0.6 | 0.9 | 2.8 |
+| 37 rows, 1,000 items | 7.8 | 5.5 | 0.7 | 3.0 | 27 |
+| 5,039 rows, 10,000 items | 1.7 | 0.7 | 0.6 | 1.2 | 4.4 |
+| 5,039 rows, 100,000 items | 7.5 | 13 | 2.5 | 11 | 62 |
+
+  The present table, with another program: finding 2.1, 17.4 and 3.6 ns for the first three, a walk 3.4 for the third, and "again" 10.1
+  for the first. With texts of 14 to 18 letters, finding takes 13 ns among 20 items and 37 ns among 10,000. A pool takes 0.8 ns for taking
+  and giving back.
+- A table with few rows and very many items is slow, as now: it looks at all items of a row. Its number cannot change, because the
+  order depends on it.
 - Not checked: in the game, and with the memory of the game.

@@ -1,12 +1,18 @@
 // lists_compare FOLDER: does all steps of the cases of the describing side with the lists here. FOLDER holds array.csv,
-// large_array.csv, set.csv, set_with_memory_choice.csv and list.csv.
+// large_array.csv, set.csv, set_with_memory_choice.csv, list.csv, table.csv, table_of_text.csv,
+// table_of_borrowed_text.csv and pool.csv.
 #include "septim/core/Array.h"
 #include "septim/core/List.h"
+#include "septim/core/Pool.h"
 #include "septim/core/Set.h"
+#include "septim/core/TextTable.h"
 
 #include <cstdio>
 #include <cstdlib>
 #include <fstream>
+#include <map>
+#include <memory>
+#include <set>
 #include <string>
 #include <vector>
 
@@ -14,11 +20,13 @@ using namespace septim::core;
 
 namespace
 {
-// An action: its name and its numbers. `was` is false for one that is not known here.
+// An action: its name and its numbers. `known` is false for one that is not known here.
 struct Step
 {
     std::string name;
     std::vector<int> n;
+    std::string text;   // The text between quotes, when there is one: then it is not among the numbers.
+    std::string file;   // The answer in the file; only for the pool, which may give another object.
     std::string answer; // What it gives back, as text.
     bool known = true;
 
@@ -170,6 +178,120 @@ struct ListRunner
     }
 };
 
+// A key as it stands in the files: a byte above 127 as \xE9.
+std::string FromFile(const std::string& text)
+{
+    std::string t;
+    for (std::size_t i = 0; i < text.size(); ++i)
+        if (text.compare(i, 2, "\\x") == 0 && i + 3 < text.size())
+        {
+            t += static_cast<char>(std::strtol(text.substr(i + 2, 2).c_str(), nullptr, 16));
+            i += 3;
+        }
+        else
+            t += text[i];
+    return t;
+}
+std::string ToFile(const char* key)
+{
+    std::string t = "'";
+    for (; *key != 0; ++key)
+    {
+        char hex[8];
+        std::snprintf(hex, sizeof hex, "\\x%02X", static_cast<unsigned>(static_cast<unsigned char>(*key)));
+        t += static_cast<signed char>(*key) < 0 ? std::string(hex) : std::string(1, *key);
+    }
+    return t + "'";
+}
+std::string ToFile(std::uint32_t key) { return std::to_string(key); }
+
+template <typename AnyTable, typename Key> struct TableRunner
+{
+    AnyTable table;
+    std::set<std::string> texts; // For the table that keeps the texts of the caller.
+
+    std::uint32_t KeyOf(const Step& s, std::uint32_t) { return s.Place(0); }
+    const char* KeyOf(const Step& s, const char*) { return texts.insert(FromFile(s.text)).first->c_str(); }
+
+    void Make(const Step& s) { table = AnyTable(s.n.empty() ? 37 : s.Place(0)); }
+    void Do(Step& s)
+    {
+        if (s.name == "walk_and_remove_even")
+        {
+            int seen = 0;
+            for (auto& item : table)
+            {
+                ++seen;
+                if (item.value % 2 == 0)
+                    table.Remove(item.Key());
+            }
+            s.answer = std::to_string(seen);
+        }
+        else if (s.name == "remove_all")
+            table.RemoveAll();
+        else if (s.name == "set")
+            table.Set(KeyOf(s, Key()), s.n.back());
+        else if (s.name == "get")
+        {
+            int value = 777;
+            table.Get(KeyOf(s, Key()), value);
+            s.answer = std::to_string(value);
+        }
+        else if (s.name == "remove")
+            s.answer = table.Remove(KeyOf(s, Key())) ? "1" : "0";
+        else
+            s.known = false;
+    }
+    std::string Holds() const
+    {
+        std::string t = std::to_string(table.Count()) + ":";
+        for (const auto& item : table)
+            t += " " + ToFile(item.Key()) + "=" + std::to_string(item.value);
+        return t;
+    }
+};
+
+// Which object comes is free, so this holds the rules: never one that is out, and it keeps what it held.
+struct PoolRunner
+{
+    std::unique_ptr<Pool<int>> pool;
+    std::map<int, int*> out;       // By the number in the file.
+    std::map<const int*, int> all; // What each object holds.
+
+    void Make(const Step& s)
+    {
+        out.clear();
+        all.clear();
+        pool.reset(new Pool<int>(s.Place(0)));
+    }
+    void Do(Step& s)
+    {
+        if (s.name == "take")
+        {
+            int* const object = pool->Take();
+            const auto known = all.find(object);
+            bool good = known == all.end() || *object == known->second;
+            for (const auto& o : out)
+                good = good && o.second != object;
+            if (known == all.end())
+                *object = all[object] = static_cast<int>(all.size()) + 1000;
+            out[std::atoi(s.file.c_str())] = object;
+            s.answer = good ? s.file : "one that is out, or that lost what it held";
+        }
+        else if (s.name == "give_back" || s.name == "give_back_twice")
+        {
+            int* const object = out[s.n[0]];
+            pool->GiveBack(object);
+            if (s.name == "give_back_twice")
+                pool->GiveBack(object);
+            out.erase(s.n[0]);
+        }
+        else
+            s.known = false;
+    }
+    std::string Holds() const { return std::to_string(pool->Out()); }
+};
+
 struct Total
 {
     int steps = 0, wrong = 0;
@@ -196,12 +318,22 @@ template <typename Runner> void Compare(const std::string& folder, const std::st
             from = to + 1;
         }
         Step step;
-        std::size_t space = part[1].find(' ');
-        step.name = part[1].substr(0, space);
-        while (space != std::string::npos)
+        step.file = part[2];
+        const std::size_t quote = part[1].find('\''), last = part[1].rfind('\'');
+        std::string numbers = part[1];
+        if (quote != std::string::npos)
         {
-            const std::size_t next = part[1].find(' ', space + 1);
-            step.n.push_back(std::atoi(part[1].substr(space + 1, next - space - 1).c_str()));
+            step.text = part[1].substr(quote + 1, last - quote - 1);
+            numbers.erase(quote, last + 1 - quote);
+        }
+        // "get 5", and what is left of "set 'Torch'=5" is "set =5".
+        std::size_t space = numbers.find(' ');
+        step.name = numbers.substr(0, space);
+        while (space != std::string::npos && space + 1 < numbers.size())
+        {
+            const std::size_t next = numbers.find_first_of(" =", space + 1);
+            if (next != space + 1)
+                step.n.push_back(static_cast<int>(std::strtoll(numbers.c_str() + space + 1, nullptr, 10)));
             space = next;
         }
         if (step.name == "make")
@@ -239,6 +371,10 @@ int main(int argc, char** argv)
     Compare<SetRunner>(folder, "set", total);
     Compare<SetRunner>(folder, "set_with_memory_choice", total);
     Compare<ListRunner>(folder, "list", total);
+    Compare<TableRunner<Table<std::uint32_t, int>, std::uint32_t>>(folder, "table", total);
+    Compare<TableRunner<TextTable<int>, const char*>>(folder, "table_of_text", total);
+    Compare<TableRunner<BorrowedTextTable<int>, const char*>>(folder, "table_of_borrowed_text", total);
+    Compare<PoolRunner>(folder, "pool", total);
     std::printf("%d steps, %d wrong\n", total.steps, total.wrong);
     return total.wrong == 0 ? 0 : 1;
 }
