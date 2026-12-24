@@ -413,6 +413,18 @@ One row per source file. "Contact" is any earlier contact of the author with the
 | `water/tests/TestSurfaceCard.cpp` | timtim32, with Claude, session in `~/Projects/septim-parts` | Own, its beginning as in `things/tests/TestCard.cpp`; what it expects follows from the tables of the describing side's page | None |
 | `water/tools/SurfaceCase.cpp` | timtim32, with Claude, session in `~/Projects/septim-parts` | Own, begun as `things/tools/ThingsCase.cpp`; the layout of the recordings of the describing side | None |
 | `water/tools/compare_surface.py` | timtim32, with Claude, session in `~/Projects/septim-parts`, then `render-part` | Own, begun as `things/tools/compare_cases.py`; calls the `compare.py` of the describing side, nothing copied from it | None |
+| `faces/include/septim/faces/Files.h` | timtim32, with Claude, session `tree-part` | `faces/BEHAVIOUR.md` | None |
+| `faces/include/septim/faces/Sums.h` | timtim32, with Claude, session `tree-part` | `faces/BEHAVIOUR.md` | None |
+| `faces/src/Bytes.h` | timtim32, with Claude, session `tree-part` | `faces/BEHAVIOUR.md`; own | None |
+| `faces/src/Files.cpp` | timtim32, with Claude, session `tree-part` | `faces/BEHAVIOUR.md` | None |
+| `faces/src/Sums.cpp` | timtim32, with Claude, session `tree-part` | `faces/BEHAVIOUR.md`; the chance numbers after Box and Muller, from textbooks | None |
+| `faces/tests/CaseFiles.h` | timtim32, with Claude, session `tree-part` | Own; the layout of the cases of the describing side | None |
+| `faces/tests/CountMemory.h` | timtim32, with Claude, session `tree-part` | Own | None |
+| `faces/tests/CountMemory.cpp` | timtim32, with Claude, session `tree-part` | Own; after `particles/tests/CountMemory.cpp` | None |
+| `faces/tests/TestCases.cpp` | timtim32, with Claude, session `tree-part` | Own; what it expects stands in the cases of the describing side | None |
+| `faces/tests/TestDamage.cpp` | timtim32, with Claude, session `tree-part` | Own | None |
+| `faces/tests/TestFaces.cpp` | timtim32, with Claude, session `tree-part` | Own; what it expects follows from `faces/BEHAVIOUR.md` | None |
+| `faces/tools/FacesCompare.cpp` | timtim32, with Claude, session `tree-part` | Own; SHA-256 after FIPS 180-4; the layout of the measurements of the describing side | None |
 
 **ByroRedux and the tree files.** `trees/` rests on the notes and the tag table in `crates/spt` of
 [ByroRedux](https://github.com/matiaszanolli/ByroRedux), as they were on 2026-11-18, commit
@@ -465,3 +477,4 @@ What could only be learned from the source of a replaced library is not passed o
 | `walking/BEHAVIOUR.md` | timtim32, with Claude, 2026-12-24: the builder, after a description by the describing side | That description, which rests on measurements in the running game |
 | `water/BEHAVIOUR.md` | timtim32, with Claude, session `bodies-part`, 2026-12-24: the builder, after a description by the describing side | That description, which rests on Project Septim's program, on pictures that the graphics card made and on the game's files |
 | `water/SURFACE.md` | timtim32, with Claude, 2026-12-24: the builder, after a description by the describing side | That description, which rests on Project Septim's program and on draws recorded in the running game |
+| `faces/BEHAVIOUR.md`, `faces/tests/cases/` | The describing side, 2026-12-24; the page shortened and filled in by the builder, session `tree-part` | Project Septim's program, its functions as a closed box, and the face files of the game; the files in `cases` are made up |
