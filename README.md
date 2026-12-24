@@ -19,7 +19,7 @@ Everything here can be used under the [MIT licence](LICENSE), in Septim or anywh
 | [numbers](numbers) | Keeps the numbers that shaders read, and says which bytes are new | Built, not yet used by the game |
 | [draws](draws) | Checks each draw as one complete order, and says what the graphics card must be told anew | Built, not yet used by the game |
 | [shadows](shadows) | Shaders that draw shadow maps, and what feeds them | Built: solid things, holes and bodies; leaves wait; not yet used by the game |
-| [walking](walking) | Moves persons through the world, on Jolt Physics | Started: walls, steps, slopes, edges and jumps; not yet used by the game |
+| [walking](walking) | Moves persons through the world, on Jolt Physics | Built, not yet used by the game |
 | common | What more than one part needs, such as the test helper | Started |
 
 More parts may follow: physics.

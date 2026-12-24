@@ -38,6 +38,7 @@ const Outcome& now = person.Step(world, ask, seconds);
 - **What moves by itself** moves first, as a kinematic body, and then the persons.
 - **Whether somebody swims** the game decides: 100 deep he begins, 95 deep he stands again.
 - **A blow from above**: only what goes sideways in a knock counts.
+- **What is long** may turn less far than asked, when a wall is in the way: `Outcome::heading` says how it stands. Set it down with its heading.
 
 ## How it works
 
@@ -46,7 +47,13 @@ it. A cone on its tip goes down and finds the ground: on the edge of a step it t
 wide flat disc says whether something still carries him when the cone touches nothing.
 
 What carries him he remembers as a point on that body, so it takes him along whichever way it goes. An animal that is broad for its feet narrows below, or it
-could not stand on a slope; a long one is two such rounds and stands on two feet.
+could not stand on a slope; a long one is three such rounds in a row and stands on two feet.
+
+On stairs whose treads are less deep than he is wide, his body meets a step that is still one or two further on. When there is a tread before that step which
+he can reach, and the stair is no steeper than 24 high and 12 deep, he is lifted over it.
+
+On ground that is too steep he slides down and may not jump. Where something holds him there he may, but no higher than from the place where he last stood
+well; and where that does not help, he goes back to that place. So nobody stays in a crevice, and nobody climbs a cliff from notch to notch.
 
 Jolt's own classes for characters are not used. They hold a person up in another way at edges and on steps, and those are what the
 limits are about.
@@ -62,7 +69,7 @@ A `Shape` as it comes is a person. These gave the measured limits of others:
 | Ogre | 51 | 0 | 0 | 40 | 14 | no |
 | Horse | 40 | 78 | 60 | 28.7 | 2 | yes |
 
-How broad a horse is was not measured.
+How broad a horse is was not measured, nor how big other animals are: see questions 5 and 10 in [QUESTIONS.md](QUESTIONS.md).
 
 ## Build
 
@@ -80,17 +87,17 @@ It is made for commit `cf702b3f421e90f82c8310b0d1691bbc30db87b5`.
 
 - The tests use places made up in the test. Each is walked through at 30, 60 and 144 frames a second and at uneven frames from a 240th to a
   tenth of a second.
-- `tools/compare.py` walks 336 measured routes again, each at three rates, and compares them with today's game. The measurements are not in
+- `tools/compare.py` walks 372 measured routes again, each at three rates, and compares them with today's game. The measurements are not in
   this repository.
 
-What the comparison says now of 1008 tracks. "Same" means within the difference that today's game has with itself, and a little:
+What the comparison says now of 1116 tracks. "Same" means within the difference that today's game has with itself, and a little:
 
 | | Tracks | Same | Differ | Reach something else |
 |---|---|---|---|---|
 | Flat, gaps, ceilings, walls, corners | 180 | 175 | 5 | 0 |
-| Steps, stairs, slopes | 258 | 152 | 105 | 1 |
+| Steps, stairs, slopes | 366 | 191 | 174 | 1 |
 | Edges, holes, jumps, ledges, falls | 354 | 209 | 143 | 2 |
-| Doors, knocks, persons, animals | 216 | 120 | 96 | 0 |
+| Doors, knocks, persons, animals | 216 | 121 | 95 | 0 |
 
 - Most stairs and steps differ because he does not hop at the top.
 - The one stair that reaches something else is a run down seven high steps at 30 frames, where he is a tenth of a second late at the bottom.
@@ -100,4 +107,20 @@ What the comparison says now of 1008 tracks. "Same" means within the difference 
   over it in both.
 - The tracks of animals end at a person who is not in the scene, and the last row counts that as a difference.
 - Of 273 tracks through real places none reaches something else.
-- One step of a person takes 2.2 microseconds on an Apple M-series, the time for reading and writing the files included.
+- One step of a person takes 2.4 microseconds on an Apple M-series, the time for reading and writing the files included.
+
+`tools/WanderMain.cpp` lets people wander at random through a scene: they walk, run, jump, turn round and get knocks, at even and uneven frames up
+to a tenth of a second. It says when somebody goes through a surface, is more than 2 deep in something for half a second, or comes nowhere for a second while
+no direction leads him away.
+
+| | Walks | Through a surface | More than 2 deep | Stuck |
+|---|---|---|---|---|
+| Persons in seven real places | 7,000 | 0 | 2 | 0 |
+| Ogres in the same places | 7,000 | 0 | 3 | 1 |
+| A horse outdoors | 1,000 | 0 | 0 | 0 |
+| Persons in 150 made-up places | 41,680 | 0 | 1 | 1 |
+
+- Those that are too deep lie pinched between two walls or rocks. Two of them were looked at and were 2 to 3 deep. The two that are stuck are among them.
+- A horse was not let loose indoors: none comes there, and it is too long for many rooms.
+- Thirty persons together take 0.3 to 0.9 ms a frame on an Apple M5 Pro, and up to 1.3 in the slowest frame of a hundred. The most is for thirty in
+  one spot outdoors. One person takes 0.002 to 0.014 ms.
