@@ -1,0 +1,180 @@
+# Ground
+
+The shaders that draw the ground and the hills far away, with numbers of our own layout, and what a program needs to feed them. No
+dependencies, no global state, no threads; the C++ side is one header that does not talk to a graphics card and can be read by C++14.
+
+- [BEHAVIOUR.md](BEHAVIOUR.md): what the part must do.
+- [QUESTIONS.md](QUESTIONS.md): what is open.
+
+A piece of ground is **one draw**, where the game takes up to ten: all layers, sun, sky, lamps, glow, the far picture and fog.
+
+## The shaders
+
+GLSL for Vulkan 1.0 and later, in [shaders](shaders). Compile them with `glslc`, or with `glslangValidator -V`. They find `common/shaders` by
+themselves, as long as the folders of this repository stay together.
+
+    glslc -I ground/shaders -DLAYERS=5 ground/shaders/ground.frag -o ground.frag.spv
+
+| Shape | Vertex half | Pixel half | Reads |
+|---|---|---|---|
+| A piece of ground | `ground.vert` | `ground.frag` | place, picture place, facing, right, up, corner colour, weights |
+| Far ground | `hills.vert` | `hills.frag` | place, picture place |
+
+| Word for the compiler | Gives |
+|---|---|
+| `-DLAYERS=n`, 1 to 9, the same for both halves | room for so many layers, with the lowest. A draw says which there are |
+| `-DLAMPS=n`, 1 to 8, the same for both halves | room for so many lamps. A draw says how many there are |
+| `-DGLOW`, pixel half of the ground | layers can have a glow picture |
+| `-DFAR`, pixel half of the ground | the far picture comes over the piece. Only for the pieces that reach that far: see "Use" |
+| `-DMIRROR`, pixel half of the far ground | the middle of the loaded square is left out. For the mirror of water |
+
+- **The numbers of a draw are push constants,** 80 bytes. All else stands in one storage buffer for the whole frame, that is bound once.
+- **One sampler serves all pictures** of a draw: a sampler at binding 0, and pictures without one at `ColourOf`, `BumpsOf` and `GlowOf` of
+  [Ground.h](include/septim/ground/Ground.h). A piece can have 30 pictures, and some cards allow 16 samplers. It must be smooth, also
+  between the sizes, repeat in both directions, and take up to 8 samples for a surface seen on edge.
+- **A binding that a shader names must hold something.** Give a layer that a piece does not have, and a glow that it does not have, any
+  picture, such as one of one dot; it is never read. With `-DLAYERS=3` the shader names those of three layers.
+- **Rooms:** 1, 3, 5 and 9 layers with 0, 1, 4 and 8 lamps do for everything.
+
+| What | Bytes | Once for each |
+|---|---:|---|
+| `Numbers` | 80 | draw |
+| `Light` | 48 | place: the same for all things under one sky |
+| `Piece` | 48, and 32 for each lamp | piece and frame |
+| `Hills` | 48 | frame |
+
+**The rows of a mesh** can be smaller than the 104 bytes of the game. The shader reads floats, and the card makes them out of anything: weights
+of one byte (`R8G8B8A8_UNORM`), the ways and the colour of four bytes. That is 40 bytes for a corner. Bind no weights when a piece has one
+layer, and only the first four up to five layers.
+
+## Use
+
+```cpp
+#include "septim/ground/Ground.h"
+
+using namespace septim::ground;
+
+Rows rows(memoryOfThisFrame, size); // Mapped memory of the card.
+SetFog(light, 4096, 150000);
+numbers.light = rows.Put(light);
+
+Piece piece{};
+... // The sun, and with -DFAR the middle of the loaded square and the place in the far picture.
+SetFar(piece, 8192, 10240);
+lamps[0].perUnit = 1 / reach;
+numbers.piece = rows.Put(piece, lamps, 2);
+if (numbers.piece == NONE)
+    ... // The buffer is too small: the caller must know, or the piece is not there.
+numbers.has = FOG | HasLamps(2);
+numbers.layers = HasLayer(0) | HasLayer(1) | HasLayer(4) | HasGlow(4);
+vkCmdPushConstants(commands, layout, VERTEX | FRAGMENT, 0, sizeof(numbers), &numbers);
+```
+
+The settings of a pipeline: depth test "less or equal", nothing is mixed, the front is the side whose corners run against the clock, and backs
+are left out. The alpha that comes out is 1.
+
+- **A piece needs `-DFAR`** when any of its corners is farther than `begins` from the middle of the loaded square. The other pieces do without
+  and look the same.
+- **More than eight lamps on a piece:** give those that matter most. A piece is 2048 units wide, so sort them by what arrives there.
+- **Draws that come on top** of the ground, such as blood, find it at the same spot to the last bit when they take their place from `ToScreen` in
+  `common/shaders`. A test looks at that for all shaders of the ground.
+- **Far ground first,** then clear the depth, then everything that is near, as the game does. A program that draws the hills last, behind a depth
+  that says how far away they are, saves the pixels that the ground covers.
+- **In the mirror of water** a piece has only its layers with sun and sky, and fog. Leave `HasLamps` and `HasGlow` out of its numbers and take the
+  shader without `-DFAR`; its row can stay the same. The far ground gets `loweredBy` 0, `leftOut` 0.6 of the half width, and `-DMIRROR`.
+- **Fog is off** without `FOG`, for a piece that lies nearer as a whole than where the fog begins.
+
+### What a program can hang in
+
+`openings.glsl` holds functions for what Septim adds itself: a shadow of the sun that may tint what is left, the shadow of each lamp, light of
+the sky by direction, and more light, such as that of lava. They are asked **once for a pixel** and not for each layer, with the shape of the
+ground. The answers go to every layer and to the far picture. Glow takes none of them. `End` gets the light of the sun and all light, how much of the
+sun its shadow left, and how far away the pixel is; of several layers it gets the middle, by how much of each is seen. The far ground asks
+the same functions, except that for lamps, with the shape that its bump picture has.
+
+By itself all this adds nothing. To add something, write an `openings.glsl` of your own and name its folder first:
+
+    glslc -I my/shaders -I ground/shaders ground/shaders/ground.frag -o ground.frag.spv
+
+It may use the sets from 2 on, the bindings of set 1 from 31 on, and more push constants behind the 80 bytes. An output of its own goes to
+location 1 or later. It differs from the one of `things` in one way: `SunLeft` gives a colour and not one number.
+
+## Design
+
+- **From the top layer down.** Each layer takes its part of what is still open, and what is covered by then is never read. The result is the
+  same as from below to above. The far picture comes first of all, so beyond the end of the loaded ground no layer is read.
+- **How the place in the pictures changes from pixel to pixel is worked out once,** before anything is skipped. Inside a branch a card does not know
+  it, and would take a wrong size of the picture along the edge of a layer.
+- **The way to the sun comes from the corners,** as with things. The ways to the lamps are worked out at each pixel, from right, up and
+  facing. That costs two locations between the halves for any number of lamps, and a lamp close to the ground gives a round spot.
+- **Loops over the lamps have a fixed length,** so the compiler can write them out. See the times below.
+- **The far picture and the far ground come out of one function,** so they are the same where they meet.
+- **The far ground faces as its bump picture says** for the openings. Its mesh has few corners and knows less.
+
+## Where it differs from the game on purpose
+
+**A layer covers the lamps and the glow of what lies below it.** In the game those of an upper layer come on top and nothing covers them. The
+recordings have it that way, so they differ from what this part draws in:
+
+- 16 of the 50 single points of `lamps`, by up to 63 % of the brightest light in the point, and 10 of the 40 of `glow`, by up to 32 %;
+- the recorded draw `ground-torch`, 5.0 % off as a whole, where 2 % is allowed. The other draws with a lamp or glow stay within the
+  limits as they are: 1.0 % at most.
+
+`tools/compare_cases.py` works out that one difference and puts it in. Then all of these points are right, and `ground-torch` is 0.2 % off. It also prints how
+far each is from the recording itself, on the lines that say "recorded". The test "a layer covers the lamps and the glow of what lies below it, like
+all other light" holds the numbers of the game and ours beside each other.
+
+## Checked
+
+On an Apple M5 Pro, through MoltenVK. `ground_card_tests` draws made-up ground and looks up what comes out in the tables of the describing side.
+`tools/compare_cases.py` draws the recorded draws of the game and lets the `compare.py` of the describing side judge them, each twice: as the card
+drew it, and worked out slowly from what the vertex half gives.
+
+    python3 -I ground/tools/compare_cases.py build/ground/ground_case FOLDER
+
+| Recorded draws: 13 of ground, 5 of far ground, as parts of the middle brightness | Allowed | Worst on the card |
+|---|---:|---:|
+| Covered pixels that differ | 1 % | 0 % |
+| The colour of the whole | 2 % | 1.0 % (`ground-torch-two`), all others 0.3 % |
+| Blocks of 8 x 8 pixels | 2.5 % | 1.0 %, all others 0.3 % |
+| Single pixels | 7 % | 1.1 %, all others 0.4 % |
+| Corners | 0.01 pixel | 0.0022 |
+
+With lamps and glow that means with the one difference above put in. All 360 single points are right: the worst is 0.4 % off, in fog, where 2 % is
+allowed.
+
+**Time on the card,** M5 Pro. One made-up piece close by that fills a picture of 1920 x 1080, so 2,073,600 pixels, with pictures of 512 x 512
+from the game. "Patches": each layer lies in patches of its own, as in most of the game. "Everywhere": every layer above the lowest
+covers half of what is below it, in every pixel, which is the worst.
+
+| Microseconds | 1 layer | 3 | 6 | 9 |
+|---|---:|---:|---:|---:|
+| Patches, no lamp | 32 | 64 | 121 | 121 |
+| Patches, 1 lamp | 58 | 103 | 168 | 163 |
+| Patches, 4 lamps | 127 | 180 | 274 | 260 |
+| Patches, 8 lamps | 221 | 311 | 409 | 402 |
+| Everywhere, no lamp | 32 | 82 | 174 | 232 |
+| Everywhere, 1 lamp | 58 | 104 | 190 | 288 |
+| Everywhere, 4 lamps | 118 | 217 | 347 | 442 |
+| Everywhere, 8 lamps | 236 | 344 | 447 | 662 |
+
+- Nine layers in patches cost no more than six: more of them lie over the lower ones, and those are not read then.
+- The loops over the lamps have a fixed length, also when a draw has fewer lamps than there is room for. A loop that stopped at the number of the draw
+  took 1.3 to 1.5 times as long with 1 lamp and 2.5 to 5 times as long with 8.
+
+A whole field: 100 pieces of 17 x 17 corners around the eye, five by five cells, that cover 1,244,404 pixels of the same picture. The pieces at
+the edge go over into the far picture.
+
+| Microseconds for all 100 draws, layers in patches | 1 layer | 3 | 6 | 9 | 3 to 6, mixed |
+|---|---:|---:|---:|---:|---:|
+| No lamp | 182 | 244 | 339 | 414 | 289 |
+| 1 lamp on every piece | 208 | 257 | 370 | 429 | 350 |
+
+Near pieces first or any order makes no difference that can be told from the noise. The processor needs some 50 microseconds to write the 100 draws down.
+
+`ground_case near` and `ground_case field` measure this with the pictures of `ground-nine`, and `ground_case time` the recorded draws: 2.7 to 19 microseconds
+each. Every one is the quickest of 15 passes, and for the field the middle one of 15 such measurements, while other programs use the card too.
+
+**No recording has** the hills in the mirror of water, more than one lamp, or glow with a lamp. `ground_card_tests` has made-up ones of each.
+
+**Not checked:** in the game, on another real card, and next to the old shaders for time.

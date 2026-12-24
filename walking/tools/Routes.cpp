@@ -2,6 +2,7 @@
 // line "NAME SCENE FPS" for each track, as compare.py writes it; FOLDER the tracks NAME-FPS.csv and the scenes. OUT
 // gets a track of the same name for each.
 #include "Scene.h"
+#include "septim/jolt/Start.h"
 
 #include <Jolt/Physics/Body/BodyFilter.h>
 
@@ -172,7 +173,7 @@ int main(int argc, char** argv)
     }
     const std::string folder = std::string(argv[1]) + "/", out = std::string(argv[2]) + "/";
     const std::vector<std::string> only = argc > 3 ? Split(argv[3], ',') : std::vector<std::string>();
-    scene::StartJolt();
+    septim::jolt::Start();
 
     std::ifstream list(out + "routes.txt");
     std::string line, sceneName;
