@@ -176,6 +176,14 @@ One row per source file. "Contact" is any earlier contact of the author with the
 | `pictures/tests/TestPoints.cpp` | timtim32, with Claude, session in `~/Projects/septim-parts` | Own; what it expects follows from `pictures/BEHAVIOUR.md` and the public pages | None |
 | `pictures/tests/TestLevels.cpp` | timtim32, with Claude, session in `~/Projects/septim-parts` | Own; what it expects follows from `pictures/BEHAVIOUR.md` | None |
 | `pictures/tests/TestOthers.cpp` | timtim32, with Claude, session in `~/Projects/septim-parts` | Own; what it expects follows from `pictures/BEHAVIOUR.md` | None |
+| `walking/include/septim/walking/Person.h` | timtim32, with Claude, session in `~/Projects/septim-parts` | `walking/BEHAVIOUR.md`; calls Jolt Physics (MIT), nothing copied from it | None |
+| `walking/src/Person.cpp` | timtim32, with Claude, session in `~/Projects/septim-parts` | `walking/BEHAVIOUR.md`; calls Jolt Physics (MIT), nothing copied from it. The numbers at the top were fitted to the measured tracks | None |
+| `walking/src/Queries.h` | timtim32, with Claude, session in `~/Projects/septim-parts` | `walking/BEHAVIOUR.md`; calls Jolt Physics (MIT), nothing copied from it | None |
+| `walking/src/Queries.cpp` | timtim32, with Claude, session in `~/Projects/septim-parts` | `walking/BEHAVIOUR.md`; calls Jolt Physics (MIT), nothing copied from it | None |
+| `walking/tools/Scene.h` | timtim32, with Claude, session in `~/Projects/septim-parts` | The describing side's page about its files; calls Jolt Physics (MIT), nothing copied from it | None |
+| `walking/tools/Scene.cpp` | timtim32, with Claude, session in `~/Projects/septim-parts` | The describing side's page about its files; calls Jolt Physics (MIT), nothing copied from it | None |
+| `walking/tools/Routes.cpp` | timtim32, with Claude, session in `~/Projects/septim-parts` | The describing side's page about its files | None |
+| `walking/tools/compare.py` | timtim32, with Claude, session in `~/Projects/septim-parts` | The describing side's page about its files | None |
 
 **ByroRedux and the tree files.** `trees/` rests on the notes and the tag table in `crates/spt` of
 [ByroRedux](https://github.com/matiaszanolli/ByroRedux), as they were on 2026-11-18, commit
@@ -217,3 +225,4 @@ What could only be learned from the source of a replaced library is not passed o
 | `core/LISTS.md` | timtim32, with Claude, 2026-12-24: the builder, after a description by the describing side | That description, which rests on the behaviour of Project Septim's program and on its lists used as a closed box |
 | `pictures/BEHAVIOUR.md` | timtim32, with Claude, 2026-12-23: the builder, after a description by the describing side | That description, which rests on Project Septim's program and the picture files of the game |
 | `numbers/BEHAVIOUR.md` | timtim32, with Claude, 2026-12-24: the builder, after a description by the describing side | That description, which rests on Project Septim's program and on counting in the running game |
+| `walking/BEHAVIOUR.md` | timtim32, with Claude, 2026-12-24: the builder, after a description by the describing side | That description, which rests on measurements in the running game |
