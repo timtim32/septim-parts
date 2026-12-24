@@ -1,5 +1,7 @@
 // What is told of touches, what may meet, zones, rays and moving shapes.
-#include "Places.h"
+#include "Man.h"
+
+#include <random>
 
 using namespace places;
 
@@ -288,7 +290,8 @@ TEST_CASE("a ray finds the first thing, its side, piece and material")
     CHECK(std::abs(found.away.x + 1) < 0.001f);
     found = world.Ray({150, 0, 0}, {400, 0, 0});
     CHECK_EQ(found.material, 8u);
-    CHECK_EQ(world.Ray({100, 0, 0}, {400, 0, 0}).share, 0.0f); // It begins inside.
+    CHECK_EQ(world.Ray({100, 0, 0}, {400, 0, 0}).material, 8u); // It begins inside the near one.
+    CHECK(!world.Ray({200, 0, 0}, {400, 0, 0}));
     CHECK(!world.Ray({0, 50, 0}, {400, 50, 0}));
     const NotLayer others(THING);
     CHECK(!world.Ray({0, 0, 0}, {400, 0, 0}, &others));
@@ -319,4 +322,261 @@ TEST_CASE("a moving shape finds what is in its way")
     CHECK_EQ(world.Sweep(shape, {{13, 4, 5}, {}}, {13, 4, -100}).share, 0.0f);
     CHECK(!world.Sweep(Shape(), {{13, 4, 100}, {}}, {13, 4, -100}));
     CHECK(!world.Sweep(Shape::Make({Floor(20, 2)}, Shape::For::Still), {{0, 0, 100}, {}}, {0, 0, -100}));
+}
+
+TEST_CASE("a ray meets a triangle from its front only")
+{
+    const auto one = [](const std::vector<Vec>& fronts, std::string* wrong = nullptr)
+    {
+        Piece mesh;
+        mesh.kind = Piece::Kind::Mesh;
+        mesh.points = {{-50, -50, 0}, {50, -50, 0}, {0, 50, 0}};
+        mesh.corners = {0, 1, 2};
+        mesh.fronts = fronts;
+        return Shape::Make({mesh}, Shape::For::Still, wrong);
+    };
+    const auto meets = [&](const std::vector<Vec>& fronts, Vec from, Vec to, Turn turn = {})
+    {
+        World world;
+        Body body;
+        body.shape = one(fronts);
+        body.place.turn = turn;
+        const BodyId id = world.Add(body);
+        CHECK(world.SetSize(id, 2));
+        const Found found = world.Ray(from, to);
+        CHECK(!found || (std::abs(found.away.z - (from.z > to.z ? 1.0f : -1.0f)) < 0.001f));
+        // The rest of the world is stopped from both sides.
+        Piece ball;
+        ball.kind = Piece::Kind::Sphere;
+        ball.radius = 3;
+        CHECK(static_cast<bool>(world.Sweep(Shape::Make({ball}, Shape::For::Loose), {from, {}}, to)));
+        return static_cast<bool>(found);
+    };
+    const Vec up{0, 0, 40}, down{0, 0, -40};
+    CHECK(meets({}, up, down) && meets({}, down, up));
+    CHECK(meets({{0, 0, 0}}, up, down) && meets({{0, 0, 0}}, down, up));
+    CHECK(meets({{0, 0, 7}}, up, down) && !meets({{0, 0, 7}}, down, up));
+    CHECK(!meets({{0, 0, -1}}, up, down) && meets({{0, 0, -1}}, down, up));
+    // The body lies on its head, and its front with it.
+    CHECK(!meets({{0, 0, 1}}, up, down, About({1, 0, 0}, 180)) && meets({{0, 0, 1}}, down, up, About({1, 0, 0}, 180)));
+    // The front leans, and this ray runs with it although it comes from above.
+    CHECK(meets({{-3, 0, 1}}, {-20, 0, 5}, {20, 0, -5}));
+    CHECK(!meets({{3, 0, 1}}, {-20, 0, 5}, {20, 0, -5}));
+
+    std::string wrong;
+    CHECK(!one({{0, 0, 1}, {0, 0, 1}}, &wrong) && !wrong.empty());
+    CHECK(!one({{0, BAD, 1}}, &wrong) && !wrong.empty());
+}
+
+TEST_CASE("rays find what one finds by hand")
+{
+    std::mt19937 dice(3);
+    const auto any = [&](float most) { return (static_cast<float>(dice() % 20001) / 10000 - 1) * most; };
+    const auto point = [&](float most)
+    {
+        const float x = any(most), y = any(most), z = any(most);
+        return Vec{x, y, z};
+    };
+    const auto cross = [](Vec a, Vec b)
+    { return Vec{a.y * b.z - a.z * b.y, a.z * b.x - a.x * b.z, a.x * b.y - a.y * b.x}; };
+    const auto dot = [](Vec a, Vec b) { return a.x * b.x + a.y * b.y + a.z * b.z; };
+
+    Piece mesh;
+    mesh.kind = Piece::Kind::Mesh;
+    mesh.place = {{5, -8, 3}, About({1, 2, 3}, 50)};
+    for (std::uint32_t t = 0; t < 150; ++t)
+    {
+        const Vec middle = point(100);
+        for (std::uint32_t c = 0; c < 3; ++c)
+        {
+            const Vec off = point(40);
+            mesh.points.push_back({middle.x + off.x, middle.y + off.y, middle.z + off.z});
+            mesh.corners.push_back(t * 3 + c);
+        }
+        mesh.fronts.push_back(t % 10 == 0 ? Vec() : point(1));
+    }
+    Body body;
+    body.shape = Shape::Make({mesh}, Shape::For::Still);
+    body.place = {{-20, 30, 10}, About({2, -1, 1}, 110)};
+    World world;
+    world.Add(body);
+    const auto placed = [&](Vec v, bool turnOnly)
+    {
+        for (const Place& place : {mesh.place, body.place})
+        {
+            v = Rotate(place.turn, v);
+            if (!turnOnly)
+                v = {v.x + place.at.x, v.y + place.at.y, v.z + place.at.z};
+        }
+        return v;
+    };
+
+    int met = 0, passed = 0, differs = 0;
+    std::vector<Found> all;
+    for (int i = 0; i < 2000; ++i)
+    {
+        const Vec from = point(150), to = point(150), way = Less(to, from);
+        float nearest = 2;
+        for (size_t t = 0; t < mesh.fronts.size(); ++t)
+        {
+            const Vec a = placed(mesh.points[t * 3], false), ab = Less(placed(mesh.points[t * 3 + 1], false), a),
+                      ac = Less(placed(mesh.points[t * 3 + 2], false), a);
+            const Vec p = cross(way, ac), s = Less(from, a), q = cross(s, ab);
+            const float size = dot(ab, p), u = dot(s, p) / size, v = dot(way, q) / size, share = dot(ac, q) / size;
+            if (!(u >= 0 && v >= 0 && u + v <= 1 && share >= 0 && share <= 1))
+                continue;
+            const Vec front = placed(mesh.fronts[t], true);
+            if (Length(front) > 0 && dot(front, way) >= 0)
+                ++passed;
+            else
+                nearest = std::min(nearest, share);
+        }
+        const Found found = world.Ray(from, to);
+        met += nearest <= 1;
+        differs += static_cast<bool>(found) != (nearest <= 1) ||
+                   (found && std::abs(found.share - nearest) * Length(way) > 0.01f);
+        world.RayThrough(from, to, all);
+        differs += all.size() != (found ? 1u : 0u) || (found && all[0].share != found.share); // It is one piece.
+    }
+    CHECK(met > 500);
+    CHECK(passed > 500);
+    CHECK(differs <= 2); // Through an edge both may be right.
+}
+
+TEST_CASE("the same triangle twice stops rays from the front of each")
+{
+    Piece mesh;
+    mesh.kind = Piece::Kind::Mesh;
+    mesh.points = {{-50, -50, 0}, {50, -50, 0}, {0, 50, 0}};
+    mesh.corners = {0, 1, 2, 2, 1, 0};
+    for (const float second : {1.0f, -1.0f})
+    {
+        mesh.fronts = {{0, 0, 1}, {0, 0, second}};
+        World world;
+        AddStill(world, mesh);
+        CHECK(static_cast<bool>(world.Ray({0, 0, 9}, {0, 0, -9})));
+        CHECK_EQ(static_cast<bool>(world.Ray({0, 0, -9}, {0, 0, 9})), second < 0);
+    }
+}
+
+TEST_CASE("a ray that begins inside a solid piece does not meet that piece")
+{
+    Piece ball, capsule, cylinder, hull;
+    ball.kind = Piece::Kind::Sphere;
+    capsule.kind = Piece::Kind::Capsule;
+    cylinder.kind = Piece::Kind::Cylinder;
+    ball.radius = capsule.radius = cylinder.radius = 10;
+    capsule.ends[0] = cylinder.ends[0] = {0, 0, -10};
+    capsule.ends[1] = cylinder.ends[1] = {0, 0, 10};
+    hull.kind = Piece::Kind::Hull;
+    for (int corner = 0; corner < 8; ++corner)
+        hull.points.push_back({corner & 1 ? 10.0f : -10.0f, corner & 2 ? 10.0f : -10.0f, corner & 4 ? 10.0f : -10.0f});
+    for (const Piece& piece : {ball, Box({10, 10, 10}), capsule, cylinder, hull})
+    {
+        World world;
+        const BodyId near = AddStill(world, piece), far = AddStill(world, piece, {100, 0, 0});
+        CHECK(world.Ray({-50, 1, 2}, {200, 1, 2}).who.body == near);
+        CHECK(world.Ray({3, 1, 2}, {200, 1, 2}).who.body == far);
+        CHECK(!world.Ray({103, 1, 2}, {200, 1, 2}));
+        CHECK(!world.Ray({3, 1, 2}, {5, 1, 2}));
+    }
+}
+
+TEST_CASE("everything on the way comes from near to far, each piece once")
+{
+    World world;
+    Body wall;
+    Piece a = Box({5, 5, 5}), b = Box({5, 5, 5});
+    a.place.at.x = 300;
+    b.place.at.x = 100;
+    b.material = 4;
+    wall.shape = Shape::Make({a, b}, Shape::For::Still);
+    const BodyId both = world.Add(wall);
+    Body thing = Thing({Box({5, 5, 5})}, {200, 0, 0});
+    thing.awake = false;
+    thing.layer = THING;
+    const BodyId loose = world.Add(thing);
+    Piece bend; // A ray meets both of its triangles.
+    bend.kind = Piece::Kind::Mesh;
+    bend.points = {{0, -50, -50}, {0, 50, -50}, {0, 0, 50}, {20, -50, -50}, {20, 50, -50}, {20, 0, 50}};
+    bend.corners = {3, 4, 5, 0, 1, 2};
+    const BodyId sheets = AddStill(world, bend, {150, 0, 0});
+
+    Piece ball;
+    ball.kind = Piece::Kind::Sphere;
+    ball.radius = 2;
+    const Shape shape = Shape::Make({ball}, Shape::For::Loose);
+    const NotLayer others(THING);
+    std::vector<Found> all(7);
+    for (const bool sweep : {false, true})
+    {
+        const auto look = [&](Vec from, Vec to, const Choice* choice)
+        {
+            if (sweep)
+                world.SweepThrough(shape, {from, {}}, to, all, choice);
+            else
+                world.RayThrough(from, to, all, choice);
+        };
+        const float early = sweep ? 2.0f : 0.0f;
+        look({0, 0, 0}, {400, 0, 0}, nullptr);
+        REQUIRE(all.size() == 4);
+        const BodyId whose[] = {both, sheets, loose, both};
+        const std::uint32_t parts[] = {1, 0, 0, 0};
+        const float at[] = {95, 150, 195, 295};
+        for (size_t i = 0; i < 4; ++i)
+        {
+            CHECK(all[i].who.body == whose[i]);
+            CHECK_EQ(all[i].part, parts[i]);
+            CHECK(std::abs(all[i].share * 400 - at[i] + early) < 0.1f);
+            CHECK(std::abs(all[i].point.x - at[i]) < 0.1f);
+            CHECK(std::abs(all[i].away.x + 1) < 0.01f);
+        }
+        CHECK_EQ(all[0].material, 4u);
+        look({400, 0, 0}, {0, 0, 0}, &others);
+        REQUIRE(all.size() == 3);
+        CHECK(all[0].who.body == both && all[1].who.body == sheets && all[2].who.body == both);
+        look({0, 90, 0}, {400, 90, 0}, nullptr);
+        CHECK(all.empty());
+        look({0, BAD, 0}, {400, 0, 0}, nullptr);
+        CHECK(all.empty());
+    }
+}
+
+TEST_CASE("a shape that touches something is stopped only when it goes further in")
+{
+    Piece ball, capsule, box = Box({6, 9, 10});
+    ball.kind = Piece::Kind::Sphere;
+    capsule.kind = Piece::Kind::Capsule;
+    ball.radius = 10;
+    capsule.radius = 6;
+    capsule.ends[0] = {0, 0, -4};
+    capsule.ends[1] = {0, 0, 4};
+    std::mt19937 dice(5);
+    const auto any = [&](float most) { return (static_cast<float>(dice() % 20001) / 10000 - 1) * most; };
+    for (const bool triangles : {true, false})
+        for (const Piece& piece : {ball, capsule, box})
+        {
+            World world;
+            AddStill(world, triangles ? Floor(400, 40) : Box({400, 400, 10}), {0, 0, triangles ? 0.0f : -10.0f});
+            const Shape shape = Shape::Make({piece}, Shape::For::Loose);
+            int leaves = 0, slides = 0, enters = 0;
+            for (int i = 0; i < 200; ++i)
+            {
+                const float deep = 0.05f + 0.45f * static_cast<float>(i % 10) / 9; // All are 10 high.
+                const Place from{{any(100), any(100), 10 - deep}, {}};
+                const Vec aside{any(100), any(100), 0};
+                const auto stops = [&](float up) {
+                    return static_cast<bool>(
+                        world.Sweep(shape, from, {from.at.x + aside.x, from.at.y + aside.y, from.at.z + up}));
+                };
+                leaves += stops(5 + std::abs(any(100)));
+                slides += stops(0);
+                const Vec down{from.at.x + aside.x, from.at.y + aside.y, from.at.z - 5 - std::abs(any(100))};
+                const Found found = world.Sweep(shape, from, down);
+                enters += found && found.share == 0 && found.away.z > 0.99f;
+            }
+            CHECK_EQ(leaves, 0);
+            CHECK_EQ(slides, 0);
+            CHECK_EQ(enters, 200);
+        }
 }

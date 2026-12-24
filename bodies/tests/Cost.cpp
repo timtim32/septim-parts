@@ -6,6 +6,7 @@
 #include <Jolt/Core/JobSystemThreadPool.h>
 #include <Jolt/Physics/PhysicsSettings.h>
 
+#include <array>
 #include <chrono>
 #include <cstdio>
 #include <memory>
@@ -60,7 +61,51 @@ void Measure(const char* name, int things, int men, bool shaken, JPH::JobSystem*
     }
     std::printf("| %s | %zu | %zu | %.3f | %.3f |\n", name, all.size(), awake / STEPS, sum / STEPS, most);
 }
+
+// Rays through a place as large as one out of doors: 2,500 bodies, hills of triangles with a front, and boxes.
+void MeasureRays()
+{
+    std::mt19937 random(2);
+    std::uniform_real_distribution<float> any(-1, 1);
+    World world;
+    Piece hill = Floor(1000, 32);
+    for (Vec& point : hill.points)
+        point.z = 60 * std::sin(point.x / 200) * std::cos(point.y / 300);
+    hill.fronts.assign(hill.corners.size() / 3, Vec{0, 0, 1});
+    for (int i = 0; i < 25; ++i)
+        AddStill(world, hill, {static_cast<float>(i % 5 - 2) * 2000, static_cast<float>(i / 5 - 2) * 2000, 0});
+    for (int i = 0; i < 2475; ++i)
+    {
+        const Vec at = {5000 * any(random), 5000 * any(random), 60 * any(random)};
+        AddStill(world, Box({40 + 30 * any(random), 40 + 30 * any(random), 100}), at);
+    }
+    world.Step(); // Then Jolt has sorted them: before that a ray takes 25 millionths of a second.
+    std::vector<std::array<Vec, 2>> rays(20000);
+    for (std::array<Vec, 2>& ray : rays)
+    {
+        const Vec from = {3000 * any(random), 3000 * any(random), 150};
+        ray = {from, Vec{from.x + 1500 * any(random), from.y + 1500 * any(random), 150 + 100 * any(random)}};
+    }
+    std::vector<Found> all;
+    for (const bool every : {false, true})
+    {
+        size_t found = 0;
+        const auto start = std::chrono::steady_clock::now();
+        for (const std::array<Vec, 2>& ray : rays)
+        {
+            if (every)
+                world.RayThrough(ray[0], ray[1], all);
+            found += every ? all.size() : static_cast<bool>(world.Ray(ray[0], ray[1]));
+        }
+        const std::chrono::duration<double, std::micro> took = std::chrono::steady_clock::now() - start;
+        std::printf("%s: %.2f millionths of a second a ray, %zu found by %zu\n",
+                    every ? "Everything on the way" : "The first on the way",
+                    took.count() / static_cast<double>(rays.size()), found, rays.size());
+    }
+}
 } // namespace
+
+TEST_CASE("what a ray costs") { MeasureRays(); }
 
 TEST_CASE("what a step costs")
 {

@@ -254,10 +254,16 @@ public:
     // Stiff as the two stand now, and free again: somebody who is paralysed.
     bool Lock(JointId joint, bool locked);
 
-    // What is hit first on the way, sleeping or not. Not during a step. Something that begins inside a body finds that
-    // one at once.
+    // What is hit first on the way, sleeping or not. Not during a step; from any thread.
+
+    // It meets triangles from their front only, and no solid piece that it begins in.
     Found Ray(const Vec& from, const Vec& to, const Choice* choice = nullptr) const;
+    // What it touches at its start stops it only when it goes further in, not when it leaves or slides along.
     Found Sweep(const Shape& shape, const Place& from, const Vec& to, const Choice* choice = nullptr) const;
+    // Everything on the way, from near to far: each piece of each body once, where it is met first.
+    void RayThrough(const Vec& from, const Vec& to, std::vector<Found>& all, const Choice* choice = nullptr) const;
+    void SweepThrough(const Shape& shape, const Place& from, const Vec& to, std::vector<Found>& all,
+                      const Choice* choice = nullptr) const;
 
     // For what else works on the same world, such as the walking part. Its user data and listeners belong to this part.
     JPH::PhysicsSystem& Physics();

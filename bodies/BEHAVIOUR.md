@@ -72,6 +72,11 @@ The rest is feel: a player would call it the same as today.
 - What came close and passed is not told.
 - Always in the same order.
 - **What a line hits first, or a shape moved along a line**: body, piece, material, point, direction of the surface. Zones are not found.
+- **Triangles stop rays from their front only.** The game gives the front as a direction, which often leans and need not fit the order of the corners. Without
+  one, rays are stopped from both sides, as everything else always is. The direction told is that of the triangle itself, towards where the ray came from.
+- A ray that begins inside a box, ball, capsule, cylinder or hull does not meet that piece, and finds the next thing.
+- A moved shape that touches something at its start is stopped by it only when it goes further in, not when it leaves or slides along.
+- **Everything on the way** can be asked too, from near to far: each piece once, where it is met first.
 
 ## Joints
 

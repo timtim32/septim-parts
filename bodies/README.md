@@ -73,6 +73,11 @@ world.AddJoint(knee);
   whatever it weighs: `Grip::most = 225000 / weight`.
 - A person is a `Driven` body, which gets a new place in each step. Then zones and traps see them.
 - A zone does not see what already slept when it came.
+- **A ray** (`Ray`, `RayThrough`) meets a triangle only when it runs against the direction in `Piece::fronts`; the land's is up. Everything else, moved
+  shapes too, is stopped from both sides. It does not meet a solid piece that it begins in.
+- **A moved shape** (`Sweep`, `SweepThrough`) that touches something at its start is stopped by it only when it goes further in, by more than a hundredth of a
+  unit or a two thousandth of its way.
+- **After adding many bodies**, rays are slow until the next step: 25 millionths of a second in a place of 2,500 bodies, and 0.4 to 0.5 after it. Jolt sorts them in a step.
 - Other parts may put bodies of their own into the world. They stop these and are stopped, but nothing is told of them and no ray finds them.
 
 ## How it works

@@ -1,9 +1,12 @@
-// What a ray or a moving shape hits first.
+// What a ray or a moving shape hits: the first thing, or everything on the way.
 #include "Inside.h"
 
 #include <Jolt/Physics/Collision/CastResult.h>
 #include <Jolt/Physics/Collision/RayCast.h>
+#include <Jolt/Physics/Collision/Shape/MeshShape.h>
 #include <Jolt/Physics/Collision/ShapeCast.h>
+
+#include <tuple>
 
 namespace septim
 {
@@ -11,6 +14,10 @@ namespace bodies
 {
 namespace
 {
+// A shape that touches something slides along it when it goes in by less than this: in game units, or as a share of its
+// way.
+constexpr float SLIDES = 0.01f, SLIDES_ALONG = 5e-4f;
+
 class Chosen final : public JPH::BodyFilter
 {
 public:
@@ -25,6 +32,44 @@ private:
     const Choice* choice;
 };
 
+// Keeps the first hit or all of them, of those that `Counts` lets by.
+template <class Collector, class Counts> class Keeper final : public Collector
+{
+public:
+    using Hit = typename Collector::ResultType;
+    Keeper(bool wantsAll, const Counts& its) : all(wantsAll), counts(its) {}
+
+    void AddHit(const Hit& hit) override
+    {
+        if (!counts(*this->GetContext(), hit))
+            return;
+        if (all)
+            hits.push_back(hit);
+        else if (hit.GetEarlyOutFraction() < this->GetEarlyOutFraction())
+        {
+            this->UpdateEarlyOutFraction(hit.GetEarlyOutFraction());
+            hits.assign(1, hit);
+        }
+    }
+
+    std::vector<Hit> hits;
+
+private:
+    const bool all;
+    const Counts& counts;
+};
+
+// The triangles of a mesh may have a front: see Shape.cpp.
+bool FromFront(const JPH::TransformedShape& shape, JPH::SubShapeID where, JPH::Vec3 way)
+{
+    JPH::SubShapeID rest;
+    const JPH::Shape* piece = shape.mShape->GetLeafShape(where, rest);
+    if (piece == nullptr || piece->GetSubType() != JPH::EShapeSubType::Mesh)
+        return true;
+    const std::uint32_t front = static_cast<const JPH::MeshShape*>(piece)->GetTriangleUserData(rest);
+    return front == 0 || (shape.mShapeRotation * Unpack(front)).Dot(way) < 0;
+}
+
 Found Tell(const World::Inside& inside, const JPH::Body& body, JPH::SubShapeID where, JPH::Vec3 point, JPH::Vec3 away,
            float share)
 {
@@ -36,49 +81,111 @@ Found Tell(const World::Inside& inside, const JPH::Body& body, JPH::SubShapeID w
     found.share = share;
     return found;
 }
-} // namespace
 
-Found World::Ray(const Vec& from, const Vec& to, const Choice* choice) const
+// From near to far, and of each piece only the nearest.
+void Sort(std::vector<Found>& all)
 {
-    const float unit = inside->settings.unit;
-    if (!Sane(from) || !Sane(to))
-        return {};
-    const JPH::RRayCast ray(To(from, unit), To(to, unit) - To(from, unit));
-    if (ray.mDirection == JPH::Vec3::sZero())
-        return {};
-    // A mesh has a side for each way (see Shape.cpp), so the back of a triangle need not count.
-    JPH::ClosestHitCollisionCollector<JPH::CastRayCollector> first;
-    inside->system.GetNarrowPhaseQueryNoLock().CastRay(ray, JPH::RayCastSettings(), first, {}, {},
-                                                       Chosen(*inside, choice));
-    if (!first.HadHit())
-        return {};
-    const JPH::RayCastResult& hit = first.mHit;
-    const JPH::Body& body = *inside->Find(hit.mBodyID);
-    const JPH::Vec3 point = ray.GetPointOnRay(hit.mFraction);
-    const JPH::Vec3 away =
-        hit.mFraction > 0 ? body.GetWorldSpaceSurfaceNormal(hit.mSubShapeID2, point) : -ray.mDirection.Normalized();
-    return Tell(*inside, body, hit.mSubShapeID2, point, away, hit.mFraction);
+    const auto piece = [](const Found& f) { return std::make_tuple(f.who.body.value, f.part, f.share); };
+    std::sort(all.begin(), all.end(), [&](const Found& a, const Found& b) { return piece(a) < piece(b); });
+    all.erase(std::unique(all.begin(), all.end(), [](const Found& a, const Found& b)
+                          { return a.who.body.value == b.who.body.value && a.part == b.part; }),
+              all.end());
+    std::stable_sort(all.begin(), all.end(), [](const Found& a, const Found& b) { return a.share < b.share; });
 }
 
-Found World::Sweep(const Shape& shape, const Place& from, const Vec& to, const Choice* choice) const
+void LookRay(const World::Inside& inside, const Vec& from, const Vec& to, const Choice* choice, bool all,
+             std::vector<Found>& found)
 {
-    const float unit = inside->settings.unit;
+    const float unit = inside.settings.unit;
+    if (!Sane(from) || !Sane(to))
+        return;
+    const JPH::RRayCast ray(To(from, unit), To(to, unit) - To(from, unit));
+    if (ray.mDirection == JPH::Vec3::sZero())
+        return;
+    // A mesh has a side for each way (see Shape.cpp), so the back of a triangle need not count. Neither does that of a
+    // solid piece: who begins inside goes out freely.
+    JPH::RayCastSettings settings;
+    settings.mTreatConvexAsSolid = false;
+    const auto counts = [&](const JPH::TransformedShape& shape, const JPH::RayCastResult& hit)
+    { return FromFront(shape, hit.mSubShapeID2, ray.mDirection); };
+    Keeper<JPH::CastRayCollector, decltype(counts)> keeper(all, counts);
+    inside.system.GetNarrowPhaseQueryNoLock().CastRay(ray, settings, keeper, {}, {}, Chosen(inside, choice));
+    for (const JPH::RayCastResult& hit : keeper.hits)
+    {
+        const JPH::Body& body = *inside.Find(hit.mBodyID);
+        const JPH::Vec3 point = ray.GetPointOnRay(hit.mFraction);
+        const JPH::Vec3 away =
+            hit.mFraction > 0 ? body.GetWorldSpaceSurfaceNormal(hit.mSubShapeID2, point) : -ray.mDirection.Normalized();
+        found.push_back(Tell(inside, body, hit.mSubShapeID2, point, away, hit.mFraction));
+    }
+}
+
+void LookSweep(const World::Inside& inside, const Shape& shape, const Place& from, const Vec& to, const Choice* choice,
+               bool all, std::vector<Found>& found)
+{
+    const float unit = inside.settings.unit;
     if (!shape || shape.Inside()->hasMesh || shape.Inside()->unit != unit || !Sane(from) || !Sane(to))
-        return {};
+        return;
     const JPH::Vec3 start = To(from.at, unit), way = To(to, unit) - start;
     // About the start, for the sake of the last digits.
     const JPH::RShapeCast cast = JPH::RShapeCast::sFromWorldTransform(
         shape.Inside()->shape, JPH::Vec3::sOne(), JPH::Mat44::sRotationTranslation(To(from.turn), start), way);
+    const JPH::Vec3 middle = cast.mCenterOfMassStart.GetTranslation() - start;
+    const auto away = [&](const JPH::ShapeCastResult& hit)
+    { return -hit.mPenetrationAxis.NormalizedOr(way.NormalizedOr(JPH::Vec3::sAxisZ())); };
+    const float slides = std::max(SLIDES * unit, SLIDES_ALONG * way.Length());
+    const auto counts = [&](const JPH::TransformedShape& other, const JPH::ShapeCastResult& hit)
+    {
+        JPH::Vec3 out = away(hit);
+        // Behind it already. Of a triangle that it touches and leaves, Jolt can tell the wrong side.
+        if (out.Dot(middle + hit.mFraction * way - hit.mContactPointOn2) < 0)
+            return false;
+        if (hit.mFraction == 0)
+        {
+            // The way out is right to a degree; the surface itself is exact.
+            const JPH::Vec3 flat = other.GetWorldSpaceSurfaceNormal(hit.mSubShapeID2, start + hit.mContactPointOn2);
+            if (flat.Dot(out) > 0.999f)
+                out = flat;
+        }
+        return way == JPH::Vec3::sZero() || -out.Dot(way) > slides;
+    };
     JPH::ShapeCastSettings settings;
     settings.mReturnDeepestPoint = true;
-    JPH::ClosestHitCollisionCollector<JPH::CastShapeCollector> first;
-    inside->system.GetNarrowPhaseQueryNoLock().CastShape(cast, settings, start, first, {}, {}, Chosen(*inside, choice));
-    if (!first.HadHit())
-        return {};
-    const JPH::ShapeCastResult& hit = first.mHit;
-    const JPH::Vec3 away = -hit.mPenetrationAxis.NormalizedOr(way.NormalizedOr(JPH::Vec3::sAxisZ()));
-    return Tell(*inside, *inside->Find(hit.mBodyID2), hit.mSubShapeID2, start + hit.mContactPointOn2, away,
-                hit.mFraction);
+    Keeper<JPH::CastShapeCollector, decltype(counts)> keeper(all, counts);
+    inside.system.GetNarrowPhaseQueryNoLock().CastShape(cast, settings, start, keeper, {}, {}, Chosen(inside, choice));
+    for (const JPH::ShapeCastResult& hit : keeper.hits)
+        found.push_back(Tell(inside, *inside.Find(hit.mBodyID2), hit.mSubShapeID2, start + hit.mContactPointOn2,
+                             away(hit), hit.mFraction));
+}
+} // namespace
+
+Found World::Ray(const Vec& from, const Vec& to, const Choice* choice) const
+{
+    std::vector<Found> found;
+    LookRay(*inside, from, to, choice, false, found);
+    return found.empty() ? Found() : found.front();
+}
+
+Found World::Sweep(const Shape& shape, const Place& from, const Vec& to, const Choice* choice) const
+{
+    std::vector<Found> found;
+    LookSweep(*inside, shape, from, to, choice, false, found);
+    return found.empty() ? Found() : found.front();
+}
+
+void World::RayThrough(const Vec& from, const Vec& to, std::vector<Found>& all, const Choice* choice) const
+{
+    all.clear();
+    LookRay(*inside, from, to, choice, true, all);
+    Sort(all);
+}
+
+void World::SweepThrough(const Shape& shape, const Place& from, const Vec& to, std::vector<Found>& all,
+                         const Choice* choice) const
+{
+    all.clear();
+    LookSweep(*inside, shape, from, to, choice, true, all);
+    Sort(all);
 }
 } // namespace bodies
 } // namespace septim
