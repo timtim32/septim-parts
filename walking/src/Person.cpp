@@ -34,11 +34,20 @@ constexpr float JUMP = 0.965f;      // How much of the height asked he rises.
 constexpr float DROP = 26.0f;       // Who fell from an edge gets up another that is at most this much higher.
 constexpr float PUSHES = 0.25f;     // What is left of his speed when he pushes somebody, and how fast he goes aside.
 constexpr float PATIENCE = 1.0f;    // Seconds that somebody who gives way can hold him up. Then he goes through.
+constexpr float WITHIN = 4.0f;      // Who is this deep in somebody already goes through at once.
 constexpr float FAR = 200.0f;       // What carries him takes him along unless it goes this far at once.
 constexpr float UNDER = 5.0f;       // Who begins to swim has his place this far under the surface,
 constexpr float RAISED = 35.0f;     // when that is not further than this.
 constexpr float CLEAR = 8.0f;       // A broad belly stays this far over a slope, so that a quick step does not hit it.
-constexpr float LEAN = 0.1f;        // Seconds until a third of a new lean is left.
+constexpr float TURNS = 0.2f;       // A long animal turns in pieces of this many radians.
+constexpr float HELD = 0.5f;        // Seconds in a crevice after which he may go back.
+constexpr float JUMPS_BACK = 69.0f; // The lowest jump of a person.
+constexpr float FAR_BACK = 300.0f;  // From how far he still goes back out of a crevice, and how fast at least.
+constexpr float SLOW = 100.0f;
+constexpr float PLAY = 2.0f;   // Who can slide down no further than this is wedged in.
+constexpr float STAIRS = 2.1f; // How steep stairs may be: he runs up 24 high and 12 deep.
+constexpr float INSIDE = 2.0f; // Who is less deep in something has room there: the next step pushes him out.
+constexpr float LEAN = 0.1f;   // Seconds until a third of a new lean is left.
 
 float CosineOf(float degrees) { return std::cos(degrees * 3.14159265f / 180); }
 } // namespace
@@ -47,7 +56,8 @@ class Person::Move
 {
 public:
     Move(Person& p, const World& w)
-        : person(p), query(w, p.heading, p.settings.shape.radius + 1), rules(p.settings), shape(p.settings.shape)
+        : person(p), query(w, p.heading, p.settings.shape.radius + 1, p.settings.shape.ahead), rules(p.settings),
+          shape(p.settings.shape)
     {
         walkable = CosineOf(shape.slope);
         if (p.builtFor == w.unit)
@@ -63,11 +73,13 @@ public:
         const float low = std::max(shape.step, belly);
         JPH::StaticCompoundShapeSettings whole, discs, cones;
         // The -z of a shape is ahead.
-        const auto add = [u](JPH::StaticCompoundShapeSettings& to, float ahead, float up, const JPH::Shape* part)
+        const auto add = [&, u](JPH::StaticCompoundShapeSettings& to, float ahead, float up, const JPH::Shape* part)
         {
             to.AddShape(JPH::Vec3(0, up * u, -ahead * u), JPH::Quat::sIdentity(), part);
             if (ahead > 0)
                 to.AddShape(JPH::Vec3(0, up * u, ahead * u), JPH::Quat::sIdentity(), part);
+            if (&to == &whole && ahead > shape.radius)
+                to.AddShape(JPH::Vec3(0, up * u, 0), JPH::Quat::sIdentity(), part); // Nothing gets in between.
         };
         add(whole, shape.ahead, (low + shoulders) / 2 - middle,
             new JPH::CylinderShape((shoulders - low) / 2 * u, shape.radius * u, 0));
@@ -84,9 +96,9 @@ public:
     }
 
     // After the frame in which the jump begins: that one is still on the ground.
-    void Jump(const Ask& ask)
+    void Jump(const Ask& ask, float height)
     {
-        person.speed = {ask.speed.x, ask.speed.y, std::sqrt(2 * gravity * ask.jump * JUMP)};
+        person.speed = {ask.speed.x, ask.speed.y, std::sqrt(2 * gravity * height * JUMP)};
         Leave();
         person.steer = STEER_JUMP;
     }
@@ -128,6 +140,8 @@ public:
         else
             sink = -rules.settle;
         const float fallen = before.z + sink * t;
+        if (person.stairs && HeldByStairs(std::max(fallen, ground.found ? height : fallen)))
+            return;
         if (ground.found && height >= fallen)
         {
             // Carried. On the way down along a slope he keeps the speed of it, so that he does not leave it.
@@ -137,13 +151,21 @@ public:
                 person.speed.z = 0;
                 return;
             }
-            person.feet.z = height;
+            if (height > person.feet.z - 0.5f)
+                person.feet.z = height;
+            else if (!Sink(height) || person.feet.z > height)
+            {
+                person.speed.z = 0; // First aside, for something that is in his way there.
+                return;
+            }
             Stand(ground);
             person.support.touches = true;
             person.support.climbs = person.support.edge && height > before.z + 0.01f;
             const Vec& n = person.support.normal;
             const Vec gone = person.feet - before;
-            person.speed.z = person.support.edge ? 0 : std::min(0.0f, -(n.x * gone.x + n.y * gone.y) / (n.z * t));
+            // Only as far as he really went down: at the top of a slope he may touch it before he goes along it.
+            const float along = std::max(-(n.x * gone.x + n.y * gone.y) / n.z, gone.z);
+            person.speed.z = person.support.edge ? 0 : std::min(0.0f, along / t);
             return;
         }
         if (!Sink(fallen))
@@ -214,11 +236,45 @@ public:
             Stand(ground);
     }
 
+    // What is long turns only as far as there is room, and aside for a wall.
+    void Turn(float to)
+    {
+        if (shape.ahead <= 0)
+        {
+            person.heading = to;
+            return;
+        }
+        float left = std::remainder(to - person.heading, 6.2831853f);
+        while (std::fabs(left) > 1e-4f)
+        {
+            const float was = person.heading, part = std::clamp(left, -TURNS, TURNS);
+            const Vec before = person.feet;
+            Vec out;
+            person.heading = was + part;
+            bool room = query.PushOut(*person.body, BodyAt(before), shape.radius, out);
+            if (room && Length(out) > 0.01f)
+            {
+                person.heading = was;
+                SlideAlong(out);
+                person.heading = was + part;
+                room = query.Depth(*person.body, BodyAt(person.feet), Who::Standing) < 0.1f;
+            }
+            if (!room)
+            {
+                person.heading = was;
+                person.feet = before;
+                return;
+            }
+            left -= part;
+        }
+        person.heading = to;
+    }
+
     // What he stands on takes him along.
     void Carry()
     {
         Vec now;
-        if (!person.onGround || !query.FromBody(person.support.body, person.onBody, now))
+        if (!person.onGround || !person.carried || !query.FromBody(person.support.body, person.onBody, now))
             return;
         const Vec way = now - person.feet;
         const float length = Length(way);
@@ -239,8 +295,7 @@ public:
 
     void Remember()
     {
-        if (person.onGround && !query.OnBody(person.support.body, person.feet, person.onBody))
-            person.support.body = {};
+        person.carried = person.onGround && query.OnBody(person.support.body, person.feet, person.onBody);
     }
 
     // Who gives way does not hold him up for good.
@@ -251,7 +306,7 @@ public:
         {
             // At least a moment, because he begins just beside the other.
             time += seconds;
-            person.through = time < 0 || query.Depth(*person.body, BodyAt(person.feet), Who::GivesWay) > 0;
+            person.through = time < 0 || query.Touches(*person.body, BodyAt(person.feet), Who::GivesWay);
             if (!person.through)
                 time = 0;
             return;
@@ -276,7 +331,68 @@ public:
         return now + (before - now) * std::exp(-seconds / LEAN);
     }
 
-    bool Fits(const Vec& at) const { return query.Depth(*person.body, BodyAt(at), Who::Everybody) < 0.5f; }
+    bool Fits(const Vec& at, Who who) const { return query.Depth(*person.body, BodyAt(at), who) < INSIDE; }
+
+    // On ground that is too steep he slides away, unless something holds him there, at his body or under his foot.
+    // From there he may jump, so that nobody stays in a pocket for good.
+    bool Wedged()
+    {
+        const Vec down = Flat(person.support.normal);
+        const float length = Length(down);
+        if (!person.onGround || !person.support.steep || length < 0.01f)
+            return false;
+        const Vec way = down * (PLAY / length);
+        if (query.Cast(*person.body, BodyAt(person.feet), way, Who::Nobody).found)
+            return true;
+        const Vec before = person.feet;
+        person.feet = before + way;
+        Vec wall;
+        const Hit ground = FindGround(before.z, wall);
+        const bool holds = ground.found && HeightOf(ground) > before.z - PLAY / 4;
+        person.feet = before;
+        return holds;
+    }
+
+    // His body can go nowhere.
+    bool Enclosed() const
+    {
+        for (const float x : {-1.0f, 0.0f, 1.0f})
+            for (const float y : {-1.0f, 0.0f, 1.0f})
+                if ((x != 0 || y != 0) &&
+                    !query.Cast(*person.body, BodyAt(person.feet), Vec{x, y, 0} * PLAY, Who::Nobody).found)
+                    return false;
+        return true;
+    }
+
+    // Who lies in a crevice that he cannot leave goes back to where he last stood well, straight through what holds
+    // him, when he wants to go in that direction. Not further up than a jump from good ground brings anybody, so that
+    // it opens no way.
+    bool Returns(float seconds)
+    {
+        const Vec way = person.stood - person.feet;
+        const float length = Length(way);
+        if (!person.returns)
+            person.returns = person.onGround && person.held > HELD && length < FAR_BACK && way.z < JUMPS_BACK &&
+                             Dot(way, wanted) > 0 && Fits(person.stood, Who::Nobody) &&
+                             (person.support.steep || Enclosed());
+        if (!person.returns)
+            return false;
+        const float go = std::max(Length(wanted), SLOW) * seconds;
+        person.returns = go < length;
+        person.feet = person.returns ? person.feet + way * (go / length) : person.stood;
+        person.speed = {};
+        person.support = {};
+        person.carriedAt = person.feet;
+        person.held = 0;
+        return true;
+    }
+
+    // But no higher than he could jump from the ground on which he last stood well. Otherwise he would climb a cliff
+    // from notch to notch.
+    float JumpFrom(float asked) const
+    {
+        return person.support.steep ? std::min(asked, person.stood.z + asked - person.feet.z) : asked;
+    }
 
     bool Below(float deepest, float& z)
     {
@@ -371,7 +487,7 @@ public:
     void Free()
     {
         Vec out;
-        if (query.PushOut(*person.body, BodyAt(person.feet), 2 * shape.radius, out))
+        if (query.PushOut(*person.body, BodyAt(person.feet), 2 * shape.radius, out, GAP))
             person.feet = person.feet + out;
     }
 
@@ -399,15 +515,19 @@ private:
         Hit ground = FindGround(before.z, wall);
         for (int i = 0; i < 2 && Length(wall) > 0; ++i)
         {
-            // Higher ground that is too steep: a wall to him.
-            person.feet = before;
+            // Higher ground that is too steep: a wall to him. But he may go away from it, and along it.
             const float into = Dot(way, wall);
-            way = into < 0 && i == 0 ? way - wall * into : Vec();
+            if (into > -0.01f * Length(way) && Length(way) > 0)
+                return {};
+            person.feet = before;
+            way = i == 0 ? way - wall * into : Vec();
             Slide(way * t);
             ground = FindGround(before.z, wall);
         }
         if (Length(wall) == 0)
             return ground;
+        if (Length(way) > 0 && Dot(way, wall) > -0.01f * Length(way))
+            return {};
         person.feet = before;
         return {};
     }
@@ -444,15 +564,24 @@ private:
         const Vec from = person.feet, wish = way;
         if (person.through)
             way = way * PUSHES;
-        const Who who = person.through ? Who::Standing : Who::Everybody;
         Vec walls[4];
-        int count = 0;
+        int count = 0, ducked = 0, stepped = 0;
         while (count < 4)
         {
             const float length = Length(way);
             if (length < 1e-4f)
                 break;
-            const Hit hit = query.Cast(*person.body, BodyAt(person.feet), way * ((length + GAP) / length), who);
+            const Hit hit = query.Cast(*person.body, BodyAt(person.feet), way * ((length + GAP) / length),
+                                       person.through ? Who::Standing : Who::Everybody);
+            const JPH::BodyID in = hit.within.IsInvalid() && hit.found && hit.deep > WITHIN ? hit.body : hit.within;
+            if (!person.through && !in.IsInvalid() && query.What(in) == Meets::GivesWay)
+            {
+                met = in;
+                person.through = true;
+                person.blocked = -PATIENCE / 2;
+                way = way * PUSHES;
+                continue;
+            }
             if (!hit.found)
             {
                 person.feet = person.feet + way;
@@ -460,10 +589,34 @@ private:
             }
             Vec wall = Flat(hit.normal);
             const float flat = Length(wall);
+            if (!person.onGround && !person.inWater && hit.normal.z < -0.2f && hit.part > 0 && ducked < 2)
+            {
+                // In the air a ceiling that comes lower takes him down with it, and hardly any speed.
+                const float go = std::max(0.0f, hit.part * (length + GAP) - GAP);
+                person.feet = person.feet + way * (go / length);
+                way = way * ((length - go) / length);
+                const float down = Dot(way, hit.normal) / hit.normal.z;
+                ++ducked;
+                if (down > 0 && !query.Cast(*person.body, BodyAt(person.feet), {0, 0, -down - GAP}).found)
+                {
+                    person.feet.z -= down + GAP;
+                    person.speed.z = std::min(person.speed.z, 0.0f);
+                    continue;
+                }
+            }
             if (flat < 0.05f)
                 wall = way * (-1 / length); // Something that hangs down to just in his way.
             else
                 wall = wall * (1 / flat);
+            float up = 0;
+            if (person.onGround && flat > 0.5f && stepped < 2 && ClimbsStairs(hit.point, wall * -1, up) &&
+                RoomAbove(up))
+            {
+                ++stepped;
+                person.stairs = true;
+                person.feet.z += up;
+                continue;
+            }
             // As far as leaves the gap free, measured straight from the wall.
             const float against = std::max(0.05f, -Dot(way, wall) / length);
             const float go = std::max(0.0f, std::min(length, hit.part * (length + GAP) - GAP / against));
@@ -498,7 +651,71 @@ private:
         return person.feet - from;
     }
 
-    bool Lift(float up) const { return !query.Cast(*person.body, BodyAt(person.feet), {0, 0, up}).found; }
+    // Where treads are less deep than he is wide, his body meets a step that is still one or two further on. That does
+    // not stop him, as long as each step of the stairs is one that he can climb. `up` is how much higher he has to be.
+    bool ClimbsStairs(const Vec& point, const Vec& ahead, float& up)
+    {
+        const float low = person.feet.z, step = shape.step;
+        const Vec at{point.x, point.y, low + 2 * step + 1};
+        const Hit top = query.Ray(at + ahead, {0, 0, -step - 1.5f});
+        if (!top.found || top.part <= 0 || top.normal.z < walkable)
+            return false;
+        // The tread before it, and that it is deep enough.
+        const Vec edge{point.x, point.y, top.point.z + 1};
+        const Hit tread = query.Ray(edge - ahead, {0, 0, -step - 1});
+        if (!tread.found || tread.normal.z < walkable || tread.point.z < low + 1)
+            return false;
+        const float rise = top.point.z - tread.point.z;
+        const Hit front = query.Ray(edge - ahead * (rise / STAIRS), {0, 0, -step - 4});
+        if (!front.found || std::fabs(front.point.z - tread.point.z) > 3)
+            return false;
+        up = std::max(0.0f, top.point.z - low - step) + GAP;
+        person.stair = {point.x, point.y, top.point.z};
+        person.stairAhead = ahead;
+        return true;
+    }
+
+    // On the way down to `z` such a step still holds him, as long as his body reaches over it.
+    bool HeldByStairs(float z)
+    {
+        const float hold = person.stair.z - shape.step + GAP;
+        const float away = Dot(Flat(person.stair - person.feet), person.stairAhead);
+        const Vec over = person.feet + person.stairAhead * (away + 1);
+        person.stairs = z < hold && away > 0 && away < shape.ahead + shape.radius + 2;
+        if (!person.stairs)
+            return false;
+        const Hit edge = query.Ray({over.x, over.y, person.stair.z + 1}, {0, 0, -2});
+        person.stairs = edge.found && (hold <= person.feet.z || RoomAbove(hold - person.feet.z));
+        if (!person.stairs)
+            return false;
+        person.feet.z = hold;
+        person.speed.z = 0;
+        edgeHit = true;
+        steepHit = false;
+        Stand(edge);
+        person.support.touches = person.support.climbs = true;
+        return true;
+    }
+
+    bool RoomAbove(float up) const { return !query.Cast(*person.body, BodyAt(person.feet), {0, 0, up}).found; }
+
+    // Is there room for him so much higher? Under a ceiling that slants he moves aside for it.
+    bool Lift(float up)
+    {
+        const Hit hit = query.Cast(*person.body, BodyAt(person.feet), {0, 0, up});
+        if (!hit.found)
+            return true;
+        const Vec aside = Flat(hit.normal);
+        const float flat = Length(aside);
+        if (up > shape.step || flat < 0.1f || hit.normal.z > 0)
+            return false;
+        const Vec before = person.feet;
+        SlideAlong(aside * ((up * -hit.normal.z / flat + GAP) / flat));
+        if (RoomAbove(up))
+            return true;
+        person.feet = before;
+        return false;
+    }
 
     // Down to `z`, past what is too far out to stand on. False when he does not fit there; then he stays.
     bool Sink(float z)
@@ -528,7 +745,7 @@ private:
         if (!hit.found)
             return hit;
         TakeSurface(hit);
-        if ((steepHit && HeightOf(hit) > from + 0.05f) || HeightOf(hit) > from + shape.step + 1 ||
+        if ((steepHit && !person.wedged && HeightOf(hit) > from + 0.05f) || HeightOf(hit) > from + shape.step + 1 ||
             hit.point.z > from + mostUp)
         {
             wall = Flat(hit.normal);
@@ -667,18 +884,23 @@ public:
 
 Person::Person(const Settings& his) : settings(his) {}
 
-void Person::SetDown(const Vec& place, bool swims)
+void Person::SetDown(const Vec& place, bool swims, float to)
 {
+    heading = to;
     feet = {place.x, place.y, place.z + settings.shape.sink - (swims ? settings.shape.swims : 0)};
     carriedAt = feet;
+    stood = feet;
+    held = 0;
+    returns = false;
     speed = {};
     support = {};
     onGround = !swims;
     inWater = swims;
-    through = false;
+    through = carried = wedged = stairs = false;
     airTime = hardTime = blocked = knockLeft = 0;
     outcome = {};
     outcome.place = place;
+    outcome.heading = to;
     outcome.state = swims ? State::Water : State::Ground;
 }
 
@@ -687,7 +909,6 @@ const Outcome& Person::Step(const World& world, const Ask& ask, float seconds)
     if (!(seconds > 0))
         return outcome;
     const Vec before = feet;
-    heading = ask.heading;
     Move move(*this, world);
     move.wanted = Flat(ask.speed);
     move.gravity = ask.gravity;
@@ -698,14 +919,17 @@ const Outcome& Person::Step(const World& world, const Ask& ask, float seconds)
         knockTime = knockLeft = ask.knockTime;
     }
     move.Carry();
+    move.Turn(ask.heading);
     move.Free();
     move.Water(ask);
 
-    const bool jumps = ask.jump > 0 && onGround && (!support.steep || settings.jumpsFromSteepGround);
+    const float jump = !onGround || returns || (support.steep && !wedged) ? 0 : move.JumpFrom(ask.jump);
+    const bool jumps = jump > (support.steep ? 1.0f : 0.0f);
     outcome.hardTime = 0;
     const int pieces = std::max(1, static_cast<int>(std::ceil(seconds / LONGEST_STEP - 0.01f)));
     const float t = seconds / static_cast<float>(pieces);
-    for (int i = 0; i < pieces; ++i)
+    const bool goesBack = move.Returns(seconds);
+    for (int i = 0; i < pieces && !goesBack; ++i)
     {
         if (inWater)
             move.Swim(ask, t);
@@ -724,15 +948,25 @@ const Outcome& Person::Step(const World& world, const Ask& ask, float seconds)
         }
     }
 
-    if (jumps)
-        move.Jump(ask);
+    if (jumps && !goesBack)
+        move.Jump(ask, jump);
     move.Remember();
     move.Wait(seconds);
 
     outcome.place = {feet.x, feet.y, feet.z - settings.shape.sink + (inWater ? settings.shape.swims : 0)};
+    outcome.heading = heading;
     outcome.speed = (feet - before) * (1 / seconds);
     outcome.state = inWater ? State::Water : jumps ? State::JumpBegins : onGround ? State::Ground : State::Air;
-    outcome.mayJump = onGround && (!support.steep || settings.jumpsFromSteepGround);
+    wedged = Length(feet - before) < settings.creep / 2 * seconds && move.Wedged();
+    if (!goesBack)
+    {
+        const float asked = Length(move.wanted) * seconds, came = Length(feet - before);
+        // He stood well where he could go on.
+        if (inWater || (onGround && !support.steep && support.touches && asked > 0 && came > asked / 2))
+            stood = feet;
+        held = onGround && asked > 0 && came < asked / 10 ? held + seconds : 0;
+    }
+    outcome.mayJump = onGround && (!support.steep || wedged);
     outcome.pushes = move.met;
     outcome.push = move.push * (PUSHES / seconds);
     if (settings.leans)
@@ -743,11 +977,13 @@ const Outcome& Person::Step(const World& world, const Ask& ask, float seconds)
     return outcome;
 }
 
-bool Person::HasRoom(const World& world, const Vec& place, float to)
+bool Person::HasRoom(const World& world, const Vec& place, float to, bool others)
 {
     const float before = heading;
     heading = to;
-    const bool room = Move(*this, world).Fits({place.x, place.y, place.z + settings.shape.sink});
+    const bool room =
+        Move(*this, world)
+            .Fits({place.x, place.y, place.z + settings.shape.sink}, others ? Who::Everybody : Who::Nobody);
     heading = before;
     return room;
 }

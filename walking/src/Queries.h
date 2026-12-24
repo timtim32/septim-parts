@@ -25,6 +25,8 @@ struct Hit
     Vec normal;     // From the thing to him.
     JPH::BodyID body;
     JPH::SubShapeID id;
+    float deep = 0;     // How far it was in there from the start.
+    JPH::BodyID within; // Something that his middle is in. It does not count as a hit.
 };
 
 // Who counts besides things.
@@ -39,8 +41,11 @@ enum class Who
 class Queries
 {
 public:
-    // Something is `most` deep in him when his middle is inside it.
-    Queries(const World& w, const float& heading, float most) : world(w), turned(heading), deepest(most) {}
+    // Something is `most` deep in him when his middle is inside it. What is long has a middle `ahead` and one behind.
+    Queries(const World& w, const float& heading, float most, float ahead)
+        : world(w), turned(heading), deepest(most), length(ahead)
+    {
+    }
 
     // The first thing that an upright shape meets on its way. `middle` is the middle of its height.
     Hit Cast(const JPH::Shape& shape, const Vec& middle, const Vec& way, Who who = Who::Nobody) const;
@@ -50,9 +55,11 @@ public:
     // The surface that a ray meets.
     Hit Ray(const Vec& from, const Vec& way) const;
     // How to move sideways out of everything that the shape is in. False when that is not possible.
-    bool PushOut(const JPH::Shape& shape, const Vec& middle, float most, Vec& out) const;
+    bool PushOut(const JPH::Shape& shape, const Vec& middle, float most, Vec& out, float gap = 0) const;
     // How deep the shape is in anything.
     float Depth(const JPH::Shape& shape, const Vec& middle, Who who) const;
+    // Is it in anything at all?
+    bool Touches(const JPH::Shape& shape, const Vec& middle, Who who) const;
 
     Meets What(const JPH::BodyID& body) const { return world.others ? world.others->What(body) : Meets::Thing; }
     // A point that goes along with a body. False when the body is gone.
@@ -61,11 +68,12 @@ public:
 
 private:
     Hit CastTo(const JPH::Shape& shape, const Vec& middle, const Vec& way, float minimumUp, Who who) const;
+    Hit CastOnce(const JPH::Shape& shape, const Vec& middle, const Vec& way, float minimumUp, Who who) const;
     JPH::RVec3 ToJolt(const Vec& v) const { return {v.x * world.unit, v.y * world.unit, v.z * world.unit}; }
     Vec ToGame(JPH::Vec3Arg v) const { return {v.GetX() / world.unit, v.GetY() / world.unit, v.GetZ() / world.unit}; }
     const World& world;
     const float& turned; // His heading.
-    const float deepest;
+    const float deepest, length;
 };
 } // namespace walking
 } // namespace septim

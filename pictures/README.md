@@ -81,7 +81,27 @@ These are square means over the made levels. The simple packer takes the two cor
 three pictures with holes the solid part of a level is 1.0% off on average and 4.2% at most; with the rule "a hole when
 three of the four are" that is 1.5% and 4.6%. How the present levels themselves look was not measured.
 
-All of these together take 1.4 seconds on an Apple M5 Pro, reading included. The present reader took 1.1 seconds, on another
-day and while other work was running, so the two cannot be compared exactly.
+The table is from before the packer became faster. The present one is as good on the pictures below.
+
+**Time, on one thread of an Apple M5 Pro,** for all smaller levels of pictures that have only the first. "Old" is this
+part before 24 December 2026; both were measured side by side, each picture 15 times, and the quickest counts.
+
+| | Old | Now | Off from the exact mean, old | Now |
+|---|---|---|---|---|
+| Made up: 3 of DXT1, 512 x 512 | 6.1 ms | 2.9 ms | 5.16 | 5.14 |
+| 3 of DXT3 | 6.2 ms | 3.0 ms | 5.16, alpha 3.46 | 5.14, alpha 3.46 |
+| 3 of DXT5 | 7.0 ms | 3.1 ms | 5.16, alpha 2.29 | 5.14, alpha 2.29 |
+| Of the game: 6 of DXT3 | 2.3 ms | 1.0 ms | 3.96, alpha 2.66 | 3.94, alpha 2.66 |
+| 2 of DXT5 | 2.8 ms | 1.3 ms | 3.63, alpha 2.46 | 3.61, alpha 2.46 |
+
+So a point takes 2.9 to 4.0 nanoseconds, where it took 6.6 to 8.9. Not measured: the 269 pictures of the load that gave
+the reason for this, a processor of another make, and other compilers than Apple's.
+
+- **The first smaller level comes straight from the blocks,** when both sides are multiples of four and there are no
+  holes. That gives the same numbers as unpacking first; a test compares them.
+- **The packer finds the place of a point on the line between the two ends,** instead of its distance to every colour.
+- **No code for one kind of processor.** The loops are plain, and the compiler makes them wide.
+
+`pictures_time [FILE.dds...]` measures the time and the error; without files it makes up its own pictures.
 
 `picture_info FILE...` says in a line of JSON what is in a picture.
