@@ -108,7 +108,8 @@ own, such as one for what `End` is given, goes to location 1 or later.
 - **The ways of the light come from the corners** and are not made 1 long in between, except the one for the shine. So a round thing with
   few corners looks as it does in the game.
 - **A smooth end of the shine** where the light goes down, in place of a step.
-- **`precise` places.** Every shader puts a corner on the same spot to the last bit.
+- **`precise` and `invariant` places.** Every shader puts a corner on the same spot to the last bit, so a second draw of a thing with other
+  shaders hits it. A test looks at that for all of them.
 
 ## Checked
 
@@ -132,24 +133,40 @@ allowed there.
 
 | Time on the card for one draw | Microseconds | Corners | Pixels |
 |---|---:|---:|---:|
-| A house (`plain-house`) | 3.1 | 1,100 | 13,971 |
-| A house that fills much of the picture (`plain-fog-house`) | 14.2 | 2,194 | 89,852 |
+| A house (`plain-house`) | 2.7 | 1,100 | 13,971 |
+| A house that fills much of the picture (`plain-fog-house`) | 14.7 | 2,194 | 89,852 |
 | A stone close by (`plain-stone-near`) | 2.5 | 80 | 23,637 |
-| A body (`plain-body`) | 1.4 | 410 | 744 |
-| A body with shine (`shine-body`) | 3.9 | 962 | 20,643 |
-| A body with shine and a lamp (`shine-lamp-body`) | 7.5 | 1,075 | 82,310 |
+| A body (`plain-body`) | 1.2 | 410 | 744 |
+| A body with shine (`shine-body`) | 4.2 | 962 | 20,643 |
+| A body with shine and a lamp (`shine-lamp-body`) | 6.4 | 1,075 | 82,310 |
 
 | Microseconds, by the number of lamps that reach the whole thing | 0 | 1 | 2 | 4 | 8 |
 |---|---:|---:|---:|---:|---:|
-| The house | 3.1 | 4.1 | 4.7 | 7.4 | 15.6 |
-| The house, `-DMATT` | | 3.5 | 4.1 | 5.8 | 10.3 |
-| The body | 1.4 | 2.5 | 3.0 | 4.2 | 13.1 |
-| The body, `-DMATT` | | 2.0 | 2.5 | 3.1 | 5.4 |
+| The house | 2.7 | 2.9 | 3.3 | 5.5 | 12.2 |
+| The house, `-DMATT` | | 2.7 | 2.9 | 4.4 | 8.2 |
+| The body | 1.2 | 1.9 | 2.4 | 3.3 | 11.6 |
+| The body, `-DMATT` | | 1.6 | 1.9 | 2.4 | 4.6 |
 
 So take the shaders with the least room that is enough, and those for matt things where there is no shine.
 
-`things_case time`, and `things_case lamps` for the second table, draw a case 200 times in one pass and take the quickest of 15 passes, while
-other programs use the card too.
+**500 things in one pass,** 250 houses and 250 bodies, spread over a picture of 1920 x 1080 and sorted by shader:
+
+| Milliseconds on the card | No lamps | Half with 4 lamps | All with 4 lamps |
+|---|---:|---:|---:|
+| Room for 8 lamps for every thing | 1.44 | 1.58 | 1.72 |
+| Room for 4 for every thing | 0.72 | 0.77 | 0.77 |
+| The least room for each thing | 0.36 | 0.59 | 0.83 |
+| The same, `-DMATT` | | 0.51 | 0.65 |
+
+- **The least room matters most.** Without lamps it takes a quarter of the time of room for 8.
+- **Sorting matters little.** In a random order the card needs at most 0.06 ms more, and the processor some 0.05 ms for 250 to 390 changes of
+  shader. The processor needs 0.1 to 0.2 ms in all to write the 500 draws down.
+- **The same picture, whatever the shader?** The depth is the same in every pixel. The colour is not in up to 1 of 100 pixels, by 0.18 at most.
+  Those lie where two triangles meet. The shaders read the pictures at the same place there, but the card works out from the pixels
+  around which size of a picture to take, and across an edge it does so in another way for another shader. Vulkan leaves that to the card.
+
+`things_case time`, `things_case lamps` for the second table, and `things_case many` for the third draw a case 200 times, or the 500 things once,
+in one pass and take the quickest of the passes, while other programs use the card too.
 
 **No recording has** three lamps or more, glow with a lamp or on a body, or shine alone on a body. `things_card_tests` has made-up ones of
 each: they follow the rules of the description, not a picture of the game.

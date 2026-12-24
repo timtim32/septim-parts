@@ -138,9 +138,9 @@ smooth here; four were allowed.
 
 | Time on the card for one draw | Microseconds | Corners |
 |---|---:|---:|
-| Leaves in a shadow map, 10 cases | 2.6 to 9.8 | 200 to 1,248 |
-| Leaves in the picture, 12 cases | 4.3 to 14.3 | 968 to 2,620 |
-| Trunks in the picture, 6 cases | 1.3 to 6.6 | 369 to 2,144 |
+| Leaves in a shadow map, 10 cases | 2.7 to 9.6 | 200 to 1,248 |
+| Leaves in the picture, 12 cases | 3.7 to 13.9 | 968 to 2,620 |
+| Trunks in the picture, 6 cases | 1.9 to 5.2 | 369 to 2,144 |
 
 `foliage_case time` draws a case 200 times in one pass and takes the quickest of 15 passes, while other programs use the card too.
 The slowest are trees that are small on the screen, probably because all copies fall on the same few pixels there.
