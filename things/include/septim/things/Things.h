@@ -31,10 +31,10 @@ constexpr std::uint32_t PICTURES_SET = 1;
 constexpr std::uint32_t PICTURE = 0; // Bindings, each with its sampler.
 constexpr std::uint32_t BUMPS = 1;
 constexpr std::uint32_t GLOW = 2; // Only for a shader with -DGLOW.
-constexpr std::uint32_t FACE_TONE =
-    8; // The two more of a shader with -DSKIN. Where a body part has none: a picture that
-constexpr std::uint32_t FACE_DETAIL = 9; // is 0.5 everywhere for the tone, and one that is 0.25 for the detail.
-constexpr std::uint32_t MIRROR = 1;      // Of mirror.frag, in place of BUMPS: a cube.
+// The two more of a shader with -DSKIN. Where a body part has none: 0.5 everywhere for the tone, 0.25 for the detail.
+constexpr std::uint32_t FACE_TONE = 8;
+constexpr std::uint32_t FACE_DETAIL = 9;
+constexpr std::uint32_t MIRROR = 1; // Of mirror.frag, in place of BUMPS: a cube.
 
 // ---- The numbers of a draw ----
 
