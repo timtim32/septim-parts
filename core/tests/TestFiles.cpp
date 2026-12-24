@@ -176,12 +176,12 @@ TEST_CASE("before the first byte a file turns bad for good, and what was right b
         CHECK(!out.Close());
         CHECK_EQ(folder.Content("b"), "xyz");
     }
-    DiskFile far(folder.Name("a").c_str());
-    far.Go(std::numeric_limits<std::int64_t>::max());
-    CHECK(far.Good());
-    CHECK(Read(far, 3) == "");
-    far.Go(1, From::Here);
-    CHECK(!far.Good());
+    DiskFile distant(folder.Name("a").c_str());
+    distant.Go(std::numeric_limits<std::int64_t>::max());
+    CHECK(distant.Good());
+    CHECK(Read(distant, 3) == "");
+    distant.Go(1, From::Here);
+    CHECK(!distant.Good());
 }
 
 TEST_CASE("a step from here is right while bytes wait to be written")

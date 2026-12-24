@@ -103,7 +103,7 @@ public:
     // Empty, and grows. Writing always goes to the end, and reading goes on from where reading was.
     MemoryFile() = default;
     // Over bytes of the caller, which must live longer than the file: only to read, and never freed here.
-    MemoryFile(const void* bytes, std::size_t n) noexcept : bytes(static_cast<const unsigned char*>(bytes)), size(n) {}
+    MemoryFile(const void* from, std::size_t n) noexcept : bytes(static_cast<const unsigned char*>(from)), size(n) {}
 
     bool Good() const noexcept override { return true; }
     std::size_t Read(void* to, std::size_t n) noexcept override;
