@@ -236,9 +236,14 @@ One row per source file. "Contact" is any earlier contact of the author with the
 | `foliage/shaders/trunk.vert` | timtim32, with Claude, session `tree-part` | `foliage/BEHAVIOUR.md`; the public specification of GLSL | None |
 | `foliage/shaders/trunk.frag` | timtim32, with Claude, session `tree-part` | `foliage/BEHAVIOUR.md`; the public specification of GLSL | None |
 | `foliage/shaders/trunk_shadow.vert` | timtim32, with Claude, session `tree-part` | `foliage/BEHAVIOUR.md`; the public specification of GLSL | None |
+| `foliage/shaders/flat_numbers.glsl` | timtim32, with Claude, session `tree-part` | `foliage/BEHAVIOUR.md`; the public specification of GLSL | None |
+| `foliage/shaders/far_tree.vert` | timtim32, with Claude, session `tree-part` | `foliage/BEHAVIOUR.md`; the public specification of GLSL | None |
+| `foliage/shaders/tree_card.vert` | timtim32, with Claude, session `tree-part` | `foliage/BEHAVIOUR.md`; the public specification of GLSL | None |
+| `foliage/shaders/flat_tree.frag` | timtim32, with Claude, session `tree-part` | `foliage/BEHAVIOUR.md`; the public specification of GLSL | None |
 | `foliage/tests/openings/openings.glsl` | timtim32, with Claude, session `tree-part` | Own | None |
 | `foliage/tests/TestFoliage.cpp` | timtim32, with Claude, session `tree-part` | Own; what it expects follows from `foliage/BEHAVIOUR.md` | None |
 | `foliage/tests/TestCard.cpp` | timtim32, with Claude, session `tree-part` | Own; what it expects follows from `foliage/BEHAVIOUR.md` | None |
+| `foliage/tests/TestFlat.cpp` | timtim32, with Claude, session `tree-part` | Own; what it expects follows from `foliage/BEHAVIOUR.md` | None |
 | `foliage/tools/FoliageCase.cpp` | timtim32, with Claude, session `tree-part` | Own, begun as `shadows/tools/ShadowsCase.cpp`; the layout of the recordings of the describing side | None |
 | `foliage/tools/compare_cases.py` | timtim32, with Claude, session `tree-part`, then `render-part` | Own; calls the `compare.py` of the describing side, nothing copied from it | None |
 | `things/include/septim/things/Things.h` | timtim32, with Claude, session `tree-part`, then `render-part` | `things/BEHAVIOUR.md` | None |

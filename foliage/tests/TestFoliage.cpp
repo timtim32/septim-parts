@@ -26,6 +26,13 @@ TEST_CASE("the numbers stand where the shaders read them")
     CHECK_EQ(offsetof(TreeLight, crown), std::size_t{64});
     CHECK_EQ(offsetof(TreeLight, shineLight), std::size_t{80});
     CHECK_EQ(offsetof(Card, up), std::size_t{16});
+    CHECK_EQ(offsetof(FlatNumbers, sunWay), std::size_t{64});
+    CHECK_EQ(offsetof(FlatNumbers, cutOff), std::size_t{76});
+    CHECK_EQ(offsetof(FlatNumbers, light), std::size_t{80});
+    CHECK_EQ(offsetof(FlatNumbers, woods), std::size_t{84});
+    CHECK_EQ(offsetof(FarTree, size), std::size_t{12});
+    CHECK_EQ(offsetof(Woods, goneAt), std::size_t{12});
+    CHECK_EQ(offsetof(Woods, right), std::size_t{16});
 }
 
 TEST_CASE("a cut-off keeps every whole alpha above it")
@@ -94,4 +101,24 @@ TEST_CASE("things stand behind each other, and nothing is written that does not 
     CHECK_EQ(memory[8 + 60], -1.0f);
     Rows none(nullptr, 1000);
     CHECK(none.Put(card) == NONE);
+}
+
+TEST_CASE("far trees turn by the level part of where the camera looks, and end where the game says")
+{
+    Woods woods{};
+    SetView(woods, {1, 2, 3}, {0, 0.6f, -0.8f});
+    CHECK_EQ(woods.eye[2], 3.0f);
+    CHECK_EQ(woods.right[0], 1.0f);
+    CHECK_EQ(woods.right[1], 0.0f);
+    SetView(woods, {1, 2, 3}, {0.5f, 0, 0});
+    CHECK_EQ(woods.right[0], 0.0f);
+    CHECK_EQ(woods.right[1], -1.0f);
+    SetView(woods, {1, 2, 3}, {0, 0, 1});
+    CHECK_EQ(woods.right[0], 1.0f);
+    SetEnd(woods, 100352, 12288);
+    CHECK(std::fabs(woods.goneAt - 112148.5f) < 0.1f);
+    CHECK_EQ(woods.thinRise, 0.0f);
+    SetEnd(woods, 100352, 12288, 2000);
+    CHECK(std::fabs(woods.thinFrom - 110148.5f) < 0.1f);
+    CHECK_EQ(woods.thinRise, 1.0f / 2000);
 }
