@@ -177,12 +177,12 @@ struct World::Inside
         const JPH::Vec3 way = body.GetCenterOfMassPosition() + body.GetRotation() * its.core - from;
         if (way.LengthSq() < 1e-10f)
             return;
-        JPH::RayCastSettings settings;
-        settings.mBackFaceModeConvex = JPH::EBackFaceMode::IgnoreBackFaces; // What is inside something may leave it.
-        settings.mTreatConvexAsSolid = false;
+        JPH::RayCastSettings bothSides;
+        bothSides.mBackFaceModeConvex = JPH::EBackFaceMode::IgnoreBackFaces; // What is inside something may leave it.
+        bothSides.mTreatConvexAsSolid = false;
         JPH::ClosestHitCollisionCollector<JPH::CastRayCollector> first;
         const JPH::RRayCast ray(from, way);
-        system.GetNarrowPhaseQueryNoLock().CastRay(ray, settings, first,
+        system.GetNarrowPhaseQueryNoLock().CastRay(ray, bothSides, first,
                                                    JPH::SpecifiedBroadPhaseLayerFilter(JPH::BroadPhaseLayer(STILL)),
                                                    JPH::SpecifiedObjectLayerFilter(STILL));
         if (!first.HadHit())
@@ -206,7 +206,7 @@ struct World::Inside
             JPH::ClosestHitCollisionCollector<JPH::CastRayCollector> above;
             if (lift.LengthSq() > 0)
                 system.GetNarrowPhaseQueryNoLock().CastRay(
-                    JPH::RRayCast(from, lift), settings, above,
+                    JPH::RRayCast(from, lift), bothSides, above,
                     JPH::SpecifiedBroadPhaseLayerFilter(JPH::BroadPhaseLayer(STILL)),
                     JPH::SpecifiedObjectLayerFilter(STILL));
             if (above.HadHit())

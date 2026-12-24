@@ -10,7 +10,9 @@ namespace
 // How low it comes. Of what is round, the middle of its lowest end.
 float Lowest(const Piece& piece, const Place& place)
 {
-    std::vector<Vec> points = piece.points;
+    std::vector<Vec> points;
+    if (piece.kind == Piece::Kind::Hull || piece.kind == Piece::Kind::Mesh)
+        points = piece.points;
     if (piece.kind == Piece::Kind::Box)
         for (int i = 0; i < 8; ++i)
             points.push_back({i & 1 ? piece.half.x : -piece.half.x, i & 2 ? piece.half.y : -piece.half.y,
