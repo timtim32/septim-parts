@@ -187,20 +187,26 @@ bool Near(const Four& a, float r, float g, float b, float room = 0.006f)
     return Near(a[0], r, room) && Near(a[1], g, room) && Near(a[2], b, room);
 }
 
-// A picture that tells its own place: red grows to the right and green down. Its alpha is one height.
+// A picture that tells its own place: red grows to the right and green down. Its alpha is one height. Of floats,
+// because a card may smooth a picture of bytes in whole steps of a byte.
 card::Picture Places(float height)
 {
     card::Picture p;
+    p.kind = card::Kind::Floats;
+    p.smooth = true;
     p.width = p.height = 64;
+    std::vector<float> dots;
     for (int y = 0; y < 64; ++y)
         for (int x = 0; x < 64; ++x)
-            for (const int part : {4 * x, 4 * y, 0, static_cast<int>(height * 255 + 0.5f)})
-                p.bytes.push_back(static_cast<std::uint8_t>(part));
+            for (const float part : {static_cast<float>(x) / 64, static_cast<float>(y) / 64, 0.0f, height})
+                dots.push_back(part);
+    p.bytes.resize(dots.size() * 4);
+    std::memcpy(p.bytes.data(), dots.data(), p.bytes.size());
     return p;
 }
 
 // The place that such a colour stands for.
-float PlaceOf(float part) { return (part * 255 / 4 + 0.5f) / 64; }
+float PlaceOf(float part) { return part + 0.5f / 64; }
 
 // Everywhere the middle of its pictures, in white light from all sides.
 Square Stone(int lamps, const char* kind = "_depth")
