@@ -52,8 +52,8 @@ card::Mesh MeshOf(const std::vector<LeafRow>& corners)
                 {TREE_VALUES, 4, offsetof(LeafRow, share)}};
     m.rows.resize(corners.size() * sizeof(LeafRow));
     std::memcpy(m.rows.data(), corners.data(), m.rows.size());
-    for (std::uint16_t i = 0; i + 3 < corners.size(); i = static_cast<std::uint16_t>(i + 4))
-        for (const int k : {0, 1, 2, 0, 2, 3})
+    for (std::size_t i = 0; i + 3 < corners.size(); i += 4)
+        for (const std::size_t k : {0, 1, 2, 0, 2, 3})
             m.triangles.push_back(static_cast<std::uint16_t>(i + k));
     return m;
 }
