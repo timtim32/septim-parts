@@ -43,6 +43,14 @@ struct Track
 
 using Wish = std::function<Ask(float time)>;
 
+Ask Asks(Vec speed, float jump = 0)
+{
+    Ask ask;
+    ask.speed = speed;
+    ask.jump = jump;
+    return ask;
+}
+
 // Rate 0 stands for uneven frames, from a 240th to a tenth of a second.
 Track Walk(const std::string& place, Vec from, float seconds, int rate, const Wish& wish,
            Settings settings = Settings())
@@ -78,7 +86,7 @@ Track Walk(const std::string& place, Vec from, float seconds, int rate, const Wi
 
 Wish Ahead(float speed, float x = 0)
 {
-    return [=](float) { return Ask{{x, speed, 0}, 0}; };
+    return [=](float) { return Asks({x, speed, 0}); };
 }
 
 // Jumps so high in the first frame after a tenth of a second.
@@ -89,7 +97,7 @@ Wish JumpsOnce(float height, Vec speed)
     {
         const bool now = time >= 0.1f && !*done;
         *done = *done || now;
-        return Ask{speed, now ? height : 0};
+        return Asks(speed, now ? height : 0);
     };
 }
 
@@ -358,7 +366,7 @@ TEST_CASE("A world in other units gives the same")
         // The floor stays, so in units half as long he walks twice as far over it.
         Vec at;
         for (int i = 0; i < 60; ++i)
-            at = person.Step(world, {{0, 100, 0}, 0}, 1.0f / 60).place;
+            at = person.Step(world, Asks({0, 100, 0}), 1.0f / 60).place;
         return at;
     };
     CHECK(std::fabs(place(1).y - 100) < 0.1f);

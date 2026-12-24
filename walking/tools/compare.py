@@ -24,7 +24,10 @@ def main() -> int:
     lines = [f"{name} {route['scene']} {rate}\n" for name, route in order for rate in route["today"]]
     (out / "routes.txt").write_text("".join(lines))
     subprocess.run([program, str(measured), str(out), *only], check=True)
-    compare = [sys.executable, "-I", str(measured / "compare_walking.py"), str(out)]
+    script = measured / "compare_walking.py"
+    if not script.exists():
+        script = measured.parent / "compare_walking.py"
+    compare = [sys.executable, "-I", str(script), str(out), "--today", str(measured)]
     return subprocess.run(compare + (["--only", only[0]] if only else [])).returncode
 
 

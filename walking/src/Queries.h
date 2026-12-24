@@ -27,13 +27,23 @@ struct Hit
     JPH::SubShapeID id;
 };
 
+// Who counts besides things.
+enum class Who
+{
+    Nobody,
+    Standing, // Who gives no way.
+    Everybody,
+    GivesWay, // Only those, and no things.
+};
+
 class Queries
 {
 public:
-    explicit Queries(const World& w) : world(w) {}
+    // Something is `most` deep in him when his middle is inside it.
+    Queries(const World& w, const float& heading, float most) : world(w), turned(heading), deepest(most) {}
 
     // The first thing that an upright shape meets on its way. `middle` is the middle of its height.
-    Hit Cast(const JPH::Shape& shape, const Vec& middle, const Vec& way) const;
+    Hit Cast(const JPH::Shape& shape, const Vec& middle, const Vec& way, Who who = Who::Nobody) const;
     // The same, but only things whose surface is less steep than `minimumUp` says count, also those it touches at the
     // start.
     Hit CastDown(const JPH::Shape& shape, const Vec& middle, float way, float minimumUp) const;
@@ -41,11 +51,21 @@ public:
     Hit Ray(const Vec& from, const Vec& way) const;
     // How to move sideways out of everything that the shape is in. False when that is not possible.
     bool PushOut(const JPH::Shape& shape, const Vec& middle, float most, Vec& out) const;
+    // How deep the shape is in anything.
+    float Depth(const JPH::Shape& shape, const Vec& middle, Who who) const;
+
+    Meets What(const JPH::BodyID& body) const { return world.others ? world.others->What(body) : Meets::Thing; }
+    // A point that goes along with a body. False when the body is gone.
+    bool OnBody(const JPH::BodyID& body, const Vec& point, JPH::Vec3& there) const;
+    bool FromBody(const JPH::BodyID& body, JPH::Vec3Arg there, Vec& point) const;
 
 private:
+    Hit CastTo(const JPH::Shape& shape, const Vec& middle, const Vec& way, float minimumUp, Who who) const;
     JPH::RVec3 ToJolt(const Vec& v) const { return {v.x * world.unit, v.y * world.unit, v.z * world.unit}; }
     Vec ToGame(JPH::Vec3Arg v) const { return {v.GetX() / world.unit, v.GetY() / world.unit, v.GetZ() / world.unit}; }
     const World& world;
+    const float& turned; // His heading.
+    const float deepest;
 };
 } // namespace walking
 } // namespace septim

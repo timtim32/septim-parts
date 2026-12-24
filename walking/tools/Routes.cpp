@@ -3,7 +3,10 @@
 // gets a track of the same name for each.
 #include "Scene.h"
 
+#include <Jolt/Physics/Body/BodyFilter.h>
+
 #include <chrono>
+#include <cmath>
 #include <cstdio>
 #include <cstdlib>
 #include <fstream>
@@ -48,6 +51,110 @@ struct Table
                    ? std::strtof(rows[row][found->second].c_str(), nullptr)
                    : 0.0f;
     }
+};
+// The game says these. Here they are what was measured of each kind.
+Settings KindOf(const std::string& route)
+{
+    Settings kind;
+    Shape& s = kind.shape;
+    if (route.rfind("horse", 0) == 0)
+    {
+        s.radius = 40;
+        s.ahead = 78;
+        s.feet = 60;
+        kind.leans = true;
+    }
+    for (const char* round : {"rat", "wolf", "ogre"})
+        if (route.rfind(round, 0) == 0)
+        {
+            s.radius = 51;
+            s.tip = 14;
+            s.step = *round == 'r' ? 26.0f : *round == 'w' ? 30.0f : 40.0f;
+            kind.leans = *round != 'o';
+        }
+    return kind;
+}
+
+constexpr float TALL = 130, WIDE = 20, WIDE_ANIMAL = 51; // How others meet somebody.
+
+// Somebody on his way, and the track that he follows.
+struct Walker
+{
+    Walker(const std::string& route, const Table& t) : asks(t), person(KindOf(route)), horse(route[0] == 'h') {}
+
+    void Begin(scene::Scene& scene, const std::string& file)
+    {
+        out.open(file);
+        out << "time,x,y,z,state\n";
+        // A track may say that he swims where he has ground under him, from what he did before. Then it is not so.
+        const Vec from{asks(0, "x"), asks(0, "y"), asks(0, "z")};
+        Vec ground;
+        const bool swims = asks(0, "state") == 5 && !person.FindPlace(scene.World(), from, 95, ground);
+        person.SetDown(from, swims);
+        Write(0, person.Now());
+        world = scene.World();
+        water = scene.Water();
+        // Some places are under water that their scene does not have.
+        if (water < -1e8f)
+            for (std::size_t at = 0; at < asks.rows.size() && water < -1e8f; ++at)
+                if (asks(at, "state") == 5)
+                    water = asks(at, "z") + 5;
+    }
+
+    void Write(std::size_t at, const Outcome& o)
+    {
+        char text[160];
+        std::snprintf(text, sizeof text, "%s,%.4f,%.4f,%.4f,%d\n", asks.rows[at][0].c_str(), o.place.x, o.place.y,
+                      o.place.z, static_cast<int>(o.state));
+        out << text;
+    }
+
+    void Step(Vec push)
+    {
+        Ask ask;
+        ask.speed = {asks(row, "ask_x"), asks(row, "ask_y"), asks(row, "ask_z")};
+        ask.jump = asks(row, "jump");
+        ask.heading = asks(row, "heading") * 3.14159265f / 180;
+        ask.knock = {asks(row, "knock_x"), asks(row, "knock_y"), asks(row, "knock_z")};
+        ask.knockTime = asks(row, "knock_time");
+        ask.push = push;
+        // At a gallop the game hands over three times the gravity.
+        if (horse && std::hypot(ask.speed.x, ask.speed.y) > 400)
+            ask.gravity *= 3;
+        // He swims from 100 deep on, and stands again a little sooner.
+        const bool swam = person.Now().state == State::Water;
+        const float feet = person.Now().place.z - (swam ? person.Rules().shape.swims : 0);
+        ask.swims = water - feet > (swam ? 95 : 100);
+        ask.surface = water;
+        Write(row, person.Step(world, ask, asks(row, "time") - asks(row - 1, "time")));
+        ++row;
+    }
+    bool Done() const { return row >= asks.rows.size(); }
+
+    const Table& asks;
+    Person person;
+    const bool horse;
+    std::ofstream out;
+    World world;
+    float water = 0;
+    std::size_t row = 1;
+};
+
+struct NotHimself final : JPH::BodyFilter
+{
+    bool ShouldCollide(const JPH::BodyID& other) const override { return other != body; }
+    JPH::BodyID body;
+};
+
+// Of two who meet, one gives way or stands.
+struct Pair final : Others
+{
+    Meets What(const JPH::BodyID& body) const override
+    {
+        return body == first ? Meets::GivesWay : body == second ? secondIs : Meets::Thing;
+    }
+    JPH::BodyID first, second;
+    Meets secondIs = Meets::Thing;
 };
 } // namespace
 
@@ -96,37 +203,55 @@ int main(int argc, char** argv)
             }
             sceneName = moves ? "" : route[1];
         }
-        const World world = place->World();
-
-        std::ofstream track(out + name + ".csv");
-        track << "time,x,y,z,state\n";
-        const auto write = [&](std::size_t row, const Outcome& o)
+        // Who is met in another route goes his way at the same time.
+        const std::string otherName = route[0] + "-other-" + route[2];
+        const bool meets = route[0].rfind("meet", 0) == 0;
+        Table otherAsks;
+        if (meets && (route[0].find("-other") != std::string::npos || !otherAsks.Read(folder + otherName + ".csv")))
+            continue;
+        Walker walker(route[0], asks), other(route[0], otherAsks);
+        walker.Begin(*place, out + name + ".csv");
+        Pair pair;
+        NotHimself notFirst, notSecond;
+        if (meets)
         {
-            char text[160];
-            std::snprintf(text, sizeof text, "%s,%.4f,%.4f,%.4f,%d\n", asks.rows[row][0].c_str(), o.place.x, o.place.y,
-                          o.place.z, static_cast<int>(o.state));
-            track << text;
-        };
-        Person person;
-        person.SetDown({asks(0, "x"), asks(0, "y"), asks(0, "z")});
-        write(0, person.Now());
+            const bool person = route[0].find("person") != std::string::npos;
+            pair.secondIs = person ? Meets::GivesWay : Meets::Stands;
+            other.Begin(*place, out + otherName + ".csv");
+            pair.first = place->Add(Person::BodyForOthers(WIDE, TALL), TALL, walker.person.Now().place);
+            pair.second =
+                place->Add(Person::BodyForOthers(person ? WIDE : WIDE_ANIMAL, TALL), TALL, other.person.Now().place);
+            walker.world.others = other.world.others = &pair;
+            notFirst.body = pair.first;
+            notSecond.body = pair.second;
+            walker.world.filter = &notFirst;
+            other.world.filter = &notSecond;
+            sceneName.clear();
+            ++tracks;
+        }
         std::size_t next = 0;
         const auto begin = std::chrono::steady_clock::now();
-        for (std::size_t row = 1; row < asks.rows.size(); ++row)
+        while (!walker.Done())
         {
-            const float now = asks(row, "time");
+            const float now = asks(walker.row, "time");
             for (; moves && next < movers.rows.size() && movers(next, "time") <= now; ++next)
             {
                 const float at[3] = {movers(next, "x"), movers(next, "y"), movers(next, "z")};
                 const float turn[4] = {movers(next, "qx"), movers(next, "qy"), movers(next, "qz"), movers(next, "qw")};
                 place->Place(movers.rows[next][movers.names["body"]], at, turn);
             }
-            Ask ask;
-            ask.speed = {asks(row, "ask_x"), asks(row, "ask_y"), asks(row, "ask_z")};
-            ask.jump = asks(row, "jump");
-            write(row, person.Step(world, ask, now - asks(row - 1, "time")));
+            for (; meets && !other.Done() && otherAsks(other.row, "time") <= now; ++steps)
+            {
+                other.Step(pair.secondIs == Meets::GivesWay ? walker.person.Now().push : Vec());
+                place->Move(pair.second, TALL, other.person.Now().place);
+            }
+            walker.Step(other.person.Now().push);
+            if (meets)
+                place->Move(pair.first, TALL, walker.person.Now().place);
             ++steps;
         }
+        while (meets && !other.Done())
+            other.Step({});
         seconds += std::chrono::duration<double>(std::chrono::steady_clock::now() - begin).count();
         ++tracks;
     }

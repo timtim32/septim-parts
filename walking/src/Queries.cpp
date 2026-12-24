@@ -18,92 +18,127 @@ namespace
 {
 const JPH::BroadPhaseLayerFilter allBroadPhase{};
 const JPH::ObjectLayerFilter allLayers{};
-const JPH::BodyFilter allBodies{};
 
 template <typename T> const T& Or(const T* one, const T& other) { return one != nullptr ? *one : other; }
 
-// The shapes of Jolt stand along y, and here z is up.
-JPH::RMat44 Upright(JPH::RVec3Arg middle)
+// The shapes of Jolt stand along y, and here z is up. Their -z looks along his heading.
+JPH::RMat44 Upright(JPH::RVec3Arg middle, float heading)
 {
     const float half = std::sqrt(0.5f);
-    return JPH::RMat44::sRotationTranslation(JPH::Quat(half, 0, 0, half), middle);
+    JPH::Quat turn(half, 0, 0, half);
+    if (heading != 0)
+        turn = JPH::Quat::sRotation(JPH::Vec3::sAxisZ(), -heading) * turn;
+    return JPH::RMat44::sRotationTranslation(turn, middle);
 }
 
-// The nearest hit whose normal points far enough up.
-class NearestGround final : public JPH::CastShapeCollector
+// The filter of the game, and who counts.
+class Counts final : public JPH::BodyFilter
 {
 public:
-    explicit NearestGround(float up) : minimumUp(up) {}
+    Counts(const World& w, Who some) : world(w), who(some) {}
+    bool ShouldCollide(const JPH::BodyID& body) const override
+    {
+        if (world.filter != nullptr && !world.filter->ShouldCollide(body))
+            return false;
+        const Meets what = world.others != nullptr ? world.others->What(body) : Meets::Thing;
+        switch (who)
+        {
+        case Who::Nobody:
+            return what == Meets::Thing;
+        case Who::Standing:
+            return what != Meets::GivesWay;
+        case Who::GivesWay:
+            return what == Meets::GivesWay;
+        case Who::Everybody:
+            break;
+        }
+        return true;
+    }
+    bool ShouldCollideLocked(const JPH::Body& body) const override
+    {
+        return world.filter == nullptr || world.filter->ShouldCollideLocked(body);
+    }
+
+private:
+    const World& world;
+    const Who who;
+};
+
+// The nearest hit that is in the way: what he only touches and leaves is not. With the normal towards him, also from
+// the back of a surface, and that normal points far enough up.
+class Nearest final : public JPH::CastShapeCollector
+{
+public:
+    Nearest(JPH::Vec3Arg goes, float up, float most) : way(goes), minimumUp(up), deepest(most) {}
     void AddHit(const JPH::ShapeCastResult& result) override
     {
-        if (-result.mPenetrationAxis.NormalizedOr(JPH::Vec3::sZero()).GetZ() < minimumUp)
-            return;
         const float early = result.GetEarlyOutFraction();
         if (found && early >= hit.GetEarlyOutFraction())
             return;
+        if (result.mFraction == 0 && result.mPenetrationDepth > deepest)
+            return; // His middle is inside it. It does not hold him, so that he can get out.
+        JPH::Vec3 towards = -result.mPenetrationAxis.NormalizedOr(JPH::Vec3::sAxisZ());
+        if (towards.Dot(way * result.mFraction - result.mContactPointOn2) < 0)
+            towards = -towards;
+        if (towards.Dot(way) > -1e-4f * way.Length() || towards.GetZ() < minimumUp)
+            return;
         found = true;
         hit = result;
+        normal = towards;
         UpdateEarlyOutFraction(early);
     }
     bool found = false;
     JPH::ShapeCastResult hit;
+    JPH::Vec3 normal = JPH::Vec3::sAxisZ();
 
 private:
-    float minimumUp;
+    JPH::Vec3 way;
+    float minimumUp, deepest;
 };
 } // namespace
 
-Hit Queries::Cast(const JPH::Shape& shape, const Vec& middle, const Vec& way) const
+Hit Queries::Cast(const JPH::Shape& shape, const Vec& middle, const Vec& way, Who who) const
 {
-    const JPH::RVec3 base = ToJolt(middle);
-    const JPH::RShapeCast cast =
-        JPH::RShapeCast::sFromWorldTransform(&shape, JPH::Vec3::sReplicate(1), Upright(base), JPH::Vec3(ToJolt(way)));
-    JPH::ShapeCastSettings settings;
-    JPH::ClosestHitCollisionCollector<JPH::CastShapeCollector> hits;
-    world.query->CastShape(cast, settings, base, hits, Or(world.broadPhase, allBroadPhase), Or(world.layers, allLayers),
-                           Or(world.filter, allBodies));
-    Hit hit;
-    if (!hits.HadHit())
-        return hit;
-    hit.found = true;
-    hit.part = hits.mHit.mFraction;
-    hit.point = middle + ToGame(hits.mHit.mContactPointOn2);
-    const JPH::Vec3 normal = -hits.mHit.mPenetrationAxis.NormalizedOr(JPH::Vec3::sAxisZ());
-    hit.normal = {normal.GetX(), normal.GetY(), normal.GetZ()};
-    hit.body = hits.mHit.mBodyID2;
-    hit.id = hits.mHit.mSubShapeID2;
-    return hit;
+    return CastTo(shape, middle, way, -2, who);
 }
 
 Hit Queries::CastDown(const JPH::Shape& shape, const Vec& middle, float way, float minimumUp) const
 {
+    return CastTo(shape, middle, {0, 0, -way}, minimumUp, Who::Nobody);
+}
+
+Hit Queries::CastTo(const JPH::Shape& shape, const Vec& middle, const Vec& way, float minimumUp, Who who) const
+{
     const JPH::RVec3 base = ToJolt(middle);
-    const JPH::RShapeCast cast = JPH::RShapeCast::sFromWorldTransform(&shape, JPH::Vec3::sReplicate(1), Upright(base),
-                                                                      JPH::Vec3(ToJolt({0, 0, -way})));
+    const JPH::Vec3 goes(ToJolt(way));
+    const JPH::RShapeCast cast =
+        JPH::RShapeCast::sFromWorldTransform(&shape, JPH::Vec3::sReplicate(1), Upright(base, turned), goes);
     JPH::ShapeCastSettings settings;
-    NearestGround ground(minimumUp);
-    world.query->CastShape(cast, settings, base, ground, Or(world.broadPhase, allBroadPhase),
-                           Or(world.layers, allLayers), Or(world.filter, allBodies));
+    settings.mBackFaceModeTriangles = JPH::EBackFaceMode::CollideWithBackFaces;
+    settings.mReturnDeepestPoint = true;
+    Nearest nearest(goes, minimumUp, deepest * world.unit);
+    world.query->CastShape(cast, settings, base, nearest, Or(world.broadPhase, allBroadPhase),
+                           Or(world.layers, allLayers), Counts(world, who));
     Hit hit;
-    if (!ground.found)
+    if (!nearest.found)
         return hit;
     hit.found = true;
-    hit.part = ground.hit.mFraction;
-    hit.point = middle + ToGame(ground.hit.mContactPointOn2);
-    const JPH::Vec3 normal = -ground.hit.mPenetrationAxis.Normalized();
-    hit.normal = {normal.GetX(), normal.GetY(), normal.GetZ()};
-    hit.body = ground.hit.mBodyID2;
-    hit.id = ground.hit.mSubShapeID2;
+    hit.part = nearest.hit.mFraction;
+    hit.point = middle + ToGame(nearest.hit.mContactPointOn2);
+    hit.normal = {nearest.normal.GetX(), nearest.normal.GetY(), nearest.normal.GetZ()};
+    hit.body = nearest.hit.mBodyID2;
+    hit.id = nearest.hit.mSubShapeID2;
     return hit;
 }
 
 Hit Queries::Ray(const Vec& from, const Vec& way) const
 {
     const JPH::RRayCast ray(ToJolt(from), JPH::Vec3(ToJolt(way)));
-    JPH::RayCastSettings settings; // Leaves out the backs of triangles.
+    JPH::RayCastSettings settings;
+    settings.SetBackFaceMode(JPH::EBackFaceMode::CollideWithBackFaces); // Many floors in the models face down.
     JPH::ClosestHitCollisionCollector<JPH::CastRayCollector> hits;
     world.query->CastRay(ray, settings, hits, Or(world.broadPhase, allBroadPhase), Or(world.layers, allLayers),
-                         Or(world.filter, allBodies));
+                         Counts(world, Who::Nobody));
     Hit hit;
     if (!hits.HadHit())
         return hit;
@@ -118,6 +153,8 @@ Hit Queries::Ray(const Vec& from, const Vec& way) const
     {
         const JPH::Vec3 normal = lock.GetBody().GetWorldSpaceSurfaceNormal(hit.id, ray.GetPointOnRay(hit.part));
         hit.normal = {normal.GetX(), normal.GetY(), normal.GetZ()};
+        if (Dot(hit.normal, way) > 0)
+            hit.normal = hit.normal * -1;
     }
     return hit;
 }
@@ -129,10 +166,11 @@ bool Queries::PushOut(const JPH::Shape& shape, const Vec& middle, float most, Ve
     {
         const JPH::RVec3 base = ToJolt(middle + out);
         JPH::CollideShapeSettings settings;
+        settings.mBackFaceMode = JPH::EBackFaceMode::CollideWithBackFaces;
         JPH::ClosestHitCollisionCollector<JPH::CollideShapeCollector> hits; // The deepest.
         world.query->CollideShape(
-            &shape, JPH::Vec3::sReplicate(1), Upright(base).PreTranslated(shape.GetCenterOfMass()), settings, base,
-            hits, Or(world.broadPhase, allBroadPhase), Or(world.layers, allLayers), Or(world.filter, allBodies));
+            &shape, JPH::Vec3::sReplicate(1), Upright(base, turned).PreTranslated(shape.GetCenterOfMass()), settings,
+            base, hits, Or(world.broadPhase, allBroadPhase), Or(world.layers, allLayers), Counts(world, Who::Standing));
         const float deep = hits.HadHit() ? hits.mHit.mPenetrationDepth / world.unit : 0;
         if (deep < 0.02f)
             return true;
@@ -156,6 +194,43 @@ bool Queries::PushOut(const JPH::Shape& shape, const Vec& middle, float most, Ve
             return false;
     }
     return false;
+}
+
+float Queries::Depth(const JPH::Shape& shape, const Vec& middle, Who who) const
+{
+    const JPH::RVec3 base = ToJolt(middle);
+    JPH::CollideShapeSettings settings;
+    settings.mBackFaceMode = JPH::EBackFaceMode::CollideWithBackFaces;
+    JPH::ClosestHitCollisionCollector<JPH::CollideShapeCollector> hits;
+    world.query->CollideShape(&shape, JPH::Vec3::sReplicate(1),
+                              Upright(base, turned).PreTranslated(shape.GetCenterOfMass()), settings, base, hits,
+                              Or(world.broadPhase, allBroadPhase), Or(world.layers, allLayers), Counts(world, who));
+    return hits.HadHit() ? hits.mHit.mPenetrationDepth / world.unit : 0;
+}
+
+bool Queries::OnBody(const JPH::BodyID& body, const Vec& point, JPH::Vec3& there) const
+{
+    if (body.IsInvalid())
+        return false;
+    const JPH::BodyLockRead lock(*world.bodies, body);
+    if (!lock.Succeeded())
+        return false;
+    there = JPH::Vec3(lock.GetBody().GetWorldTransform().InversedRotationTranslation() * ToJolt(point));
+    return true;
+}
+
+bool Queries::FromBody(const JPH::BodyID& body, JPH::Vec3Arg there, Vec& point) const
+{
+    if (body.IsInvalid())
+        return false;
+    const JPH::BodyLockRead lock(*world.bodies, body);
+    if (!lock.Succeeded())
+        return false;
+    const JPH::RVec3 now = lock.GetBody().GetWorldTransform() * there;
+    const float u = world.unit;
+    point = {static_cast<float>(now.GetX()) / u, static_cast<float>(now.GetY()) / u,
+             static_cast<float>(now.GetZ()) / u};
+    return true;
 }
 } // namespace walking
 } // namespace septim
