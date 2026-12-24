@@ -207,6 +207,13 @@ TEST_CASE("decoder: a time that is far too late does not stop the movie")
     }
 }
 
+TEST_CASE("decoder: a picture that is too large is refused at once")
+{
+    std::string error;
+    CHECK(!OpenFile(kMedia / "wide.avi", error));
+    CHECK_EQ(error, std::string("impossible size or frame rate"));
+}
+
 TEST_CASE("decoder: a file without sound")
 {
     const auto source = OpenGood(kMedia / "silent.avi");
