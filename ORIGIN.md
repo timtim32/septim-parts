@@ -174,6 +174,8 @@ One row per source file. "Contact" is any earlier contact of the author with the
 | `core/src/Files.cpp` | timtim32, with Claude, session `render-part` | `core/FILES.md`; the public documentation of POSIX and of Windows | None |
 | `core/tests/TempFolder.h` | timtim32, with Claude, session `render-part` | Own | None |
 | `core/tests/TestFiles.cpp` | timtim32, with Claude, session `render-part` | Own; what it expects follows from `core/FILES.md`; the public documentation of POSIX and of Windows | None |
+| `core/tools/FilesCompare.cpp` | timtim32, with Claude, session `render-part` | Own; `core/FILES.md`; the layout of the measurements of the describing side | None |
+| `core/tools/FilesTime.cpp` | timtim32, with Claude, session `render-part` | Own | None |
 | `pictures/include/septim/pictures/Format.h` | timtim32, with Claude, session in `~/Projects/septim-parts` | `pictures/BEHAVIOUR.md`; the public names of Vulkan | None |
 | `pictures/include/septim/pictures/Picture.h` | timtim32, with Claude, session in `~/Projects/septim-parts` | `pictures/BEHAVIOUR.md` | None |
 | `pictures/src/Format.cpp` | timtim32, with Claude, session in `~/Projects/septim-parts` | `pictures/BEHAVIOUR.md` | None |

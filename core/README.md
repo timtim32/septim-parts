@@ -219,3 +219,23 @@ made.PutText("from here");
 - **`Opener`** opens a file by its name. A game that also looks in archives fills in two functions of its own.
 - On Windows several threads may use `ReadAt` on one file, but the system lets them in one after another.
 - Reading ahead takes 64 KB for each file, unless the file is smaller or is read in one go.
+
+**Checked**
+
+- All 2,168 steps in 178 cases of the describing side, with `files_compare FOLDER`: the same answers and the same bytes on disk.
+  In seven places [FILES.md](FILES.md) asks for something else than the present program does, and there that was checked.
+- In the tests: random steps against a plain row of bytes with six sizes of buffer, names in other alphabets, places
+  beyond 4 GB, a disk that refuses, a file that others move while it is open, and threads. Also with the checks for memory,
+  undefined behaviour and threads.
+- The time, with `files_time`, on an Apple M5 Pro with other work running and the file already in memory:
+
+| | Here | The C library |
+|---|---|---|
+| Read 4 bytes, one after another | 3.1 ns | 14.4 ns |
+| Write 4 bytes, one after another | 3.7 ns | 15.7 ns |
+| A line of 43 bytes | 114 ns | |
+| Open, read 32 MB in one go, close | 1.7 ms | 1.6 ms |
+| 16 KB at a place | 1.1 µs | |
+| The same with four threads at once, for each | 0.6 µs | |
+
+- Not checked: in the game, the speed of the present files, and the time on Windows and Linux.
