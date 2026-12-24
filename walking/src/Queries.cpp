@@ -191,6 +191,35 @@ Hit Queries::Ray(const Vec& from, const Vec& way) const
     return hit;
 }
 
+void Queries::Through(const Vec& from, const Vec& way, std::vector<Crossing>& all) const
+{
+    all.clear();
+    const JPH::RRayCast ray(ToJolt(from), JPH::Vec3(ToJolt(way)));
+    JPH::RayCastSettings settings;
+    settings.SetBackFaceMode(JPH::EBackFaceMode::CollideWithBackFaces);
+    settings.mTreatConvexAsSolid = false;
+    JPH::AllHitCollisionCollector<JPH::CastRayCollector> hits;
+    world.query->CastRay(ray, settings, hits, Or(world.broadPhase, allBroadPhase), Or(world.layers, allLayers),
+                         Counts(world, Who::Nobody));
+    hits.Sort();
+    const float same = 0.01f / std::max(Length(way), 0.01f);
+    for (const JPH::RayCastResult& hit : hits.mHits)
+    {
+        const JPH::BodyLockRead lock(*world.bodies, hit.mBodyID);
+        if (!lock.Succeeded())
+            continue;
+        const JPH::Vec3 normal =
+            lock.GetBody().GetWorldSpaceSurfaceNormal(hit.mSubShapeID2, ray.GetPointOnRay(hit.mFraction));
+        const Crossing now{hit.mFraction, hit.mBodyID, normal.Dot(ray.mDirection) > 0};
+        // On the edge between two triangles it meets both.
+        bool twice = false;
+        for (std::size_t i = all.size(); i > 0 && now.part - all[i - 1].part < same; --i)
+            twice = twice || (all[i - 1].body == now.body && all[i - 1].leaves == now.leaves);
+        if (!twice)
+            all.push_back(now);
+    }
+}
+
 bool Queries::PushOut(const JPH::Shape& shape, const Vec& middle, float most, Vec& out, float gap) const
 {
     out = {};

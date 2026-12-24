@@ -5,6 +5,7 @@
 #include "septim/walking/Person.h"
 
 #include <cmath>
+#include <vector>
 
 namespace septim
 {
@@ -27,6 +28,14 @@ struct Hit
     JPH::SubShapeID id;
     float deep = 0;     // How far it was in there from the start.
     JPH::BodyID within; // Something that his middle is in. It does not count as a hit.
+};
+
+// A surface that a line goes through.
+struct Crossing
+{
+    float part = 0; // Of the way.
+    JPH::BodyID body;
+    bool leaves = false; // From behind: there the line comes out of the thing.
 };
 
 // Who counts besides things.
@@ -54,6 +63,9 @@ public:
     Hit CastDown(const JPH::Shape& shape, const Vec& middle, float way, float minimumUp) const;
     // The surface that a ray meets.
     Hit Ray(const Vec& from, const Vec& way) const;
+    // All the surfaces of things on a way, the nearest first. Solid shapes have one where the line goes in, and one where
+    // it comes out.
+    void Through(const Vec& from, const Vec& way, std::vector<Crossing>& all) const;
     // How to move sideways out of everything that the shape is in. False when that is not possible.
     bool PushOut(const JPH::Shape& shape, const Vec& middle, float most, Vec& out, float gap = 0) const;
     // How deep the shape is in anything.

@@ -5,6 +5,7 @@
 
 #include <Jolt/Physics/Body/BodyFilter.h>
 
+#include <chrono>
 #include <cmath>
 #include <functional>
 #include <random>
@@ -879,6 +880,224 @@ TEST_CASE("Who wanders about gets through nothing and stuck nowhere")
         for (const std::string& what : report.first)
             std::printf("  place %d, %s\n", place, what.c_str());
         CHECK(report.Good());
+    }
+}
+
+namespace
+{
+// A lump with eight sides, broadest halfway up. As a hull, or only its skin of triangles, open below.
+std::string Rock(bool hull, Vec foot, float radius, float height)
+{
+    const Vec rings[] = {{0.9f * radius, 0, 0}, {radius, 0, height / 2}, {0.6f * radius, 0, height}};
+    const auto corner = [&](int ring, int i)
+    {
+        const float turn = (static_cast<float>(i) + 0.3f * static_cast<float>(ring)) * 0.7853982f;
+        return Number(foot.x + rings[ring].x * std::cos(turn)) + Number(foot.y + rings[ring].x * std::sin(turn)) +
+               Number(foot.z + rings[ring].z);
+    };
+    std::string text = "body rock still\n";
+    if (hull)
+    {
+        text += "hull 1 0 24 ";
+        for (int ring = 0; ring < 3; ++ring)
+            for (int i = 0; i < 8; ++i)
+                text += corner(ring, i);
+        return text + "\n";
+    }
+    for (int i = 0; i < 8; ++i)
+    {
+        for (int ring = 0; ring < 2; ++ring)
+        {
+            text += "triangle 1 " + corner(ring, i) + corner(ring, i + 1) + corner(ring + 1, i) + "\n";
+            text += "triangle 1 " + corner(ring, i + 1) + corner(ring + 1, i + 1) + corner(ring + 1, i) + "\n";
+        }
+        if (i > 0 && i < 7)
+            text += "triangle 1 " + corner(2, 0) + corner(2, i) + corner(2, i + 1) + "\n";
+    }
+    return text;
+}
+} // namespace
+
+TEST_CASE("Set down inside a rock he is let out, near to where he was")
+{
+    double letsOut = 0, after = 0;
+    int times = 0, steps = 0;
+    for (const bool hull : {true, false})
+        for (const Vec size : {Vec{60, 0, 90}, Vec{90, 0, 200}, Vec{200, 0, 300}})
+            for (const float in : {-10.0f, 0.0f, 15.0f, 30.0f, 0.5f * size.x, 0.9f * size.x})
+                for (int side = 0; side < 5; ++side)
+                {
+                    const float turn = static_cast<float>(side) * 1.3f, out = size.x - in;
+                    const Vec from{out * std::sin(turn), out * std::cos(turn), side == 4 ? 30 : ON};
+                    Stage stage(Rock(hull, {}, size.x, size.z), 60);
+                    const World world = stage.scene.World();
+                    Person person;
+                    if (person.HasRoom(world, from))
+                        continue; // Beside a flat side.
+                    person.SetDown(from);
+                    const auto begin = std::chrono::steady_clock::now();
+                    const Vec now = person.Step(world, {}, 1.0f / 60).place;
+                    const auto then = std::chrono::steady_clock::now();
+                    CHECK(person.HasRoom(world, now));
+                    // To the side, or on top of it, whichever is nearer.
+                    const float went = std::hypot(now.x - from.x, now.y - from.y, now.z - from.z);
+                    CHECK(went < std::min(in + 35, size.z - from.z + 15));
+                    CHECK(person.Now().speed.z > -10 && person.Now().speed.z < 10);
+                    const auto second = std::chrono::steady_clock::now();
+                    for (int i = 0; i < 60; ++i)
+                        person.Step(world, {}, 1.0f / 60);
+                    after += std::chrono::duration<double, std::micro>(std::chrono::steady_clock::now() - second).count();
+                    letsOut += std::chrono::duration<double, std::micro>(then - begin).count();
+                    ++times;
+                    steps += 60;
+                    CHECK(person.Now().state == State::Ground);
+                    // And he goes wherever he wants.
+                    for (int i = 0; i < 180; ++i)
+                        person.Step(world, Asks({RUN * std::sin(turn), RUN * std::cos(turn), 0}), 1.0f / 60);
+                    const Vec last = person.Now().place;
+                    CHECK(std::hypot(last.x, last.y) > size.x + 300 && std::fabs(last.z - ON) < 0.1f);
+                }
+    CHECK(times > 100);
+    std::printf("  let out of a rock in %.0f microseconds, and %.1f for a step after it\n", letsOut / times,
+                after / steps);
+}
+
+TEST_CASE("He is not let out through a wall, a floor or a ceiling")
+{
+    // A room 200 deep and 160 high; its walls are 10 thick. The rock fills one end and reaches through the wall there.
+    const std::string room = Box({0, 105, 80}, {200, 5, 80}) + Box({0, -105, 80}, {200, 5, 80}) +
+                             Box({205, 0, 80}, {5, 110, 80}) + Box({-205, 0, 80}, {5, 110, 80}) +
+                             Box({0, 0, 165}, {210, 110, 5});
+    for (const bool hull : {true, false})
+        for (const float y : {40.0f, 60.0f, 80.0f, 99.0f})
+            for (const float x : {-60.0f, 0.0f, 40.0f})
+            {
+                Stage stage(room + Rock(hull, {0, 90, 0}, 80, 190), 60);
+                const World world = stage.scene.World();
+                Person person;
+                person.SetDown({x, y, ON});
+                for (int i = 0; i < 60; ++i)
+                {
+                    const Vec now = person.Step(world, {}, 1.0f / 60).place;
+                    CHECK(std::fabs(now.y) < 100 && std::fabs(now.x) < 200 && now.z < 30 && now.z > ON - 0.1f);
+                }
+                CHECK(person.HasRoom(world, person.Now().place));
+            }
+}
+
+TEST_CASE("Where there is room he is put to the unit")
+{
+    // Between two rocks, in a hut of triangles that all face in, and under a floor that faces down.
+    const std::string rocks = Rock(false, {-90, 0, 0}, 60, 200) + Rock(true, {90, 0, 0}, 60, 200);
+    std::string hut = "body hut still\n";
+    const auto plate = [&](Vec a, Vec b, Vec c, Vec d)
+    {
+        const auto text = [](Vec v) { return Number(v.x) + Number(v.y) + Number(v.z); };
+        hut += "triangle 0 " + text(a) + text(b) + text(c) + "\ntriangle 0 " + text(a) + text(c) + text(d) + "\n";
+    };
+    const float s = 120, h = 180;
+    plate({-s, -s, 0}, {-s, s, 0}, {-s, s, h}, {-s, -s, h});
+    plate({s, s, 0}, {s, -s, 0}, {s, -s, h}, {s, s, h});
+    plate({-s, s, 0}, {s, s, 0}, {s, s, h}, {-s, s, h});
+    plate({s, -s, 0}, {-s, -s, 0}, {-s, -s, h}, {s, -s, h});
+    plate({-s, -s, h}, {-s, s, h}, {s, s, h}, {s, -s, h});
+    std::string loft = "body loft still\n";
+    std::swap(hut, loft);
+    plate({-400, -400, 300}, {-400, 400, 300}, {400, 400, 300}, {400, -400, 300});
+    std::swap(hut, loft);
+    for (const std::string& place : {rocks, hut, loft})
+    {
+        Stage stage(place, 60);
+        Person person;
+        person.SetDown({1, 2, ON});
+        const Vec now = person.Step(stage.scene.World(), {}, 1.0f / 60).place;
+        CHECK(now.x == 1.0f && now.y == 2.0f);
+        CHECK(std::fabs(now.z - ON) < 0.05f);
+    }
+}
+
+TEST_CASE("Set down in the middle of a fall he falls on")
+{
+    for (int rate : RATES)
+    {
+        Stage stage("", rate);
+        const World world = stage.scene.World();
+        Person falls;
+        falls.SetDown({0, 0, 1500}, false, 0, {0, 0, -1});
+        CHECK(falls.Now().state == State::Air);
+        while (falls.Now().place.z > 700)
+            falls.Step(world, Asks({0, 100, 0}), 1.0f / 240);
+        // As a saved game knows it.
+        const float speed = std::sqrt(2 * 515.0f * (1500 - falls.Now().place.z));
+        Person loaded;
+        loaded.SetDown(falls.Now().place, false, 0, {0, 100, -speed});
+        float hard[2] = {}, at[2] = {};
+        for (int i = 0; i < 2; ++i)
+        {
+            Person& one = i == 0 ? falls : loaded;
+            float time = 0;
+            while (one.Now().state != State::Ground && time < 5)
+            {
+                const float frame = 1.0f / 240;
+                hard[i] += one.Step(world, Asks({0, 100, 0}), frame).hardTime;
+                time += frame;
+            }
+            at[i] = time;
+            CHECK(std::fabs(one.Now().place.z - ON) < 0.1f);
+        }
+        CHECK(std::fabs(at[0] - at[1]) < 0.01f);
+        // What was too fast before the game was saved is not known any more: 300 units of it.
+        CHECK(hard[1] > 0.3f && hard[1] < hard[0]);
+        CHECK(std::fabs(falls.Now().place.y - loaded.Now().place.y) < 2);
+
+        Person up;
+        up.SetDown({0, 0, ON}, false, 0, {0, 0, 260});
+        float highest = 0;
+        while (stage.time < 2)
+            highest = std::max(highest, up.Step(world, {}, stage.Frame()).place.z);
+        CHECK(std::fabs(highest - 260 * 260 / 1030.0f) < 8); // The top may lie between two frames.
+        CHECK(up.Now().state == State::Ground);
+    }
+}
+
+TEST_CASE("Near the surface he jumps out of the water")
+{
+    for (int rate : RATES)
+    {
+        // A bank as high as the water, 400 deep before it.
+        Stage stage(Box({0, 0, -450}, {900, 2000, 50}) + Box({0, 600, -200}, {900, 400, 200}), rate, false);
+        Person person;
+        person.SetDown({0, 100, -5}, true);
+        int begins = 0;
+        const auto goes = [&](Vec speed, float jump, float seconds)
+        {
+            for (stage.time = 0; stage.time < seconds;)
+            {
+                const Outcome was = person.Now();
+                const bool in = was.state == State::Water;
+                Ask ask = Asks(speed, jump);
+                ask.surface = 0;
+                ask.swims = -(was.place.z - (in ? 97.0f : 0.0f)) > (in ? 95.0f : 100.0f);
+                begins += person.Step(stage.scene.World(), ask, stage.Frame()).state == State::JumpBegins;
+                jump = 0;
+            }
+        };
+        goes({0, 200, 0}, 0, 1.5f);
+        CHECK(std::fabs(person.Now().place.y - 176) < 2 && person.Now().state == State::Water);
+        CHECK(person.Now().mayJump);
+        // Too low: he falls back, and swims.
+        goes({0, 200, 0}, 40, 2);
+        CHECK(begins == 1 && person.Now().state == State::Water && person.Now().place.y < 180);
+        // Too deep.
+        goes({0, 0, -100}, 0, 1);
+        CHECK(!person.Now().mayJump);
+        goes({0, 200, 0}, 114, 1);
+        CHECK(begins == 1 && person.Now().state == State::Water);
+        goes({0, 0, 100}, 0, 0.9f);
+        CHECK(person.Now().mayJump);
+        goes({0, 200, 0}, 114, 2);
+        CHECK(begins == 2 && person.Now().state == State::Ground);
+        CHECK(person.Now().place.y > 200 && std::fabs(person.Now().place.z - ON) < 0.1f);
     }
 }
 
