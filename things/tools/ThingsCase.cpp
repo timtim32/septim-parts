@@ -72,7 +72,8 @@ std::uint32_t Give(const json::Value& n, Numbers& numbers, Rows& rows, const std
     thing.solid = n["solid"].Float();
     Fill(thing.eye, n["eye"]);
     thing.shinePower = n["shine power"].Float();
-    Fill(thing.ownLight, n["own light"]);
+    const bool hair = !n["hair colour"].list.empty();
+    Fill(thing.ownLight, n[hair ? "hair colour" : "own light"]);
     std::vector<Lamp> lamps;
     for (const json::Value& l : n["lamps"].list)
         lamps.push_back(LampOf(l));
@@ -145,14 +146,19 @@ struct Case
         draw.mesh = &mesh;
         const auto kind = [&](const char* begins) { return c["kind"].text.rfind(begins, 0) == 0; };
         deep = kind("stone");
-        const bool eyes = kind("eyes"), skin = kind("skin"), glows = !c["pictures"]["glow"].text.empty();
+        const bool eyes = kind("eyes"), skin = kind("skin"), hair = kind("hair"),
+                   glows = !c["pictures"]["glow"].text.empty();
         const std::string with = "_" + std::to_string(slots) +
-                                 (deep                ? "_depth"
-                                  : skin              ? "_skin"
-                                  : kind("all lamps") ? "_fine"
-                                                      : "");
+                                 (deep                        ? "_depth"
+                                  : skin                      ? "_skin"
+                                  : hair || kind("all lamps") ? "_fine"
+                                                              : "");
         draw.vertex = (body ? "body" : "thing") + with + ".vert";
-        draw.pixel = "thing" + with + (holes && !deep ? "_holes" : glows ? "_glow" : "") + ".frag";
+        draw.pixel = "thing" + with + (hair ? "_hair" : "") +
+                     (holes && !deep ? "_holes"
+                      : glows        ? "_glow"
+                                     : "") +
+                     ".frag";
         if (eyes)
         {
             draw.vertex = "mirror.vert";
@@ -179,7 +185,9 @@ struct Case
                             {"mirror", MIRROR, eyes, 0},
                             {"glow", GLOW, glows, 0},
                             {"face tone", FACE_TONE, skin, 0.5f},
-                            {"face detail", FACE_DETAIL, skin, 0.25f}};
+                            {"face detail", FACE_DETAIL, skin, 0.25f},
+                            {"layer", LAYER, hair, 0},
+                            {"band", BAND, hair, 0}};
         draw.pictures.assign(10, nullptr);
         std::size_t next = 0;
         for (const Use& use : uses)
@@ -187,7 +195,9 @@ struct Case
             if (!use.used)
                 continue;
             card::Picture& picture = pictures[next++];
-            const std::string& file = c["pictures"][use.name].text;
+            // One band picture serves all hair, so no case names it.
+            const bool band = hair && use.binding == BAND;
+            const std::string file = band ? "band.dds" : c["pictures"][use.name].text;
             if (file.empty())
                 picture = OneDot({use.without, use.without, use.without, 1});
             else if (!LoadPicture(folder + file, picture))
@@ -195,7 +205,7 @@ struct Case
                 error = "no picture " + file;
                 return false;
             }
-            else
+            else if (!band)
                 picture.repeats = c["repeats"][use.name].number != 0;
             picture.cube = use.binding == MIRROR && eyes;
             if (picture.cube)
@@ -285,8 +295,9 @@ int LightAll(card::Card& card, const char* from, const char* to, bool moves)
     };
     std::vector<json::Value> points;
     std::size_t fineFrom = 0, fineTo = 0; // For these the ways of the light are worked out at the pixel.
-    for (const char* group : {"plain", "lamps", "stone", "lamp", "shine", "glow", "fog", "fading", "all lamps",
-                              "all lamps, shine", "skin", "skin, lamp", "skin, fog", "eyes"})
+    for (const char* group :
+         {"plain", "lamps", "stone", "lamp", "shine", "glow", "fog", "fading", "all lamps", "all lamps, shine", "skin",
+          "skin, lamp", "skin, fog", "eyes", "hair", "hair, lamps", "hair, fog"})
     {
         if (std::strcmp(group, "all lamps") == 0)
             fineFrom = points.size();
@@ -295,6 +306,14 @@ int LightAll(card::Card& card, const char* from, const char* to, bool moves)
         for (const json::Value& p : all[group].list)
             if (!moves || !p["colour slope"].list.empty())
                 points.push_back(p);
+    }
+    card::Picture band;
+    if (!all["hair"].list.empty())
+    {
+        const std::string path = from;
+        const std::size_t slash = path.find_last_of("/\\");
+        if (!LoadPicture((slash == std::string::npos ? "" : path.substr(0, slash + 1)) + "pictures/band.dds", band))
+            return Fail("no band.dds");
     }
     const std::uint32_t width = static_cast<std::uint32_t>(points.size());
     std::vector<card::Mesh> meshes(points.size());
@@ -339,11 +358,12 @@ int LightAll(card::Card& card, const char* from, const char* to, bool moves)
             }
             pictures[5 * i + k] = OneDot(four);
         }
-        const bool skin = !p["face tone"].list.empty(), eyes = !p["mirror"].list.empty();
-        for (std::size_t k = 0; k < 2 && (skin || eyes); ++k)
+        const bool skin = !p["face tone"].list.empty(), eyes = !p["mirror"].list.empty(),
+                   hair = !p["layer"].list.empty();
+        for (std::size_t k = 0; k < 2 && (skin || eyes || hair); ++k)
         {
             float four[4] = {0, 0, 0, 1};
-            Fill(four, p[eyes ? "mirror" : k == 0 ? "face tone" : "face detail"]);
+            Fill(four, p[eyes ? "mirror" : hair ? "layer" : k == 0 ? "face tone" : "face detail"]);
             pictures[5 * i + 3 + k] = OneDot(four);
             pictures[5 * i + 3 + k].cube = eyes;
         }
@@ -367,10 +387,10 @@ int LightAll(card::Card& card, const char* from, const char* to, bool moves)
         draw.rows.assign(100, 0.0f);
         Rows rows(draw.rows.data(), draw.rows.size() * 4);
         const std::string with = "_" + std::to_string(Give(p, numbers, rows)) +
-                                 (deep                          ? "_depth"
-                                  : skin                        ? "_skin"
-                                  : i >= fineFrom && i < fineTo ? "_fine"
-                                                                : "");
+                                 (deep                                    ? "_depth"
+                                  : skin                                  ? "_skin"
+                                  : hair || (i >= fineFrom && i < fineTo) ? "_fine"
+                                                                          : "");
         if (moves)
         {
             Light white{};
@@ -380,14 +400,24 @@ int LightAll(card::Card& card, const char* from, const char* to, bool moves)
         }
         draw.numbers = BytesOf(numbers);
         draw.vertex = "seen_thing" + with + ".vert";
-        draw.pixel = "thing" + with + (deep || skin ? ".frag" : "_glow.frag"); // Without own light it gives none.
+        draw.pixel = "thing" + with +
+                     (hair           ? "_hair.frag"
+                      : deep || skin ? ".frag"
+                                     : "_glow.frag"); // Without own light it gives none.
         draw.points = true;
         draw.mesh = &mesh;
         draw.pictures = {&pictures[5 * i], &pictures[5 * i + 1], &pictures[5 * i + 2]};
-        if (skin)
-            draw.pictures = {
-                &pictures[5 * i],     &pictures[5 * i + 1], nullptr, nullptr, nullptr, nullptr, nullptr, nullptr,
-                &pictures[5 * i + 3], &pictures[5 * i + 4]};
+        if (skin || hair)
+            draw.pictures = {&pictures[5 * i],
+                             &pictures[5 * i + 1],
+                             nullptr,
+                             nullptr,
+                             nullptr,
+                             nullptr,
+                             nullptr,
+                             nullptr,
+                             &pictures[5 * i + 3],
+                             hair ? &band : &pictures[5 * i + 4]};
         if (eyes)
         {
             draw.vertex = "seen_mirror.vert";

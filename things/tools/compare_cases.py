@@ -13,8 +13,7 @@ import sys
 import tempfile
 
 GROUPS = ('plain', 'lamps', 'stone', 'lamp', 'shine', 'glow', 'fog', 'fading', 'all lamps', 'all lamps, shine',
-          'skin', 'skin, lamp', 'skin, fog', 'eyes')
-LATER = 'hair'  # A kind that the shaders do not have yet.
+          'skin', 'skin, lamp', 'skin, fog', 'eyes', 'hair', 'hair, lamps', 'hair, fog')
 
 
 def run(program, *words):
@@ -108,6 +107,40 @@ def thing(case, compare):
     return shade
 
 
+def hair(case, compare):
+    """The same for hair."""
+    n, pictures = case['numbers'], compare.pictures(case)
+
+    def shade(at, right, below):
+        look = {k: compare.read(p, at, right, below) for k, p in pictures.items()}
+        colour, bump, layer, grown = look['colour'], look['bump'], look['layer'], at[4]
+        dye = [2 * (.5 + (x - .5) * grown) for x in n['hair colour']]
+        faces = unit([2 * x - 1 for x in bump[:3]])
+        soft = unit([faces[0], faces[1], faces[2] + 2])
+        leans = unit([soft[0] - .05, *soft[1:]])
+        eye = unit([a - b for a, b in zip(n['eye'], at[6:9])])
+        light, bright = list(n['sky light']), [0] * 3
+        for lamp in [None, *n['lamps']]:
+            way, strength = n['sun way'], n['sun light']
+            if lamp:
+                way = [a - b for a, b in zip(lamp['place'], at[6:9])]
+                part = max(1 - dot(way, way) / lamp['reach'] ** 2, 0)
+                way, strength = unit(way), [part * x for x in lamp['light']]
+            to, middle = here(at, way), here(at, [a + b for a, b in zip(way, eye)])
+            first, second = ([max(dot(x, y), 0) for y in (to, middle)] for x in (soft, leans))
+            if lamp:
+                bands = [.7 * (1 - abs(first[0] - first[1])) ** 30] * 3
+            else:
+                bands = [.7 * compare.band(*first) + x * compare.band(*second) for x in dye]
+            light = [a + max(dot(faces, to), 0) * b for a, b in zip(light, strength)]
+            bright = [a + b * c * max(to[2], 0) * bump[3] * grown for a, b, c in zip(bright, strength, bands)]
+        far = min(max(at[2], 0), 1) if n['has fog'] else 0
+        base = [(a + (b - a) * layer[3]) * c for a, b, c in zip(colour, layer, dye)]
+        return (*((a * max(b, 0) + c) * (1 - far) + d * far for a, b, c, d in zip(base, light, bright, n['fog colour'])),
+                colour[3] * n['solid'])
+    return shade
+
+
 def eye(case, compare):
     """The same for the mirror over an eye."""
     n, pictures = case['numbers'], compare.pictures(case)
@@ -130,7 +163,7 @@ def seen(program, folder, path):
         colours, corners = floats(out[0], 3), floats(out[1], os.path.getsize(out[1]) // 4 // len(case['corners']))
     width = case['colours']['width']
     places, values = [c[:4] for c in corners], [c[4:] for c in corners]
-    shade = eye if 'middle in world' in case['numbers'] else thing
+    shade = eye if 'middle in world' in case['numbers'] else hair if 'hair colour' in case['numbers'] else thing
     return [('card', *compare.judge(case, {(i % width, i // width): c for i, c in enumerate(colours) if c[0] >= 0})),
             ('worked out', *compare.judge(case, compare.draw(case, places, values, shade(case, compare)))),
             ('corners', *compare.corners(case, places))]
@@ -168,9 +201,7 @@ def points(program, folder, path):
 def main(program, folder):
     cases = [(points, os.path.join(folder, 'light.json'))]
     for path in sorted(glob.glob(os.path.join(folder, 'cases', '*.json'))):
-        with open(path, encoding='utf-8') as f:
-            if not json.load(f).get('kind', '').startswith(LATER):
-                cases.append((seen, path))
+        cases.append((seen, path))
     bad = 0
     with concurrent.futures.ProcessPoolExecutor(3) as pool:
         for results in pool.map(call, [(f, program, folder, p) for f, p in cases]):
