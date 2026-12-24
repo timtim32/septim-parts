@@ -1,7 +1,10 @@
 // What is told of touches, what may meet, zones, rays and moving shapes.
 #include "Man.h"
 
+#include <map>
 #include <random>
+#include <set>
+#include <utility>
 
 using namespace places;
 
@@ -794,4 +797,139 @@ TEST_CASE("a shape that touches something is stopped only when it goes further i
             CHECK_EQ(slides, 0);
             CHECK_EQ(enters, 200);
         }
+}
+
+// Only what changed is looked at again, so this does everything that can change something, at random, and works out by
+// hand who must be in and who must be out.
+TEST_CASE("a zone misses nobody, whatever happens to him or to the zone")
+{
+    class Some final : public Meetings
+    {
+    public:
+        bool MayMeet(const Named& one, const Named& other) const override
+        {
+            return apart.count({std::min(one.user, other.user), std::max(one.user, other.user)}) == 0;
+        }
+        std::set<std::pair<std::uint64_t, std::uint64_t>> apart;
+    };
+    struct One
+    {
+        BodyId body;
+        Vec at;
+        float size = 1;
+        bool there = true, large = false;
+    };
+    Some some;
+    Settings settings;
+    settings.meetings = &some;
+    World world(settings);
+    std::mt19937 dice(11);
+    const auto any = [&](float most) { return static_cast<float>(dice() % 2001) * 0.001f * most - most; };
+    const auto place = [&] { return Vec{any(60), any(60), any(20)}; };
+    const auto ball = [](bool large)
+    {
+        Piece piece;
+        piece.kind = Piece::Kind::Sphere;
+        piece.radius = large ? 12.0f : 5.0f;
+        return Shape::Make({piece}, Shape::For::Loose);
+    };
+    std::vector<One> zones(6), guests(12);
+    const auto add = [&](One& one, bool zone, size_t number)
+    {
+        Body body;
+        one = One();
+        one.at = place();
+        body.shape = zone ? Shape::Make({Box({15, 15, 15})}, Shape::For::Loose) : ball(false);
+        body.motion = zone && number % 2 ? Motion::Still : Motion::Driven;
+        body.zone = zone;
+        body.user = number + (zone ? 100 : 0);
+        body.place.at = one.at;
+        one.body = world.Add(body);
+    };
+    for (size_t i = 0; i < zones.size(); ++i)
+        add(zones[i], true, i);
+    for (size_t i = 0; i < guests.size(); ++i)
+        add(guests[i], false, i);
+
+    std::map<std::pair<std::uint32_t, std::uint32_t>, bool> in; // As it was told.
+    int wrong = 0, twice = 0, inside = 0, still = 0;
+    for (int step = 0; step < 6000; ++step)
+    {
+        const bool calm = step / 100 % 4 == 3; // Now and then nothing happens for a while.
+        for (int k = calm ? 0 : static_cast<int>(dice() % 4); k > 0; --k)
+        {
+            const bool zone = dice() % 5 == 0;
+            const size_t number = dice() % (zone ? zones.size() : guests.size());
+            One& one = zone ? zones[number] : guests[number];
+            switch (dice() % 9)
+            {
+            case 0:
+                world.Remove(one.body);
+                add(one, zone, number);
+                break;
+            case 1:
+                one.there = false;
+                world.TakeOut(one.body);
+                break;
+            case 2:
+            case 3:
+                one.there = true;
+                world.PutBack(one.body);
+                break;
+            case 4:
+                one.size = 1 + any(0.5f);
+                CHECK(world.SetSize(one.body, one.size));
+                break;
+            case 5:
+                if (zone)
+                    break;
+                one.large = !one.large;
+                CHECK(world.SetShape(one.body, ball(one.large)));
+                break;
+            case 6:
+            {
+                const std::pair<std::uint64_t, std::uint64_t> pair(dice() % guests.size(), 100 + dice() % zones.size());
+                if (some.apart.erase(pair) == 0)
+                    some.apart.insert(pair);
+                break;
+            }
+            case 7:
+                one.at = {one.at.x + any(3), one.at.y + any(3), one.at.z + any(3)};
+                CHECK(world.Put(one.body, {one.at, {}}));
+                break;
+            default:
+                one.at = place();
+                CHECK(world.Put(one.body, {one.at, {}}, dice() % 2 ? Others::Wake : Others::Sleep));
+            }
+        }
+        Steps(world, 1);
+        for (const Touch& touch : world.Touches())
+        {
+            if (!touch.zone)
+                continue;
+            const bool first = touch.one.who.user >= 100;
+            bool& is = in[{(first ? touch.one : touch.other).who.body.value,
+                           (first ? touch.other : touch.one).who.body.value}];
+            twice += is == touch.begins;
+            is = touch.begins;
+        }
+        still += calm && !world.Touches().empty();
+        for (size_t z = 0; z < zones.size(); ++z)
+            for (size_t g = 0; g < guests.size(); ++g)
+            {
+                const One &zone = zones[z], &guest = guests[g];
+                const Vec way = Less(guest.at, zone.at);
+                const auto out = [&](float d) { return std::max(std::abs(d) - 15 * zone.size, 0.0f); };
+                const float far =
+                    Length({out(way.x), out(way.y), out(way.z)}) - (guest.large ? 12.0f : 5.0f) * guest.size;
+                const bool may = zone.there && guest.there && some.apart.count({g, 100 + z}) == 0;
+                const bool is = in[{zone.body.value, guest.body.value}];
+                wrong += (is && (!may || far > 0.15f)) || (!is && may && far < -0.05f);
+                inside += is;
+            }
+    }
+    CHECK_EQ(wrong, 0);
+    CHECK_EQ(twice, 0);
+    CHECK(inside > 5000);
+    CHECK(still < 20); // At the first calm step only.
 }

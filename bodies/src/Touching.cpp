@@ -87,33 +87,114 @@ void Touching::Begin(Pair& pair, const JPH::Body& a, const JPH::Body& b, JPH::Su
     touch.speed = std::max(Towards(a, b, point, normal), 0.0f) / unit;
 }
 
+void Touching::RemoveZone(JPH::BodyID zone)
+{
+    zones.erase(std::remove_if(zones.begin(), zones.end(), [&](const Zone& one) { return one.body == zone; }),
+                zones.end());
+}
+
+// What can never move is no guest, and another zone neither.
+bool Touching::IsGuest(const JPH::Body& body) const
+{
+    return body.IsInBroadPhase() && inside.Mine(body) && !inside.Of(body).zone && body.CanBeKinematicOrDynamic();
+}
+
 // Not left to Jolt, which forgets what sleeps and what stands still.
 void Touching::Watch()
 {
-    for (const JPH::BodyID& id : inside.zones)
+    if (zones.empty())
     {
-        const JPH::Body& zone = *inside.Find(id);
-        if (!zone.IsInBroadPhase())
-            continue;
-        JPH::AABox box = zone.GetWorldSpaceBounds();
-        box.ExpandBy(JPH::Vec3::sReplicate(STAYS * inside.settings.unit + inside.Of(zone).rounding + inside.roundest));
-        JPH::AllHitCollisionCollector<JPH::CollideShapeBodyCollector> around;
-        inside.system.GetBroadPhaseQuery().CollideAABox(box, around);
-        for (const JPH::BodyID& other : around.mHits)
+        changed.clear();
+        return;
+    }
+    movers.clear();
+    for (const JPH::BodyID& body : changed)
+        Move(body);
+    for (const JPH::BodyID& body : inside.movedLast)
+        Move(body);
+    changed.clear();
+
+    for (Zone& zone : zones)
+    {
+        const JPH::Body& its = *inside.Find(zone.body);
+        if (!its.IsInBroadPhase())
         {
-            const JPH::Body& body = *inside.Find(other);
-            // What can never move is no guest, and another zone neither.
-            if (inside.Mine(body) && !inside.Of(body).zone && body.CanBeKinematicOrDynamic() &&
-                inside.asking->MayMeet(id.GetIndex(), other.GetIndex()))
-                Look(zone, body);
+            zone.anew = true;
+            continue;
+        }
+        if (zone.anew || inside.Of(its).changed == inside.steps)
+            LookAround(zone, its);
+        else
+            LookAtMovers(zone);
+        zone.anew = false;
+
+        for (Guest& guest : zone.guests)
+        {
+            // The game may answer otherwise than in the step before, so it is asked each time.
+            if (!inside.asking->MayMeet(zone.body.GetIndex(), guest.body.GetIndex()))
+                continue;
+            const JPH::Body& body = *inside.Find(guest.body);
+            if (guest.is == Is::Unknown)
+                guest.is = Look(its, body);
+            else if (guest.is != Is::Out)
+            {
+                const std::uint64_t key = its.GetID() < body.GetID() ? Key(its, body) : Key(body, its);
+                Table& table = TableOf(key);
+                const auto known = table.pairs.find(key);
+                if (known != table.pairs.end())
+                    known->second.seen = inside.steps;
+                else if (guest.is == Is::In)
+                    Look(its, body);
+            }
         }
     }
 }
 
-void Touching::Look(const JPH::Body& zone, const JPH::Body& body)
+void Touching::Move(JPH::BodyID body)
+{
+    const JPH::Body* its = inside.Find(body);
+    if (its == nullptr || inside.Of(*its).changed == inside.steps)
+        return;
+    inside.Of(*its).changed = inside.steps;
+    if (!IsGuest(*its))
+        return;
+    JPH::AABox box = its->GetWorldSpaceBounds();
+    box.ExpandBy(JPH::Vec3::sReplicate(inside.Of(*its).rounding));
+    movers.push_back({body, box});
+}
+
+// The zone is new or somewhere else: everybody near it is a guest that nothing is known of.
+void Touching::LookAround(Zone& zone, const JPH::Body& its)
+{
+    zone.guests.clear();
+    zone.box = its.GetWorldSpaceBounds();
+    zone.box.ExpandBy(JPH::Vec3::sReplicate(STAYS * inside.settings.unit + inside.Of(its).rounding));
+    JPH::AABox box = zone.box;
+    box.ExpandBy(JPH::Vec3::sReplicate(inside.roundest));
+    JPH::AllHitCollisionCollector<JPH::CollideShapeBodyCollector> around;
+    inside.system.GetBroadPhaseQuery().CollideAABox(box, around);
+    for (const JPH::BodyID& other : around.mHits)
+        if (IsGuest(*inside.Find(other)))
+            zone.guests.push_back({other, Is::Unknown});
+}
+
+void Touching::LookAtMovers(Zone& zone)
+{
+    const auto old = [&](const Guest& guest)
+    {
+        const JPH::Body* body = inside.Find(guest.body);
+        return body == nullptr || inside.Of(*body).changed == inside.steps;
+    };
+    zone.guests.erase(std::remove_if(zone.guests.begin(), zone.guests.end(), old), zone.guests.end());
+    for (const Mover& mover : movers)
+        if (zone.box.Overlaps(mover.box))
+            zone.guests.push_back({mover.body, Is::Unknown});
+}
+
+Touching::Is Touching::Look(const JPH::Body& zone, const JPH::Body& body)
 {
     if (zone.GetShape()->MustBeStatic() && body.GetShape()->MustBeStatic())
-        return; // Triangles do not see triangles.
+        return Is::Out; // Triangles do not see triangles.
     const float unit = inside.settings.unit, stays = STAYS * unit;
     JPH::CollideShapeSettings close;
     close.mMaxSeparationDistance = stays + inside.Of(zone).rounding + inside.Of(body).rounding;
@@ -134,7 +215,7 @@ void Touching::Look(const JPH::Body& zone, const JPH::Body& body)
         }
     }
     if (deepest == nullptr)
-        return;
+        return Is::Out;
 
     const bool first = zone.GetID() < body.GetID();
     const JPH::Body &a = first ? zone : body, &b = first ? body : zone;
@@ -149,6 +230,7 @@ void Touching::Look(const JPH::Body& zone, const JPH::Body& body)
         Begin(table.pairs[key], a, b, first ? deepest->mSubShapeID1 : deepest->mSubShapeID2,
               first ? deepest->mSubShapeID2 : deepest->mSubShapeID1, base + deepest->mContactPointOn2, normal);
     }
+    return deep > 0 ? Is::In : Is::AtTheEdge;
 }
 
 void Touching::Tell(std::vector<Touch>& touches)

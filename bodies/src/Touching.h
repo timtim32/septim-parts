@@ -6,11 +6,14 @@
 
 #include <Jolt/Jolt.h>
 
+#include <Jolt/Geometry/AABox.h>
+#include <Jolt/Physics/Body/BodyID.h>
 #include <Jolt/Physics/Collision/ContactListener.h>
 #include <Jolt/Physics/Collision/GroupFilter.h>
 
 #include <mutex>
 #include <unordered_map>
+#include <vector>
 
 namespace septim
 {
@@ -32,6 +35,12 @@ public:
         Meet(a, b, where);
     }
 
+    void AddZone(JPH::BodyID zone) { zones.push_back({zone, {}, {}, true}); }
+    void RemoveZone(JPH::BodyID zone);
+    // The game added the body, took it out or back, put it elsewhere or gave it another shape. What a step moves need
+    // not be told.
+    void Changed(JPH::BodyID body) { changed.push_back(body); }
+
     // After a step: who is in each zone, awake or asleep.
     void Watch();
     // After that: what began and what ended in it.
@@ -44,6 +53,32 @@ private:
         std::uint32_t seen = 0; // The last step in which they were near,
         std::uint32_t puts = 0; // and how often they had been put elsewhere.
         bool told = false;
+    };
+
+    // Who is near a zone. Only who changed is looked at again.
+    enum class Is
+    {
+        Unknown,
+        Out,
+        AtTheEdge, // He stays in if he was in it, and does not come in.
+        In,
+    };
+    struct Guest
+    {
+        JPH::BodyID body;
+        Is is = Is::Unknown;
+    };
+    struct Zone
+    {
+        JPH::BodyID body;
+        JPH::AABox box;
+        std::vector<Guest> guests;
+        bool anew = true; // Nothing is known of its guests.
+    };
+    struct Mover
+    {
+        JPH::BodyID body;
+        JPH::AABox box;
     };
 
     // Several threads tell of contacts at once, so the pairs are spread over some tables.
@@ -60,9 +95,16 @@ private:
     // `normal` goes from a to b.
     void Begin(Pair& pair, const JPH::Body& a, const JPH::Body& b, JPH::SubShapeID partA, JPH::SubShapeID partB,
                JPH::Vec3 point, JPH::Vec3 normal) const;
-    void Look(const JPH::Body& zone, const JPH::Body& body);
+    bool IsGuest(const JPH::Body& body) const;
+    void Move(JPH::BodyID body);
+    void LookAround(Zone& zone, const JPH::Body& its);
+    void LookAtMovers(Zone& zone);
+    Is Look(const JPH::Body& zone, const JPH::Body& body);
 
     World::Inside& inside;
+    std::vector<Zone> zones;
+    std::vector<JPH::BodyID> changed;
+    std::vector<Mover> movers; // Of this step: the guests that zones may have to look at.
     Table tables[TABLES];
 };
 

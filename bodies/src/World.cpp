@@ -164,12 +164,13 @@ BodyId World::Add(const Body& body, std::string* wrong)
     its.rounding = form.rounding;
     inside->roundest = std::max(inside->roundest, its.rounding);
     if (its.zone)
-        inside->zones.push_back(made->GetID());
+        inside->touching.AddZone(made->GetID());
     its.core = form.core - made->GetShape()->GetCenterOfMass();
     Inside::Remember(its, *made);
     Inside::Settle(its, *made);
     inside->Bodies().AddBody(made->GetID(),
                              loose && body.awake ? JPH::EActivation::Activate : JPH::EActivation::DontActivate);
+    inside->touching.Changed(made->GetID());
     inside->Stir(*made);
     if (wrong != nullptr)
         wrong->clear();
@@ -185,7 +186,7 @@ void World::Remove(BodyId body, Others others)
     while (!inside->Of(*inside->Find(body)).joints.empty())
         RemoveJoint({inside->Of(*inside->Find(body)).joints.back()});
     inside->Of(*inside->Find(body)).shape = nullptr;
-    inside->zones.erase(std::remove(inside->zones.begin(), inside->zones.end(), Id(body)), inside->zones.end());
+    inside->touching.RemoveZone(Id(body));
     inside->Bodies().DestroyBody(Id(body));
 }
 
@@ -197,6 +198,7 @@ bool World::TakeOut(BodyId body, Others others)
     if (others == Others::Wake && !its->IsSensor())
         inside->WakeOthers(*its);
     inside->Bodies().RemoveBody(its->GetID());
+    inside->touching.Changed(its->GetID());
     inside->EnableAll(*its);
     inside->Remember(inside->Of(*its), *its);
     return true;
@@ -208,6 +210,7 @@ bool World::PutBack(BodyId body)
     if (its == nullptr || its->IsInBroadPhase())
         return false;
     inside->Bodies().AddBody(its->GetID(), JPH::EActivation::DontActivate);
+    inside->touching.Changed(its->GetID());
     inside->EnableAll(*its);
     inside->Stir(*its);
     return true;
@@ -313,6 +316,7 @@ bool World::Put(BodyId body, const Place& place, Others others)
     inside->Forget(*its);
     inside->Bodies().SetPositionAndRotation(its->GetID(), To(place.at, inside->settings.unit), To(place.turn),
                                             JPH::EActivation::DontActivate);
+    inside->touching.Changed(its->GetID());
     Inside::Remember(inside->Of(*its), *its);
     Inside::Settle(inside->Of(*its), *its);
     if (others == Others::Wake)
@@ -398,6 +402,7 @@ bool World::SetSize(BodyId body, float size)
     if (made.HasError())
         return false;
     inside->Bodies().SetShape(its->GetID(), made.Get(), false, JPH::EActivation::DontActivate);
+    inside->touching.Changed(its->GetID());
     const float grown = size / kept.size;
     if (kept.canFall)
     {
@@ -443,6 +448,7 @@ bool World::SetShape(BodyId body, const Shape& shape)
     // The place stays, and the middle need not.
     kept.middle += kept.turn * (made->GetCenterOfMass() - its->GetShape()->GetCenterOfMass());
     inside->Bodies().SetShape(its->GetID(), made, false, JPH::EActivation::DontActivate);
+    inside->touching.Changed(its->GetID());
     kept.shape = form.shape;
     kept.reach = Inside::Reach(*made);
     kept.rounding = form.rounding * kept.size;
