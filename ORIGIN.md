@@ -252,6 +252,10 @@ One row per source file. "Contact" is any earlier contact of the author with the
 | `bodies/src/Shape.cpp` | timtim32, with Claude (session `bodies-part`) | The describing side's page on loose things; calls Jolt Physics (MIT), nothing copied from it | None |
 | `bodies/src/Inside.h` | timtim32, with Claude (session `bodies-part`) | The describing side's page on loose things; calls Jolt Physics (MIT), nothing copied from it. The numbers at the top were tried out against the measured cases | None |
 | `bodies/src/World.cpp` | timtim32, with Claude (session `bodies-part`) | The describing side's page on loose things; calls Jolt Physics (MIT), nothing copied from it | None |
+| `bodies/tools/Scene.h` | timtim32, with Claude (session `bodies-part`) | The describing side's page about its files | None |
+| `bodies/tools/Scene.cpp` | timtim32, with Claude (session `bodies-part`) | The describing side's page about its files | None |
+| `bodies/tools/Cases.cpp` | timtim32, with Claude (session `bodies-part`) | The describing side's page about its files | None |
+| `bodies/tools/compare.py` | timtim32, with Claude (session `bodies-part`) | The describing side's page about its files | None |
 | `bodies/tests/Places.h` | timtim32, with Claude (session `bodies-part`) | Own; the places are made up | None |
 | `bodies/tests/TestShapes.cpp` | timtim32, with Claude (session `bodies-part`) | Own; the shapes are made up | None |
 | `bodies/tests/TestWorld.cpp` | timtim32, with Claude (session `bodies-part`) | `bodies/BEHAVIOUR.md`; the places are made up | None |

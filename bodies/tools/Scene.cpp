@@ -1,0 +1,166 @@
+#include "Scene.h"
+
+#include <cmath>
+#include <sstream>
+
+using namespace septim::bodies;
+
+namespace scene
+{
+namespace
+{
+bool Take(std::istringstream& line, float* to, int count)
+{
+    for (int i = 0; i < count; ++i)
+        if (!(line >> to[i]))
+            return false;
+    return true;
+}
+
+Vec Long(const float* f) { return {f[0] * FILE_UNIT, f[1] * FILE_UNIT, f[2] * FILE_UNIT}; }
+
+// From three columns.
+Turn TurnOf(const float* c)
+{
+    const float xx = c[0], yx = c[1], zx = c[2], xy = c[3], yy = c[4], zy = c[5], xz = c[6], yz = c[7], zz = c[8];
+    // The largest of the four first, so that nothing is divided by almost nothing.
+    const float w = 1 + xx + yy + zz, x = 1 + xx - yy - zz, y = 1 - xx + yy - zz, z = 1 - xx - yy + zz;
+    if (w >= x && w >= y && w >= z)
+        return {zy - yz, xz - zx, yx - xy, w};
+    if (x >= y && x >= z)
+        return {x, yx + xy, xz + zx, zy - yz};
+    if (y >= z)
+        return {yx + xy, y, zy + yz, xz - zx};
+    return {xz + zx, zy + yz, z, yx - xy};
+}
+} // namespace
+
+std::string Read(std::istream& in, Scene& scene)
+{
+    std::string text;
+    for (int number = 1; std::getline(in, text); ++number)
+    {
+        std::istringstream line(text);
+        std::string what;
+        line >> what;
+        if (what.empty() || what[0] == '#' || what == "gravity")
+            continue;
+        const std::string where = "line " + std::to_string(number) + ": ";
+        float f[24];
+        if (what == "body")
+        {
+            Item item;
+            std::string skipped;
+            int awake = 0;
+            line >> skipped >> item.reference >> item.name >> skipped >> skipped >> skipped >> item.layer >> awake;
+            if (!Take(line, f, 12))
+                return where + "a body without a place";
+            item.body.place = {Long(f + 9), TurnOf(f)};
+            item.body.awake = awake != 0;
+            scene.items.push_back(item);
+            continue;
+        }
+        if (what == "joint" || what == "soft" || what == "apart" || what == "hold" || what == "water")
+        {
+            ++scene.left;
+            continue;
+        }
+        if (scene.items.empty())
+            return where + "nothing before the first body can have it";
+        Item& item = scene.items.back();
+        Body& body = item.body;
+        if (what == "still")
+        {
+            if (!Take(line, f, 2))
+                return where + "friction and bounce";
+            body.friction = f[0];
+            body.bounce = f[1];
+        }
+        else if (what == "weight")
+        {
+            if (!Take(line, f, 20 + 3))
+                return where + "a weight has 23 numbers";
+            body.weight = f[0];
+            body.friction = f[1];
+            body.bounce = f[2];
+            body.damping = f[3];
+            body.spinDamping = f[4];
+            body.topSpeed = f[5] * FILE_UNIT;
+            body.topSpin = f[6];
+            body.middle = Long(f + 8);
+            for (int i = 0; i < 9; ++i)
+                body.inertia[i] = f[11 + i] * FILE_UNIT * FILE_UNIT;
+            body.speed = Long(f + 20);
+            if (!Take(line, f, 3))
+                return where + "a weight without a spin";
+            body.spin = {f[0], f[1], f[2]};
+        }
+        else if (what == "triangle")
+        {
+            if (!Take(line, f, 11))
+                return where + "a triangle has three corners";
+            // All triangles of a body are one piece.
+            if (item.pieces.empty() || item.pieces.back().kind != Piece::Kind::Mesh)
+            {
+                item.pieces.emplace_back();
+                item.pieces.back().kind = Piece::Kind::Mesh;
+            }
+            Piece& mesh = item.pieces.back();
+            for (int corner = 0; corner < 3; ++corner)
+            {
+                mesh.corners.push_back(static_cast<std::uint32_t>(mesh.points.size()));
+                mesh.points.push_back(Long(f + 2 + corner * 3));
+            }
+            mesh.materials.push_back(static_cast<std::uint32_t>(f[0]));
+        }
+        else
+        {
+            Piece piece;
+            if (!Take(line, f, 14))
+                return where + "a shape without a place";
+            piece.material = static_cast<std::uint32_t>(f[0]);
+            const float rounding = f[1] * FILE_UNIT;
+            piece.place = {Long(f + 11), TurnOf(f + 2)};
+            if (what == "box")
+            {
+                piece.kind = Piece::Kind::Box;
+                piece.rounding = rounding;
+                if (!Take(line, f, 3))
+                    return where + "a box without a size";
+                piece.half = Long(f);
+            }
+            else if (what == "capsule")
+            {
+                piece.kind = Piece::Kind::Capsule;
+                piece.radius = rounding;
+                if (!Take(line, f, 6))
+                    return where + "a capsule without ends";
+                piece.ends[0] = Long(f);
+                piece.ends[1] = Long(f + 3);
+            }
+            else if (what == "sphere")
+            {
+                piece.kind = Piece::Kind::Sphere;
+                piece.radius = rounding;
+            }
+            else if (what == "hull")
+            {
+                piece.kind = Piece::Kind::Hull;
+                piece.rounding = rounding;
+                int count = 0;
+                line >> count;
+                for (int i = 0; i < count; ++i)
+                {
+                    if (!Take(line, f, 3))
+                        return where + "a hull with too few corners";
+                    piece.points.push_back(Long(f));
+                }
+            }
+            else
+                return where + "unknown: " + what;
+            item.pieces.push_back(piece);
+        }
+    }
+    return "";
+}
+} // namespace scene

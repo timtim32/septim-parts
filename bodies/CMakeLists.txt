@@ -8,6 +8,11 @@ add_library(septim_bodies STATIC src/Shape.cpp src/World.cpp)
 target_include_directories(septim_bodies PUBLIC include)
 target_link_libraries(septim_bodies PRIVATE septim_jolt)
 
+if(PROJECT_IS_TOP_LEVEL)
+    add_executable(bodies_cases tools/Cases.cpp tools/Scene.cpp)
+    target_link_libraries(bodies_cases PRIVATE septim_bodies)
+endif()
+
 if(SEPTIM_PARTS_TESTS)
     add_executable(bodies_tests tests/TestShapes.cpp tests/TestWorld.cpp)
     add_executable(bodies_throws tests/TestThrows.cpp)
