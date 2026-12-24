@@ -1,19 +1,19 @@
-# Leaves and trunks: what the part must do
+# Leaves, trunks and flat trees: what the part must do
 
 Written by the builder in own words, after the first versions of the describing side (24 December 2026): one page for the
-picture, one for the shadows. Where they differ from this page, they count.
+picture, one for the shadows, and one for trees that are one flat picture. Where they differ from this page, they count.
 
 Marks: `[code]` found in the present program by the describing side, `[counted]` counted in recordings of the running game,
 `[card]` seen in pictures that the graphics card made, `[measured]` single surfaces put through the present way by the
-describing side, `[own]` our choice.
+describing side, `[worked out]` calculated by the describing side with a plain program, `[own]` our choice.
 
 ## In short
 
-The part holds the shaders for trees near the player, and what a program needs to feed them. A leaf, its branch and their
-shadows must move together, so all of them take the wind from one place. `[own]`
+The part holds the shaders for trees near the player and for the woods far away, and what a program needs to feed them. A leaf,
+its branch and their shadows must move together, so all of them take the wind from one place. `[own]`
 
-Not its work: growing a tree and choosing its level of detail (`trees`), the rows of a mesh (`geometry`), far trees and the
-flat picture of a tree, and what reads the shadow maps.
+Not its work: growing a tree and choosing its level of detail (`trees`), the rows of a mesh (`geometry`), making the flat
+picture of a tree, choosing when a flat tree becomes a real one, and what reads the shadow maps.
 
 ## A leaf
 
@@ -68,6 +68,32 @@ What a leaf gives back is its picture times the light on it. `[code]` `[card]` C
 - **All in one draw.** Today a trunk is now and then drawn as light, then shine, then fog. Those must land on exactly the same
   depth, so replace all draws of a trunk at once. `[own]`
 
+## Trees that are one flat picture
+
+An upright rectangle with a picture of the whole tree: no bumps, no shine, no lamp, no wind. `[counted]` There are two kinds.
+A **far tree** is one of up to 228 in a draw, 13,000 to 98,000 units away in the recordings. A **tree card** is drawn alone,
+near enough to become a real tree soon, and the program turns it.
+
+- **Light:** the sky's, and the sun's by its height alone, as on level ground: straight above all of it, at 30 degrees half, below
+  the ground none. The side it comes from does not count. `[measured]` A far tree shows the part of the sun that its brightness
+  says, which was 0.91 for all that were recorded `[counted]`; a card always shows 0.85. `[measured]` For a card "up" is what its
+  corners give as their facing.
+- **Where a far tree stands:** upright on its foot, and square to the way the camera looks, taken level. So all trees of a picture
+  stand parallel, also those at its side. The first number of a corner goes to the right as the camera sees it, the third up,
+  both times the size of the tree. A camera that looks straight down gives no broken numbers. `[own]`
+- **Where it ends:** by the distance from the eye to its foot. The game says where trees begin to go and over how many units; 96 % of
+  the way a tree is still whole, and then it is gone at once. `[measured]` A soft end, by holes that grow, is allowed. `[own]`
+- **Holes:** a pixel of a far tree counts when the alpha of the picture is above 0.45; of a card above its cut-off, 84 when it is
+  wholly there and 255 when it is gone. `[measured]` `[counted]` The program works that out with the rules of `trees`.
+- **The picture** is read sharper than a card does by itself: by 0.75 of a size for far trees and 0.25 for cards. The builder found
+  that by holding the draws against the recordings; [QUESTIONS.md](QUESTIONS.md) asks where it comes from. Without it far woods are
+  thinner and less clear. The picture stops at its edge and does not repeat. Both sides are drawn, and depth is tested and written. `[counted]`
+- **Fog** as below. By depth alone, trees on hills at the side of the picture would be off by up to 17 %. `[worked out]` In rain cards are
+  fog and nothing else, and still drawn.
+
+These trees look as they did and not better: Septim's own far trees will take the
+place of the first kind for who wants that. `[own]`
+
 ## Fog
 
 None up to the near distance, all at the far one, an even rise in between, over the finished colour. The distance of a point is
@@ -76,18 +102,20 @@ must be the fog of everything around the tree. `[measured]`
 
 ## What a program can hang in `[own]`
 
-| | Leaves | Trunks |
-|---|---|---|
-| The sun's shadow | takes the sun's share, and the light through the leaves wholly | takes the sun's share and the shine |
-| The sky's light by direction | - | in place of the plain one |
-| The lamp's shadow | - | takes the lamp's share |
+| | Leaves | Trunks | Tree cards |
+|---|---|---|---|
+| The sun's shadow | takes the sun's share, and the light through the leaves wholly | takes the sun's share and the shine | takes the sun's share |
+| The sky's light by direction | - | in place of the plain one | in place of the plain one |
+| The lamp's shadow | - | takes the lamp's share | - |
+
+Far trees take none of these.
 
 So sky, sun and lamp stay apart until the end of the pixel half. What a program needs around that `[code]`:
 
 - **A call before everything else,** also before a leaf throws a pixel away: a shadow works out its place from how things change to the pixels
   beside it, and after a hole that cannot be trusted.
 - **How much a shadow could take,** along with the question. Reading a shadow is dear, and there is no need where no sun arrives.
-- **At the end of a trunk** how much of the light was sun, without shine and before the colour of the bark. What darkens corners later wants to
+- **At the end of a trunk or a flat tree** how much of the light was sun, without shine and before the colour of the picture. What darkens corners later wants to
   know it.
 
 ## Wind
@@ -108,7 +136,7 @@ The phases stay small: the program takes off whole swings. `[code]`
 
 - Depth test "nearer or same", depth written, no bias, no mixing, both sides drawn. `[code]` `[counted]`
 - The picture lies half a pixel to the right and down, as on the page of `shadows`. `[card]`
-- The colour picture repeats, and is read smoothly, also between its levels, with up to 8 samples on edge. `[code]`
+- The colour picture repeats, but for flat trees, and is read smoothly, also between its levels, with up to 8 samples on edge. `[code]`
 - A shadow map has no colour beside it, and a shadow must work in any rectangle of a larger picture. `[own]`
 
 ## Good is
@@ -131,6 +159,16 @@ The phases stay small: the program takes off whole swings. `[code]`
 | Single pixels, on average | 10 % | - | 10 % |
 | How pixels differ from their block | - | - | 5.5 % |
 | Corners | 0.01 pixel | - | 1 pixel |
+
+| Flat trees, as a part of the middle brightness | From 500 pixels | Smaller |
+|---|---:|---:|
+| Covered pixels that differ | 6 % | 10 % |
+| The colour of the whole | 2 % | 3 % |
+| Blocks of 8 x 8 pixels, on average | 3 % | 5 % |
+| Single pixels, on average | 8 % | 8 % |
+| Corners | 0.01 pixel | 0.01 pixel |
+
+In single points of flat trees a corner lands within 0.1 unit, and shown or not shown is always right.
 
 Single points of light: 2 % of the brightest light in the point. Of the 80 of trunks, four may be further off, where the shine
 ends.

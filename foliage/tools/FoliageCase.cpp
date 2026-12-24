@@ -3,12 +3,15 @@
 //         RESULT: the piece that the case names. SEEN: what the vertex half gives for each corner. Both plain floats.
 //         ROCK and RUSTLE are added to the phases.
 //     foliage_case light LIGHT RESULT
-//         The light on the single points of light.json, three floats each.
+//         The light on the single points of light.json, three floats each. For those of trees that are one flat picture
+//         eight: where the corner lands, 1 when it is shown, and the light.
 //     foliage_case time CASE...
 //         The time on the card for one draw of each.
 #include "Recording.h"
 #include "septim/foliage/Foliage.h"
 
+#include <cmath>
+#include <cstddef>
 #include <cstdio>
 #include <cstring>
 
@@ -37,9 +40,56 @@ TreeLight TreeLightOf(const json::Value& n)
     return tree;
 }
 
+// ---- Trees that are one flat picture ----
+
+constexpr std::uint32_t FLAT_FLOATS = 11; // What the vertex half gives for a corner.
+
+card::Mesh MeshOf(const std::vector<FarTree>& trees)
+{
+    return made::MeshOf(
+        trees, {{TREE_STANDS, 4, offsetof(FarTree, place)}, {TREE_BRIGHTNESS, 1, offsetof(FarTree, brightness)}});
+}
+
+FarTree FarTreeOf(const json::Value& from)
+{
+    FarTree tree{};
+    Fill(tree.place, from["place"]);
+    tree.size = from["size"].Float();
+    tree.brightness = from["brightness"].Float();
+    return tree;
+}
+
+// What a case and a point of light.json have alike: the light, the camera and the far end. Without `ends` no tree is
+// too far away.
+void PutFlat(const json::Value& n, bool far, bool ends, FlatNumbers& numbers, card::Draw& draw)
+{
+    draw.rows.assign(20, 0.0f);
+    Rows rows(draw.rows.data(), draw.rows.size() * 4);
+    Fill(numbers.sunWay, n["sun way"]);
+    Light light{};
+    Fill(light.sky, n["sky light"]);
+    Fill(light.sun, n["sun light"]);
+    Fill(light.fog, n["fog"]["colour"]);
+    SetFog(light, n["fog"]["near end"].Float(), n["fog"]["far end"].Float());
+    numbers.light = rows.Put(light);
+    if (far)
+    {
+        Woods woods{};
+        float eye[3] = {}, look[3] = {};
+        Fill(eye, n["eye"]);
+        Fill(look, n["look"]);
+        SetView(woods, eye, look);
+        SetEnd(woods, ends ? n["fade"]["begins"].Float() : 1e9f, n["fade"]["over"].Float());
+        numbers.woods = rows.Put(woods);
+    }
+    draw.vertex = far ? "far_tree.vert" : "tree_card.vert";
+    draw.pixel = far ? "far_tree.frag" : "tree_card.frag";
+}
+
 struct Case : Recorded
 {
     card::Picture pictures[2];
+    card::Mesh trees;         // Far trees only.
     std::uint32_t floats = 0; // What the vertex half gives for a corner.
     bool shadow = false;
 
@@ -47,6 +97,14 @@ struct Case : Recorded
     {
         if (!Open(path, error))
             return false;
+        const std::string& kind = c["kind"].text;
+        if (kind == "far trees" || kind == "tree card")
+            return ReadFlat(kind == "far trees", error);
+        if (c["numbers"]["group wind"].list.empty())
+        {
+            error = "no case of leaves, a trunk or a flat tree: " + path;
+            return false;
+        }
         shadow = c["side"].kind == json::Value::Kind::Number;
         const json::Value& n = c["numbers"];
 
@@ -119,6 +177,53 @@ struct Case : Recorded
             }
         return true;
     }
+
+    bool ReadFlat(bool far, std::string& error)
+    {
+        const json::Value& n = c["numbers"];
+        Add("place", PLACE, 3);
+        Add("picture place", PICTURE_PLACE, 2);
+        Add("facing", FACING, 3);
+        FlatNumbers numbers{};
+        FillRows(numbers.toScreen, n["to screen"]);
+        numbers.cutOff =
+            far ? FAR_CUT_OFF : CutOffFor(static_cast<std::uint8_t>(std::lround(c["cut-off"].number * 255)));
+        PutFlat(n, far, true, numbers, draw);
+        if (far)
+        {
+            // The case repeats the four corners for each tree, with the number of the tree. Here they are there once.
+            const std::size_t bytes = 4 * std::size_t{mesh.rowBytes}, count = n["copies"].list.size(),
+                              copy = At("copy");
+            bool alike = mesh.rows.size() == bytes * count && mesh.triangles.size() == 6 * count;
+            for (std::size_t i = 0; alike && i < 4 * count; ++i)
+            {
+                const std::uint8_t* const row = &mesh.rows[i * mesh.rowBytes];
+                float of;
+                std::memcpy(&of, row + copy, 4);
+                alike = std::memcmp(row, &mesh.rows[i % 4 * mesh.rowBytes], copy) == 0 &&
+                        static_cast<std::size_t>(of) == i / 4;
+            }
+            if (!alike)
+            {
+                error = "the trees do not stand behind each other with the same four corners";
+                return false;
+            }
+            mesh.rows.resize(bytes);
+            mesh.triangles.resize(6);
+            std::vector<FarTree> all;
+            for (const json::Value& tree : n["copies"].list)
+                all.push_back(FarTreeOf(tree));
+            trees = MeshOf(all);
+            draw.copies = &trees;
+        }
+        draw.numbers = BytesOf(numbers);
+        floats = FLAT_FLOATS;
+        if (!Take(c["pictures"]["colour"].text, pictures[0], error))
+            return false;
+        pictures[0].repeats = false;
+        draw.pictures = {&pictures[0]};
+        return true;
+    }
 };
 
 int DrawOne(card::Card& card, char** words, float rock, float rustle)
@@ -142,6 +247,76 @@ int DrawOne(card::Card& card, char** words, float rock, float rustle)
                : Fail("cannot write");
 }
 
+// The points of trees that are one flat picture, as LightAll does those of leaves and trunks: far trees first, then
+// tree cards.
+int LightFlat(card::Card& card, const json::Value& all, const char* to)
+{
+    std::vector<json::Value> points = all["far trees"].list;
+    const std::size_t far = points.size();
+    points.insert(points.end(), all["tree card"].list.begin(), all["tree card"].list.end());
+    const std::uint32_t width = static_cast<std::uint32_t>(points.size());
+    struct Row
+    {
+        float place[3], picture[2], facing[3];
+    };
+    std::vector<card::Mesh> meshes(points.size()), trees(points.size());
+    std::vector<card::Picture> pictures(points.size());
+    std::vector<card::Draw> draws(points.size());
+    std::vector<float> lands, seen, colour, depth, result;
+    std::string error;
+    for (std::size_t i = 0; i < points.size(); ++i)
+    {
+        const json::Value& p = points[i];
+        Row row{};
+        Fill(row.place, p["corner"]);
+        Fill(row.facing, p["facing"]);
+        meshes[i] = made::MeshOf(std::vector<Row>{row}, {{PLACE, 3, offsetof(Row, place)},
+                                                         {PICTURE_PLACE, 2, offsetof(Row, picture)},
+                                                         {FACING, 3, offsetof(Row, facing)}});
+        Four dot = {};
+        Fill(dot, p["picture"]);
+        pictures[i] = OneDot(dot);
+        card::Draw& draw = draws[i];
+        draw.mesh = &meshes[i];
+        draw.pictures = {&pictures[i]};
+        if (i < far)
+        {
+            trees[i] = MeshOf(std::vector<FarTree>{FarTreeOf(p["tree"])});
+            draw.copies = &trees[i];
+        }
+        FlatNumbers numbers{};
+        numbers.cutOff = i < far ? FAR_CUT_OFF : CutOffFor(static_cast<std::uint8_t>(p["cut-off"].number));
+
+        // Where it lands, with its own camera, also when it is too far away to be there.
+        FillRows(numbers.toScreen, p["to screen"]);
+        PutFlat(p, i < far, false, numbers, draw);
+        draw.numbers = BytesOf(numbers);
+        draw.vertex = "seen_" + draw.vertex;
+        if (!card.Corners(draw, FLAT_FLOATS, seen, error))
+            return Fail(error);
+        lands.insert(lands.end(), seen.begin(), seen.begin() + 4);
+
+        // And its light, on a dot of its own.
+        std::memset(numbers.toScreen, 0, sizeof(numbers.toScreen));
+        LandOn(numbers.toScreen, i, width, {seen[0], seen[1], seen[2], seen[3]});
+        PutFlat(p, i < far, true, numbers, draw);
+        draw.numbers = BytesOf(numbers);
+        draw.vertex = "seen_" + draw.vertex;
+        draw.points = true;
+    }
+    if (!card.Render(width, 1, {0, 0, width, 1}, draws, &colour, depth, error))
+        return Fail(error);
+    for (std::size_t i = 0; i < points.size(); ++i)
+    {
+        for (std::size_t k = 0; k < 4; ++k)
+            result.push_back(lands[4 * i + k]);
+        result.push_back(depth[i] < 1 ? 1.0f : 0.0f);
+        for (std::size_t k = 0; k < 3; ++k)
+            result.push_back(colour[3 * i + k]);
+    }
+    return Save(to, result) ? 0 : Fail("cannot write");
+}
+
 // Each point is a corner of its own that lands on one pixel, with everything as light.json gives it. So the light comes
 // from both halves as they are.
 int LightAll(card::Card& card, const char* from, const char* to)
@@ -149,6 +324,8 @@ int LightAll(card::Card& card, const char* from, const char* to)
     json::Value all;
     if (!json::Reader::Read(Load(from), all))
         return Fail("no light.json");
+    if (!all["far trees"].list.empty())
+        return LightFlat(card, all, to);
     struct Row
     {
         float place[3], picture[2], values[4], facing[3], right[3], up[3];
@@ -245,7 +422,7 @@ int TimeOne(card::Card& card, const char* path)
         return Fail(error);
     const std::size_t pixels = Drawn(depth);
     std::printf("%-26s %5u corners %7zu pixels  %6.2f microseconds a draw\n", one.c["name"].text.c_str(),
-                one.mesh.Rows(), pixels, nanoseconds / 1000);
+                one.mesh.Rows() * (one.draw.copies ? one.trees.Rows() : 1), pixels, nanoseconds / 1000);
     return 0;
 }
 } // namespace

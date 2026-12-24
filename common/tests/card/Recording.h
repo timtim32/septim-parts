@@ -206,23 +206,28 @@ private:
     std::string folder;
 };
 
-// Puts a corner on dot `i` of a picture that is one dot high, as far away for the fog as `own`, its own "to screen",
-// puts it. Without one, 1.
+// Puts a corner on dot `i` of a picture that is one dot high, and as far away for the fog as `lands`, where another "to
+// screen" puts it.
+inline void LandOn(float (&toScreen)[4][4], std::size_t i, std::uint32_t width, const double (&lands)[4])
+{
+    const double far = lands[0] * lands[0] + lands[1] * lands[1] + lands[3] * lands[3];
+    const double across = 2 * static_cast<double>(i) / width - 1, w = std::sqrt(far / (across * across + 2));
+    toScreen[0][3] = static_cast<float>(across * w);
+    toScreen[1][3] = toScreen[3][3] = static_cast<float>(w);
+}
+// The same, for the "to screen" `own` and a place. Without one, 1 away.
 inline void LandOn(float (&toScreen)[4][4], std::size_t i, std::uint32_t width, const json::Value& own,
                    const float (&place)[3])
 {
-    double far = 0;
+    double lands[4] = {};
     for (const std::size_t r : {std::size_t{0}, std::size_t{1}, std::size_t{3}})
     {
         float row[4] = {0, 0, 0, 1};
         if (!own.list.empty())
             Fill(row, own.list.at(r));
-        const double x = double{row[0]} * place[0] + double{row[1]} * place[1] + double{row[2]} * place[2] + row[3];
-        far += x * x;
+        lands[r] = double{row[0]} * place[0] + double{row[1]} * place[1] + double{row[2]} * place[2] + row[3];
     }
-    const double across = 2 * static_cast<double>(i) / width - 1, w = std::sqrt(far / (across * across + 2));
-    toScreen[0][3] = static_cast<float>(across * w);
-    toScreen[1][3] = toScreen[3][3] = static_cast<float>(w);
+    LandOn(toScreen, i, width, lands);
 }
 
 // How many dots of a depth picture were drawn.
