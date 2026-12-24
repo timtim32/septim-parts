@@ -232,7 +232,8 @@ public:
     // These say no, and change nothing, when the body is not there or something is not a number.
 
     // There at once, also for a ray before the next step. It goes on sleeping or keeps its speed, and is not seen on
-    // the way. For people and animals, whom the walking part moves between steps.
+    // the way. For people and animals, whom the walking part moves between steps. What is driven and is there already
+    // may fall asleep, and wakes nobody.
     bool Put(BodyId body, const Place& place, Others others = Others::Wake);
     // As `Read` or `Moved` told it, from a save: its place, and its speed and spin when it was awake. Asleep it stays
     // exactly there. It wakes nobody. Give all bodies of a thing before the next step.

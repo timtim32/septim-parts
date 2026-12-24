@@ -250,6 +250,7 @@ bool World::Step(JPH::JobSystem* workers)
     active([&](JPH::Body& body) { in.awakeBefore.push_back(body.GetID()); });
     remember(in.awakeBefore);
 
+    in.pulls.Listen(in.system);
     const JPH::EPhysicsUpdateError error = in.system.Update(
         STEP, PARTS, &in.temporary, workers != nullptr ? workers : static_cast<JPH::JobSystem*>(&in.alone));
 
@@ -310,17 +311,25 @@ bool World::Put(BodyId body, const Place& place, Others others)
     JPH::Body* its = inside->Find(body);
     if (its == nullptr || !Sane(place))
         return false;
-    if (others == Others::Wake && its->IsInBroadPhase() && !its->IsSensor())
-        inside->WakeOthers(*its);
-    ++inside->Of(*its).puts;
-    inside->Forget(*its);
-    inside->Bodies().SetPositionAndRotation(its->GetID(), To(place.at, inside->settings.unit), To(place.turn),
-                                            JPH::EActivation::DontActivate);
-    inside->touching.Changed(its->GetID());
-    Inside::Remember(inside->Of(*its), *its);
-    Inside::Settle(inside->Of(*its), *its);
-    if (others == Others::Wake)
-        inside->Stir(*its);
+    Inside::Kept& kept = inside->Of(*its);
+    const JPH::Vec3 at = To(place.at, inside->settings.unit);
+    const JPH::Quat turn = To(place.turn);
+    // The game puts everybody in his place in each step, also who stands still. That may cost nothing.
+    const bool stays = its->IsKinematic() && turn == its->GetRotation() &&
+                       at + turn * its->GetShape()->GetCenterOfMass() == its->GetCenterOfMassPosition();
+    if (!stays)
+    {
+        if (others == Others::Wake && its->IsInBroadPhase() && !its->IsSensor())
+            inside->WakeOthers(*its);
+        ++kept.puts;
+        inside->Forget(*its);
+        inside->Bodies().SetPositionAndRotation(its->GetID(), at, turn, JPH::EActivation::DontActivate);
+        inside->touching.Changed(its->GetID());
+        if (others == Others::Wake)
+            inside->Stir(*its);
+        Inside::Settle(kept, *its);
+    }
+    Inside::Remember(kept, *its);
     return true;
 }
 

@@ -147,8 +147,22 @@ public:
     };
     std::map<std::uint32_t, Pull> all; // By the number of the body.
 
+    // Only while there is something to pull: with a listener Jolt goes through a whole step, also when everything
+    // sleeps.
+    void Listen(JPH::PhysicsSystem& system)
+    {
+        if (listens == !all.empty())
+            return;
+        listens = !all.empty();
+        if (listens)
+            system.AddStepListener(this);
+        else
+            system.RemoveStepListener(this);
+    }
+
 private:
     World::Inside& inside;
+    bool listens = false;
 };
 
 struct World::Inside
@@ -222,7 +236,6 @@ struct World::Inside
         physics.mPointVelocitySleepThreshold = 1000;
         system.SetPhysicsSettings(physics);
         system.SetContactListener(&touching);
-        system.AddStepListener(&pulls);
         kept.resize(its.mostBodies);
     }
 
