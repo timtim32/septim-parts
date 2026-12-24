@@ -395,6 +395,36 @@ TEST_CASE("a stack stays up, however it begins")
     }
 }
 
+// With too few rounds of the solver some of these fall, while the stacks above still stand.
+TEST_CASE("a stack of cylinders that is let down from higher does not fall")
+{
+    Piece piece;
+    piece.kind = Piece::Kind::Cylinder;
+    piece.radius = 9;
+    piece.ends[0] = {0, 0, -2};
+    piece.ends[1] = {0, 0, 2};
+    std::mt19937 dice(7);
+    const auto hair = [&] { return static_cast<float>(dice() % 2001) * 1e-6f - 0.001f; };
+    for (int run = 0; run < 12; ++run)
+    {
+        World world;
+        AddStill(world, Box({500, 500, 10}), {0, 0, -10});
+        std::vector<BodyId> stack;
+        for (int i = 0; i < 10; ++i)
+        {
+            const float x = hair(), y = hair(), z = hair();
+            stack.push_back(world.Add(Thing({piece}, {x, y, 3 + static_cast<float>(i) * 5 + z}, i % 2 ? 1.0f : 4.0f)));
+        }
+        Steps(world, 300);
+        for (size_t i = 0; i < stack.size(); ++i)
+        {
+            const Vec at = world.Read(stack[i]).place.at;
+            CHECK(std::abs(at.x) + std::abs(at.y) < 2);
+            CHECK(std::abs(at.z - (2 + static_cast<float>(i) * 4)) < 2); // Under its own weight it sags a little.
+        }
+    }
+}
+
 TEST_CASE("top speeds and another weight")
 {
     World world;

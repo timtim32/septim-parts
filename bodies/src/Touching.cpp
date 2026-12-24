@@ -248,6 +248,13 @@ void Touching::Tell(std::vector<Touch>& touches)
             const JPH::Body* a = inside.Find(pair.touch.one.who.body);
             const JPH::Body* b = inside.Find(pair.touch.other.who.body);
             const bool there = a != nullptr && b != nullptr && a->IsInBroadPhase() && b->IsInBroadPhase();
+            // It goes up by one thing a step, which is soon enough: a pile does not wander that fast.
+            if (there && pair.seen + 1 == inside.steps && a->IsDynamic() && b->IsDynamic())
+            {
+                const bool above = b->GetCenterOfMassPosition().GetZ() > a->GetCenterOfMassPosition().GetZ();
+                World::Inside::Kept& upper = inside.Of(above ? *b : *a);
+                upper.found = std::max(upper.found, inside.Of(above ? *a : *b).under + 1);
+            }
             // Of what sleeps nothing is heard, and it stays where it is. In zones it is looked for each time.
             const bool zone = pair.touch.zone;
             const bool sleeps = there && !zone && !a->IsActive() && !b->IsActive() &&
@@ -268,6 +275,21 @@ void Touching::Tell(std::vector<Touch>& touches)
             at = table.pairs.erase(at);
         }
     std::sort(touches.begin(), touches.end(), Before);
+}
+
+void Touching::CountUnder()
+{
+    for (const JPH::BodyID& id : inside.movedLast)
+    {
+        JPH::Body& body = *inside.Find(id);
+        World::Inside::Kept& its = inside.Of(body);
+        if (!body.IsDynamic() || !inside.Mine(body))
+            continue;
+        its.under =
+            std::min(its.found, ROUNDS); // Two that lie beside each other may take turns in being the upper one.
+        its.found = 0;
+        body.GetMotionProperties()->SetNumVelocityStepsOverride(World::Inside::RoundsOf(its));
+    }
 }
 
 bool Asking::CanCollide(const JPH::CollisionGroup& one, const JPH::CollisionGroup& other) const

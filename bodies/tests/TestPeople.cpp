@@ -194,6 +194,40 @@ TEST_CASE("somebody who sits down stays the same body")
     CHECK(!world.SetShape(thing, Upright(20, 130)));
 }
 
+TEST_CASE("somebody who is put at the same place in each step rests, and is still there for a trap")
+{
+    World world;
+    AddStill(world, Box({500, 500, 10}), {0, 0, -10});
+    // Turned and higher up, so that the place has to be worked out.
+    const Place place = {{12.3f, -45.6f, 7.8f}, About({0, 0, 1}, 33)};
+    const BodyId walker = world.Add(Person(place.at));
+    const BodyId stone = world.Add(Thing({Box({5, 5, 5})}, {12.3f, -45.6f + 25.1f, 5}));
+    const BodyId trap = world.Add(Spikes({200, -45.6f, 40}));
+    CHECK(world.Put(walker, place));
+    Count hurt;
+    size_t moved = 0;
+    for (int step = 0; step < 400; ++step)
+    {
+        CHECK(world.Put(walker, place));
+        Steps(world, 1);
+        hurt.Take(world, trap, walker);
+        if (step >= 200)
+            moved += world.Moved().size();
+    }
+    CHECK_EQ(moved, 0u); // He, and the stone that lies against him.
+    CHECK(!world.Read(stone).awake);
+    CHECK_EQ(hurt.begins, 0);
+    for (float x = 200; x > -100; x -= 5)
+    {
+        CHECK(world.Drive(trap, {{x, -45.6f, 40}, {}}));
+        CHECK(world.Put(walker, place));
+        Steps(world, 1);
+        hurt.Take(world, trap, walker);
+    }
+    CHECK_EQ(hurt.begins, 1);
+    CHECK_EQ(hurt.ends, 1);
+}
+
 TEST_CASE("who searches in the world himself can ask whom he met")
 {
     World world;

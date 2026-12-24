@@ -21,7 +21,10 @@ JPH::EMotionType TypeOf(Motion motion)
                                       : JPH::EMotionType::Static;
 }
 
-JPH::ObjectLayer LayerOf(Motion motion) { return motion == Motion::Still ? STILL : MOVES; }
+JPH::ObjectLayer LayerOf(Motion motion)
+{
+    return motion == Motion::Still ? STILL : motion == Motion::Driven ? DRIVEN : MOVES;
+}
 
 // Whether a body can have it: the same both ways, and more than nothing about every axis.
 bool Sensible(const float (&m)[9])
@@ -142,7 +145,6 @@ BodyId World::Add(const Body& body, std::string* wrong)
         settings.mCollideKinematicVsNonDynamic = true; // A person against a trap that moves.
     }
     settings.mIsSensor = body.zone;
-    settings.mNumVelocityStepsOverride = body.rounds;
     settings.mFriction = body.friction;
     settings.mRestitution = body.bounce;
     settings.mUserData = body.user;
@@ -157,6 +159,8 @@ BodyId World::Add(const Body& body, std::string* wrong)
     its.zone = body.zone;
     its.canFall = canFall;
     its.rounds = body.rounds;
+    if (canFall)
+        made->GetMotionPropertiesUnchecked()->SetNumVelocityStepsOverride(Inside::RoundsOf(its));
     its.shape = shape;
     its.name = {Id(made->GetID()), body.user, body.layer};
     made->SetCollisionGroup(JPH::CollisionGroup(inside->asking, made->GetID().GetIndex(), 0));
@@ -247,11 +251,19 @@ bool World::Step(JPH::JobSystem* workers)
     };
     remember(in.movedLast);
     in.awakeBefore.clear();
-    active([&](JPH::Body& body) { in.awakeBefore.push_back(body.GetID()); });
+    std::uint32_t loose = 0;
+    active(
+        [&](JPH::Body& body)
+        {
+            in.awakeBefore.push_back(body.GetID());
+            loose += body.IsDynamic() ? 1 : 0;
+        });
     remember(in.awakeBefore);
 
+    in.pulls.Listen(in.system);
     const JPH::EPhysicsUpdateError error = in.system.Update(
-        STEP, PARTS, &in.temporary, workers != nullptr ? workers : static_cast<JPH::JobSystem*>(&in.alone));
+        STEP, PARTS, &in.temporary,
+        workers != nullptr && loose >= WORTH_THREADS ? workers : static_cast<JPH::JobSystem*>(&in.alone));
 
     ++in.steps;
     moved.clear();
@@ -279,6 +291,7 @@ bool World::Step(JPH::JobSystem* workers)
     }
     in.touching.Watch();
     in.touching.Tell(touches);
+    in.touching.CountUnder();
     return error == JPH::EPhysicsUpdateError::None;
 }
 
@@ -310,17 +323,25 @@ bool World::Put(BodyId body, const Place& place, Others others)
     JPH::Body* its = inside->Find(body);
     if (its == nullptr || !Sane(place))
         return false;
-    if (others == Others::Wake && its->IsInBroadPhase() && !its->IsSensor())
-        inside->WakeOthers(*its);
-    ++inside->Of(*its).puts;
-    inside->Forget(*its);
-    inside->Bodies().SetPositionAndRotation(its->GetID(), To(place.at, inside->settings.unit), To(place.turn),
-                                            JPH::EActivation::DontActivate);
-    inside->touching.Changed(its->GetID());
-    Inside::Remember(inside->Of(*its), *its);
-    Inside::Settle(inside->Of(*its), *its);
-    if (others == Others::Wake)
-        inside->Stir(*its);
+    Inside::Kept& kept = inside->Of(*its);
+    const JPH::Vec3 at = To(place.at, inside->settings.unit);
+    const JPH::Quat turn = To(place.turn);
+    // The game puts everybody in his place in each step, also who stands still. That may cost nothing.
+    const bool stays = its->IsKinematic() && turn == its->GetRotation() &&
+                       at + turn * its->GetShape()->GetCenterOfMass() == its->GetCenterOfMassPosition();
+    if (!stays)
+    {
+        if (others == Others::Wake && its->IsInBroadPhase() && !its->IsSensor())
+            inside->WakeOthers(*its);
+        ++kept.puts;
+        inside->Forget(*its);
+        inside->Bodies().SetPositionAndRotation(its->GetID(), at, turn, JPH::EActivation::DontActivate);
+        inside->touching.Changed(its->GetID());
+        if (others == Others::Wake)
+            inside->Stir(*its);
+        Inside::Settle(kept, *its);
+    }
+    Inside::Remember(kept, *its);
     return true;
 }
 

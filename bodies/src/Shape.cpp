@@ -235,9 +235,9 @@ private:
         return Keep(std::move(settings), piece, number);
     }
 
-    // Two meshes, one for each side. Jolt stops things at the front of a triangle only, and in the files neighbours
-    // often face different ways. First they are made to face one way together, so that Jolt sees which edges lie in a
-    // flat floor and lets things slide over them.
+    // Each triangle twice, once for each side. Jolt stops things at the front of a triangle only, and in the files
+    // neighbours often face different ways. First they are made to face one way together, so that Jolt sees which edges
+    // lie in a flat floor and lets things slide over them.
     bool AddMesh(const Piece& piece, std::uint32_t number)
     {
         if (piece.corners.empty() || piece.corners.size() % 3 != 0)
@@ -306,23 +306,28 @@ private:
         }
         FaceTogether(triangles);
 
+        // The back has points of its own. With shared ones Jolt would see three or four triangles at each edge, and no
+        // edge as lying in a flat floor.
+        const std::uint32_t half = static_cast<std::uint32_t>(points.size());
+        points.reserve(2 * points.size());
+        for (std::uint32_t p = 0; p < half; ++p)
+            points.push_back(JPH::Float3(points[p]));
+        JPH::IndexedTriangleList list;
+        list.reserve(2 * triangles.size());
         for (const bool back : {false, true})
-        {
-            JPH::IndexedTriangleList list;
             for (size_t t = 0; t < triangles.size(); ++t)
             {
                 const Triangle& c = triangles[t];
                 const std::uint32_t front = fronts[t] == JPH::Vec3::sZero() ? 0 : Pack(fronts[t]);
-                list.push_back(back ? JPH::IndexedTriangle(c[0], c[2], c[1], materialOf[t], front)
+                list.push_back(back ? JPH::IndexedTriangle(half + c[0], half + c[2], half + c[1], materialOf[t], front)
                                     : JPH::IndexedTriangle(c[0], c[1], c[2], materialOf[t], front));
             }
-            JPH::MeshShapeSettings settings(points, list, materials);
-            settings.mPerTriangleUserData = !piece.fronts.empty();
-            if (settings.mIndexedTriangles.empty())
-                return Fail("a mesh of which no triangle has a size");
-            if (!Keep(std::move(settings), piece, number))
-                return false;
-        }
+        JPH::MeshShapeSettings settings(points, list, materials);
+        settings.mPerTriangleUserData = !piece.fronts.empty();
+        if (settings.mIndexedTriangles.empty())
+            return Fail("a mesh of which no triangle has a size");
+        if (!Keep(std::move(settings), piece, number))
+            return false;
         hasMesh = true;
         roundest = std::max(roundest, piece.rounding * unit);
         return true;

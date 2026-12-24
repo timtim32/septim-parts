@@ -42,22 +42,29 @@ constexpr float LOOKS_AHEAD = 0.02f, LOOKS_FURTHEST = 0.05f;
 // far it may sink in then, as such a share too. With Jolt's own 0.75 a sword that hits with one end goes 0.3 units into
 // the floor with the other, that swings down in the same step.
 constexpr float LOOKS_FROM = 0.4f, SINKS = 0.05f;
-// Of the solver. With the 10 of Jolt a stack of ten things wanders and falls, with 20 it goes up to 1.2 units aside.
-constexpr JPH::uint ROUNDS = 50;
+// Of the solver: for what lies on the ground or in the air, for each loose thing more that is under it, and at most. In
+// a stack of ten things 10 rounds are too few: it wanders and falls. All that touches goes round as often as the
+// highest.
+constexpr JPH::uint ROUNDS_ALONE = 10, ROUNDS_EACH = 20, ROUNDS = 50;
 // Of what puts joints back in their place. With the 2 of Jolt an arm of a dead man that is dragged opens up to 3 units.
 constexpr JPH::uint JOINT_ROUNDS = 4;
 // What is slower than this, in game units and radians a second, loses this share of both in each step. [measured]
 constexpr float SLOW = 5.2f, SLOW_SPIN = 1.0f, SLOW_LOSES = 0.122f;
 constexpr float LIES_ON = 1.0f; // Game units: what is this close to a body lies on it.
 constexpr std::uint32_t MOST_ROUNDS = 200;
+// From this many loose things awake on, the threads of the caller are used. With less to do, waking them takes longer
+// than they save.
+constexpr std::uint32_t WORTH_THREADS = 32;
 constexpr float LARGEST = 1e7f; // Game units: no place in any game.
 
-constexpr JPH::ObjectLayer STILL = 0, MOVES = 1;
+// What the game drives has a search tree of its own, or that of the loose things, which mostly sleep, would be made
+// anew in each step in which somebody walks.
+constexpr JPH::ObjectLayer STILL = 0, MOVES = 1, DRIVEN = 2;
 
 class Layers final : public JPH::BroadPhaseLayerInterface
 {
 public:
-    JPH::uint GetNumBroadPhaseLayers() const override { return 2; }
+    JPH::uint GetNumBroadPhaseLayers() const override { return 3; }
     JPH::BroadPhaseLayer GetBroadPhaseLayer(JPH::ObjectLayer layer) const override
     {
         return JPH::BroadPhaseLayer(static_cast<JPH::BroadPhaseLayer::Type>(layer));
@@ -65,18 +72,20 @@ public:
 #if defined(JPH_EXTERNAL_PROFILE) || defined(JPH_PROFILE_ENABLED)
     const char* GetBroadPhaseLayerName(JPH::BroadPhaseLayer layer) const override
     {
-        return layer == JPH::BroadPhaseLayer(0) ? "still" : "moves";
+        return layer == JPH::BroadPhaseLayer(STILL)   ? "still"
+               : layer == JPH::BroadPhaseLayer(MOVES) ? "moves"
+                                                      : "driven";
     }
 #endif
 };
 
-// What never moves does not look for what never moves.
+// What never moves does not look for what never moves, and neither does what is driven: nothing stops it.
 class LayerPairs final : public JPH::ObjectVsBroadPhaseLayerFilter
 {
 public:
     bool ShouldCollide(JPH::ObjectLayer one, JPH::BroadPhaseLayer other) const override
     {
-        return one == MOVES || other == JPH::BroadPhaseLayer(MOVES);
+        return one == MOVES || other != JPH::BroadPhaseLayer(STILL);
     }
 };
 
@@ -85,7 +94,7 @@ class Pairs final : public JPH::ObjectLayerPairFilter
 public:
     bool ShouldCollide(JPH::ObjectLayer one, JPH::ObjectLayer other) const override
     {
-        return one == MOVES || other == MOVES;
+        return one == MOVES || other == MOVES || (one == DRIVEN && other == DRIVEN);
     }
 };
 
@@ -147,8 +156,22 @@ public:
     };
     std::map<std::uint32_t, Pull> all; // By the number of the body.
 
+    // Only while there is something to pull: with a listener Jolt goes through a whole step, also when everything
+    // sleeps.
+    void Listen(JPH::PhysicsSystem& system)
+    {
+        if (listens == !all.empty())
+            return;
+        listens = !all.empty();
+        if (listens)
+            system.AddStepListener(this);
+        else
+            system.RemoveStepListener(this);
+    }
+
 private:
     World::Inside& inside;
+    bool listens = false;
 };
 
 struct World::Inside
@@ -166,11 +189,13 @@ struct World::Inside
         Rest rest;
         Motion motion = Motion::Still;
         bool zone = false;
-        bool canFall = false;    // It has a weight.
-        bool awake = false;      // Held or in water: it may not sleep.
-        std::uint32_t drive = 0; // The step that it was last driven for.
-        std::uint32_t puts = 0;  // How often it was put somewhere.
-        std::uint32_t rounds = 0;
+        bool canFall = false;     // It has a weight.
+        bool awake = false;       // Held or in water: it may not sleep.
+        std::uint32_t drive = 0;  // The step that it was last driven for.
+        std::uint32_t puts = 0;   // How often it was put somewhere.
+        std::uint32_t rounds = 0; // As the game gave them, or 0.
+        std::uint32_t under = 0;  // How many loose things it lay on after the last step, one on top of the other,
+        std::uint32_t found = 0;  // and what is found of that in this one.
         std::vector<std::uint32_t> joints; // Their numbers.
         float size = 1;
         JPH::RefConst<JPH::Shape> shape; // At size 1.
@@ -222,7 +247,6 @@ struct World::Inside
         physics.mPointVelocitySleepThreshold = 1000;
         system.SetPhysicsSettings(physics);
         system.SetContactListener(&touching);
-        system.AddStepListener(&pulls);
         kept.resize(its.mostBodies);
     }
 
@@ -266,6 +290,11 @@ struct World::Inside
     void Enable(const Tied& tied);
     void EnableAll(const JPH::Body& body);
     void Forget(const JPH::Body& body); // How hard its joints pulled in the last step, for it is elsewhere now.
+
+    static JPH::uint RoundsOf(const Kept& its)
+    {
+        return its.rounds != 0 ? its.rounds : std::min(ROUNDS_ALONE + ROUNDS_EACH * its.under, ROUNDS);
+    }
 
     // From its middle to its furthest corner, in metres.
     static float Reach(const JPH::Shape& shape)
