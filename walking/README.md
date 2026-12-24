@@ -64,11 +64,13 @@ What the comparison says now of 963 tracks. "Same" means within the difference t
 | | Tracks | Same | Differ | Reach something else |
 |---|---|---|---|---|
 | Flat, gaps, ceilings, walls, corners | 180 | 175 | 5 | 0 |
-| Steps, stairs, slopes | 258 | 118 | 138 | 2 |
-| Edges, holes, jumps, ledges, falls | 312 | 169 | 143 | 0 |
-| Doors, knocks, persons, animals | 213 | 90 | 113 | 10 |
+| Steps, stairs, slopes | 258 | 150 | 107 | 1 |
+| Edges, holes, jumps, ledges, falls | 312 | 190 | 122 | 0 |
+| Doors, knocks, persons, animals | 213 | 83 | 120 | 10 |
 
 - Most stairs and steps differ because he does not hop at the top.
-- The two that reach something else run down a high stair and are a tenth of a second late at the bottom.
-- The last two rows are not finished: they come in later steps.
+- The one stair that reaches something else is a run down seven high steps at 30 frames, where he is a tenth of a second late at the bottom.
+- Ledges differ because he does not hop on top, and because today's runner may stay hanging on an edge that is just too high. Here he
+  comes down again.
+- The last row is not finished: it comes in later steps.
 - One step of a person takes 1.7 microseconds on an Apple M-series, the time for reading and writing the files included.
