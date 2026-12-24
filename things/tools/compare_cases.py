@@ -97,7 +97,7 @@ def thing(case, compare):
             if n.get('has shine'):
                 part = shine(dot(faces, unit(middle)), n['shine power'], dot(faces, unit(way))) * bump[3]
                 bright = [a + min(b * part, 1) for a, b in zip(bright, strength)]
-        own = [a * b for a, b in zip(look.get('glow', (0, 0, 0)), n['own light'])]
+        own = [a * b for a, b in zip(look.get('glow', (0, 0, 0)), n.get('own light', (0, 0, 0)))]
         light = [max(a, 0) + b for a, b in zip(light, own)]
         far = min(max(at[2], 0), 1)
         alpha = colour[3] * n['solid'] if case['laid'] == 'mixes' else 1
@@ -130,8 +130,9 @@ def seen(program, folder, path):
         colours, corners = floats(out[0], 3), floats(out[1], os.path.getsize(out[1]) // 4 // len(case['corners']))
     width = case['colours']['width']
     places, values = [c[:4] for c in corners], [c[4:] for c in corners]
+    shade = eye if 'middle in world' in case['numbers'] else thing
     return [('card', *compare.judge(case, {(i % width, i // width): c for i, c in enumerate(colours) if c[0] >= 0})),
-            ('worked out', *compare.judge(case, compare.draw(case, places, values, (eye if 'middle in world' in case['numbers'] else thing)(case, compare)))),
+            ('worked out', *compare.judge(case, compare.draw(case, places, values, shade(case, compare)))),
             ('corners', *compare.corners(case, places))]
 
 
@@ -168,7 +169,7 @@ def main(program, folder):
     cases = [(points, os.path.join(folder, 'light.json'))]
     for path in sorted(glob.glob(os.path.join(folder, 'cases', '*.json'))):
         with open(path, encoding='utf-8') as f:
-            if not json.load(f)['kind'].startswith(LATER) if 'people' in folder else True:
+            if not json.load(f).get('kind', '').startswith(LATER):
                 cases.append((seen, path))
     bad = 0
     with concurrent.futures.ProcessPoolExecutor(3) as pool:

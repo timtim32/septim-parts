@@ -67,9 +67,10 @@ struct Square
     std::vector<float> bones; // A body when there are any.
     std::vector<Lamp> lamps;
     Four glow{0, 0, 0, 1};
-    const card::Picture* picture = nullptr; // In place of `colour`.
-    const card::Picture* bumps = nullptr;   // In place of `bump`.
-    int slots = 0;                          // For lamps in the vertex half.
+    const card::Picture* picture = nullptr;                         // In place of `colour`.
+    const card::Picture* bumps = nullptr;                           // In place of `bump`.
+    Four tone{0.5f, 0.5f, 0.5f, 1}, detail{0.25f, 0.25f, 0.25f, 1}; // Of skin.
+    int slots = 0;                                                  // For lamps in the vertex half.
     std::string pixel = "thing_0.frag";
     card::Laid laid = card::Laid::Covers;
     bool backs = false;
@@ -143,6 +144,7 @@ struct Square
         std::memcpy(draw.numbers.data(), &numbers, sizeof(numbers));
         draw.vertex = (bones.empty() ? "thing_" : "body_") + std::to_string(slots) +
                       (pixel.find("_fine") != std::string::npos ? "_fine" : "") +
+                      (pixel.find("_skin") != std::string::npos ? "_skin" : "") +
                       (pixel.find("_depth") != std::string::npos ? "_depth" : "") +
                       (pixel.find("_matt") != std::string::npos ? "_matt.vert" : ".vert");
         draw.pixel = pixel;
@@ -168,9 +170,16 @@ Four Seen(card::Card& card, Square square, std::size_t x = SIDE / 2, std::size_t
 {
     card::Mesh mesh;
     card::Draw draw;
-    const card::Picture colour = OneDot(square.colour), bump = OneDot(square.bump), glow = OneDot(square.glow);
+    const card::Picture colour = OneDot(square.colour), bump = OneDot(square.bump), glow = OneDot(square.glow),
+                        tone = OneDot(square.tone), detail = OneDot(square.detail);
     CHECK(square.Give(mesh, draw));
     draw.pictures = {square.picture ? square.picture : &colour, square.bumps ? square.bumps : &bump, &glow};
+    if (square.pixel.find("_skin") != std::string::npos)
+    {
+        draw.pictures.resize(FACE_DETAIL + 1, nullptr);
+        draw.pictures[FACE_TONE] = &tone;
+        draw.pictures[FACE_DETAIL] = &detail;
+    }
     std::vector<float> seen, depth, alpha;
     std::string error;
     if (!card.Render(SIDE, SIDE, {0, 0, SIDE, SIDE}, {draw}, &seen, depth, error, &alpha))
@@ -806,27 +815,35 @@ TEST_CASE("every shader puts a corner on the same spot to the last bit")
             s.rows[i].bones[1] = s.rows[i].bones[3] = 1;
         }
         float first[16] = {};
-        for (const int room : {0, 1, 2, 4, 8})
+        const auto look = [&](const char* mirror, int room, std::size_t floats)
         {
-            s.Room(room);
             s.lamps.clear();
             for (int i = 0; i < room; ++i)
                 s.Shine({5, 6, 7}, 100, {1, 1, 1});
             card::Mesh mesh;
             card::Draw draw;
             REQUIRE(s.Give(mesh, draw));
-            draw.vertex = "seen_" + draw.vertex;
-            const std::size_t floats = 22 + 6 * static_cast<std::size_t>(room);
+            draw.vertex = "seen_" + (*mirror ? std::string(mirror) : draw.vertex);
             std::vector<float> seen;
             std::string error;
             REQUIRE(card->Corners(draw, static_cast<std::uint32_t>(floats), seen, error));
             float spots[16];
             for (std::size_t i = 0; i < 4; ++i)
                 std::memcpy(spots + 4 * i, &seen[i * floats], 16);
-            if (room == 0)
+            if (first[3] == 0)
                 std::memcpy(first, spots, sizeof(first));
             CHECK(std::memcmp(first, spots, sizeof(first)) == 0);
+        };
+        for (const int room : {0, 1, 2, 4, 8})
+        {
+            const std::size_t lamps = static_cast<std::size_t>(room);
+            s.Room(room);
+            look("", room, 22 + 6 * lamps);
+            s.Room(room, "_skin");
+            look("", room, 25 + 3 * lamps);
         }
+        if (!body)
+            look("mirror.vert", 0, 16);
     }
 }
 
@@ -1204,4 +1221,235 @@ TEST_CASE("a draw that is added gives its lamps and its shine, and nothing that 
     s.colour = {0, 0, 0, 1};
     s.Sun({0, 0, 1}, {0.4f, 0.8f, 0});
     CHECK(Near(Seen(*card, s), 0.3f, 0.6f, 0, 0.01f));
+}
+
+TEST_CASE("skin gets light along its edges, wherever the light stands, and none from the sky")
+{
+    card::Card* card = Here();
+    if (!card)
+        return;
+    const float table[][2] = {{0, 0},      {30, 0},     {45, 0.01f}, {60, 0.06f},
+                              {70, 0.14f}, {80, 0.28f}, {90, 0.50f}, {120, 0.50f}};
+    for (const char* kind : {"_skin", "_fine_skin"})
+        for (const auto& [angle, edge] : table)
+        {
+            Square s;
+            s.Room(4, kind);
+            s.Look(Right(angle));
+            s.Sun({0, 0, -1}, {1, 0.5f, 0});
+            CHECK(Near(Seen(*card, s), edge, edge / 2, 0, 0.008f));
+            s.Sun({0, 0, 1}, {1, 0.5f, 0});
+            Set(s.light.sky, {0, 0, 0.5f});
+            CHECK(Near(Seen(*card, s), 1 + edge, (1 + edge) / 2, 0.5f, 0.008f));
+            // The bump turns away from the eye, not the surface.
+            s.Look({0, 0, 1});
+            s.Sun({0, 0, -1});
+            Set(s.light.sky, {0, 0, 0});
+            const Three leans = Up(angle);
+            s.bump = {leans[0] / 2 + 0.5f, leans[1] / 2 + 0.5f, leans[2] / 2 + 0.5f, 1};
+            const float sun = std::max(-leans[2], 0.0f);
+            CHECK(Near(Seen(*card, s)[0], sun + edge, 0.008f));
+        }
+}
+
+TEST_CASE("every lamp gives skin its own light along the edge, less with the distance")
+{
+    card::Card* card = Here();
+    if (!card)
+        return;
+    for (const int room : {1, 2, 4, 8})
+        for (const bool body : {false, true})
+        {
+            Square s;
+            s.Room(room, "_skin");
+            if (body)
+                s.bones = {1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0};
+            s.Look(Right(90));
+            Three want{};
+            for (int i = 0; i < room; ++i)
+            {
+                const std::size_t part = static_cast<std::size_t>(i % 3);
+                Three strength{};
+                strength[part] = 0.2f * static_cast<float>(i + 1);
+                // Every second one stands behind the surface. At half of its reach three quarters are left.
+                const bool behind = i & 1;
+                s.Shine({0, 0, behind ? -5e4f : 5e4f}, 1e5f, strength);
+                want[part] += strength[part] * 0.75f * (behind ? 0.5f : 1.5f);
+            }
+            CHECK(Near(Seen(*card, s), want[0], want[1], want[2]));
+        }
+}
+
+TEST_CASE("the face tone is added and the face detail multiplies, before the corner colour and the light")
+{
+    card::Card* card = Here();
+    if (!card)
+        return;
+    Square s;
+    s.Room(0, "_skin");
+    s.Sun({0, 0, 1});
+    s.colour = {0.5f, 0.5f, 0.5f, 0.6f};
+    const float tones[][2] = {{0.2f, 0}, {0.3f, 0.1f}, {0.4f, 0.3f}, {0.5f, 0.5f}, {0.6f, 0.7f}, {0.7f, 0.9f}};
+    for (const auto& [tone, want] : tones)
+    {
+        s.tone = {tone, 0.5f, 0.6f, 0};
+        CHECK(Near(Seen(*card, s), want, 0.5f, 0.7f));
+    }
+    s.tone = {0.5f, 0.5f, 0.5f, 1};
+    const float details[][2] = {{0, 0}, {0.125f, 0.25f}, {0.25f, 0.5f}, {0.375f, 0.75f}, {0.5f, 1}};
+    for (const auto& [detail, want] : details)
+    {
+        s.detail = {detail, 0.25f, 0.5f, 0};
+        CHECK(Near(Seen(*card, s), want, 0.5f, 1));
+    }
+    // The tone first: (0.5 + 0.2) x 2, and not 0.5 x 2 + 0.2. Never below 0, also when something comes on top.
+    s.tone = {0.6f, 0.1f, 0.5f, 1};
+    s.detail = {0.5f, 0.5f, 0.5f, 1};
+    s.numbers.has = CORNER_COLOURS | SHINE; // Shine it never has.
+    s.bump = {0.5f, 0.5f, 1, 1};
+    for (Row& r : s.rows)
+        r.colour = {0.5f, 1, 0.25f};
+    s.thing.solid = 0.5f;
+    const Four seen = Seen(*card, s);
+    CHECK(Near(seen, 0.7f, 0, 0.25f));
+    CHECK(Near(seen[3], 0.3f));
+}
+
+TEST_CASE("skin with lamps takes the fog as everything does")
+{
+    card::Card* card = Here();
+    if (!card)
+        return;
+    Square s;
+    s.Room(1, "_skin");
+    s.numbers.has = FOG;
+    SetFog(s.light, 0, 4 * std::sqrt(3.0f)); // A quarter of it at every corner, and so everywhere.
+    Set(s.light.fog, {0, 1, 0});
+    s.Sun({0, 0, 1}, {0.4f, 0, 0});
+    s.Shine({0, 0, 1000}, 1e6f, {0, 0, 0.8f});
+    CHECK(Near(Seen(*card, s), 0.3f, 0.25f, 0.6f, 0.01f));
+}
+
+namespace
+{
+// The mirror over an eye whose ball has its middle right behind the square, so far away that all of it faces one way.
+struct Glance
+{
+    Square square;
+    Mirror mirror{};
+    Four mirrored{0.2f, 0.1f, 0.05f, 1};
+    const card::Picture* side = nullptr; // In place of `mirrored`.
+
+    Glance()
+    {
+        for (int i = 0; i < 3; ++i)
+            mirror.toWorld[i][i] = 1;
+        mirror.middle[2] = -1e5f;
+        mirror.strength = 1;
+        Set(mirror.light, {1, 1, 1});
+        Look(Right(0));
+    }
+    void Look(const Three& from)
+    {
+        for (int i = 0; i < 3; ++i)
+            mirror.eye[i] = from[static_cast<std::size_t>(i)] * 1e6f;
+    }
+    Four Seen(card::Card& card)
+    {
+        card::Mesh mesh;
+        card::Draw draw;
+        square.Give(mesh, draw);
+        Rows rows(draw.rows.data(), draw.rows.size() * 4);
+        rows.Put(Light{});
+        square.numbers.thing = rows.Put(mirror);
+        std::memcpy(draw.numbers.data(), &square.numbers, sizeof(square.numbers));
+        draw.vertex = "mirror.vert";
+        draw.pixel = "mirror.frag";
+        draw.laid = card::Laid::Adds;
+        const card::Picture colour = OneDot(square.colour);
+        card::Picture dots = side ? *side : OneDot(mirrored);
+        dots.cube = true;
+        draw.pictures = {&colour, &dots};
+        std::vector<float> seen, depth;
+        std::string error;
+        const bool drawn = card.Render(SIDE, SIDE, {0, 0, SIDE, SIDE}, {draw}, &seen, depth, error);
+        CHECK(drawn);
+        const std::size_t at = 3 * (SIDE / 2 * SIDE + SIDE / 2);
+        return drawn ? Four{seen[at], seen[at + 1], seen[at + 2], 1} : Four{};
+    }
+};
+} // namespace
+
+TEST_CASE("an eye mirrors only when it looks at you")
+{
+    card::Card* card = Here();
+    if (!card)
+        return;
+    const float table[][2] = {{0, 1},      {18, 1},     {20, 0.99f}, {22, 0.94f}, {25, 0.79f}, {28, 0.58f},
+                              {30, 0.41f}, {32, 0.24f}, {35, 0.04f}, {37, 0},     {80, 0},     {180, 0}};
+    for (const auto& [angle, left] : table)
+    {
+        Glance g;
+        g.Look(Right(angle));
+        // What the mesh says of its facing does not count.
+        for (Row& r : g.square.rows)
+            r.facing = Up(70);
+        CHECK(Near(g.Seen(*card), 0.6f * left, 0.3f * left, 0.15f * left));
+    }
+}
+
+TEST_CASE("the mirror of an eye takes the light, its strength, the alpha of the eye and the corner colour")
+{
+    card::Card* card = Here();
+    if (!card)
+        return;
+    Glance g;
+    Set(g.mirror.light, {2, 1, 0.5f});
+    g.mirror.strength = 0.5f;
+    g.square.colour = {0.1f, 0.9f, 0, 0.5f};
+    for (Row& r : g.square.rows)
+        r.colour = {0.5f, 1, 0};
+    CHECK(Near(g.Seen(*card), 0.3f, 0.075f, 0.01875f));
+    g.square.numbers.has = CORNER_COLOURS;
+    CHECK(Near(g.Seen(*card), 0.15f, 0.075f, 0));
+}
+
+TEST_CASE("an eye mirrors what lies on the other side of where it looks")
+{
+    card::Card* card = Here();
+    if (!card)
+        return;
+    const card::Picture places = Places(1);
+    const float aside = std::tan(10 * DEGREE) / 2;
+    // The side of a cube that faces z has x to its right and y up.
+    for (const float turned : {10.0f, -10.0f})
+    {
+        const float way = turned > 0 ? -aside : aside;
+        Glance g;
+        g.side = &places;
+        g.Look(Right(turned));
+        const Four right = g.Seen(*card);
+        CHECK(Near(PlaceOf(right[0] / 3), 0.5f + way));
+        CHECK(Near(PlaceOf(right[1] / 3), 0.5f));
+        g.Look(Up(turned));
+        const Four up = g.Seen(*card);
+        CHECK(Near(PlaceOf(up[0] / 3), 0.5f));
+        CHECK(Near(PlaceOf(up[1] / 3), 0.5f - way));
+    }
+}
+
+TEST_CASE("the ball of an eye and who looks at it are places in the world")
+{
+    card::Card* card = Here();
+    if (!card)
+        return;
+    // The head is turned a quarter to the right and stands far away: its own z is x in the world.
+    Glance g;
+    const float toWorld[3][4] = {{0, 0, 1, 700}, {0, 1, 0, -300}, {-1, 0, 0, 50}};
+    std::memcpy(g.mirror.toWorld, toWorld, sizeof(toWorld));
+    Set(g.mirror.middle, {700 - 1e5f, -300, 50});
+    Set(g.mirror.eye, {1e6f, 0, 0});
+    CHECK(Near(g.Seen(*card), 0.6f, 0.3f, 0.15f));
+    Set(g.mirror.eye, {0, 0, 1e6f});
+    CHECK(Near(g.Seen(*card), 0, 0, 0));
 }
