@@ -12,8 +12,7 @@ Marks: `[code]` found in the present program by the describing side, `[counted]`
 Walls, houses, stones, furniture, weapons, animals, people and what they wear: most of what is drawn. One pair of shaders does
 all of it, in one draw for a thing. `[own]`
 
-Not its work: trunks and leaves (`foliage`), shadow maps (`shadows`), the rows of a mesh (`geometry`), ground, water, skin, hair and
-eyes, and what reads the shadow maps.
+Not its work: trunks and leaves (`foliage`), shadow maps (`shadows`), the rows of a mesh (`geometry`), ground and water, and what reads the shadow maps.
 
 ## Light
 
@@ -29,8 +28,13 @@ Colours are light and may be far above 1. They are handed on like that. `[code]`
 surface, green up, blue straight out. Only the direction counts. A bump can see the sun although the surface looks away. `[point]`
 
 **The way to a light belongs to the corners.** Each corner measures it against its own right, up and facing, as they are, and makes
-what comes out 1 long. `[tried]` In between it is spread and gets shorter; it is not made 1 long again, or a rock with few corners is
-10 % too bright. `[card]` The spots of the bump picture are per pixel.
+what comes out 1 long. `[tried]` In between it is spread and gets shorter. The spots of the bump picture are per pixel.
+
+- **For the sun it is not made 1 long again,** or a rock with few corners is 10 % too bright. `[card]` In the middle between two corners that are
+  turned outward by 20, 40 and 60 degrees, a sun straight above gives 0.94, 0.77 and 0.50. `[point]`
+- **For a lamp it is a direction only.** How strong the lamp is comes from its distance and its light alone. A lamp 100 above the middle of a flat floor
+  gives the same there, however far away the corners are, and also when they are turned outward. That holds for skin and for further
+  lamps too. `[point]`
 
 **Glow.** A second picture says where the thing gives light of its own, and a colour of the material how much. It comes on top of the
 other light and takes the colour of the thing like that. `[point]` Own light without such a picture belongs in the light of the sky, and the
@@ -53,6 +57,17 @@ light, to a power that belongs to the material. `[point]`
 - Where the light goes down it ends: all of it up to about 73 degrees, half at 90, nothing from 120. The game has a step at 78; here
   it is smooth. `[point]` `[own]`
 
+## All lamps at once
+
+What mixes with the background, what the makers of the game marked for it, and what changes its shape get the same light, with one difference: the
+ways to the lights and the eye are worked out at each pixel. `[card]`
+
+- Right, up, facing and the place are spread between the corners. At the pixel right, up and facing are each made 1 long again, and so is every
+  way that is measured against them. `[tried]` With the ways of the corners two of the six recorded draws are wrong, and without making the
+  three 1 long again two as well.
+- For other things it is the other way round: they keep the ways of the corners, or they get too bright. `[card]`
+- The game takes at most three lamps; here it is eight. `[own]` The end of the shine and its most of 1 are those of a plain thing. `[own]`
+
 ## Stone with depth
 
 Walls and paving whose holes seem deep. The alpha of the colour picture is a height: 1 is the front of the stone, 0 the bottom of a joint.
@@ -65,6 +80,46 @@ Walls and paving whose holes seem deep. The alpha of the colour picture is a hei
 - The corner has not moved: lamps, fog and shadows are those of the flat surface. `[point]`
 - The height makes no holes and is no alpha: what comes out is "solid" alone. `[point]`
 - All else is as for a plain thing, on bodies too. `[own]`
+
+## Skin
+
+A plain thing, with a soft light along its edges and two pictures that make each face its own. It has no shine. `[point]`
+
+- **Light along the edge:** the sun, and every lamp by its distance, gives half of its light more times the third power of 1 less the cosine between the
+  way a spot faces and the way to the eye. So 0.06 at 60 degrees, 0.14 at 70 and 0.5 at 90 and beyond. Bumps count. It does not matter
+  where the light stands: a sun behind the person gives it too. The sky gives none. `[point]`
+- **Face tone** is added to the colour, or taken away: twice the picture less 1. Nothing changes at 0.5, and no colour goes below 0. `[point]`
+- **Face detail** multiplies: four times the picture. Nothing changes at 0.25. `[point]`
+- The tone comes first, then the detail, the corner colour, the light and the fog. Alpha is that of the colour picture times "solid". `[point]`
+- All lamps are in one draw with the colour, where the game lays down the light first and the colour in a later draw. `[own]`
+- The ways of the light and to the eye come from the corners. At each pixel is as good. `[own]`
+
+## Hair
+
+A plain thing in the light of the sun, the sky and the lamps, with the ways of the light worked out at each pixel. `[code]`
+
+- **Colour:** a layer lies over the colour picture, by the alpha of the layer. Then times two times the hair colour of the person: 0.5 changes nothing. `[point]`
+- **The green of the corner colour** says how much a corner is hair: at 0 the hair colour does nothing, and there are no bands, as on a ribbon. Red and blue
+  do not count. `[point]`
+- **Bands of shine** come on top and do not take the colour. For them the hair is smoother than its bumps: the way the bump faces, with 2 added straight out,
+  made 1 long again. `[point]` Two numbers count, never below 0: how much that way looks to the light, and how much to the middle between light and eye.
+- **The sun gives two bands,** read from the alpha of a fixed picture of the game, the first number across and the second down. The first band is 0.7 of
+  it, in the colour of the sun. The second faces 3 degrees further from the right, is all of it, and takes the hair colour as well. `[point]`
+- **A lamp gives one:** 0.7 times the thirtieth power of 1 less the difference of the two numbers, in the colour of the lamp. `[point]`
+- All bands go by how much the surface without bumps looks to the light, by the alpha of the bump picture and by the green of the corner. They are not held at 1. `[point]`
+- **Alpha** is that of the colour picture times "solid", not that of the layer. Hair mixes. Fog goes over all of it. `[point]`
+
+## Eyes
+
+The eye itself is a plain thing. On top comes a draw that adds what it mirrors: two soft white dots.
+
+- **The ball of the eye** faces from its middle to the spot, whatever the mesh says. All of it is worked out in the world, so the dots stay where they
+  are when the head turns. `[point]`
+- What is looked up in the mirror picture, a cube, is the way to the eye that looks, mirrored in the ball. `[point]`
+- **Only where the eye looks at you:** all of it up to 18 degrees between those two ways, a half near 29, nothing from 37 on. `[point]`
+- Times three, the light, a strength, the alpha of the picture of the eye, and the corner colour when it has one. No sky, lamps or fog. `[point]`
+- How the ball faces, the way to the eye and what is left are worked out at the corners and spread; the way to the eye is made 1 long again at the
+  pixel. `[card]`
 
 ## Fog
 

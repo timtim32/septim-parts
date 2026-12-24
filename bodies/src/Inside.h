@@ -5,6 +5,7 @@
 #include "septim/bodies/World.h"
 
 #include "Convert.h"
+#include "Rounding.h"
 #include "Touching.h"
 
 #include <Jolt/Core/JobSystemSingleThreaded.h>
@@ -31,8 +32,11 @@ constexpr int PARTS = 2;             // Of a step. With whole steps thin floors 
 constexpr float SPINS_OVER = 3;      // Things pass the top spin of their file in today's game, up to this many times.
 constexpr float LEAST_BOUNCE = 0.2f; // Metres a second: what comes down slower does not come up again.
 constexpr float SLACK = 0.001f;      // Metres that things may stay in each other. With 0.005 a high stack slides apart.
-constexpr JPH::uint ROUNDS = 20;     // Of the solver. With the 10 of Jolt a stack of ten things wanders and falls.
-constexpr float LIES_ON = 1.0f;      // Game units: what is this close to a body lies on it.
+// Metres and radians that two bodies may move while Jolt uses their old touches again. Its own 0.001 and 0.035 make
+// everything round roll on for ever, and with 0 a high stack slides apart.
+constexpr float SAME_PLACE = 2e-5f, SAME_TURN = 3.5e-3f;
+constexpr JPH::uint ROUNDS = 20; // Of the solver. With the 10 of Jolt a stack of ten things wanders and falls.
+constexpr float LIES_ON = 1.0f;  // Game units: what is this close to a body lies on it.
 constexpr std::uint32_t MOST_ROUNDS = 200;
 constexpr float LARGEST = 1e7f; // Game units: no place in any game.
 
@@ -155,6 +159,7 @@ struct World::Inside
         float size = 1;
         JPH::RefConst<JPH::Shape> shape; // At size 1.
         Named name;
+        float rounding = 0;                  // The largest of its triangles, in metres.
         float reach = 0;                     // From its middle to its furthest corner, in metres.
         JPH::Vec3 core = JPH::Vec3::sZero(); // A place inside it, from its middle, in metres.
         std::uint32_t back = 0;              // The last one in which it was turned back.
@@ -172,10 +177,23 @@ struct World::Inside
         system.SetCombineRestitution(
             [](const JPH::Body& a, const JPH::SubShapeID&, const JPH::Body& b, const JPH::SubShapeID&)
             { return Combine(a.GetRestitution(), b.GetRestitution()); });
+        // Jolt gives the one that moves first, and only the other one can have triangles.
+        system.SetSimCollideBodyVsBody(
+            [this](const JPH::Body& a, const JPH::Body& b, JPH::Mat44Arg placeA, JPH::Mat44Arg placeB,
+                   JPH::CollideShapeSettings& how, JPH::CollideShapeCollector& found, const JPH::ShapeFilter& filter)
+            {
+                if (a.IsSensor() || b.IsSensor() || !Mine(b) || !(Of(b).rounding > 0))
+                    return JPH::PhysicsSystem::sDefaultSimCollideBodyVsBody(a, b, placeA, placeB, how, found, filter);
+                Rounding rounded(found, *b.GetShape(), Of(b).size, how.mMaxSeparationDistance);
+                how.mMaxSeparationDistance += Of(b).rounding;
+                JPH::PhysicsSystem::sDefaultSimCollideBodyVsBody(a, b, placeA, placeB, how, rounded, filter);
+            });
         JPH::PhysicsSettings physics;
         physics.mMinVelocityForRestitution = LEAST_BOUNCE;
         physics.mNumVelocitySteps = ROUNDS;
         physics.mPenetrationSlop = SLACK;
+        physics.mBodyPairCacheMaxDeltaPositionSq = SAME_PLACE * SAME_PLACE;
+        physics.mBodyPairCacheCosMaxDeltaRotationDiv2 = std::cos(SAME_TURN / 2);
         // This part says itself what lies still, for each body in its own time, and holds back the timer of Jolt until
         // then. Jolt adds only that what touches falls asleep together.
         physics.mTimeBeforeSleep = STEP;
@@ -302,6 +320,15 @@ struct World::Inside
         const float way = (body.GetCenterOfMassPosition() - its.restMiddle).Length() + turned * its.reach;
         if (way > its.rest.way * settings.unit)
             Settle(its, body);
+        else if (way > 0 && its.rest.seconds > 0)
+        {
+            // Where it lay comes along at `way` in `seconds`, so that it may creep at up to twice that. Otherwise each
+            // limb of somebody who sinks slowly would begin anew at a moment of its own, and they would never all be
+            // calm at once.
+            const float along = std::min(its.rest.way * settings.unit * STEP / (its.rest.seconds * way), 1.0f);
+            its.restMiddle += along * (body.GetCenterOfMassPosition() - its.restMiddle);
+            its.restTurn = its.restTurn.SLERP(body.GetRotation(), along);
+        }
         its.restFor += STEP;
         const bool goes = body.IsKinematic() && (body.GetLinearVelocity() != JPH::Vec3::sZero() ||
                                                  body.GetAngularVelocity() != JPH::Vec3::sZero());
@@ -345,7 +372,7 @@ struct World::Inside
     void WakeOthers(const JPH::Body& body)
     {
         JPH::CollideShapeSettings close;
-        close.mMaxSeparationDistance = LIES_ON * settings.unit;
+        close.mMaxSeparationDistance = LIES_ON * settings.unit + Of(body).rounding;
         close.mBackFaceMode = JPH::EBackFaceMode::CollideWithBackFaces;
         JPH::AllHitCollisionCollector<JPH::CollideShapeCollector> found;
         system.GetNarrowPhaseQueryNoLock().CollideShape(

@@ -13,8 +13,8 @@ One row per source file. "Contact" is any earlier contact of the author with the
 | `common/shaders/bones.glsl` | timtim32, with Claude, session `render-part`, then `tree-part` | `shadows/BEHAVIOUR.md`; begun in `shadows`; the public specification of GLSL | None |
 | `common/shaders/light.glsl` | timtim32, with Claude, session `tree-part` | `foliage/BEHAVIOUR.md`; begun in `foliage`; the public specification of GLSL | None |
 | `common/tests/TestFrame.cpp` | timtim32, with Claude, session `tree-part`, then `render-part` | Own; what it expects follows from `things/BEHAVIOUR.md` | None |
-| `common/tests/card/Card.h` | timtim32, with Claude, session `tree-part` | Own; begun as `shadows/tests/Card.h`, then in `foliage` | None |
-| `common/tests/card/Card.cpp` | timtim32, with Claude, session `tree-part` | Own; begun as `shadows/tests/Card.cpp`, then in `foliage`; the public specification of Vulkan | None |
+| `common/tests/card/Card.h` | timtim32, with Claude, session `tree-part`, then `render-part` | Own; begun as `shadows/tests/Card.h`, then in `foliage` | None |
+| `common/tests/card/Card.cpp` | timtim32, with Claude, session `tree-part`, then `render-part` | Own; begun as `shadows/tests/Card.cpp`, then in `foliage`; the public specification of Vulkan | None |
 | `common/tests/card/Recording.h` | timtim32, with Claude, session `tree-part` | Own; begun in `foliage`; the layout of the recordings of the describing side; the public description of DDS files | None |
 | `tools/bsa.py` | timtim32, with Claude (session `tree-reader-9de358`) | Own; the archive layout from UESP, [BSA File Format](https://en.uesp.net/wiki/Oblivion_Mod:BSA_File_Format) | Not a replacement |
 | `tools/check_origin.py` | timtim32, with Claude | Own | Not a replacement |
@@ -246,11 +246,31 @@ One row per source file. "Contact" is any earlier contact of the author with the
 | `things/shaders/thing.vert` | timtim32, with Claude, session `tree-part` | `things/BEHAVIOUR.md`; the public specification of GLSL | None |
 | `things/shaders/body.vert` | timtim32, with Claude, session `tree-part` | `things/BEHAVIOUR.md`; the public specification of GLSL | None |
 | `things/shaders/thing.frag` | timtim32, with Claude, session `tree-part` | `things/BEHAVIOUR.md`; the public specification of GLSL | None |
+| `things/shaders/eye.glsl` | timtim32, with Claude, session `tree-part` | `things/BEHAVIOUR.md`; the public specification of GLSL | None |
+| `things/shaders/mirror.vert` | timtim32, with Claude, session `tree-part` | `things/BEHAVIOUR.md`; the public specification of GLSL | None |
+| `things/shaders/mirror.frag` | timtim32, with Claude, session `tree-part` | `things/BEHAVIOUR.md`; the public specification of GLSL | None |
 | `things/shaders/openings.glsl` | timtim32, with Claude, session `tree-part` | Own | None |
 | `things/tests/openings/openings.glsl` | timtim32, with Claude, session `tree-part` | Own | None |
 | `things/tests/TestCard.cpp` | timtim32, with Claude, session `tree-part` | Own; what it expects follows from `things/BEHAVIOUR.md` | None |
 | `things/tools/ThingsCase.cpp` | timtim32, with Claude, session `tree-part` | Own, begun as `foliage/tools/FoliageCase.cpp`; the layout of the recordings of the describing side | None |
 | `things/tools/compare_cases.py` | timtim32, with Claude, session `tree-part` | Own, begun as `foliage/tools/compare_cases.py`; calls the `compare.py` of the describing side, nothing copied from it | None |
+| `sky/include/septim/sky/Sky.h` | timtim32, with Claude, session `render-part` | `sky/BEHAVIOUR.md` | None |
+| `sky/src/Sky.cpp` | timtim32, with Claude, session `render-part` | `sky/BEHAVIOUR.md` | None |
+| `sky/shaders/at_far_end.glsl` | timtim32, with Claude, session `render-part` | `sky/BEHAVIOUR.md`; the public specification of GLSL | None |
+| `sky/shaders/far_end.glsl` | timtim32, with Claude, session `render-part` | `sky/BEHAVIOUR.md`; the public specification of GLSL | None |
+| `sky/shaders/dome.vert` | timtim32, with Claude, session `render-part` | `sky/BEHAVIOUR.md`; the public specification of GLSL | None |
+| `sky/shaders/dome.frag` | timtim32, with Claude, session `render-part` | `sky/BEHAVIOUR.md`; the public specification of GLSL | None |
+| `sky/shaders/picture.glsl` | timtim32, with Claude, session `render-part` | `sky/BEHAVIOUR.md`; the public specification of GLSL | None |
+| `sky/shaders/picture.vert` | timtim32, with Claude, session `render-part` | `sky/BEHAVIOUR.md`; the public specification of GLSL | None |
+| `sky/shaders/picture.frag` | timtim32, with Claude, session `render-part` | `sky/BEHAVIOUR.md`; the public specification of GLSL | None |
+| `sky/shaders/drops.vert` | timtim32, with Claude, session `render-part` | `sky/BEHAVIOUR.md`; the public specification of GLSL | None |
+| `sky/shaders/drops.frag` | timtim32, with Claude, session `render-part` | `sky/BEHAVIOUR.md`; the public specification of GLSL | None |
+| `sky/shaders/openings.glsl` | timtim32, with Claude, session `render-part` | Own | None |
+| `sky/tests/openings/openings.glsl` | timtim32, with Claude, session `render-part` | Own | None |
+| `sky/tests/TestSky.cpp` | timtim32, with Claude, session `render-part` | Own; what it expects follows from `sky/BEHAVIOUR.md` | None |
+| `sky/tests/TestCard.cpp` | timtim32, with Claude, session `render-part` | Own, begun as `foliage/tests/TestCard.cpp`; what it expects follows from `sky/BEHAVIOUR.md` | None |
+| `sky/tools/SkyCase.cpp` | timtim32, with Claude, session `render-part` | Own, begun as `foliage/tools/FoliageCase.cpp`; the layout of the recordings of the describing side | None |
+| `sky/tools/compare_cases.py` | timtim32, with Claude, session `render-part` | Own, begun as `foliage/tools/compare_cases.py`; calls the `compare.py` of the describing side, nothing copied from it | None |
 | `walking/include/septim/walking/Person.h` | timtim32, with Claude, session in `~/Projects/septim-parts` | `walking/BEHAVIOUR.md`; calls Jolt Physics (MIT), nothing copied from it | None |
 | `bodies/BEHAVIOUR.md` | timtim32, with Claude, 2026-12-24: the builder, after a description by the describing side | That description, which rests on measurements in the running game and on the model files of the game |
 | `walking/src/Person.cpp` | timtim32, with Claude, session in `~/Projects/septim-parts` | `walking/BEHAVIOUR.md`; calls Jolt Physics (MIT), nothing copied from it. The numbers at the top were fitted to the measured tracks | None |
@@ -272,6 +292,7 @@ One row per source file. "Contact" is any earlier contact of the author with the
 | `bodies/include/septim/bodies/World.h` | timtim32, with Claude (session `bodies-part`) | The describing side's page on loose things, and `bodies/BEHAVIOUR.md` | None |
 | `bodies/src/Convert.h` | timtim32, with Claude (session `bodies-part`) | Own; calls Jolt Physics (MIT), nothing copied from it | None |
 | `bodies/src/Shape.cpp` | timtim32, with Claude (session `bodies-part`) | The describing side's page on loose things; calls Jolt Physics (MIT), nothing copied from it | None |
+| `bodies/src/Rounding.h` | timtim32, with Claude (session `bodies-part`) | The describing side's answer that the rounding of triangles counts; calls Jolt Physics (MIT), nothing copied from it | None |
 | `bodies/src/Looking.cpp` | timtim32, with Claude (session `bodies-part`) | Own; calls Jolt Physics (MIT), nothing copied from it | None |
 | `bodies/src/Pulls.cpp` | timtim32, with Claude (session `bodies-part`) | The describing side's page on loose things: how hard a hand pulls; the soft spring is worked out by hand, calls Jolt Physics (MIT), nothing copied from it | None |
 | `bodies/src/Joining.cpp` | timtim32, with Claude (session `bodies-part`) | The describing side's page on loose things; calls Jolt Physics (MIT), nothing copied from it | None |
@@ -341,4 +362,5 @@ What could only be learned from the source of a replaced library is not passed o
 | `shadows/BEHAVIOUR.md` | timtim32, with Claude, 2026-12-24: the builder, after a description by the describing side | That description, which rests on Project Septim's program and on draws recorded in the running game |
 | `foliage/BEHAVIOUR.md` | timtim32, with Claude, 2026-12-24: the builder, after a description by the describing side | That description, which rests on Project Septim's program and on draws recorded in the running game |
 | `things/BEHAVIOUR.md` | timtim32, with Claude, 2026-12-24: the builder, after a description by the describing side | That description, which rests on Project Septim's program and on draws recorded in the running game |
+| `sky/BEHAVIOUR.md` | timtim32, with Claude, 2026-12-24: the builder, after a description by the describing side | That description, which rests on Project Septim's program and on draws recorded in the running game |
 | `walking/BEHAVIOUR.md` | timtim32, with Claude, 2026-12-24: the builder, after a description by the describing side | That description, which rests on measurements in the running game |

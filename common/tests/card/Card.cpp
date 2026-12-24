@@ -18,7 +18,7 @@ namespace
 {
 constexpr VkFormat DEPTH = VK_FORMAT_D32_SFLOAT;
 constexpr VkFormat COLOUR = VK_FORMAT_R32G32B32A32_SFLOAT;
-constexpr std::uint32_t ROWS_SET = 0, PICTURES_SET = 1, SEEN_SET = 2, MOST_PICTURES = 4;
+constexpr std::uint32_t ROWS_SET = 0, PICTURES_SET = 1, SEEN_SET = 2, MOST_PICTURES = 10;
 constexpr VkShaderStageFlags BOTH = VK_SHADER_STAGE_VERTEX_BIT | VK_SHADER_STAGE_FRAGMENT_BIT;
 
 void Must(VkResult result, const char* what)
@@ -96,8 +96,8 @@ public:
     std::string Name() const override { return properties.deviceName; }
 
     bool Render(std::uint32_t width, std::uint32_t height, const Rectangle& to, const std::vector<Draw>& draws,
-                std::vector<float>* colour, std::vector<float>& depth, std::string& error,
-                std::vector<float>* alpha) override
+                std::vector<float>* colour, std::vector<float>& depth, std::string& error, std::vector<float>* alpha,
+                const float* ground) override
     {
         return Try(error,
                    [&]
@@ -116,7 +116,7 @@ public:
                        Run(
                            [&](VkCommandBuffer c)
                            {
-                               Pass(c, t, to, steps, 1, covers ? -1.0f : 0.0f);
+                               Pass(c, t, to, steps, 1, ground ? *ground : covers ? -1.0f : 0.0f);
                                Copy(c, t.depth, VK_IMAGE_ASPECT_DEPTH_BIT, width, height, deep);
                                if (colour)
                                    Copy(c, t.colour, VK_IMAGE_ASPECT_COLOR_BIT, width, height, seen);
@@ -131,7 +131,7 @@ public:
                            alpha->resize(pixels);
                        for (std::size_t i = 0; i < pixels; ++i)
                        {
-                           const bool empty = !covers && !(z[i] < 1);
+                           const bool empty = !ground && !covers && !(z[i] < 1);
                            for (std::size_t k = 0; k < 3; ++k)
                                (*colour)[3 * i + k] = empty ? -1 : four[4 * i + k];
                            if (alpha)
@@ -445,14 +445,15 @@ private:
     }
 
     Image MakeImage(VkFormat format, std::uint32_t width, std::uint32_t height, std::uint32_t levels,
-                    VkImageUsageFlags usage)
+                    VkImageUsageFlags usage, bool cube = false)
     {
         VkImageCreateInfo info{VK_STRUCTURE_TYPE_IMAGE_CREATE_INFO};
         info.imageType = VK_IMAGE_TYPE_2D;
         info.format = format;
         info.extent = {width, height, 1};
         info.mipLevels = levels;
-        info.arrayLayers = 1;
+        info.arrayLayers = cube ? 6 : 1;
+        info.flags = cube ? VkImageCreateFlags{VK_IMAGE_CREATE_CUBE_COMPATIBLE_BIT} : 0;
         info.samples = VK_SAMPLE_COUNT_1_BIT;
         info.usage = usage;
         Image i;
@@ -464,11 +465,11 @@ private:
         Must(vkBindImageMemory(device, i.image, Take(needs, VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT), 0), "a picture");
         VkImageViewCreateInfo view{VK_STRUCTURE_TYPE_IMAGE_VIEW_CREATE_INFO};
         view.image = i.image;
-        view.viewType = VK_IMAGE_VIEW_TYPE_2D;
+        view.viewType = cube ? VK_IMAGE_VIEW_TYPE_CUBE : VK_IMAGE_VIEW_TYPE_2D;
         view.format = format;
         view.subresourceRange = {format == DEPTH ? VkImageAspectFlags{VK_IMAGE_ASPECT_DEPTH_BIT}
                                                  : VkImageAspectFlags{VK_IMAGE_ASPECT_COLOR_BIT},
-                                 0, levels, 0, 1};
+                                 0, levels, 0, info.arrayLayers};
         Must(vkCreateImageView(device, &view, nullptr, &i.view), "a picture");
         const VkImageView seen = i.view;
         Later([=] { vkDestroyImageView(device, seen, nullptr); });
@@ -593,8 +594,9 @@ private:
     VkPipeline Pipeline(const Draw& d, bool colour, Laid laid)
     {
         std::string key = d.vertex + " " + d.pixel;
-        for (const std::uint32_t x : {std::uint32_t{colour}, static_cast<std::uint32_t>(laid), std::uint32_t{d.backs},
-                                      std::uint32_t{d.points}, std::uint32_t{d.mesh->strip}, d.mesh->rowBytes})
+        for (const std::uint32_t x :
+             {std::uint32_t{colour}, static_cast<std::uint32_t>(laid), std::uint32_t{d.backs},
+              std::uint32_t{d.writesDepth}, std::uint32_t{d.points}, std::uint32_t{d.mesh->strip}, d.mesh->rowBytes})
             key += " " + std::to_string(x);
         for (const Value& v : d.mesh->values)
             key += " " + std::to_string(v.location) + ":" + std::to_string(v.floats) + ":" + std::to_string(v.offset);
@@ -640,11 +642,12 @@ private:
         VkPipelineMultisampleStateCreateInfo samples{VK_STRUCTURE_TYPE_PIPELINE_MULTISAMPLE_STATE_CREATE_INFO};
         samples.rasterizationSamples = VK_SAMPLE_COUNT_1_BIT;
         VkPipelineDepthStencilStateCreateInfo depth{VK_STRUCTURE_TYPE_PIPELINE_DEPTH_STENCIL_STATE_CREATE_INFO};
-        depth.depthTestEnable = depth.depthWriteEnable = VK_TRUE;
+        depth.depthTestEnable = VK_TRUE;
+        depth.depthWriteEnable = d.writesDepth;
         depth.depthCompareOp = VK_COMPARE_OP_LESS_OR_EQUAL;
         VkPipelineColorBlendAttachmentState mix{};
         mix.blendEnable = laid != Laid::Covers;
-        mix.srcColorBlendFactor = laid == Laid::Mixes ? VK_BLEND_FACTOR_SRC_ALPHA : VK_BLEND_FACTOR_ONE;
+        mix.srcColorBlendFactor = laid == Laid::Adds ? VK_BLEND_FACTOR_ONE : VK_BLEND_FACTOR_SRC_ALPHA;
         mix.dstColorBlendFactor = laid == Laid::Mixes ? VK_BLEND_FACTOR_ONE_MINUS_SRC_ALPHA : VK_BLEND_FACTOR_ONE;
         mix.srcAlphaBlendFactor = VK_BLEND_FACTOR_ONE; // The alpha of the last draw stays.
         mix.colorWriteMask =
@@ -685,7 +688,8 @@ private:
                                            VK_FORMAT_BC1_RGBA_UNORM_BLOCK, VK_FORMAT_BC2_UNORM_BLOCK,
                                            VK_FORMAT_BC3_UNORM_BLOCK};
         const Image image = MakeImage(formats[static_cast<int>(p.kind)], p.width, p.height, p.levels,
-                                      VK_IMAGE_USAGE_SAMPLED_BIT | VK_IMAGE_USAGE_TRANSFER_DST_BIT);
+                                      VK_IMAGE_USAGE_SAMPLED_BIT | VK_IMAGE_USAGE_TRANSFER_DST_BIT, p.cube);
+        const std::uint32_t sides = p.cube ? 6 : 1;
         const Buffer bytes = MakeBuffer(p.bytes.size(), VK_BUFFER_USAGE_TRANSFER_SRC_BIT, p.bytes.data());
         std::vector<VkBufferImageCopy> copies;
         std::size_t at = 0;
@@ -695,7 +699,8 @@ private:
             copy.bufferOffset = at;
             copy.imageSubresource = {VK_IMAGE_ASPECT_COLOR_BIT, level, 0, 1};
             copy.imageExtent = {std::max(1u, p.width >> level), std::max(1u, p.height >> level), 1};
-            copies.push_back(copy);
+            for (; copy.imageSubresource.baseArrayLayer < sides; ++copy.imageSubresource.baseArrayLayer)
+                copies.push_back(copy);
             const std::size_t w = copy.imageExtent.width, h = copy.imageExtent.height;
             at += loose ? w * h * (p.kind == Kind::Bytes ? 4 : 16)
                         : (w + 3) / 4 * ((h + 3) / 4) * (p.kind == Kind::Dxt1 ? 8 : 16);
@@ -710,7 +715,7 @@ private:
                 b.newLayout = VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL;
                 b.srcQueueFamilyIndex = b.dstQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED;
                 b.image = image.image;
-                b.subresourceRange = {VK_IMAGE_ASPECT_COLOR_BIT, 0, p.levels, 0, 1};
+                b.subresourceRange = {VK_IMAGE_ASPECT_COLOR_BIT, 0, p.levels, 0, sides};
                 vkCmdPipelineBarrier(c, VK_PIPELINE_STAGE_TOP_OF_PIPE_BIT, VK_PIPELINE_STAGE_TRANSFER_BIT, 0, 0,
                                      nullptr, 0, nullptr, 1, &b);
                 vkCmdCopyBufferToImage(c, bytes.buffer, image.image, b.newLayout,
@@ -801,6 +806,8 @@ private:
             throw std::runtime_error("too many pictures");
         for (std::uint32_t i = 0; i < d.pictures.size(); ++i)
         {
+            if (!d.pictures[i])
+                continue;
             const VkDescriptorImageInfo image = Once(loaded, d.pictures[i], [&] { return Load(*d.pictures[i]); });
             give(PICTURES_SET, i, nullptr, &image);
         }

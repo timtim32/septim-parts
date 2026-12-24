@@ -2,6 +2,7 @@
 //
 //   walking_wander FOLDER LIST WALKS [TEXT [KIND]]
 //   walking_wander FOLDER LIST =SEED TEXT KIND      only that walk
+//   walking_wander FOLDER LIST TIMES TEXT set-down  sets persons down inside things instead, so often in each scene
 //
 // LIST names routes, one a line: NAME SCENE FPS, as compare.py writes them. The walks begin where the tracks of those
 // routes begin. TEXT: only scenes that hold it. KIND: only persons, horses or
@@ -160,6 +161,28 @@ int main(int argc, char** argv)
             std::fprintf(stderr, "%s\n", error.c_str());
             return 1;
         }
+        if (who == "set-down")
+        {
+            scene::SetDowns sets;
+            for (int i = seed ? seed - 1 : 0; i < walks; ++i)
+                SetDown(place, one.second, Settings(), static_cast<std::uint32_t>(i + 1), sets);
+            std::sort(sets.lettingOut.begin(), sets.lettingOut.end());
+            const auto part = [&](double of)
+            {
+                const std::size_t count = sets.lettingOut.size();
+                return count == 0 ? 0 : sets.lettingOut[static_cast<std::size_t>(of * static_cast<double>(count - 1))];
+            };
+            std::printf("%s: %ld inside: %d out, %d fell, %d left, %d outside; %ld stood well, %d moved\n",
+                        one.first.c_str(), sets.inside, sets.out, sets.fell, sets.left, sets.outside, sets.well,
+                        sets.moved);
+            std::printf(
+                "  microseconds to let out: %.0f in the middle, %.0f in the slowest of a hundred, %.0f at most; %.1f "
+                "a step after it\n",
+                part(0.5), part(0.99), part(1), sets.later / static_cast<double>(std::max(1L, sets.steps)));
+            for (const std::string& what : sets.first)
+                std::printf("  %s\n", what.c_str());
+            continue;
+        }
         for (const Kind& kind : Kinds())
         {
             scene::Report report;
@@ -192,6 +215,8 @@ int main(int argc, char** argv)
                 Crowd(place, {one.second.front()}, count, "in one spot");
             }
     }
+    if (who == "set-down")
+        return 0;
     std::printf("%zu scenes, %ld walks, %ld steps: %d through, %d inside, %d stuck\n", scenes.size(), all.walks,
                 all.steps, all.through, all.inside, all.stuck);
     return all.Good() ? 0 : 1;

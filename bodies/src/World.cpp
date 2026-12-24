@@ -162,6 +162,7 @@ BodyId World::Add(const Body& body, std::string* wrong)
     made->SetCollisionGroup(JPH::CollisionGroup(inside->asking, made->GetID().GetIndex(), 0));
     const JPH::AABox bounds = made->GetShape()->GetLocalBounds(); // About its middle.
     its.reach = JPH::Vec3::sMax(bounds.mMin.Abs(), bounds.mMax.Abs()).Length();
+    its.rounding = form.rounding;
     its.core = form.core - made->GetShape()->GetCenterOfMass();
     Inside::Remember(its, *made);
     Inside::Settle(its, *made);
@@ -399,6 +400,7 @@ bool World::SetSize(BodyId body, float size)
         motion.SetInverseInertia(light.GetDiagonal3() / (grown * grown), motion.GetInertiaRotation());
     }
     kept.reach *= grown;
+    kept.rounding *= grown;
     kept.core *= grown;
     kept.size = size;
     for (const std::uint32_t number : kept.joints)

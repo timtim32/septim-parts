@@ -13,6 +13,8 @@ files [measured] [file]. The game decides what happens and how hard; the part ca
 - Nothing falls through a floor, also not a thin one, at any speed that the game can give. Triangles stop things from both sides: in the files half
   of them face down.
 - What was just loaded sleeps and stays where it is, also when it hangs a little in the air or stands a little in something.
+- Things lie on the rounding of triangles as well as on their own: 1.4 above a bare triangle when both are 0.7, less 0.02 to 0.1. Everything in the
+  world and in saves lies at that height, so it must not drop when it wakes.
 - A place or speed that is not a number is refused, and the body stays where it was.
 - The number and order of the bodies of a model never change: saves count on it.
 - A trigger and the hit of a trap are told once for each touch.
@@ -31,6 +33,9 @@ The rest is feel: a player would call it the same as today.
 - Nearly everything has a friction and a bounce of 0.3; what differs is form and weight. Only how weights compare matters.
 - Little bounce: 1 to 3 units after a fall of 100, now and then 17 when a rim hits just right.
 - Friction holds on 12 degrees and not on 25.
+- Two different frictions act as the root of the two multiplied, and so do two bounces: 0.6 on 0.3 is 0.42, and 0 on anything is 0. Friction goes up to 5
+  and is not cut off at 1.
+- Loose things made of triangles are the hull around their corners; no hollow matters. Nearly flat ones have their rounding as thickness.
 - After a fall of 100 a plate or sword lies still in 1 to 2 seconds, dropped from the hand in half a second.
 - A roll of cloth pushed at 80 rolls 415 far, at 150 it rolls 771; pushed along its length at 100 it slides 44, at 250 it slides 178.
 - A stack stays up and settles within half a second.
