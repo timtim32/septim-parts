@@ -28,8 +28,13 @@ Colours are light and may be far above 1. They are handed on like that. `[code]`
 surface, green up, blue straight out. Only the direction counts. A bump can see the sun although the surface looks away. `[point]`
 
 **The way to a light belongs to the corners.** Each corner measures it against its own right, up and facing, as they are, and makes
-what comes out 1 long. `[tried]` In between it is spread and gets shorter; it is not made 1 long again, or a rock with few corners is
-10 % too bright. `[card]` The spots of the bump picture are per pixel.
+what comes out 1 long. `[tried]` In between it is spread and gets shorter. The spots of the bump picture are per pixel.
+
+- **For the sun it is not made 1 long again,** or a rock with few corners is 10 % too bright. `[card]` In the middle between two corners that are
+  turned outward by 20, 40 and 60 degrees, a sun straight above gives 0.94, 0.77 and 0.50. `[point]`
+- **For a lamp it is a direction only.** How strong the lamp is comes from its distance and its light alone. A lamp 100 above the middle of a flat floor
+  gives the same there, however far away the corners are, and also when they are turned outward. That holds for skin and for further
+  lamps too. `[point]`
 
 **Glow.** A second picture says where the thing gives light of its own, and a colour of the material how much. It comes on top of the
 other light and takes the colour of the thing like that. `[point]` Own light without such a picture belongs in the light of the sky, and the

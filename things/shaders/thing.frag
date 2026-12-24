@@ -67,14 +67,15 @@ Ways WaysTo(vec3 light) { return Ways(SeenHere(light), SeenHere(OneLong(light) +
 Ways SunWays() { return WaysTo(SunWay()); }
 Ways LampWays(int lamp) { return WaysTo(LampPlace(lamp).xyz - spot); }
 #else
-// As the corners give them. They are not made 1 long again for the light: spread over a round thing with few corners, this is
-// the light that the game shows.
+// As the corners give them. The one to the sun is not made 1 long again: spread over a round thing with few corners, this is the
+// light that the game shows. For a lamp it is a direction only, and all its strength comes from its distance: a floor with few
+// corners would be dark right under a lamp.
 Ways SunWays() { return Ways(sunWay, sunMiddle); }
 #if LAMPS > 0
 #if defined(MATT) || defined(SKIN)
-Ways LampWays(int lamp) { return Ways(lampWays[lamp], vec3(0.0)); }
+Ways LampWays(int lamp) { return Ways(OneLong(lampWays[lamp]), vec3(0.0)); }
 #else
-Ways LampWays(int lamp) { return Ways(lampWays[2 * lamp], lampWays[2 * lamp + 1]); }
+Ways LampWays(int lamp) { return Ways(OneLong(lampWays[2 * lamp]), lampWays[2 * lamp + 1]); }
 #endif
 #endif
 #ifdef EYE_WAY

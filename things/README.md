@@ -145,8 +145,9 @@ own, such as one for what `End` is given, goes to location 1 or later.
 ## Design
 
 - **One draw for a thing.** Light, shine and fog are in one shader; what a thing has not is skipped.
-- **The ways of the light come from the corners** and are not made 1 long in between, except the one for the shine. So a round thing with
-  few corners looks as it does in the game.
+- **The ways of the light come from the corners.** The one to the sun is not made 1 long in between, so a round thing with few corners looks as
+  it does in the game. Those to the lamps and those for the shine are: they count as a direction only. A floor of two triangles
+  right under a lamp is as bright in its middle as the lamp makes it.
 - **With `-DFINE` the corners give how the surface lies,** its right, up and facing, and each is made 1 long again at the pixel before the ways
   are measured against them.
 - **Depth is one read of the picture more,** and no search along the way to the eye, as in the game.

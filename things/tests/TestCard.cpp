@@ -435,6 +435,59 @@ TEST_CASE("the way of the light belongs to the corners")
         CHECK(Near(Seen(*card, s, x)[0], 0.5f, 0.01f));
 }
 
+// A floor of two triangles, and the light in the middle between two corners.
+TEST_CASE("between the corners the sun gets weaker, and a lamp does not")
+{
+    card::Card* card = Here();
+    if (!card)
+        return;
+    const float half = std::sqrt(0.5f);
+    const auto floor = [](int slots, const char* kind)
+    {
+        Square s;
+        s.Room(slots, kind);
+        s.Sun(Right(0), {0, 0, 0});
+        // The middle of the floor lies on the middle of a pixel.
+        s.numbers.toScreen[0][3] = -1.0f / SIDE;
+        s.numbers.toScreen[1][3] = 1.0f / SIDE;
+        return s;
+    };
+    for (const char* kind : {"", "_matt", "_depth", "_skin", "_fine"})
+        for (const int slots : {1, 4})
+        {
+            // A lamp 100 above the middle, and corners so far away from there.
+            for (const float far : {1.0f, 50.0f, 100.0f, 200.0f, 400.0f})
+            {
+                Square s = floor(slots, kind);
+                for (Row& row : s.rows)
+                    row.place = {row.place[0] * far * half, row.place[1] * far * half, 0};
+                s.numbers.toScreen[0][0] = s.numbers.toScreen[1][1] = 1 / (far * half);
+                s.Shine({0, 0, 100}, 1000, {1, 1, 1});
+                CHECK(Near(Seen(*card, s)[0], 0.993f));
+            }
+            // A light far away straight above, on a surface that looks outward at its corners.
+            const float table[][2] = {{0, 1}, {20, 0.94f}, {40, 0.766f}, {60, 0.5f}};
+            for (const auto& [angle, sun] : table)
+            {
+                Square s = floor(slots, kind);
+                const float side = std::sin(angle * DEGREE), up = std::cos(angle * DEGREE);
+                for (Row& row : s.rows)
+                {
+                    const float x = row.place[0] * half, y = row.place[1] * half;
+                    row.facing = {x * side, y * side, up};
+                    row.right = {1 - x * x * (1 - up), -x * y * (1 - up), -x * side};
+                    row.up = {-x * y * (1 - up), 1 - y * y * (1 - up), -y * side};
+                }
+                s.Shine({0, 0, 1e5f}, 1e6f, {1, 1, 1});
+                CHECK(Near(Seen(*card, s)[0], 0.993f));
+                s.lamps.clear();
+                s.Sun(Right(0));
+                if (std::strcmp(kind, "_fine") != 0) // There the sun does as a lamp.
+                    CHECK(Near(Seen(*card, s)[0], sun));
+            }
+        }
+}
+
 TEST_CASE("fog lies over everything, and thicker toward the edges of the picture")
 {
     card::Card* card = Here();
