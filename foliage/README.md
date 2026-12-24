@@ -74,9 +74,10 @@ In the picture the alpha is not written: leave it out of the colour mask. No mix
 
 ### What a program can hang in
 
-`openings.glsl` holds functions for what Septim adds itself: the shadow of the sun and of a lamp, and light of the
-sky by direction. Beside those it calls `Begin` before everything else and, for trunks, `End` after it, which gets the light of the sun and all light, how much of the sun its shadow left, and how far away the pixel is. By itself all this adds nothing. To add something, write
-an `openings.glsl` of your own and name its folder first:
+`openings.glsl` holds functions for what Septim adds itself: the shadow of the sun and of a lamp, and light of the sky by direction. Beside
+those it calls `Begin` before everything else and, for trunks, `End` after it. `End` gets the light of the sun and all light, how much of the
+sun its shadow left, and how far away the pixel is; it has the same form as in `things`. By itself all this adds nothing. To add something,
+write an `openings.glsl` of your own and name its folder first:
 
     glslc -I my/shaders -I foliage/shaders foliage/shaders/leaves.frag -o leaves.frag.spv
 

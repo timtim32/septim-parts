@@ -93,9 +93,9 @@ draw in a pass without them.
 ### What a program can hang in
 
 `openings.glsl` holds functions for what Septim adds itself: the shadow of the sun and of each lamp, light of the sky by direction, and more
-light, such as that of lava. `Begin` is called before everything else and `End` after it. `End` gets the light of the sun and all light, how much of the
-sun its shadow left, and how far away the pixel is. `SkyOn` has been asked by then, so it can leave there what it found. By itself all this adds nothing. To add something,
-write an `openings.glsl` of your own and name its folder first:
+light, such as that of lava. `Begin` is called before everything else and `End` after it. `End` gets the light of the sun and all light, how
+much of the sun its shadow left, and how far away the pixel is. `SkyOn` has been asked by then, so it can leave there what it found. By itself
+all this adds nothing. To add something, write an `openings.glsl` of your own and name its folder first:
 
     glslc -I my/shaders -I things/shaders things/shaders/thing.frag -o thing.frag.spv
 
