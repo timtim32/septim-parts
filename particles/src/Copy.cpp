@@ -1,6 +1,7 @@
 #include "System.h"
 #include "septim/particles/Effect.h"
 
+#include <limits>
 #include <utility>
 
 namespace septim::particles
@@ -42,6 +43,7 @@ void Copy::Play(std::size_t system, std::shared_ptr<const Timeline> births, doub
 {
     detail::System& s = systems[system];
     s.births = std::move(births);
+    s.countedAt = std::numeric_limits<double>::quiet_NaN();
     s.moment = s.births ? s.births->Wrap(moment) : 0;
 }
 

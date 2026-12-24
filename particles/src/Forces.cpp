@@ -26,7 +26,12 @@ void System::Advance(std::size_t first, std::size_t last, double from, double se
 {
     if (!(seconds > 0) || first == last)
         return;
-    const double pieces = fine ? std::clamp(std::ceil(seconds / PIECE - 1e-6), 1.0, MOST_PIECES) : 1;
+    if (!fine)
+    {
+        Glide(first, last, from, seconds, whole);
+        return;
+    }
+    const double pieces = std::clamp(std::ceil(seconds / PIECE - 1e-6), 1.0, MOST_PIECES);
     const double h = seconds / pieces;
     // Half of the way, then the forces there, then the other half. This is exact for a pull that is the same
     // everywhere, and close to it for others, so the frame rate does not show.
@@ -52,6 +57,49 @@ void System::Advance(std::size_t first, std::size_t last, double from, double se
     }
     const float passed = static_cast<float>(seconds);
     const float turned = turn ? passed : 0;
+    for (std::size_t i = first; i < last; ++i)
+    {
+        age[i] += passed;
+        angle[i] += turning[i] * turned;
+    }
+}
+
+// The same, where every force is the same everywhere: then the whole step is one piece, and one particle after another
+// can do all of it. Most systems are so, and most hold only a few particles.
+void System::Glide(std::size_t first, std::size_t last, double from, double seconds, double whole)
+{
+    const double part = (from + 0.5 * seconds) / whole;
+    const float half = static_cast<float>(seconds / 2);
+    const float passed = static_cast<float>(seconds);
+    const float turned = turn ? passed : 0;
+    if (moves)
+    {
+        const Vec3 blown = steady * passed;
+        const bool blows = Dot(blown, blown) > 0;
+        for (Force& f : forces)
+            f.adds = f.node.Direction(f.axis, part) * static_cast<float>(f.strength * seconds);
+        for (std::size_t i = first; i < last; ++i)
+        {
+            Vec3 place{x[i], y[i], z[i]}, speed{vx[i], vy[i], vz[i]};
+            place = place + (speed + carried) * half;
+            const auto add = [&](const Vec3& more)
+            {
+                speed = speed + more;
+                place = place + more * EARLY;
+            };
+            if (blows)
+                add(blown);
+            for (const Force& f : forces)
+                add(f.adds);
+            place = place + (speed + carried) * half;
+            x[i] = place.x;
+            y[i] = place.y;
+            z[i] = place.z;
+            vx[i] = speed.x;
+            vy[i] = speed.y;
+            vz[i] = speed.z;
+        }
+    }
     for (std::size_t i = first; i < last; ++i)
     {
         age[i] += passed;
