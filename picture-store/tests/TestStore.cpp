@@ -1,6 +1,7 @@
 #include "Check.h"
 #include "Table.h"
 
+#include <atomic>
 #include <random>
 #include <thread>
 
@@ -58,12 +59,13 @@ struct Both
         table.Draw(id);
     }
     const Table::Image& ImageOf(Id id) { return table.images.at(table.present.at(id)); }
-    bool Clean()
+    bool OnlyStandInsWentOver()
     {
         for (const std::string& f : table.faults)
             check::Report(false, f.c_str(), __FILE__, __LINE__, "");
         return table.faults.empty();
     }
+    bool Clean() { return OnlyStandInsWentOver() && CHECK_EQ(table.over, std::uint64_t{0}); }
 };
 } // namespace
 
@@ -412,6 +414,45 @@ TEST_CASE("a wait halfway through a frame that is taken in the next one belongs 
     CHECK(b.Clean());
 }
 
+TEST_CASE("reading back a picture from a file that is not on the card gives nothing to do")
+{
+    Both b(3 * MB);
+    b.Next();
+    const Id old = b.store.Want(FileOf(1024), From::File).picture;
+    for (int i = 0; i < 601; ++i)
+        b.Next();
+    for (int i = 0; i < 2; ++i)
+        b.store.Want(FileOf(1024), From::File);
+    b.CarryOut();
+    CHECK_EQ(b.table.present.count(old), std::size_t{0});
+    for (int i = 0; i < 2; ++i) // Nor does it count as one that stopped everything.
+    {
+        CHECK(b.store.ReadBack(old) == Fault::None);
+        CHECK(!b.store.Waiting());
+        b.Next();
+    }
+    CHECK(b.Clean());
+}
+
+TEST_CASE("so many pictures come and go in one frame that not even 1 x 1 fits")
+{
+    Both b(MB);
+    b.Next();
+    for (int i = 0; i < 1000; ++i)
+    {
+        const Id id = b.store.Want(FileOf(256), From::File).picture;
+        CHECK(id != NO_PICTURE);
+        b.store.Drop(id);
+        if (i % 7 == 0)
+            b.CarryOut();
+    }
+    CHECK(b.table.waits > 0);
+    b.Next();
+    b.Next();
+    CHECK_EQ(b.store.Count().cardBytes, std::uint64_t{0});
+    CHECK(b.Clean());
+}
+
 TEST_CASE("a picture that is drawn with after a wait in the same frame stays until that frame is done")
 {
     Both b(20 * MB);
@@ -520,37 +561,77 @@ TEST_CASE("random orders: the card is never asked what it cannot do, and the sam
     }
 }
 
-TEST_CASE("orders from four threads")
+// What came of a run on GitHub: the frames of this test ended before its threads, and all the rest came in one frame.
+// It has nothing to do with threads. Whatever a frame draws with stays until that frame is done, also when it is
+// dropped, and each picture has at least an image of 1 x 1. So thousands of those can go over the room, by their 16
+// bytes each.
+TEST_CASE("one frame draws with thousands of pictures and drops them: only those of 1 x 1 go over the room")
 {
-    Both b(50 * MB);
-    b.alone = false;
+    Both b(MB);
     b.Next();
-    std::vector<std::thread> threads;
-    for (int t = 0; t < 4; ++t)
-        threads.emplace_back(
-            [&b, t]
-            {
-                std::vector<Id> mine;
-                for (int i = 0; i < 2000; ++i)
-                {
-                    mine.push_back(b.store.Want(FileOf(32u << (i + t) % 4), From::File).picture);
-                    b.store.DrawnWith(mine.data(), mine.size());
-                    if (mine.size() > 20)
-                    {
-                        b.store.Drop(mine.front());
-                        mine.erase(mine.begin());
-                    }
-                }
-                for (const Id id : mine)
-                    b.store.Drop(id);
-            });
-    for (int i = 0; i < 50; ++i)
-        b.Next();
-    for (std::thread& t : threads)
-        t.join();
-    b.CarryOut();
-    b.alone = true;
+    constexpr std::uint64_t COUNT = 4000;
+    for (std::uint64_t i = 0; i < COUNT; ++i)
+    {
+        const Id id = b.store.Want(FileOf(32u << i % 4), From::File).picture;
+        b.Draw(id);
+        b.store.Drop(id);
+    }
+    CHECK(b.table.over > 0 && b.table.over <= COUNT * 16);
+    b.Next();
     b.Next();
     CHECK_EQ(b.store.Count().cardBytes, std::uint64_t{0});
-    CHECK(b.Clean());
+    CHECK(b.OnlyStandInsWentOver());
+}
+
+// The threads begin together with the frames, or only after them: then all their orders come in one frame. Or the
+// frames go on until the threads are ready.
+TEST_CASE("orders from four threads")
+{
+    enum class Frames
+    {
+        Beside,
+        Before,
+        UntilTheEnd
+    };
+    for (const Frames when : {Frames::Beside, Frames::Before, Frames::UntilTheEnd})
+        for (const std::uint64_t room : {50 * MB, 5 * MB})
+        {
+            Both b(room);
+            b.alone = false;
+            b.Next();
+            std::atomic<bool> begin{when != Frames::Before};
+            std::atomic<int> ready{0};
+            std::vector<std::thread> threads;
+            for (int t = 0; t < 4; ++t)
+                threads.emplace_back(
+                    [&b, &begin, &ready, t]
+                    {
+                        while (!begin)
+                            std::this_thread::yield();
+                        std::vector<Id> mine;
+                        for (int i = 0; i < 2000; ++i)
+                        {
+                            mine.push_back(b.store.Want(FileOf(32u << (i + t) % 4), From::File).picture);
+                            b.store.DrawnWith(mine.data(), mine.size());
+                            if (mine.size() > 20)
+                            {
+                                b.store.Drop(mine.front());
+                                mine.erase(mine.begin());
+                            }
+                        }
+                        for (const Id id : mine)
+                            b.store.Drop(id);
+                        ++ready;
+                    });
+            for (int i = 0; i < 50 || (when == Frames::UntilTheEnd && ready < 4); ++i)
+                b.Next();
+            begin = true;
+            for (std::thread& t : threads)
+                t.join();
+            b.CarryOut();
+            b.alone = true;
+            b.Next();
+            CHECK_EQ(b.store.Count().cardBytes, std::uint64_t{0});
+            CHECK(b.OnlyStandInsWentOver());
+        }
 }

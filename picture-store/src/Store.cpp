@@ -422,6 +422,16 @@ struct Store::Book
         Again(1);
     }
 
+    // An image of 1 x 1, for which a piece of the room is kept back. When a frame has used up even that, the card must
+    // first let go of what was dropped in it.
+    void StandIn(Picture& p)
+    {
+        const std::uint64_t bytes = std::uint64_t{p.shape.kind.bytes} * p.shape.sides;
+        if (cardBytes + bytes > room)
+            Stop();
+        PutOn(p, 0, true);
+    }
+
     // Gives a picture an image as good as there is room for. It may have one of 1 x 1. False: no room.
     bool Place(Picture& p)
     {
@@ -530,7 +540,7 @@ struct Store::Book
         const bool placed = Place(p);
         if (!placed)
         {
-            PutOn(p, 0, true);
+            StandIn(p);
             refused += role != Role::File;
         }
         return {IdOf(slot), placed ? Fault::None : Fault::NoRoom};
@@ -556,7 +566,7 @@ struct Store::Book
         if (p.role != Role::File || (p.image != 0 && !p.standIn) || p.triedIn == frame)
             return;
         if (!Place(p) && p.image == 0)
-            PutOn(p, 0, true);
+            StandIn(p);
     }
 
     // Runs an order with the book locked. An order that could not be prepared for lack of memory gives `without`.
@@ -831,16 +841,15 @@ Fault Store::ReadBack(Id picture) noexcept
                        Book::Picture* p = b.Find(picture);
                        if (!p)
                            return Fault::NoSuchPicture;
-                       if (p->image != 0)
-                       {
-                           Thing& t = b.Add(Do::ReadBack, picture, p->image);
-                           t.shape = p->standIn ? Shape{1, 1, p->shape.kind, 1, p->shape.sides}
-                                                : Without(p->shape, p->skipped);
-                           t.standIn = p->standIn;
-                           t.target = p->role == Book::Role::Target;
-                           p->moment = b.now;
-                           p->batch = b.batch;
-                       }
+                       if (p->image == 0) // A picture from a file: its points are there.
+                           return Fault::None;
+                       Thing& t = b.Add(Do::ReadBack, picture, p->image);
+                       t.shape =
+                           p->standIn ? Shape{1, 1, p->shape.kind, 1, p->shape.sides} : Without(p->shape, p->skipped);
+                       t.standIn = p->standIn;
+                       t.target = p->role == Book::Role::Target;
+                       p->moment = b.now;
+                       p->batch = b.batch;
                        const bool again = b.readBackIn != NEVER && b.readBackIn + 1 == b.frame;
                        b.readBackIn = b.frame;
                        return again ? Fault::ReadBackAgain : Fault::None;

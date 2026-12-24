@@ -18,6 +18,7 @@ public:
     std::vector<std::string> faults;
     std::uint64_t bytes = 0;
     std::uint64_t makes = 0, throws = 0, fills = 0, waits = 0;
+    std::uint64_t over = 0; // The most that pictures of 1 x 1 went over the room. Nothing else may.
 
     struct Image
     {
@@ -55,7 +56,10 @@ public:
             images[t.image] = {t.picture, t.shape, time, 0, t.standIn, t.skipped};
             present[t.picture] = t.image;
             bytes += septim::picture_store::BytesOf(t.shape);
-            Note(bytes <= room, name + " does not fit");
+            if (t.standIn)
+                over = std::max(over, bytes - std::min(bytes, room));
+            else
+                Note(bytes <= room, name + " does not fit");
             ++makes;
             break;
         case Do::Fill:

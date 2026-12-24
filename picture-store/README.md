@@ -41,13 +41,17 @@ if (store.Waiting())
 - **A `Make` of a picture from a file** is filled by the program, from that file, without the `skipped` largest sizes.
   The same picture can come by more than once: it went away for a while, or changes its size.
 - **`ThrowAway` can be carried out at once.** The part has already waited for the card.
+- **`ReadBack` of a picture from a file that is not on the card** gives nothing to do and no fault: there is no image to
+  copy, and its points are in the file.
 - **`Wait` for the present frame** means: hand in what there is, and wait. It comes only when a target or a picture of
-  the game would find no room otherwise.
+  the game would find no room otherwise, or when one frame has used up even the room for pictures of 1 x 1.
 
 ## Design
 
 - **The bytes are those of the points alone.** A card rounds up and keeps some for itself, so give the part less room
   than the card has.
+- **One thing can go over the limit:** pictures of 1 x 1, some 16 bytes each, that one frame draws with and drops by the
+  thousand. They must stay until that frame is done.
 - **What gives way is put in order once per frame**, and only when something does not fit. An order that fits looks at
   nothing but its own picture.
 - **An order cannot fail halfway.** All memory that it may need is taken before anything changes.

@@ -294,6 +294,8 @@ Outcome Play(const std::string& name, const std::vector<Row>& rows, const Option
         carryOut();
     }
     out.totals = store.Count();
+    if (table.over > 0)
+        table.faults.push_back("pictures of 1 x 1 went over the room");
     for (const std::string& f : table.faults)
         Say(false, name + ": " + f);
     return out;
