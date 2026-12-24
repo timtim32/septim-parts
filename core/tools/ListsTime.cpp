@@ -29,7 +29,7 @@ template <typename Prepare, typename Work> double Fastest(std::uint32_t each, Pr
     return best * 1e9 / each;
 }
 
-volatile std::uintptr_t keep; // So that no work is left out.
+volatile std::uintptr_t used; // So that no work is left out.
 
 void Print(const char* what, std::uint32_t count, double add, double find, double walk, double out)
 {
@@ -76,7 +76,7 @@ int main()
                                              std::uintptr_t sum = 0;
                                              for (std::uint32_t i = 0; i < finds; ++i)
                                                  sum += arrays[0].Find(sought(i));
-                                             keep = sum;
+                                             used = sum;
                                          });
         const double arrayWalk = Fastest(all, nothing,
                                          [&]
@@ -86,7 +86,7 @@ int main()
                                                  for (std::uint32_t i = 0; i < a.Size(); ++i)
                                                      if (a[i] != nullptr)
                                                          sum ^= reinterpret_cast<std::uintptr_t>(a[i]) + i;
-                                             keep = sum;
+                                             used = sum;
                                          });
         const double arrayOut = Fastest(all, newArrays,
                                         [&]
@@ -121,7 +121,7 @@ int main()
                                            std::uintptr_t sum = 0;
                                            for (std::uint32_t i = 0; i < finds; ++i)
                                                sum += sets[0].Find(sought(i));
-                                           keep = sum;
+                                           used = sum;
                                        });
         const double setWalk = Fastest(all, nothing,
                                        [&]
@@ -130,7 +130,7 @@ int main()
                                            for (const Set<int*>& s : sets)
                                                for (std::uint32_t i = 0; i < s.Size(); ++i)
                                                    sum ^= reinterpret_cast<std::uintptr_t>(s[i]) + i;
-                                           keep = sum;
+                                           used = sum;
                                        });
         const double setOut = Fastest(all, newSets,
                                       [&]
@@ -165,7 +165,7 @@ int main()
                                             std::uintptr_t sum = 0;
                                             for (std::uint32_t i = 0; i < finds; ++i)
                                                 sum += reinterpret_cast<std::uintptr_t>(rows[0].Find(sought(i)));
-                                            keep = sum;
+                                            used = sum;
                                         });
         const double listWalk = Fastest(all, nothing,
                                         [&]
@@ -174,7 +174,7 @@ int main()
                                             for (const List<int*>& l : rows)
                                                 for (auto p = l.Front(); p != nullptr; p = p->Next())
                                                     sum += reinterpret_cast<std::uintptr_t>(p->value);
-                                            keep = sum;
+                                            used = sum;
                                         });
         const double listOut = Fastest(all, newRows,
                                        [&]
@@ -195,7 +195,7 @@ int main()
             for (std::uint32_t i = 0; i < 10000; ++i)
             {
                 row.AddEnd(pointer(i));
-                keep = reinterpret_cast<std::uintptr_t>(row.RemoveFront());
+                used = reinterpret_cast<std::uintptr_t>(row.RemoveFront());
             }
         });
     std::printf("list, add_end and remove_front in turn: %.2f ns\n", turn);
