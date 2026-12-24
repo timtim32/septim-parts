@@ -1,10 +1,11 @@
 # Core
 
-Points, matrices, turns, placements, colours, balls and planes: the mathematics under everything in the game. And the lists that
-hold everything: array, set, list, table and pool. Plain data, no dependencies, no global state. The headers can be read by C++14, and everything
-short is inline.
+Points, matrices, turns, placements, colours, balls and planes: the mathematics under everything in the game, with what a
+camera sees and what a ray hits. And the lists that hold everything: array, set, list, table and pool. Plain data, no
+dependencies, no global state. The headers can be read by C++14, and everything short is inline.
 
 - [BEHAVIOUR.md](BEHAVIOUR.md): what the mathematics must do.
+- [SIGHT.md](SIGHT.md): the same for sight, camera, ray and box.
 - [LISTS.md](LISTS.md): what the lists must do.
 - [QUESTIONS.md](QUESTIONS.md): what is open.
 
@@ -50,6 +51,62 @@ ARM also on what stands in one expression. So:
 - Not checked: GCC on ARM, and the sine and cosine of Windows and Linux.
 
 `core_compare FOLDER [FUNCTION]` shows for each function how far it is off, and for one function each case that is wrong.
+
+## Sight, camera and rays
+
+```cpp
+#include "septim/core/Camera.h" // With Rays.h and Shapes.h.
+
+View view = LimitNear({-0.7f, 0.7f, 0.4f, -0.4f, 5, 200000, false}); // Nearest becomes 20.
+Matrix turn;
+if (!LookAt(place, point, {0, 0, 1}, turn))
+    ... // Too near, or straight up or down: `turn` is as it was.
+const Placement camera{turn, place, 1};
+
+// From the top of the scene down. `used` is a copy for each thing, so the next one beside it has the old one again.
+void Draw(const Thing& thing, const ViewPlanes& planes, std::uint32_t used)
+{
+    if (!InSight(planes, thing.ball, used))
+        return;
+    for (const Thing& under : thing.under)
+        Draw(under, planes, used);
+}
+const ViewPlanes planes = PlanesOf(view, turn, place);
+Draw(scene, planes, planes.used);
+
+// What is under the mouse.
+const Ray ray = InSpaceOf(thing, RayThrough(view, camera, FromPixel(view, mouse, windowSize)));
+TriangleHit hit;
+if (Meets(ray, a, b, c, true, hit))
+    const Point3 inWorld = thing * hit.point; // `hit.along` is the same number in the world.
+```
+
+- **`ToScreenOf`** gives the matrix for the graphics card, row after row, with a depth from 0 to 1.
+- **`OnScreen`** gives the smallest rectangle that holds all of a ball, or the whole screen when part of it is behind the
+  camera.
+- **A ray through a side that two triangles share** always hits one of them. That counts on a compiler that does not join
+  a product and a sum over two statements: with GCC on ARM add `-ffp-contract=on`.
+
+**Checked**
+
+- 2,454 measured cases on ARM and on x86_64 (run by Rosetta), with `core_compare FOLDER`: none wrong, and the corners of
+  a box have the same bits. 91 of them lie on a border, where a tiny change of the input turns the answer around, and do
+  not count. There the answers are the measured ones all the same, but for 11 of two views: those now say yes.
+- The meaning of every function, on numbers of our own, in the tests. Also 300,000 rays at a side that two triangles
+  share, and random views in which points are picked: what can be seen is never called out of sight.
+- The time, with `sight_time`, on an Apple M5 Pro with other work running:
+
+| | Each |
+|---|---|
+| A ball in sight, things all around | 1.4 to 1.6 ns |
+| The same, things in the view, with all six planes on | 2.1 to 2.5 ns |
+| A ray against a ball | 0.8 to 0.9 ns |
+| A ray against a triangle | 4.2 to 4.7 ns |
+| The rectangle of a ball on the screen | 4.3 to 4.7 ns |
+| Two views that share space | 160 to 190 ns |
+
+- Not checked: the present speed of the same questions, so whether "in sight" is as fast as now; the time on Windows and
+  Linux; GCC on ARM; and anything in the game.
 
 ## Lists
 

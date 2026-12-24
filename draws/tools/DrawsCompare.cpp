@@ -147,6 +147,31 @@ Settings SettingsOf(Row r)
     return s;
 }
 
+// The recorded sets, with one number for those that differ only in how a channel mixes that is not written. The totals
+// have two numbers for them.
+std::vector<std::uint32_t> Joined(const std::vector<Row>& rows)
+{
+    std::vector<std::uint32_t> numbers;
+    std::map<Row, std::uint32_t> seen;
+    for (Row r : rows)
+    {
+        const std::string channels = r["channels written"];
+        if (r["mixing of alpha"] == "as colour")
+            r["mixing of alpha"] = r["mixing"];
+        if (channels == "rgb" || channels == "none")
+            r["mixing of alpha"].clear();
+        if (channels == "a" || channels == "none")
+            r["mixing"].clear();
+        for (auto& cell : r)
+            if (cell.first != "mixing" && cell.first != "mixing of alpha" && cell.first != "depth test" &&
+                cell.first != "depth written" && cell.first != "back sides" && cell.first != "cut-out" &&
+                cell.first != "channels written" && cell.first != "stencil" && cell.first != "cut by a plane")
+                cell.second.clear(); // Its number, and how often it was there.
+        numbers.push_back(seen.emplace(r, static_cast<std::uint32_t>(seen.size())).first->second);
+    }
+    return numbers;
+}
+
 Reading ReadingOf(Row r)
 {
     const std::vector<std::pair<const char*, Reach>> reaches{{"repeat", Reach::Repeat}, {"edge", Reach::Edge}};
@@ -160,6 +185,7 @@ std::uint32_t Whole(const json::Value& v) { return static_cast<std::uint32_t>(v.
 
 struct One
 {
+    std::uint32_t set = 0; // As recorded.
     std::string pass;
     Pass into;
     Order order;
@@ -178,6 +204,25 @@ Pictures PicturesOf(const Order& o, const Told& t)
     return all;
 }
 
+using Look = std::tuple<std::uint32_t, std::uint32_t, std::int64_t, Pictures>; // Shaders, settings, cut-off, pictures.
+
+struct Counts
+{
+    std::set<Look> looks;
+    std::set<std::uint32_t> sets;
+    std::uint32_t lookChanges = 0, setChanges = 0;
+    Look last;
+
+    void Add(const Look& look, bool starts)
+    {
+        looks.insert(look);
+        sets.insert(std::get<1>(look));
+        lookChanges += !starts && look != last;
+        setChanges += !starts && std::get<1>(look) != std::get<1>(last);
+        last = look;
+    }
+};
+
 double Now() { return std::chrono::duration<double>(std::chrono::steady_clock::now().time_since_epoch()).count(); }
 } // namespace
 
@@ -192,8 +237,10 @@ int main(int argc, char** argv)
         return 2;
     }
     std::vector<Settings> settings;
-    for (const Row& r : Table(folder + "/settings.csv"))
+    const std::vector<Row> sets = Table(folder + "/settings.csv");
+    for (const Row& r : sets)
         settings.push_back(SettingsOf(r));
+    const std::vector<std::uint32_t> joined = Joined(sets);
     std::vector<Reading> readings;
     for (const Row& r : Table(folder + "/reading.csv"))
         readings.push_back(ReadingOf(r));
@@ -212,7 +259,8 @@ int main(int argc, char** argv)
             // Each window has a number of its own, so it stands for the picture.
             d.into.picture = 1000000 + Whole(v["into"]);
             d.order.vertexShader = d.order.pixelShader = Whole(v["shaders"]);
-            d.order.settings = settings.at(Whole(v["settings"]));
+            d.set = Whole(v["settings"]);
+            d.order.settings = settings.at(d.set);
             d.order.cutOff = Whole(v["cut-off"]);
             for (const json::Value& p : v["pictures"].list)
             {
@@ -237,8 +285,10 @@ int main(int argc, char** argv)
         // Differences between draws in the same pass, counted as in totals.json, and what the part calls new.
         const char* const names[] = {"look", "shaders", "settings", "cut-off", "pictures", "mesh"};
         std::uint32_t differs[6] = {}, told[6] = {};
-        std::set<std::tuple<std::uint32_t, std::uint32_t, std::int64_t, Pictures>> looks;
-        std::set<std::uint32_t> sets;
+        std::set<Look> looks;
+        std::set<std::uint32_t> used;
+        // Of the settings and looks, once as the totals count them and once with those that do the same joined.
+        Counts counted, expected;
         std::vector<std::pair<std::uint32_t, Pictures>> results;
         int bad = 0;
         const One* last = nullptr;
@@ -266,7 +316,10 @@ int main(int argc, char** argv)
             const Pictures pictures = PicturesOf(d.order, t);
             const bool cutsOut = d.order.settings.cutsOut;
             looks.insert({d.order.vertexShader, t.settings, cutsOut ? std::int64_t{d.order.cutOff} : -1, pictures});
-            sets.insert(t.settings);
+            used.insert(t.settings);
+            const std::int64_t cutOff = cutsOut ? std::int64_t{d.order.cutOff} : -1;
+            counted.Add({d.order.vertexShader, d.set, cutOff, pictures}, starts);
+            expected.Add({d.order.vertexShader, joined.at(d.set), cutOff, pictures}, starts);
             if (!starts)
             {
                 const bool other[] = {last->order.vertexShader != d.order.vertexShader,
@@ -328,12 +381,16 @@ int main(int argc, char** argv)
         }
 
         const json::Value& want = totals[rows.names[c]]["rows in rows.json"];
-        bad += looks.size() != Whole(want["looks"]) || sets.size() != Whole(want["sets of settings"]);
+        bad += counted.looks.size() != Whole(want["looks"]) || counted.sets.size() != Whole(want["sets of settings"]) ||
+               counted.lookChanges != Whole(want["changes"]["look"]) ||
+               counted.setChanges != Whole(want["changes"]["settings"]);
+        bad += looks.size() != expected.looks.size() || used.size() != expected.sets.size() ||
+               differs[0] != expected.lookChanges || differs[2] != expected.setChanges;
         std::printf("%-10s %4zu draws, %3zu looks, %2zu sets; changes counted, told:", rows.names[c].c_str(),
-                    draws.size(), looks.size(), sets.size());
+                    draws.size(), looks.size(), used.size());
         for (int i = 0; i < 6; ++i)
         {
-            bad += differs[i] != Whole(want["changes"][names[i]]) || told[i] > differs[i];
+            bad += (i != 0 && i != 2 && differs[i] != Whole(want["changes"][names[i]])) || told[i] > differs[i];
             std::printf(" %s %u, %u;", names[i], differs[i], told[i]);
         }
         std::printf(" %d wrong\n", bad);

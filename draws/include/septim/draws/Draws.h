@@ -104,6 +104,9 @@ struct Settings
     bool testsDepth = true;
     Compare depth = Compare::BelowOrSame;
     bool writesDepth = true; // Never without the test.
+    // For what is drawn on top of itself. Below 0 is nearer. Without the test they do not count.
+    float movesDepth = 0;   // As a part of the whole range from 0 to 1,
+    float movesBySlope = 0; // and so many times what the depth of the triangle changes over a pixel.
     Sides drawn = Sides::Front;
     bool mirrored = false; // The object is: its front and back have changed places.
     bool cutsOut = false;
@@ -237,8 +240,8 @@ public:
 private:
     struct Key
     {
-        std::uint64_t a = 0, b = 0;
-        bool operator==(const Key& other) const { return a == other.a && b == other.b; }
+        std::uint64_t a = 0, b = 0, c = 0;
+        bool operator==(const Key& other) const { return a == other.a && b == other.b && c == other.c; }
     };
     struct Mixed
     {
