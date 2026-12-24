@@ -24,6 +24,7 @@ TEST_CASE("the numbers stand where the shaders read them")
     CHECK_EQ(offsetof(TreeLight, lampLight), std::size_t{32});
     CHECK_EQ(offsetof(TreeLight, lampPlace), std::size_t{48});
     CHECK_EQ(offsetof(TreeLight, crown), std::size_t{64});
+    CHECK_EQ(offsetof(TreeLight, shineLight), std::size_t{80});
     CHECK_EQ(offsetof(Card, up), std::size_t{16});
 }
 

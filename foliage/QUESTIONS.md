@@ -10,3 +10,5 @@ For the describing side, which answers by making its description clearer. The pa
 3. **Two cards in the same place.** They swing together now, as the phase follows from the place. Does any tree have those?
 4. **What reads the sun's shadow** needs the place of a pixel in the world. Now it gets the place in the tree's own space, and
    `gl_FragCoord` is there too. Which of the two does it want, and does it also need the way the surface faces?
+5. **The light of the sky by direction** on trunks. Now the opening gets the way the bark faces without its bumps, as one must not see
+   bumps in sky light. Is that what it wants, and does it need the turn of the tree to get to directions in the world?

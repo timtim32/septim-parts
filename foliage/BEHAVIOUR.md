@@ -50,6 +50,24 @@ What a leaf gives back is its picture times the light on it. `[code]` `[card]` C
 - **Our own light** `[own]`: a soft round crown, and light that comes through the leaves against the sun. The program gives the
   shares; 0 is none.
 
+## Trunk and branches
+
+- **Colour:** the bark picture, less by the shade of the point, 0.5 to 1. This holds for sky, sun and lamp. `[code]`
+- **Bumps:** the bump picture says for each pixel which way the bark faces: half is nothing, red goes along bark right, green along
+  bark up, blue along the facing, made 1 long after reading. Those three directions come with each point of the mesh. They are not
+  always square to each other or 1 long. `[counted]` The way to a light is measured against each of them as it is, and what comes
+  out is made 1 long, or round bark gets too dark between its corners. `[own]` Bumps show in the light of sun and lamp, not in
+  that of the sky.
+- **Sun and lamp** by angle and distance as on leaves, here for each pixel. That comes out up to 5 % brighter than today, and
+  smoother. `[own]`
+- **Shine,** on some bark close by: a spot where the bark throws the sun toward the eye. It is the cosine, to the given power, of
+  the angle between the way the bark faces and the middle between sun and eye. The alpha of the bump picture says how much shines.
+  It lies over the bark, so neither colour nor shade makes it less, and is never above 1. `[measured]`
+- **Where the bark turns from the sun the shine dies out:** to nothing at 120 degrees. Today it falls by a third at once at 78
+  degrees. Here that is spread from 73 to 84 degrees. `[own]`
+- **All in one draw.** Today a trunk is now and then drawn as light, then shine, then fog. Those must land on exactly the same
+  depth, so replace all draws of a trunk at once. `[own]`
+
 ## Fog
 
 None up to the near distance, all at the far one, an even rise in between, over the finished colour. The distance of a point is
@@ -58,7 +76,13 @@ must be the fog of everything around the tree. `[measured]`
 
 ## What a program can hang in `[own]`
 
-The sun's shadow takes away the sun's share, and the light through the leaves wholly. So sky, sun and lamp stay apart until the
+| | Leaves | Trunks |
+|---|---|---|
+| The sun's shadow | takes the sun's share, and the light through the leaves wholly | takes the sun's share and the shine |
+| The sky's light by direction | - | in place of the plain one |
+| The lamp's shadow | - | takes the lamp's share |
+
+So sky, sun and lamp stay apart until the
 end of the pixel half.
 
 ## Wind
@@ -89,12 +113,14 @@ The other order looks as good, but then everywhere: trunk, leaves and both shado
 | Swing of each card for itself | at least 45 % |
 | Covered area while it swings | 10 %, its middle 1 pixel and 2 units of depth |
 
-| Picture, as a part of the middle brightness | Leaves at rest | Leaves that move |
-|---|---:|---:|
-| Covered pixels that differ | 5 % | 8 % of the area |
-| The colour of the whole | 2 % | 4 % |
-| Blocks of 8 x 8 pixels, on average | 3 % | 10 % |
-| Single pixels, on average | 10 % | - |
-| Corners | 0.01 pixel | - |
+| Picture, as a part of the middle brightness | Leaves at rest | Leaves that move | Trunks |
+|---|---:|---:|---:|
+| Covered pixels that differ | 5 % | 8 % of the area | 5 % |
+| The colour of the whole | 2 % | 4 % | 6 % brighter, 2 % darker |
+| Blocks of 8 x 8 pixels, on average | 3 % | 10 % | 6 % |
+| Single pixels, on average | 10 % | - | 10 % |
+| How pixels differ from their block | - | - | 5.5 % |
+| Corners | 0.01 pixel | - | 1 pixel |
 
-Single points of light: 2 % of the brightest light in the point.
+Single points of light: 2 % of the brightest light in the point. Of the 80 of trunks, four may be further off, where the shine
+ends.

@@ -63,6 +63,11 @@ foliage_vertex(leaves 11
     "at.x, at.y, parts.x, parts.y, parts.z, parts.w, through.x, through.y, spot.x, spot.y, spot.z")
 foliage_compile(${from}/leaves.frag leaves.frag)
 foliage_compile(${from}/leaves.frag opened_leaves.frag -I ${CMAKE_CURRENT_SOURCE_DIR}/tests/openings)
+foliage_vertex(trunk 16
+    "at.x, at.y, shadeAndFog.x, shadeAndFog.y, spot.x, spot.y, spot.z, right.x, right.y, right.z, up.x, up.y, up.z, facing.x, facing.y, facing.z")
+foliage_vertex(trunk_shadow 1 "0.0")
+foliage_compile(${from}/trunk.frag trunk.frag)
+foliage_compile(${from}/trunk.frag opened_trunk.frag -I ${CMAKE_CURRENT_SOURCE_DIR}/tests/openings)
 add_custom_target(foliage_shaders DEPENDS ${outputs})
 
 add_library(foliage_card STATIC tests/Card.cpp)

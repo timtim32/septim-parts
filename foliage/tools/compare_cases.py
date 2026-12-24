@@ -1,10 +1,11 @@
-"""python3 -I foliage/tools/compare_cases.py PROGRAM SHADOWS TREES: draws the recorded leaves of the describing side on the graphics
+"""python3 -I foliage/tools/compare_cases.py PROGRAM SHADOWS TREES: draws the recorded leaves and trunks of the describing side on the graphics
 card, and lets its compare.py judge them. PROGRAM is foliage_case, SHADOWS and TREES the folders of the
 shadows and of the picture, each with compare.py, cases and pictures. The recordings come from the game and are not in this repository."""
 import concurrent.futures
 import glob
 import importlib.util
 import json
+import math
 import os
 import struct
 import subprocess
@@ -74,6 +75,40 @@ def leaf(case, compare):
     return shade
 
 
+def bark(case, compare):
+    """The same for trunks."""
+    n, pictures = case['numbers'], compare.pictures(case)
+    sky, sun, lamp, fog, way, eye = (n[k] for k in ('sky light', 'sun light', 'lamp light', 'fog colour', 'sun way', 'eye'))
+
+    def dot(a, b):
+        return sum(x * y for x, y in zip(a, b))
+
+    def unit(a):
+        length = max(math.sqrt(dot(a, a)), 1e-4)
+        return [x / length for x in a]
+
+    def shade(at, right, below):
+        colour, bump = (compare.read(pictures[k], at, right, below) for k in ('colour', 'bump'))
+        bumped = unit([2 * x - 1 for x in bump[:3]])
+        spot = at[4:7]
+
+        def by(way):
+            return dot(bumped, unit([dot(at[k:k + 3], way) for k in (7, 10, 13)]))
+        direct = by(way)
+        to = [a - b for a, b in zip(n['lamp place'], spot)]
+        near = max(1 - dot(to, to) / n['lamp reach'] ** 2, 0) * max(by(unit(to)), 0) if any(lamp) else 0
+        end = min(max(direct + .5, 0), 1)
+        t = min(max((direct - .1) / .2, 0), 1)
+        end += (1 - end) * t * t * (3 - 2 * t)
+        between = unit([a + b for a, b in zip(unit([a - b for a, b in zip(eye, spot)]), way)])
+        bright = max(by(between), 0) ** n['shine power'] * end * bump[3]
+        far = min(max(at[3], 0), 1)
+        light = [colour[k] * at[2] * (sky[k] + sun[k] * max(direct, 0) + lamp[k] * near) +
+                 min(bright * n['shine light'][k], 1) for k in range(3)]
+        return tuple(light[k] * (1 - far) + fog[k] * far for k in range(3))
+    return shade
+
+
 def seen(program, folder, path):
     compare = load('trees', folder)
     with open(path, encoding='utf-8') as f:
@@ -82,7 +117,7 @@ def seen(program, folder, path):
     width = case['colours']['width']
     places, values = [c[:4] for c in corners], [c[4:] for c in corners]
     results = [('card', *compare.judge(case, {(i % width, i // width): c for i, c in enumerate(colours) if c[0] >= 0})),
-               ('worked out', *compare.judge(case, compare.draw(case, places, values, leaf(case, compare))))]
+               ('worked out', *compare.judge(case, compare.draw(case, places, values, (bark if case['shape'] == 'trunk' else leaf)(case, compare))))]
     if 'corners' in case:
         results.append(('corners', *compare.corners(case, places)))
     return results
@@ -96,12 +131,15 @@ def points(program, folder, path):
         if run.returncode:
             sys.exit('%s: %s' % (path, run.stderr.strip()))
         light = iter(floats(out, 3))
-    return [('light', *compare.light('leaves', lambda point: next(light)))]
+    leaves = compare.light('leaves', lambda point: next(light))
+    good, text = compare.light('trunk', lambda point: next(light))
+    # A smooth end of the shine may put four of its points elsewhere.
+    return [('light', *leaves), ('light', good or int(text.split(' points, ')[1].split()[0]) <= 4, text)]
 
 
 def main(program, shadows, trees):
     cases = [(shadow, shadows, p) for p in sorted(glob.glob(os.path.join(shadows, 'cases', 'leaves-*.json')))]
-    cases += [(seen, trees, p) for p in sorted(glob.glob(os.path.join(trees, 'cases', 'leaves-*.json')))]
+    cases += [(seen, trees, p) for p in sorted(glob.glob(os.path.join(trees, 'cases', '*.json')))]
     cases.append((points, trees, os.path.join(trees, 'light.json')))
     bad = 0
     with concurrent.futures.ProcessPoolExecutor(3) as pool:

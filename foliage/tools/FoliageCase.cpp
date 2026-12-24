@@ -93,6 +93,8 @@ TreeLight TreeLightOf(const json::Value& n)
     SetLamp(tree, light, place, n["lamp reach"].Float());
     Fill(middle, n["crown middle"]);
     SetCrown(tree, middle, n["crown radius"].Float());
+    Fill(tree.shineLight, n["shine light"]);
+    tree.shinePower = n["shine power"].Float();
     return tree;
 }
 
@@ -128,10 +130,19 @@ struct Case
         Add("leaf", TREE_VALUES, 4);
         if (!shadow)
             Add("facing", FACING, 3);
+        Add("bark", TREE_VALUES, 4);
+        Add("bark right", BARK_RIGHT, 3);
+        Add("bark up", BARK_UP, 3);
 
         draw.vertex = shadow ? "leaves_shadow.vert" : "leaves.vert";
         draw.pixel = shadow ? "leaves_shadow.frag" : "leaves.frag";
         floats = shadow ? 6 : 15;
+        if (c["shape"].text == "trunk")
+        {
+            draw.vertex = "trunk.vert";
+            draw.pixel = "trunk.frag";
+            floats = 20;
+        }
 
         Numbers numbers{};
         for (std::size_t r = 0; r < 4; ++r)
@@ -242,12 +253,15 @@ int LightAll(card::Card& card, const char* from, const char* to)
         return Fail("no light.json");
     struct Row
     {
-        float place[3], picture[2], values[4], facing[3];
+        float place[3], picture[2], values[4], facing[3], right[3], up[3];
     };
-    const std::vector<json::Value>& points = all["leaves"].list;
+    // The leaves first, then the trunks.
+    std::vector<json::Value> points = all["leaves"].list;
+    const std::size_t leaves = points.size();
+    points.insert(points.end(), all["trunk"].list.begin(), all["trunk"].list.end());
     const std::uint32_t width = static_cast<std::uint32_t>(points.size());
     std::vector<card::Mesh> meshes(points.size());
-    std::vector<card::Picture> pictures(points.size());
+    std::vector<card::Picture> pictures(2 * points.size());
     std::vector<card::Draw> draws(points.size());
     for (std::size_t i = 0; i < points.size(); ++i)
     {
@@ -255,7 +269,10 @@ int LightAll(card::Card& card, const char* from, const char* to)
         Row row{};
         Fill(row.place, p["place"]);
         Fill(row.facing, p["facing"]);
-        row.values[2] = p["shade"].Float(); // Corner 0.
+        const bool leaf = i < leaves;
+        Fill(row.right, p["bark right"]);
+        Fill(row.up, p["bark up"]);
+        row.values[2] = p["shade"].Float(); // Of a leaf: corner 0.
         row.values[3] = 1;
         card::Mesh& mesh = meshes[i];
         mesh.rowBytes = sizeof(row);
@@ -265,9 +282,22 @@ int LightAll(card::Card& card, const char* from, const char* to)
                        {PICTURE_PLACE, 2, offsetof(Row, picture)},
                        {TREE_VALUES, 4, offsetof(Row, values)},
                        {FACING, 3, offsetof(Row, facing)}};
-        card::Picture& picture = pictures[i];
-        picture.width = picture.height = 1;
-        picture.bytes.assign(4, 255);
+        if (!leaf)
+        {
+            mesh.values.push_back({BARK_RIGHT, 3, offsetof(Row, right)});
+            mesh.values.push_back({BARK_UP, 3, offsetof(Row, up)});
+        }
+        const char* const names[2] = {"bark colour", "bump"};
+        for (std::size_t k = 0; k < 2; ++k)
+        {
+            float four[4] = {1, 1, 1, 1};
+            Fill(four, p[names[k]]);
+            card::Picture& picture = pictures[2 * i + k];
+            picture.kind = card::Kind::Floats;
+            picture.width = picture.height = 1;
+            picture.bytes.resize(sizeof(four));
+            std::memcpy(picture.bytes.data(), four, sizeof(four));
+        }
 
         Numbers numbers{};
         numbers.toScreen[0][3] = 2 * static_cast<float>(i) / static_cast<float>(width) - 1;
@@ -278,12 +308,15 @@ int LightAll(card::Card& card, const char* from, const char* to)
         Fill(light.sky, p["sky light"]);
         Fill(light.sun, p["sun light"]);
         TreeLight tree = TreeLightOf(p);
-        float lamp[3] = {}, place[3] = {};
-        Fill(lamp, p["lamp light"]);
-        Fill(place, p["lamp from corner"]);
-        for (int k = 0; k < 3; ++k)
-            place[k] += row.place[k];
-        SetLamp(tree, lamp, place, p["lamp reach"].Float());
+        if (leaf)
+        {
+            float lamp[3] = {}, place[3] = {};
+            Fill(lamp, p["lamp light"]);
+            Fill(place, p["lamp from corner"]);
+            for (int k = 0; k < 3; ++k)
+                place[k] += row.place[k];
+            SetLamp(tree, lamp, place, p["lamp reach"].Float());
+        }
         card::Draw& draw = draws[i];
         draw.rows.assign(400, 0.0f);
         Rows rows(draw.rows.data(), draw.rows.size() * 4);
@@ -294,11 +327,11 @@ int LightAll(card::Card& card, const char* from, const char* to)
         numbers.tree = rows.Put(tree);
         draw.numbers.resize(sizeof(numbers));
         std::memcpy(draw.numbers.data(), &numbers, sizeof(numbers));
-        draw.vertex = "seen_leaves.vert";
-        draw.pixel = "leaves.frag";
+        draw.vertex = leaf ? "seen_leaves.vert" : "seen_trunk.vert";
+        draw.pixel = leaf ? "leaves.frag" : "trunk.frag";
         draw.points = true;
         draw.mesh = &mesh;
-        draw.pictures = {&picture};
+        draw.pictures = {&pictures[2 * i], &pictures[2 * i + 1]};
     }
     std::vector<float> colour, depth;
     std::string error;

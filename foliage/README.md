@@ -20,7 +20,9 @@ GLSL for Vulkan 1.0 and later, in [shaders](shaders). Compile them with `glslc`,
 | Shape | Vertex half | Pixel half | Reads |
 |---|---|---|---|
 | Leaves in the picture | `leaves.vert` | `leaves.frag` | place, picture place, leaf values, facing |
+| Trunk and branches in the picture | `trunk.vert` | `trunk.frag` | place, picture place, bark values, facing, bark right and up |
 | Leaves in a shadow map | `leaves_shadow.vert` | `leaves_shadow.frag` | place, picture place, leaf values |
+| Trunk and branches in a shadow map | `trunk_shadow.vert` | none | place, bark values |
 
 - **The numbers of a draw are push constants,** 88 bytes, 80 for a shadow; every card takes 128.
 - **All else stands in one storage buffer** for the whole frame, that is bound once. A draw says at which row its own begin.
@@ -33,7 +35,7 @@ GLSL for Vulkan 1.0 and later, in [shaders](shaders). Compile them with `glslc`,
 | `Card` | 32 | view: the picture, and each shadow map |
 | `Corners` | 384 | kind of tree |
 | `Light` | 48 | frame: one for leaves, one for trunks |
-| `TreeLight` | 80 | tree and frame |
+| `TreeLight` | 96 | tree and frame |
 
 - **The rows of a mesh** stay as `geometry` makes them. Give each location of
   [Foliage.h](include/septim/foliage/Foliage.h) the offset that the layout of the mesh says; never a fixed one.
@@ -71,7 +73,8 @@ In the picture the alpha is not written: leave it out of the colour mask. No mix
 
 ### What a program can hang in
 
-`openings.glsl` holds a function for what Septim adds itself, such as the sun's shadow, and adds nothing. To add something, write
+`openings.glsl` holds functions for what Septim adds itself: the shadow of the sun and of a lamp, and light of the
+sky by direction. By itself it adds nothing. To add something, write
 an `openings.glsl` of your own and name its folder first:
 
     glslc -I my/shaders -I foliage/shaders foliage/shaders/leaves.frag -o leaves.frag.spv
@@ -80,6 +83,9 @@ It may use descriptor sets from 2 on, and more push constants behind the 88 byte
 
 ## Design
 
+- **One draw for a trunk.** Light, shine and fog are in one shader; without a lamp or shine that piece is skipped.
+- **A trunk's shadow has a shader of its own** and does not go through `solid.vert` of `shadows`: the branches of the shadow must
+  bend with the leaves of the shadow.
 - **Light is worked out at the corners** of a leaf and spread over the card. The three kinds go to the pixel half as shares, one
   number each, so a shadow can still take its part there.
 
@@ -114,14 +120,28 @@ worked out slowly by `compare.py` from what the vertex half gives.
 
 The 80 single points of light for leaves, put through both halves on the card, are all right: the worst is 0.0 % off.
 
+| Trunks in the picture, 6 cases, as parts of the middle brightness | Allowed | Worst |
+|---|---:|---:|
+| Covered pixels that differ | 5 % | 1.8 % |
+| The colour of the whole | 6 % brighter, 2 % darker | 5.1 % brighter |
+| Blocks of 8 x 8 pixels | 6 % | 3.8 % |
+| Single pixels | 10 % | 6.4 % |
+| How pixels differ from their block | 5.5 % | 5.4 % |
+| Corners | 1 pixel | 0.0006 |
+
+Of the 80 single points of light for trunks two are more than 2 % off, by 8.6 % at most. Both lie where the shine ends, which is
+smooth here; four were allowed.
+
 | Time on the card for one draw | Microseconds | Corners |
 |---|---:|---:|
 | Leaves in a shadow map, 10 cases | 2.6 to 9.8 | 200 to 1,248 |
 | Leaves in the picture, 12 cases | 4.3 to 14.3 | 968 to 2,620 |
+| Trunks in the picture, 6 cases | 1.3 to 6.6 | 369 to 2,144 |
 
 `foliage_case time` draws a case 200 times in one pass and takes the quickest of 15 passes, while other programs use the card too.
 The slowest are trees that are small on the screen, probably because all copies fall on the same few pixels there.
 
 GitHub runs the made-up draws on Linux, on a graphics card in software.
 
-**Not checked:** in the game, on another real card, and next to the old shaders for time.
+**Not checked:** the shadow of a trunk against a recording, as there is none (made-up bark is tested); recorded draws with a lamp and
+fog, own light or shine at once; in the game, on another real card, and next to the old shaders for time.

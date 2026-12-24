@@ -215,6 +215,10 @@ One row per source file. "Contact" is any earlier contact of the author with the
 | `foliage/shaders/openings.glsl` | timtim32, with Claude, session `tree-part` | Own | None |
 | `foliage/shaders/leaves.vert` | timtim32, with Claude, session `tree-part` | `foliage/BEHAVIOUR.md`; the public specification of GLSL | None |
 | `foliage/shaders/leaves.frag` | timtim32, with Claude, session `tree-part` | `foliage/BEHAVIOUR.md`; the public specification of GLSL | None |
+| `foliage/shaders/bark.glsl` | timtim32, with Claude, session `tree-part` | `foliage/BEHAVIOUR.md`; the public specification of GLSL | None |
+| `foliage/shaders/trunk.vert` | timtim32, with Claude, session `tree-part` | `foliage/BEHAVIOUR.md`; the public specification of GLSL | None |
+| `foliage/shaders/trunk.frag` | timtim32, with Claude, session `tree-part` | `foliage/BEHAVIOUR.md`; the public specification of GLSL | None |
+| `foliage/shaders/trunk_shadow.vert` | timtim32, with Claude, session `tree-part` | `foliage/BEHAVIOUR.md`; the public specification of GLSL | None |
 | `foliage/tests/openings/openings.glsl` | timtim32, with Claude, session `tree-part` | Own | None |
 | `foliage/tests/TestFoliage.cpp` | timtim32, with Claude, session `tree-part` | Own; what it expects follows from `foliage/BEHAVIOUR.md` | None |
 | `foliage/tests/TestCard.cpp` | timtim32, with Claude, session `tree-part` | Own; what it expects follows from `foliage/BEHAVIOUR.md` | None |

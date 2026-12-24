@@ -15,12 +15,15 @@ namespace foliage
 // The locations of what a corner brings along. All are floats; `geometry` says where they stand in a row.
 constexpr std::uint32_t PLACE = 0;         // Three.
 constexpr std::uint32_t PICTURE_PLACE = 1; // Two.
-constexpr std::uint32_t TREE_VALUES = 2;   // Four: the leaf values.
-constexpr std::uint32_t FACING = 3;        // Three. Only in the picture.
+constexpr std::uint32_t TREE_VALUES = 2;   // Four: the leaf values, or the bark values.
+constexpr std::uint32_t FACING = 3;        // Three. Only in the picture, as the next two.
+constexpr std::uint32_t BARK_RIGHT = 4;    // Three. Trunks only.
+constexpr std::uint32_t BARK_UP = 5;       // Three. Trunks only.
 
 // Descriptor sets.
-constexpr std::uint32_t ROWS_SET = 0;     // Binding 0: a storage buffer with the rows of the whole frame. Bind it once.
-constexpr std::uint32_t PICTURES_SET = 1; // Binding 0: the colour picture with its sampler.
+constexpr std::uint32_t ROWS_SET = 0; // Binding 0: a storage buffer with the rows of the whole frame. Bind it once.
+constexpr std::uint32_t PICTURES_SET =
+    1; // Binding 0: the colour picture with its sampler; 1: the bump picture of bark.
 
 // ---- The numbers of a draw ----
 
@@ -88,18 +91,19 @@ static_assert(sizeof(Light) == 48, "the shaders count on this");
 // No fog up to `from`, which may lie behind the player, and all fog beyond `to`.
 void SetFog(Light& light, float from, float to) noexcept;
 
-// The light on one tree. All zero is a tree without a lamp and without our own light on leaves.
+// The light on one tree. All zero is a tree without a lamp, without shine, and without our own light on leaves.
 struct TreeLight
 {
     float sunWay[3], bulge; // Toward the sun, 1 long. How far the corners of a leaf lean outward: 2.5 in the game.
     float eye[3];           // The player.
     float softCrown;        // The share of the crown in the way a leaf faces, 0 to 1. 0: none.
     float lampLight[3];
-    float through;                // The strength of the light through the leaves. 0: none.
-    float lampPlace[3], lampFade; // From SetLamp.
-    float crown[3], crownNarrow;  // From SetCrown.
+    float through;                   // The strength of the light through the leaves. 0: none.
+    float lampPlace[3], lampFade;    // From SetLamp.
+    float crown[3], crownNarrow;     // From SetCrown.
+    float shineLight[3], shinePower; // Trunks only. All 0: no shine.
 };
-static_assert(sizeof(TreeLight) == 80, "the shaders count on this");
+static_assert(sizeof(TreeLight) == 96, "the shaders count on this");
 
 void SetLamp(TreeLight& tree, const float (&light)[3], const float (&place)[3], float reach) noexcept;
 void SetCrown(TreeLight& tree, const float (&middle)[3], float radius) noexcept;

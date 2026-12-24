@@ -59,6 +59,32 @@ card::Mesh MeshOf(const std::vector<LeafRow>& corners)
     return m;
 }
 
+struct BarkRow
+{
+    Three place, facing, right, up;
+    float picture[2];
+    float share, group, shade, unused;
+};
+
+// A flat piece of bark in the plane of x and z, from 0 to `side` both ways, that is seen from the front. By itself it
+// faces up.
+card::Mesh Bark(float side, float x = 0, float share = 0)
+{
+    std::vector<BarkRow> rows;
+    for (const auto& [u, v] : {std::array<float, 2>{0, 0}, {1, 0}, {0, 1}, {1, 1}})
+        rows.push_back({{x + u * side, 50, v * side}, {0, 0, 1}, {1, 0, 0}, {0, 1, 0}, {u, v}, share, 4, 0.5f, 0});
+    card::Mesh m;
+    m.rowBytes = sizeof(BarkRow);
+    m.values = {{PLACE, 3, offsetof(BarkRow, place)},       {PICTURE_PLACE, 2, offsetof(BarkRow, picture)},
+                {TREE_VALUES, 4, offsetof(BarkRow, share)}, {FACING, 3, offsetof(BarkRow, facing)},
+                {BARK_RIGHT, 3, offsetof(BarkRow, right)},  {BARK_UP, 3, offsetof(BarkRow, up)}};
+    m.rows.resize(rows.size() * sizeof(BarkRow));
+    std::memcpy(m.rows.data(), rows.data(), m.rows.size());
+    m.triangles = {0, 1, 2, 3};
+    m.strip = true;
+    return m;
+}
+
 // One card, from its middle 10 to each side with the corners of List.
 void AddCard(std::vector<LeafRow>& to, Three place, float share = 0, float group = 0, float size = 1, float first = 0)
 {
@@ -120,7 +146,7 @@ struct Tree
     }
 };
 
-constexpr std::uint32_t SHADOW_FLOATS = 6, LEAF_FLOATS = 15;
+constexpr std::uint32_t SHADOW_FLOATS = 6, LEAF_FLOATS = 15, TRUNK_FLOATS = 20, TRUNK_SHADOW_FLOATS = 5;
 
 // Where the shadow half puts each corner, in the tree's own space.
 bool Spots(card::Card& card, Tree tree, const card::Mesh& mesh, std::vector<Three>& spots)
@@ -156,6 +182,17 @@ bool Colours(card::Card& card, const card::Draw& draw, std::vector<Three>& pixel
     for (std::size_t i = 0; i < pixels.size(); ++i)
         pixels[i] = {colour[3 * i], colour[3 * i + 1], colour[3 * i + 2]};
     return true;
+}
+
+card::Picture Four(float a, float b, float c, float d)
+{
+    const float all[4] = {a, b, c, d};
+    card::Picture p;
+    p.kind = card::Kind::Floats;
+    p.width = p.height = 1;
+    p.bytes.resize(sizeof(all));
+    std::memcpy(p.bytes.data(), all, sizeof(all));
+    return p;
 }
 constexpr std::size_t MIDDLE = 16 * 32 + 16;
 
@@ -512,5 +549,149 @@ TEST_CASE("what a program hangs in takes its share of the sun, and nothing of sk
         CHECK(Between(plain[MIDDLE - 5], plain[MIDDLE + 5]) < (through > 0 ? 0.1f : 1e-6f));
         CHECK(std::fabs(open[MIDDLE - 5][0] - 0.75f * (0.1f + 0.25f)) < 1e-5f);
         CHECK(through == 0 || plain[MIDDLE][0] > 0.75f * 1.1f + 0.3f);
+    }
+}
+
+TEST_CASE("bark gets light by the way its bumps face, and not from the sky")
+{
+    card::Card* card = Here();
+    if (!card)
+        return;
+    const card::Mesh mesh = Bark(32);
+    const card::Picture picture = Four(1, 0.5f, 0.25f, 1), flat = Four(0.5f, 0.5f, 1, 0),
+                        right = Four(0.8f, 0.5f, 0.9f, 0);
+    Tree tree(32, 32);
+    tree.light = {{0.1f, 0.2f, 0.4f}, 0, {1, 2, 4}, 0, {0, 0, 0}, 0};
+    tree.tree.sunWay[0] = 0.6f;
+    tree.tree.sunWay[2] = 0.8f;
+    std::vector<Three> pixels;
+    const auto draw = [&](const card::Picture& bumps, const char* pixel = "trunk.frag")
+    {
+        card::Draw d = tree.Draw(mesh, "trunk.vert", pixel);
+        d.pictures = {&picture, &bumps};
+        return Colours(*card, d, pixels);
+    };
+    const auto is = [&](float light) { return Between(pixels[MIDDLE], {light, light, light}) < 1e-4f; };
+    REQUIRE(draw(flat)); // All of it has the shade 0.5.
+    CHECK(is(0.5f * (0.1f + 0.8f)));
+    REQUIRE(draw(right)); // The bump is (0.6, 0, 0.8): right at the sun.
+    CHECK(is(0.5f * (0.1f + 1)));
+    tree.tree.sunWay[0] = -0.8f;
+    tree.tree.sunWay[2] = -0.6f;
+    REQUIRE(draw(right)); // From behind.
+    CHECK(is(0.05f));
+    SetLamp(tree.tree, {2, 4, 8}, {16, 50, 116}, 200); // Right above the middle, at half its reach.
+    REQUIRE(draw(flat));
+    CHECK(std::fabs(pixels[MIDDLE][0] - 0.5f * (0.1f + 2 * 0.75f)) < 0.02f);
+    REQUIRE(draw(flat, "opened_trunk.frag"));
+    CHECK(std::fabs(pixels[MIDDLE][0] - 0.5f * (0.1f + 2 * 0.75f)) < 0.02f);
+}
+
+TEST_CASE("shine lies over the bark, is never above 1, and dies out behind the edge")
+{
+    card::Card* card = Here();
+    if (!card)
+        return;
+    const card::Mesh mesh = Bark(32);
+    const card::Picture black = Four(0, 0, 0, 1), bumps = Four(0.5f, 0.5f, 1, 0.5f);
+    Tree tree(32, 32);
+    tree.light = {{1, 1, 1}, 0, {1, 1, 1}, 0, {0, 0, 0}, 0};
+    tree.tree.shineLight[0] = 1;
+    tree.tree.shineLight[1] = 9;
+    tree.tree.shinePower = 4;
+    std::vector<Three> pixels;
+    // The sun and the eye stand at the same angle from the way the bark faces, each on its side; the eye far away.
+    const auto draw = [&](float sun, float eye)
+    {
+        const float radian = 3.14159265f / 180;
+        tree.tree.sunWay[0] = std::sin(sun * radian);
+        tree.tree.sunWay[2] = std::cos(sun * radian);
+        tree.tree.eye[0] = 16 + 1e5f * std::sin(eye * radian);
+        tree.tree.eye[1] = 50;
+        tree.tree.eye[2] = 16 + 1e5f * std::cos(eye * radian);
+        card::Draw d = tree.Draw(mesh, "trunk.vert", "trunk.frag");
+        d.pictures = {&black, &bumps};
+        return Colours(*card, d, pixels);
+    };
+    REQUIRE(draw(30, -30));
+    CHECK(Between(pixels[MIDDLE], {0.5f, 1, 0}) < 1e-3f);
+    REQUIRE(draw(60, 0)); // 30 degrees beside the spot.
+    CHECK(std::fabs(pixels[MIDDLE][0] - 0.5f * 0.5625f) < 1e-3f);
+    REQUIRE(draw(90, -30));
+    CHECK(std::fabs(pixels[MIDDLE][0] - 0.5f * 0.5f * 0.5625f) < 1e-3f);
+    REQUIRE(draw(121, 0));
+    CHECK(Between(pixels[MIDDLE], {0, 0, 0}) < 1e-6f);
+    float before = 2; // Nowhere a step.
+    for (int sun = 60; sun <= 125; ++sun)
+    {
+        REQUIRE(draw(static_cast<float>(sun), -30));
+        CHECK(pixels[MIDDLE][0] <= before + 1e-4f);
+        CHECK(before == 2 || before - pixels[MIDDLE][0] < 0.04f);
+        before = pixels[MIDDLE][0];
+    }
+}
+
+TEST_CASE("a trunk, its shadow and a leaf on it are at the same place in any wind")
+{
+    card::Card* card = Here();
+    if (!card)
+        return;
+    const card::Mesh bark = Bark(200, 100, 0.4f);
+    std::vector<LeafRow> rows;
+    for (const float z : {0.0f, 200.0f})
+        for (const float x : {100.0f, 300.0f})
+            rows.push_back({{x, 50, z}, {1, 0, 0}, {0, 0}, 0.4f, 4, 0.5f, 1});
+    const card::Mesh leaves = MeshOf(rows);
+    Tree tree(1280, 720);
+    tree.corners = {};
+    tree.wind.group[1][0][2] = 0.1f;
+    tree.wind.group[1][1][3] = 9;
+    tree.wind.way[0] = 1;
+    tree.wind.bob = tree.wind.sway = tree.wind.push = 0.02f;
+    tree.wind.rock = tree.wind.rustle = 0.3f;
+    std::vector<float> trunk, shadow, leaf;
+    std::string error;
+    REQUIRE(card->Corners(tree.Draw(bark, "seen_trunk.vert", ""), TRUNK_FLOATS, trunk, error));
+    REQUIRE(card->Corners(tree.Draw(bark, "seen_trunk_shadow.vert", ""), TRUNK_SHADOW_FLOATS, shadow, error));
+    REQUIRE(card->Corners(tree.Draw(leaves, "seen_leaves.vert", ""), LEAF_FLOATS, leaf, error));
+    for (std::size_t i = 0; i < 4; ++i)
+    {
+        CHECK(std::memcmp(&trunk[i * TRUNK_FLOATS], &shadow[i * TRUNK_SHADOW_FLOATS], 16) == 0);
+        for (std::size_t k = 0; k < 4; ++k)
+            CHECK(std::fabs(trunk[i * TRUNK_FLOATS + k] - leaf[i * LEAF_FLOATS + k]) < 1e-6f);
+    }
+    CHECK(std::fabs(trunk[0] - (2 * 100.0f / 1280 - 1)) > 1e-3f); // It did move.
+}
+
+TEST_CASE("what a program hangs in takes sun, shine and lamp from bark, and may light it by the sky")
+{
+    card::Card* card = Here();
+    if (!card)
+        return;
+    const card::Mesh mesh = Bark(32, -16);
+    const card::Picture white = Four(1, 1, 1, 1), bumps = Four(0.5f, 0.5f, 1, 1);
+    Tree tree(32, 32);
+    tree.numbers.toScreen[0][3] = 0;
+    tree.tree.sunWay[2] = 1;
+    tree.tree.eye[1] = 50;
+    tree.tree.eye[2] = 1e5f;
+    std::vector<Three> open, plain;
+    for (int what = 0; what < 4; ++what)
+    {
+        const float sky = what == 0, sun = what == 1, lamp = what == 2, shine = what == 3;
+        tree.light = {{sky, sky, sky}, 0, {sun, sun, sun}, 0, {0, 0, 0}, 0};
+        SetLamp(tree.tree, {lamp, lamp, lamp}, {0, 50, 1e4f}, 1e6f);
+        std::fill_n(tree.tree.shineLight, 3, shine);
+        tree.tree.shinePower = 4;
+        for (const bool opened : {false, true})
+        {
+            card::Draw d = tree.Draw(mesh, "trunk.vert", opened ? "opened_trunk.frag" : "trunk.frag");
+            d.pictures = {&white, &bumps};
+            REQUIRE(Colours(*card, d, opened ? open : plain));
+        }
+        const float share[4] = {1, 0.25f, 0.5f, 0.25f};
+        CHECK(plain[MIDDLE][0] > 0.49f);
+        CHECK(Between(open[MIDDLE + 5], plain[MIDDLE + 5]) < 1e-6f);
+        CHECK(std::fabs(open[MIDDLE - 5][0] - share[what] * plain[MIDDLE - 5][0]) < 1e-5f);
     }
 }
