@@ -54,6 +54,7 @@ What there is in the world, and who stops whom, the game says.
 - **Going over an edge** he is still "on the ground" until his middle is some 25 (running) to 30 (walking) past it, while he sinks already.
 - **In the air** his speed goes towards what is asked: a third of the difference is left after 0.1 s, or after 0.8 s when he went over
   an edge without a jump. A ceiling stops the rising at once.
+- **Holes.** At a run he gets over 112 always, and never over 128. At a walk he falls into 64.
 - When he comes near enough to the top of a ledge, he goes up it as up a step.
 - A jump rises 0.965 of the height asked, and there is no top to the speed of a fall.
 

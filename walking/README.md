@@ -80,21 +80,24 @@ It is made for commit `cf702b3f421e90f82c8310b0d1691bbc30db87b5`.
 
 - The tests use places made up in the test. Each is walked through at 30, 60 and 144 frames a second and at uneven frames from a 240th to a
   tenth of a second.
-- `tools/compare.py` walks 321 measured routes again, each at three rates, and compares them with today's game. The measurements are not in
+- `tools/compare.py` walks 338 measured routes again, each at three rates, and compares them with today's game. The measurements are not in
   this repository.
 
-What the comparison says now of 963 tracks. "Same" means within the difference that today's game has with itself, and a little:
+What the comparison says now of 1014 tracks. "Same" means within the difference that today's game has with itself, and a little:
 
 | | Tracks | Same | Differ | Reach something else |
 |---|---|---|---|---|
 | Flat, gaps, ceilings, walls, corners | 180 | 175 | 5 | 0 |
-| Steps, stairs, slopes | 258 | 150 | 107 | 1 |
-| Edges, holes, jumps, ledges, falls | 312 | 190 | 122 | 0 |
-| Doors, knocks, persons, animals | 213 | 83 | 120 | 10 |
+| Steps, stairs, slopes | 258 | 152 | 105 | 1 |
+| Edges, holes, jumps, ledges, falls | 360 | 215 | 143 | 2 |
+| Doors, knocks, persons, animals | 216 | 120 | 96 | 0 |
 
 - Most stairs and steps differ because he does not hop at the top.
 - The one stair that reaches something else is a run down seven high steps at 30 frames, where he is a tenth of a second late at the bottom.
 - Ledges differ because he does not hop on top, and because today's runner may stay hanging on an edge that is just too high. Here he
   comes down again.
-- The last row is not finished: it comes in later steps.
-- One step of a person takes 1.7 microseconds on an Apple M-series, the time for reading and writing the files included.
+- A walker who comes to a hole of 48 hangs stuck between both edges in today's game. Here he climbs out ahead. Those are the two among the holes. A runner gets
+  over it in both.
+- The tracks of animals end at a person who is not in the scene, and the last row counts that as a difference.
+- Of 273 tracks through real places none reaches something else.
+- One step of a person takes 2.2 microseconds on an Apple M-series, the time for reading and writing the files included.

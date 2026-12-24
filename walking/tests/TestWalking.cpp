@@ -310,7 +310,9 @@ TEST_CASE("He runs over a hole that is not too wide")
         };
         CHECK(over(20));
         CHECK(over(64));
-        CHECK(!over(160));
+        CHECK(over(112));
+        for (float hole = 128; hole < 260; hole += 12)
+            CHECK(!over(hole));
     }
 }
 

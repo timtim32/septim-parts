@@ -31,7 +31,7 @@ constexpr float STEER_FALL = 0.8f;  // and for who walked over an edge.
 constexpr float CORNER = 1.5f;      // How far beside his middle a corner may end that he still goes round.
 constexpr float ASIDE = 1.5f;       // How far at once something beside him pushes who sinks.
 constexpr float JUMP = 0.965f;      // How much of the height asked he rises.
-constexpr float DROP = 18.0f;       // Who fell from an edge gets up another that is at most this much higher.
+constexpr float DROP = 26.0f;       // Who fell from an edge gets up another that is at most this much higher.
 constexpr float PUSHES = 0.25f;     // What is left of his speed when he pushes somebody, and how fast he goes aside.
 constexpr float PATIENCE = 1.0f;    // Seconds that somebody who gives way can hold him up. Then he goes through.
 constexpr float FAR = 200.0f;       // What carries him takes him along unless it goes this far at once.
@@ -50,7 +50,6 @@ public:
         : person(p), query(w, p.heading, p.settings.shape.radius + 1), rules(p.settings), shape(p.settings.shape)
     {
         walkable = CosineOf(shape.slope);
-        mostUp = shape.step + 1;
         if (p.builtFor == w.unit)
             return;
         const float u = w.unit;
@@ -59,10 +58,10 @@ public:
         // From the shoulders up he narrows. What is broad for its feet narrows below too, so that it stands on a slope.
         const float shoulders = shape.height - shape.head, middle = (shape.height + shape.step) / 2;
         const float rise = 1 / std::tan((90 - shape.slope - 1) * 3.14159265f / 180);
-        const float reach = shape.feet + shape.tip - shape.ahead;
-        const float belly = std::min(shoulders - 1, (shape.radius - reach) * rise + CLEAR);
+        const float below = shape.feet + shape.tip - shape.ahead;
+        const float belly = std::min(shoulders - 1, (shape.radius - below) * rise + CLEAR);
         const float low = std::max(shape.step, belly);
-        JPH::StaticCompoundShapeSettings whole, discs, feet;
+        JPH::StaticCompoundShapeSettings whole, discs, cones;
         // The -z of a shape is ahead.
         const auto add = [u](JPH::StaticCompoundShapeSettings& to, float ahead, float up, const JPH::Shape* part)
         {
@@ -75,12 +74,12 @@ public:
         add(whole, shape.ahead, shoulders + shape.head / 2 - middle, cone(shape.head, shape.tip, shape.radius));
         if (low > shape.step + 0.1f)
             add(whole, shape.ahead, (low + shape.step) / 2 - middle,
-                cone(low - shape.step, shape.radius, std::max(1.0f, reach + (shape.step - CLEAR) / rise)));
+                cone(low - shape.step, shape.radius, std::max(1.0f, below + (shape.step - CLEAR) / rise)));
         add(discs, shape.feet, 0, new JPH::CylinderShape(DISC * u, (shape.radius + WIDER) * u, 0));
-        add(feet, shape.feet, 0, cone(shape.step, FootRadius(shape.step), shape.tip));
+        add(cones, shape.feet, 0, cone(shape.step, FootRadius(shape.step), shape.tip));
         p.body = whole.Create().Get();
         p.disc = discs.Create().Get();
-        p.foot = feet.Create().Get();
+        p.foot = cones.Create().Get();
         p.builtFor = u;
     }
 
@@ -318,7 +317,10 @@ public:
             person.feet.z += rise;
 
         Vec wall;
-        mostUp = slow == STEER_FALL ? DROP : shape.step + 1;
+        // Who wants nowhere, or only just began to fall, still finds the edge that he hangs over.
+        const bool fell = slow == STEER_FALL && Length(wish) > 0.01f && person.carriedAt.z - person.feet.z > DROP / 2;
+        const float most = fell ? DROP : 1e9f;
+        mostUp = most;
         const float lowest = rise > 0 ? person.feet.z : person.feet.z + rise;
         Hit ground = FindGround(lowest, wall, person.feet.z - lowest);
         if (Length(wall) > 0)
@@ -328,11 +330,11 @@ public:
             person.feet.y = before.y;
             v.x = v.y = 0;
             ground = FindGround(lowest, wall, person.feet.z - lowest);
-            // Falling he lands on it, however steep; rising he goes on.
-            if (Length(wall) > 0 && (rise > 0 || ground.normal.z < STEEPEST))
+            // Falling he lands on it, however steep, but not on an edge that he fell too far under. Rising he goes on.
+            if (Length(wall) > 0 && (rise > 0 || ground.normal.z < STEEPEST || ground.point.z > person.feet.z + mostUp))
                 ground = {};
         }
-        mostUp = shape.step + 1;
+        mostUp = 1e9f;
         if (ground.found && HeightOf(ground) >= lowest)
         {
             const float up = HeightOf(ground) - person.feet.z;
@@ -356,7 +358,9 @@ public:
         {
             // His side came against something: a wall lets him fall on, a steep slope carries him.
             const Hit hit = Around();
-            if (!hit.found)
+            if (hit.found && hit.point.z > person.feet.z + most)
+                v.x = v.y = 0; // Too far under it: he falls on, before it.
+            if (!hit.found || hit.point.z > person.feet.z + most)
                 return;
             person.support = {hit.body, hit.id, hit.normal, false, hit.normal.z < walkable};
             Land();
@@ -524,7 +528,8 @@ private:
         if (!hit.found)
             return hit;
         TakeSurface(hit);
-        if ((steepHit && HeightOf(hit) > from + 0.05f) || HeightOf(hit) > from + mostUp)
+        if ((steepHit && HeightOf(hit) > from + 0.05f) || HeightOf(hit) > from + shape.step + 1 ||
+            hit.point.z > from + mostUp)
         {
             wall = Flat(hit.normal);
             if (Length(wall) < 0.01f)
@@ -648,7 +653,7 @@ private:
     const Shape& shape;
     float walkable = 0;
     float reach = 0;
-    float mostUp = 0;    // From which height on even an edge is a wall.
+    float mostUp = 1e9f; // From which height on even an edge is a wall.
     bool pushed = false; // Something steep moved him aside while he sank.
     bool edgeHit = false, steepHit = false;
 
