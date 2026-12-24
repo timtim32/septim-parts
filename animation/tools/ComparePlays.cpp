@@ -1,5 +1,12 @@
 // animation_plays FOLDER: plays the recorded plays of several animations again, and says how far the part is off. It
-// also plays each of them at other numbers of steps a second and compares those with one another.
+// also plays each of them at other numbers of steps a second and compares those with one another, and all of that once
+// more with softer changes.
+//
+// animation_plays FOLDER --print FACTOR [STEPS]: writes down each step of each play, with softer changes of that factor
+// and 60 steps a second unless told otherwise. The folder needs no recordings then. A play begins with `#play` and
+// what it is; `#root`, `#state` and `#key` lines have the clock first; the other lines are
+//     clock, bone, `aim` or `shown`, place x y z, nine numbers of the turn row by row, size
+// where `aim` is the pose without what is left of the changes, and `shown` the one with it.
 #include "Json.h"
 #include "Measured.h"
 #include "septim/animation/Player.h"
@@ -13,6 +20,7 @@
 #include <cstdlib>
 #include <exception>
 #include <fstream>
+#include <functional>
 #include <iterator>
 #include <map>
 #include <memory>
@@ -178,7 +186,7 @@ struct Moment
 struct Result
 {
     std::vector<Moment> moments;
-    std::vector<RecordedState> states; // At each command `state`, for all animations in a row.
+    std::vector<RecordedState> states;            // At each command `state`, for all animations in a row.
     std::vector<std::array<double, 3>> root;      // After each step.
     std::vector<std::array<double, 3>> presently; // The same by the rules of the present program.
 };
@@ -239,37 +247,59 @@ private:
     bool m_isFirst = true;
 };
 
+void Put(const std::vector<Pose>& poses, std::vector<Bone>& bones)
+{
+    for (std::size_t i = 0; i < bones.size(); ++i)
+    {
+        if (poses[i].hasPlace)
+            bones[i].place = {poses[i].place.x, poses[i].place.y, poses[i].place.z};
+        if (poses[i].hasTurn)
+            bones[i].turn = ToMatrix(poses[i].turn);
+        if (poses[i].hasSize)
+            bones[i].size = poses[i].size;
+    }
+}
+
+// What the skeleton is after a step: where the animations want it, and as it is shown.
+struct Seen
+{
+    double clock;
+    bool isNew; // Something was started or stopped since the step before.
+    const Player& player;
+    const std::vector<Bone>&aims, &shown;
+};
+
 // `rate` 0 plays as recorded. Otherwise with so many steps a second, and with a step at the moment of each command, so
-// that everything starts at the same moment at every rate.
+// that everything starts at the same moment at every rate. `soft` is the factor of softer changes.
 Result PlayOnce(const json::Value& play, const std::map<std::string, std::shared_ptr<const Animation>>& known,
-                const Skeleton& skeleton, double rate)
+                const Skeleton& skeleton, double rate, double soft = 0,
+                const std::function<void(const Seen&)>& onStep = nullptr)
 {
     Result result;
     Player player;
+    player.SetSoftChanges(soft);
     std::vector<std::shared_ptr<const Animation>> animations;
     for (const json::Value& name : play.Find("animations")->list)
     {
         animations.push_back(known.at(name.text));
         player.Add(Bind(animations.back(), skeleton.layout));
     }
-    std::vector<Bone> bones = skeleton.rest;
+    std::vector<Bone> bones = skeleton.rest, aims = bones;
     std::vector<Pose> poses(bones.size());
     PresentRoot present;
     std::vector<std::string> keys;
     double clock = 0;
+    bool commanded = false, isNew = false;
     const auto step = [&]
     {
         player.Step(clock);
         player.Poses(poses.data(), poses.size());
-        for (std::size_t i = 0; i < bones.size(); ++i)
-        {
-            if (poses[i].hasPlace)
-                bones[i].place = {poses[i].place.x, poses[i].place.y, poses[i].place.z};
-            if (poses[i].hasTurn)
-                bones[i].turn = ToMatrix(poses[i].turn);
-            if (poses[i].hasSize)
-                bones[i].size = poses[i].size;
-        }
+        Put(poses, aims);
+        player.ShownPoses(poses.data(), poses.size());
+        Put(poses, bones);
+        if (onStep)
+            onStep({clock, isNew, player, aims, bones});
+        isNew = false;
         present.Step(player, animations, skeleton.root);
         for (Id id = 0; id < animations.size(); ++id)
         {
@@ -282,7 +312,6 @@ Result PlayOnce(const json::Value& play, const std::map<std::string, std::shared
         result.presently.push_back(present.Total());
     };
 
-    bool commanded = false;
     for (const json::Value& command : play.Find("commands")->list)
     {
         std::istringstream in(command.text);
@@ -337,6 +366,7 @@ Result PlayOnce(const json::Value& play, const std::map<std::string, std::shared
         if (!good)
             std::printf("not done: %s\n", command.text.c_str());
         commanded = commanded || (what != "run" && what != "state");
+        isNew = commanded;
 
         if (what == "state")
             for (Id i = 0; i < animations.size(); ++i)
@@ -395,7 +425,132 @@ struct Off
     bool Within() const { return place <= 0.001 && turn <= 0.05 && size <= 0.0001 && root <= 0.0005; }
 };
 
-int Run(const std::string& folder)
+void Print(const json::Value& play, const std::map<std::string, std::shared_ptr<const Animation>>& known,
+           const Skeleton& skeleton, double soft, double rate)
+{
+    std::printf("#play,%s\n", play.Find("what")->text.c_str());
+    std::vector<const Animation*> animations;
+    for (const json::Value& name : play.Find("animations")->list)
+        animations.push_back(known.at(name.text).get());
+    const auto onStep = [&](const Seen& seen)
+    {
+        const RootMotion& root = seen.player.Root();
+        std::printf("#root,%.6f,%.9g,%.9g,%.9g\n", seen.clock, root.x, root.y, root.z);
+        for (Id id = 0; id < animations.size(); ++id)
+        {
+            const Playing playing = seen.player.Get(id).value_or(Playing());
+            std::printf("#state,%.6f,%u,%s,%.9g\n", seen.clock, static_cast<unsigned>(id), NameOf(playing.state),
+                        playing.time.value_or(0));
+            std::array<std::uint32_t, 64> passed{};
+            const std::size_t count = std::min(seen.player.Passed(id, passed.data(), passed.size()), passed.size());
+            for (std::size_t i = 0; i < count; ++i)
+                std::printf("#key,%.6f,%u,%s\n", seen.clock, static_cast<unsigned>(id),
+                            animations[id]->TextKeys()[passed[i]].text.c_str());
+        }
+        for (const bool isShown : {false, true})
+            for (std::size_t i = 0; i < skeleton.layout.bones.size(); ++i)
+            {
+                const Bone& bone = (isShown ? seen.shown : seen.aims)[i];
+                std::printf("%.6f,%s,%s", seen.clock, skeleton.layout.bones[i].c_str(), isShown ? "shown" : "aim");
+                for (const double v : bone.place)
+                    std::printf(",%.9g", v);
+                for (const double v : bone.turn)
+                    std::printf(",%.9g", v);
+                std::printf(",%.9g\n", bone.size);
+            }
+    };
+    PlayOnce(play, known, skeleton, rate, soft, onStep);
+}
+
+// The largest change of the speed at which any bone turns, from one step to the next, in degrees a second.
+class Jolts
+{
+public:
+    void Step(double clock, const std::vector<Bone>& bones, bool isNew)
+    {
+        const double passed = clock - m_clock;
+        if (passed <= 0 && !m_before.empty() && !isNew)
+            return;
+        std::vector<std::array<double, 3>> speeds;
+        for (std::size_t i = 0; i < m_before.size() && passed > 0 && !isNew; ++i)
+        {
+            const Matrix &a = m_before[i].turn, &b = bones[i].turn;
+            Matrix way{};
+            for (std::size_t row = 0; row < 3; ++row)
+                for (std::size_t column = 0; column < 3; ++column)
+                    for (std::size_t k = 0; k < 3; ++k)
+                        way[row * 3 + column] += b[row * 3 + k] * a[column * 3 + k];
+            const std::array<double, 3> twice{way[7] - way[5], way[2] - way[6], way[3] - way[1]};
+            const double sine = std::sqrt(twice[0] * twice[0] + twice[1] * twice[1] + twice[2] * twice[2]) / 2;
+            const double angle = std::atan2(sine, (way[0] + way[4] + way[8] - 1) / 2) * DEGREES;
+            const double scale = sine > 1e-9 ? angle / (2 * sine) / passed : 0;
+            speeds.push_back({twice[0] * scale, twice[1] * scale, twice[2] * scale});
+        }
+        for (std::size_t i = 0; i < std::min(speeds.size(), m_speeds.size()); ++i)
+            m_largest = std::max(m_largest, Apart(speeds[i], m_speeds[i]));
+        m_speeds = std::move(speeds);
+        m_before = bones;
+        m_clock = clock;
+    }
+    double Largest() const { return m_largest; }
+
+private:
+    std::vector<Bone> m_before;
+    std::vector<std::array<double, 3>> m_speeds;
+    double m_clock = 0, m_largest = 0;
+};
+
+// Softer changes: everything but the pose is the same as without them, and the pose is the same at any number of steps.
+bool CheckSoft(const std::vector<json::Value>& plays,
+               const std::map<std::string, std::shared_ptr<const Animation>>& known, const Skeleton& skeleton)
+{
+    bool good = true;
+    std::printf(
+        "\nWith softer changes of %.1f. The largest jump in turning speed of a bone in one of 60 steps a second, in\n"
+        "degrees a second: now, softer, and that of the movements without their changes. Then how many degrees\n"
+        "30, 60 and 144 steps a second are off from 960.\n%-50s %6s %6s %6s %6s %6s %6s  %s\n",
+        Player::SOFTER, "", "now", "softer", "alone", "30", "60", "144", "root, states and text keys");
+    for (const json::Value& play : plays)
+    {
+        std::array<Jolts, 3> jolts;
+        const Result now = PlayOnce(play, known, skeleton, FRAME, 0,
+                                    [&](const Seen& seen) { jolts[0].Step(seen.clock, seen.shown, false); });
+        const Result softer = PlayOnce(play, known, skeleton, FRAME, Player::SOFTER,
+                                       [&](const Seen& seen)
+                                       {
+                                           jolts[1].Step(seen.clock, seen.shown, false);
+                                           jolts[2].Step(seen.clock, seen.aims, seen.isNew);
+                                       });
+        bool same = now.root == softer.root && now.states.size() == softer.states.size();
+        for (std::size_t i = 0; same && i < now.states.size(); ++i)
+            same = now.states[i].state == softer.states[i].state && now.states[i].own == softer.states[i].own;
+        for (std::size_t i = 0; i < now.moments.size(); ++i)
+            same = same && now.moments[i].keys == softer.moments[i].keys;
+        std::printf("%-50s %6.0f %6.0f %6.0f", play.Find("what")->text.c_str(), jolts[0].Largest(), jolts[1].Largest(),
+                    jolts[2].Largest());
+        const Result fine = PlayOnce(play, known, skeleton, 960, Player::SOFTER);
+        for (const double rate : {30.0, 60.0, 144.0})
+        {
+            const Result result = PlayOnce(play, known, skeleton, rate, Player::SOFTER);
+            Off off;
+            for (std::size_t m = 0; m < fine.moments.size(); ++m)
+                for (std::size_t i = 0; i < skeleton.layout.bones.size(); ++i)
+                    off.Add(result.moments[m].bones[i], fine.moments[m].bones[i], "");
+            good = good && off.turn <= 1;
+            std::printf(" %6.2g", off.turn);
+        }
+        std::printf("  %s\n", same ? "the same" : "NOT the same");
+        good = good && same && jolts[1].Largest() <= 1.05 * std::max(jolts[0].Largest(), jolts[2].Largest());
+    }
+    return good;
+}
+
+struct Printing
+{
+    double soft = 0, rate = FRAME;
+};
+
+int Run(const std::string& folder, const std::optional<Printing>& printing)
 {
     std::map<std::string, std::vector<json::Value>> keys;
     for (json::Value& line : ReadLines(folder + "/keys.jsonl"))
@@ -436,6 +591,13 @@ int Run(const std::string& folder)
     json::Value plays;
     if (!json::Reader(text.str()).Read(plays))
         return 1;
+
+    if (printing)
+    {
+        for (const json::Value& play : plays.list)
+            Print(play, known, skeleton, printing->soft, printing->rate);
+        return 0;
+    }
 
     bool good = true;
     std::printf("Against the recordings. `root` is with the rules of the present program, `end` how much further the\n"
@@ -511,6 +673,7 @@ int Run(const std::string& folder)
                         off.turn, off.size, off.root, same ? "the same" : "NOT the same");
         }
     }
+    good = CheckSoft(plays.list, known, skeleton) && good;
     std::puts(good ? "\nAll within the limits." : "\nNOT all within the limits.");
     return good ? 0 : 1;
 }
@@ -518,14 +681,17 @@ int Run(const std::string& folder)
 
 int main(int count, char** arguments)
 {
-    if (count != 2)
+    std::optional<Printing> printing;
+    if ((count == 4 || count == 5) && std::string(arguments[2]) == "--print")
+        printing = {std::strtod(arguments[3], nullptr), count == 5 ? std::strtod(arguments[4], nullptr) : FRAME};
+    if ((count != 2 && !printing) || (printing && (!Player().SetSoftChanges(printing->soft) || !(printing->rate > 0))))
     {
-        std::puts("animation_plays FOLDER");
+        std::puts("animation_plays FOLDER [--print FACTOR [STEPS]], with a factor of 0 or from 1 to 3");
         return 1;
     }
     try
     {
-        return Run(arguments[1]);
+        return Run(arguments[1], printing);
     }
     catch (const std::exception& e)
     {
