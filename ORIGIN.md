@@ -162,6 +162,7 @@ One row per source file. "Contact" is any earlier contact of the author with the
 | `pictures/tests/Made.h` | timtim32, with Claude, session in `~/Projects/septim-parts` | Own; Microsoft's public pages on `DDS_HEADER`, `DDS_PIXELFORMAT` and `D3DFORMAT` | None |
 | `pictures/tests/TestDds.cpp` | timtim32, with Claude, session in `~/Projects/septim-parts` | Own; what it expects follows from `pictures/BEHAVIOUR.md` | None |
 | `pictures/tools/PictureInfo.cpp` | timtim32, with Claude, session in `~/Projects/septim-parts` | Own; CRC-32 from RFC 1952; the numbers of `D3DFORMAT` | None |
+| `pictures/tools/PicturesTime.cpp` | timtim32, with Claude, session `render-part` | Own | None |
 | `pictures/include/septim/pictures/Points.h` | timtim32, with Claude, session in `~/Projects/septim-parts` | `pictures/BEHAVIOUR.md` | None |
 | `pictures/src/Points.cpp` | timtim32, with Claude, session in `~/Projects/septim-parts` | `pictures/BEHAVIOUR.md` | None |
 | `pictures/src/Rows.h` | timtim32, with Claude, session in `~/Projects/septim-parts`, then session `render-part` | `pictures/BEHAVIOUR.md` | None |

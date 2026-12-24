@@ -76,7 +76,8 @@ No correction for brightness anywhere: all formats are plain numbers from 0 to 1
 - **Holes in DXT1:** now a point of a made level is a hole when three or four of the points under it are, and the black of the
   holes counts in the mean, which makes edges dark. `[code]` The part leaves that black out. `[own]` A block without holes does
   not get any.
-- Speed is no concern: all pictures of the game together take 1.1 s now. `[seen]`
+- Speed counts: in one load the smaller levels of 269 pictures, 7.9 million points, took 55.6 ms on one thread. `[measured]`
+  Half of that is the aim, with a result as good. `[own]`
 
 **The texture setting:** "leave out N levels, keep at least M", for flat pictures. With L levels in the file N are left out when
 L is over N + M, and otherwise as many as leaves M, which is at least 1. `[code]` This holds for every format. `[own]` When

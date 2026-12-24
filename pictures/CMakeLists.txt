@@ -6,6 +6,8 @@ target_include_directories(septim_pictures PUBLIC include)
 if(PROJECT_IS_TOP_LEVEL)
     add_executable(picture_info tools/PictureInfo.cpp)
     target_link_libraries(picture_info PRIVATE septim_pictures)
+    add_executable(pictures_time tools/PicturesTime.cpp)
+    target_link_libraries(pictures_time PRIVATE septim_pictures)
 endif()
 
 if(SEPTIM_PARTS_TESTS)
