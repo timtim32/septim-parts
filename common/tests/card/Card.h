@@ -49,8 +49,10 @@ enum class Laid
 {
     Covers,
     Adds,
-    Mixes,      // By its alpha.
-    AddsByAlpha // Its colour times its alpha.
+    Mixes,       // By its alpha.
+    AddsByAlpha, // Its colour times its alpha.
+    Brightest,   // The brighter of the two, for each colour.
+    Darkens      // What is there times (its colour, and 1 less its alpha).
 };
 
 struct Draw

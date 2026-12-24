@@ -289,8 +289,22 @@ One row per source file. "Contact" is any earlier contact of the author with the
 | `overlays/shaders/small.glsl` | timtim32, with Claude, session `render-part` | `overlays/BEHAVIOUR.md`; the public specification of GLSL | None |
 | `overlays/shaders/small.vert` | timtim32, with Claude, session `render-part` | `overlays/BEHAVIOUR.md`; the public specification of GLSL | None |
 | `overlays/shaders/small.frag` | timtim32, with Claude, session `render-part` | `overlays/BEHAVIOUR.md`; the public specification of GLSL | None |
+| `overlays/shaders/blood.glsl` | timtim32, with Claude, session `render-part` | `overlays/BEHAVIOUR.md`; the public specification of GLSL | None |
+| `overlays/shaders/blood.vert` | timtim32, with Claude, session `render-part` | `overlays/BEHAVIOUR.md`; the public specification of GLSL | None |
+| `overlays/shaders/blood.frag` | timtim32, with Claude, session `render-part` | `overlays/BEHAVIOUR.md`; the public specification of GLSL | None |
+| `overlays/shaders/stain.glsl` | timtim32, with Claude, session `render-part` | `overlays/BEHAVIOUR.md`; the public specification of GLSL | None |
+| `overlays/shaders/stains.frag` | timtim32, with Claude, session `render-part` | `overlays/BEHAVIOUR.md`; the public specification of GLSL | None |
+| `overlays/shaders/glow.glsl` | timtim32, with Claude, session `render-part` | `overlays/BEHAVIOUR.md`; the public specification of GLSL | None |
+| `overlays/shaders/glow.vert` | timtim32, with Claude, session `render-part` | `overlays/BEHAVIOUR.md`; goes as `things/shaders/thing.vert` and `body.vert` | None |
+| `overlays/shaders/glow.frag` | timtim32, with Claude, session `render-part` | `overlays/BEHAVIOUR.md`; the public specification of GLSL | None |
+| `overlays/shaders/mirror.frag` | timtim32, with Claude, session `render-part` | `overlays/BEHAVIOUR.md`; the public specification of GLSL | None |
+| `overlays/shaders/bend.frag` | timtim32, with Claude, session `render-part` | `overlays/BEHAVIOUR.md`; the public specification of GLSL | None |
+| `overlays/shaders/bent.vert` | timtim32, with Claude, session `render-part` | `overlays/BEHAVIOUR.md`; the public specification of GLSL | None |
+| `overlays/shaders/bent.frag` | timtim32, with Claude, session `render-part` | `overlays/BEHAVIOUR.md`; the public specification of GLSL | None |
+| `overlays/shaders/over.glsl` | timtim32, with Claude, session `render-part` | What `things/shaders/corner.glsl` gives | None |
 | `overlays/shaders/openings.glsl` | timtim32, with Claude, session `render-part` | Own | None |
 | `overlays/tests/openings/openings.glsl` | timtim32, with Claude, session `render-part` | Own | None |
+| `overlays/tests/nothing.frag` | timtim32, with Claude, session `render-part` | Own | None |
 | `overlays/tests/TestCard.cpp` | timtim32, with Claude, session `render-part` | Own, begun as `sky/tests/TestCard.cpp`; what it expects follows from `overlays/BEHAVIOUR.md` | None |
 | `overlays/tools/OverlaysCase.cpp` | timtim32, with Claude, session `render-part` | Own, begun as `sky/tools/SkyCase.cpp`; the layout of the recordings of the describing side | None |
 | `overlays/tools/compare_cases.py` | timtim32, with Claude, session `render-part` | Own, begun as `sky/tools/compare_cases.py`; calls the `compare.py` of the describing side, nothing copied from it | None |
