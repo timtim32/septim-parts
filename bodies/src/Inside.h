@@ -180,6 +180,7 @@ struct World::Inside
         JPH::Vec3 core = JPH::Vec3::sZero(); // A place inside it, from its middle, in metres.
         std::uint32_t back = 0;              // The last one in which it was turned back.
         std::uint32_t step = 0;              // The last one that told of it.
+        std::uint32_t changed = 0;           // The last one after which zones looked at it again.
     };
 
     explicit Inside(const Settings& its)
@@ -238,7 +239,6 @@ struct World::Inside
     std::vector<Kept> kept;
     std::vector<JPH::BodyID> movedLast, awakeBefore; // The last step.
     std::vector<JPH::BodyID> drivenLast, drivenNext;
-    std::vector<JPH::BodyID> zones;
     float roundest = 0; // The largest rounding of triangles that any body had, in metres.
     std::uint32_t steps = 0;
 

@@ -285,7 +285,8 @@ public:
     void SweepThrough(const Shape& shape, const Place& from, const Vec& to, std::vector<Found>& all,
                       const Choice* choice = nullptr) const;
 
-    // For what else works on the same world, such as the walking part. Its user data and listeners belong to this part.
+    // For what else works on the same world, such as the walking part. Its user data and listeners belong to this part,
+    // and so do the places of the bodies made here: who moves them there is not seen by zones.
     JPH::PhysicsSystem& Physics();
     const JPH::PhysicsSystem& Physics() const;
     // Who that is, for who searches there himself. Quick, takes no lock and only reads, so it may be asked from inside

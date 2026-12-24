@@ -173,6 +173,85 @@ TEST_CASE("what people cost")
     }
 }
 
+// A place as the game has it: 2,550 bodies, most of them still, and few awake at any moment.
+TEST_CASE("what a place in the game costs")
+{
+    struct Kind
+    {
+        const char* name;
+        int people, zones, awake, dead;
+    };
+    std::printf("| 2,400 still bodies and | Awake | ms a step | at most |\n|---|---|---|---|\n");
+    for (const Kind& place :
+         {Kind{"150 things asleep", 0, 0, 0, 0}, Kind{"one thing that rolls", 0, 0, 1, 0},
+          Kind{"ten things that roll", 0, 0, 10, 0}, Kind{"a dead man who falls", 0, 0, 0, 1},
+          Kind{"20 people who walk", 20, 0, 0, 0}, Kind{"30 zones", 0, 30, 0, 0}, Kind{"all of these", 20, 30, 10, 1}})
+    {
+        std::mt19937 random(5);
+        std::uniform_real_distribution<float> any(-1, 1);
+        World world;
+        AddStill(world, Floor(1500, 60));
+        for (int i = 0; i < 2400; ++i)
+            AddStill(world, Box({10, 10, 30}),
+                     {static_cast<float>(i % 50) * 60 - 1500, static_cast<float>(i / 50) * 60 - 1450, 30});
+        const auto spot = [](int i)
+        { return Vec{static_cast<float>(i % 15) * 180 - 1290, static_cast<float>(i / 15) * 240 - 1180, 0}; };
+        std::vector<BodyId> people, awake;
+        for (int i = 0; i < 150; ++i)
+        {
+            Body thing = Thing({Box({5, 5, 5})}, spot(i));
+            thing.place.at.z = 5;
+            thing.awake = i < place.awake;
+            const BodyId id = world.Add(thing);
+            if (thing.awake)
+                awake.push_back(id);
+        }
+        for (int i = 0; i < place.people; ++i)
+        {
+            Body person;
+            person.shape = Shape::Make({Box({20, 20, 60})}, Shape::For::Loose);
+            person.motion = Motion::Driven;
+            person.place.at = spot(i * 7);
+            person.place.at.z = 62;
+            people.push_back(world.Add(person));
+        }
+        for (int i = 0; i < place.zones; ++i)
+        {
+            Body zone;
+            zone.shape = Shape::Make({Box({40, 40, 40})}, Shape::For::Still);
+            zone.place.at = spot(i * 4);
+            zone.zone = true;
+            world.Add(zone);
+        }
+        for (int i = 0; i < place.dead; ++i)
+            for (const BodyId limb : MakeMan(world, {{0, 0, 60}, {}}).limbs)
+                awake.push_back(limb);
+        Steps(world, 60);
+        double sum = 0, most = 0;
+        size_t moved = 0;
+        for (int step = 0; step < 10 * STEPS; ++step)
+        {
+            for (const BodyId id : people)
+            {
+                Place at = world.Read(id).place;
+                at.at.x += step / 60 % 2 ? 1.5f : -1.5f;
+                world.Put(id, at);
+            }
+            if (step % 60 == 0)
+                for (const BodyId id : awake)
+                    world.AddSpeed(id, {any(random) * 40, any(random) * 40, 60}, {any(random), any(random), 0});
+            const auto start = std::chrono::steady_clock::now();
+            world.Step();
+            const double took =
+                std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - start).count();
+            sum += took;
+            most = std::max(most, took);
+            moved += world.Moved().size();
+        }
+        std::printf("| %s | %zu | %.4f | %.4f |\n", place.name, moved / (10 * STEPS), sum / (10 * STEPS), most);
+    }
+}
+
 TEST_CASE("what a step costs")
 {
     const World first; // Starts Jolt.
