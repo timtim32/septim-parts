@@ -212,12 +212,16 @@ void System::Ready(const StepInput& input, double seconds)
             continue;
         if (const SpeedOfCarrier* c = std::get_if<SpeedOfCarrier>(&kind))
         {
-            if (stays && placed && seconds > 0)
+            if (placed && seconds > 0)
             {
                 const double by = c->part / seconds;
                 carried = {static_cast<float>((world.at[0] - previous.at[0]) * by),
                            static_cast<float>((world.at[1] - previous.at[1]) * by),
                            static_cast<float>((world.at[2] - previous.at[2]) * by)};
+                // Who moves with the model gets it on top of that, in the space of the system.
+                if (!stays)
+                    carried = TurnedBack(world, carried) *
+                              (1 / std::max(1e-6f, std::fabs(world.scale)) * (world.scale < 0 ? -1.0f : 1.0f));
             }
             else if (!(seconds > 0))
                 carried = last;
@@ -249,11 +253,7 @@ void System::AddRule(std::size_t rule, const Vec3& wind)
     {
         const Vec3 blows = wind * static_cast<float>(WIND * now.rules[rule].strength * unit);
         // Into the space of the system, for particles that are kept there.
-        const float* m = world.turned;
-        steady = steady + (about->staysInWorld ? blows
-                                               : Vec3{m[0] * blows.x + m[3] * blows.y + m[6] * blows.z,
-                                                      m[1] * blows.x + m[4] * blows.y + m[7] * blows.z,
-                                                      m[2] * blows.x + m[5] * blows.y + m[8] * blows.z});
+        steady = steady + (about->staysInWorld ? blows : TurnedBack(world, blows));
     }
 }
 

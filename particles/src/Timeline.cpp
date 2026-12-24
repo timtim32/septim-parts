@@ -12,9 +12,11 @@ constexpr double LONGEST = 1e6;         // Seconds from 0 to any moment.
 constexpr double SHORTEST_ROUND = 1e-3; // A shorter one would mean thousands of rounds in a frame.
 constexpr double MOST_A_SECOND = 1e9;   // The game's files go to ten million.
 constexpr std::size_t MOST_MOMENTS = 100000;
-// The number in a round is always rounded down: 8.9999998 is 8, and the files hold many such. This is only for what the
-// sums here lose.
+// For what the sums here lose.
 constexpr double NEARLY = 1e-9;
+// The number in a round is rounded down: 8.9999991 is 8. But what lies so little below a whole number, as a part of it,
+// counts as that one: 29.9999995 is 30. The files hold many of both. Measured: 2.4 of 100 million is little, 10 is not.
+constexpr double LITTLE = 4.5e-8;
 
 bool InOrder(const std::vector<TimedValue>& values)
 {
@@ -126,7 +128,7 @@ std::shared_ptr<const Timeline> Timeline::Make(const Births& births, std::string
                 born += (a + b) / 2 * length;
             }
         }
-        line->total = std::floor(born + NEARLY);
+        line->total = std::floor(born * (1 + LITTLE) + NEARLY);
         return line;
     }
     catch (...)
@@ -144,6 +146,9 @@ double Timeline::BornUntil(double moment) const
     if (after == stretches.begin())
         return 0;
     const Stretch& s = *(after - 1);
+    // The last one may lack the little that the round counts as whole. It is born when the births stop.
+    if (after == stretches.end() && moment - s.from >= s.length)
+        return total;
     const double in = std::min(moment - s.from, s.length);
     return std::min(total, std::floor(s.before + (s.rate + s.slope * in / 2) * in + NEARLY));
 }

@@ -65,6 +65,9 @@ if (copy->BoundsOf(0) && InView(*copy->BoundsOf(0)))
 
 ## How close it is
 
+The third row was measured again after births were counted as in answer 2 of [QUESTIONS.md](QUESTIONS.md): the same 44 pass, and
+two blood sprays come closer. The other rows are from before that.
+
 Effects were run 50 times and held against the old particles at 60 steps a second, with `compare_particles.py` and its
 limits. A difference fails when it is above 3% of the effect's own number, size and so on, and also above what chance
 allows.

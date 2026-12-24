@@ -72,13 +72,29 @@ TEST_CASE("timeline: a candle gives one particle in each round of 0.3 seconds")
     CHECK(std::fabs(t->Wrap(1024.25) - std::fmod(1024.25, 0.3)) < 1e-9);
 }
 
-TEST_CASE("timeline: the number in a round is always rounded down")
+TEST_CASE("timeline: the number in a round is rounded down, unless it is a whole number but for the last digits")
 {
-    // 8.9999998 and 29.9999995, as in the game's files.
+    // 8.9999991 and 29.9999995.
     CHECK_EQ(Made(Fixed(2.6999998092651367f, 3.3333332538604736))->BornInRound(), 8);
     Births b = Fixed(224.99998474121094f, 1);
     b.birthSwitch = {{0, 1}, {0.13333334028720856, 0}};
-    CHECK_EQ(Made(b)->BornInRound(), 29);
+    const auto spray = Made(b);
+    CHECK_EQ(spray->BornInRound(), 30);
+    // The last one is born when the switch goes off, and not later.
+    CHECK(spray->MomentOf(30) <= 0.13333334028720856 && spray->MomentOf(30) > 0.1333);
+    CHECK_EQ(spray->BornUntil(0.1333), 29);
+    CHECK_EQ(spray->BornUntil(0.13333334028720856), 30);
+    CHECK_EQ(spray->BornUntil(0.5), 30);
+    CHECK_EQ(spray->BornUntil(1), 30);
+    for (const double whole : {10.0, 25.0, 64.0, 900.0})
+    {
+        CHECK_EQ(Made(Fixed(1, whole * (1 - 2.4e-8)))->BornInRound(), whole);
+        CHECK_EQ(Made(Fixed(1, whole * (1 - 5e-8)))->BornInRound(), whole - 1);
+        // Each comes once in every round, also when it is told in small steps.
+        const auto t = Made(Fixed(1, whole * (1 - 2.4e-8)));
+        CHECK_EQ(t->BornUntil(t->End()), whole);
+        CHECK(t->MomentOf(whole) <= t->End());
+    }
     CHECK_EQ(Made(Fixed(20, 1))->BornInRound(), 20);
     CHECK_EQ(Made(Fixed(640, 0.10000000149011612))->BornInRound(), 64);
 }
