@@ -247,15 +247,20 @@ public:
     // Who gives way does not hold him up for good.
     void Wait(float seconds)
     {
+        float& time = person.blocked;
         if (person.through)
-            person.through = query.Depth(*person.body, BodyAt(person.feet), Who::GivesWay) > 0;
-        else
         {
-            person.blocked = met.IsInvalid() ? 0 : person.blocked + seconds;
-            person.through = person.blocked > PATIENCE;
+            // At least a moment, because he begins just beside the other.
+            time += seconds;
+            person.through = time < 0 || query.Depth(*person.body, BodyAt(person.feet), Who::GivesWay) > 0;
+            if (!person.through)
+                time = 0;
+            return;
         }
+        time = met.IsInvalid() ? std::max(0.0f, time - seconds / 4) : time + seconds;
+        person.through = time > PATIENCE;
         if (person.through)
-            person.blocked = 0;
+            time = -PATIENCE / 2;
     }
 
     float Lean(float before, float seconds) const
@@ -461,7 +466,8 @@ private:
             person.feet = person.feet + way * (go / length);
             way = way * ((length - go) / length);
             const float straight = Dot(way, wall);
-            if (straight < 0 && query.What(hit.body) == Meets::GivesWay)
+            const bool soft = straight < 0 && query.What(hit.body) == Meets::GivesWay;
+            if (soft)
             {
                 met = hit.body;
                 push = push + wall * straight; // Still a way: Step makes a speed of it.
@@ -482,7 +488,7 @@ private:
                     if (j != i && Dot(way, walls[j]) < -1e-4f)
                         way = {}; // A corner.
             }
-            if (Dot(way, wish) <= 0)
+            if (!soft && Dot(way, wish) <= 0)
                 break;
         }
         return person.feet - from;

@@ -18,11 +18,14 @@ world.query = &physics.GetNarrowPhaseQuery();
 world.bodies = &physics.GetBodyLockInterface();
 world.layers = &whatStopsPersons;                  // Filters of Jolt: the game says who stops whom.
 world.filter = &everythingButHimself;
+world.others = &whoIsWho;                          // Which bodies are persons and animals, and who gives way.
 
 Person person;                                     // Or with a Settings of another size.
 person.SetDown({x, y, z});
 
-const Outcome& now = person.Step(world, {{speedX, speedY, 0}, jumpHeight}, seconds);
+Ask ask;
+ask.speed = {speedX, speedY, 0};
+const Outcome& now = person.Step(world, ask, seconds);
 ```
 
 - **One `Person` for each person**, small and without anything shared, so several threads may each do some, as long as nobody changes the
@@ -30,6 +33,11 @@ const Outcome& now = person.Step(world, {{speedX, speedY, 0}, jumpHeight}, secon
 - **The program starts Jolt itself**: its allocator, factory and types.
 - **Lengths are game units.** `World::unit` says how long one is in Jolt.
 - A long frame is done in pieces of a 60th of a second.
+- **Others meet him as a body** in the world that the game moves with him: `Person::BodyForOthers`, a radius of 20 for a person and 51 for an
+  animal. When `Outcome::pushes` names one, the game adds `Outcome::push` to the `Ask::push` of that one's next step.
+- **What moves by itself** moves first, as a kinematic body, and then the persons.
+- **Whether somebody swims** the game decides: 100 deep he begins, 95 deep he stands again.
+- **A blow from above**: only what goes sideways in a knock counts.
 
 ## How it works
 
@@ -37,8 +45,24 @@ He is three shapes. A cylinder, narrower at the top, goes sideways and finds wal
 it. A cone on its tip goes down and finds the ground: on the edge of a step it touches sooner than its tip does, which lifts him before he is there. A
 wide flat disc says whether something still carries him when the cone touches nothing.
 
+What carries him he remembers as a point on that body, so it takes him along whichever way it goes. An animal that is broad for its feet narrows below, or it
+could not stand on a slope; a long one is two such rounds and stands on two feet.
+
 Jolt's own classes for characters are not used. They hold a person up in another way at edges and on steps, and those are what the
 limits are about.
+
+## Sizes
+
+A `Shape` as it comes is a person. These gave the measured limits of others:
+
+| | `radius` | `ahead` | `feet` | `step` | `tip` | `leans` |
+|---|---|---|---|---|---|---|
+| Rat | 51 | 0 | 0 | 26 | 14 | yes |
+| Wolf | 51 | 0 | 0 | 30 | 14 | yes |
+| Ogre | 51 | 0 | 0 | 40 | 14 | no |
+| Horse | 40 | 78 | 60 | 28.7 | 2 | yes |
+
+How broad a horse is was not measured.
 
 ## Build
 
