@@ -57,7 +57,10 @@ if (store.Waiting())
 - **The bytes are those of the points alone.** A card rounds up and keeps some for itself, so give the part less room
   than the card has.
 - **One thing can go over the limit:** pictures of 1 x 1, some 16 bytes each, that one frame draws with and drops by the
-  thousand. They must stay until that frame is done.
+  thousand. They must stay until that frame is done. As long as the room stays the same, it goes over at most by the
+  bytes of all pictures of 1 x 1 together, less the 1/1024 of the room that is kept back for them: with 1 GiB that holds
+  65,536 of 16 bytes each, and with 5 MB some 300. When it is over, the store may still make a picture smaller; the
+  total goes down with each.
 - **What gives way is put in order once per frame**, and only when something does not fit. An order that fits looks at
   nothing but its own picture.
 - **An order cannot fail halfway.** All memory that it may need is taken before anything changes.
