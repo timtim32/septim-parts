@@ -14,7 +14,6 @@
 //         The time for 500 things in one pass, made of these cases in turn and spread over a picture of 1920 x 1080:
 //         without lamps, half of them with 4 lamps, and all with 4; with one room for all or the smallest that is
 //         enough; in a random order and sorted by shader.
-#include "Card.h"
 #include "Recording.h"
 #include "septim/things/Things.h"
 
@@ -83,8 +82,7 @@ std::uint32_t Give(const json::Value& n, Numbers& numbers, Rows& rows, const std
     if (!n["middle in world"].list.empty())
     {
         Mirror mirror{};
-        for (std::size_t r = 0; r < 3; ++r)
-            Fill(mirror.toWorld[r], n["to world"].list.at(r));
+        FillRows(mirror.toWorld, n["to world"]);
         Fill(mirror.eye, n["eye in world"]);
         mirror.strength = n["strength"].Float();
         Fill(mirror.middle, n["middle in world"]);
@@ -99,32 +97,17 @@ std::uint32_t Give(const json::Value& n, Numbers& numbers, Rows& rows, const std
     return SlotsFor(count);
 }
 
-struct Case
+struct Case : Recorded
 {
-    json::Value c;
-    card::Mesh mesh;
     card::Picture pictures[5];
-    card::Draw draw;
-    std::uint32_t slots = 0;             // For lamps.
-    bool deep = false;                   // Stone with depth.
-    std::uint32_t width = 0, height = 0; // Of the whole picture.
+    std::uint32_t slots = 0; // For lamps.
+    bool deep = false;       // Stone with depth.
 
     bool Read(const std::string& path, std::string& error, const std::vector<Lamp>* lamps = nullptr)
     {
-        if (!json::Reader::Read(Load(path), c))
-        {
-            error = "no case: " + path;
+        if (!Open(path, error))
             return false;
-        }
-        width = Whole(c["screen"].list.at(0));
-        height = Whole(c["screen"].list.at(1));
         const json::Value& n = c["numbers"];
-
-        mesh.rows = FromHex(c["rows"].text);
-        mesh.rowBytes = Whole(c["row_bytes"]);
-        mesh.strip = c["strip"].number != 0;
-        for (const json::Value& t : c["triangles"].list)
-            mesh.triangles.push_back(static_cast<std::uint16_t>(t.number));
         const bool body = !n["bones"].list.empty();
         Add("place", PLACE, 3);
         Add("picture place", PICTURE_PLACE, 2);
@@ -143,7 +126,6 @@ struct Case
         Rows rows(draw.rows.data(), draw.rows.size() * 4);
         draw.numbers = BytesOf(PutIn(rows, lamps));
         const bool holes = c["cut-off"].kind == json::Value::Kind::Number;
-        draw.mesh = &mesh;
         const auto kind = [&](const char* begins) { return c["kind"].text.rfind(begins, 0) == 0; };
         deep = kind("stone");
         const bool eyes = kind("eyes"), skin = kind("skin"), hair = kind("hair"),
@@ -169,8 +151,6 @@ struct Case
                     : c["laid"].text == "mixes" ? card::Laid::Mixes
                                                 : card::Laid::Covers;
 
-        const std::size_t slash = path.find_last_of("/\\");
-        const std::string folder = (slash == std::string::npos ? "" : path.substr(0, slash + 1)) + "../pictures/";
         // What a kind reads, at which binding, and what stands there when the case has no such picture. Loose shine is
         // a black thing, and skin that is light only a white one.
         struct Use
@@ -200,11 +180,8 @@ struct Case
             const std::string file = band ? "band.dds" : c["pictures"][use.name].text;
             if (file.empty())
                 picture = OneDot({use.without, use.without, use.without, 1});
-            else if (!LoadPicture(folder + file, picture))
-            {
-                error = "no picture " + file;
+            else if (!Take(file, picture, error))
                 return false;
-            }
             else if (!band)
                 picture.repeats = c["repeats"][use.name].number != 0;
             picture.cube = use.binding == MIRROR && eyes;
@@ -220,26 +197,13 @@ struct Case
     {
         const json::Value& n = c["numbers"];
         Numbers numbers{};
-        for (std::size_t r = 0; r < 4; ++r)
-            Fill(numbers.toScreen[r], n["to screen"].list.at(r));
+        FillRows(numbers.toScreen, n["to screen"]);
         slots = Give(n, numbers, rows, lamps);
-        std::vector<float> bones;
-        for (const json::Value& bone : n["bones"].list)
-            for (const json::Value& row : bone.list)
-                for (const json::Value& x : row.list)
-                    bones.push_back(x.Float());
+        const std::vector<float> bones = Bones();
         numbers.firstBone = rows.PutBones(bones.data(), static_cast<std::uint32_t>(bones.size() / 12));
         if (c["cut-off"].kind == json::Value::Kind::Number)
             numbers.cutOff = CutOffFor(static_cast<std::uint8_t>(c["cut-off"].number));
         return numbers;
-    }
-
-private:
-    void Add(const char* name, std::uint32_t location, std::uint32_t count)
-    {
-        const json::Value& at = c["values"][name];
-        if (!at.list.empty())
-            mesh.values.push_back({location, count, Whole(at.list[0])});
     }
 };
 
@@ -249,36 +213,28 @@ int DrawOne(card::Card& card, char** words)
     std::string error;
     if (!one.Read(words[0], error))
         return Fail(error);
-    std::vector<float> depth, colour, piece, seen;
+    std::vector<float> depth, colour, seen;
     card::Draw corners = one.draw;
     corners.vertex = "seen_" + corners.vertex;
     if (!card.Render(one.width, one.height, {0, 0, one.width, one.height}, {one.draw}, &colour, depth, error) ||
         !card.Corners(corners, SeenWith(corners.vertex, one.slots), seen, error))
         return Fail(error);
-    const json::Value& d = one.c["colours"];
-    for (std::uint32_t y = 0; y < Whole(d["height"]); ++y)
-        for (std::uint32_t x = 0; x < 3 * Whole(d["width"]); ++x)
-            piece.push_back(colour.at((std::size_t{Whole(d["y"]) + y} * one.width + Whole(d["x"])) * 3 + x));
-    return Save(words[1], piece) && Save(words[2], seen) ? 0 : Fail("cannot write");
+    return Save(words[1], one.Cut(one.c["colours"], colour, 3)) && Save(words[2], seen) ? 0 : Fail("cannot write");
 }
 
 // A picture that is a slope in both directions: each part has its value in the middle, and how much it changes over the
 // whole width and the whole height. In the middle of what comes out stands what the slope has at `at`.
 card::Picture Slope(const float (&parts)[4][3], const float (&at)[2])
 {
-    card::Picture p;
-    p.kind = card::Kind::Floats;
-    p.smooth = true;
-    p.repeats = false;
-    p.width = p.height = 64;
+    constexpr std::uint32_t SIDE = 64;
     std::vector<float> dots;
-    for (std::uint32_t y = 0; y < p.height; ++y)
-        for (std::uint32_t x = 0; x < p.width; ++x)
+    for (std::uint32_t y = 0; y < SIDE; ++y)
+        for (std::uint32_t x = 0; x < SIDE; ++x)
             for (const auto& part : parts)
                 dots.push_back(part[0] + part[1] * (at[0] - 1 + (static_cast<float>(x) + 0.5f) / 64) +
                                part[2] * (at[1] - 1 + (static_cast<float>(y) + 0.5f) / 64));
-    p.bytes.resize(dots.size() * 4);
-    std::memcpy(p.bytes.data(), dots.data(), p.bytes.size());
+    card::Picture p = PictureOf(SIDE, SIDE, dots, true);
+    p.repeats = false;
     return p;
 }
 
@@ -339,7 +295,7 @@ int LightAll(card::Card& card, const char* from, const char* to, bool moves)
         const bool deep = !p["colour slope"].list.empty();
         for (std::size_t k = 0; k < 3; ++k)
         {
-            float four[4] = {};
+            Four four = {};
             Fill(four, p[names[k]]);
             if (deep && k < 2)
             {
@@ -362,27 +318,14 @@ int LightAll(card::Card& card, const char* from, const char* to, bool moves)
                    hair = !p["layer"].list.empty();
         for (std::size_t k = 0; k < 2 && (skin || eyes || hair); ++k)
         {
-            float four[4] = {0, 0, 0, 1};
+            Four four = {0, 0, 0, 1};
             Fill(four, p[eyes ? "mirror" : hair ? "layer" : k == 0 ? "face tone" : "face detail"]);
             pictures[5 * i + 3 + k] = OneDot(four);
             pictures[5 * i + 3 + k].cube = eyes;
         }
 
-        // It lands on pixel i, as far away for the fog as its own "to screen" puts it.
-        double far = 0;
-        for (const std::size_t r : {0, 1, 3})
-        {
-            float own[4] = {0, 0, 0, 1}; // For an eye, which has none.
-            if (!p["to screen"].list.empty())
-                Fill(own, p["to screen"].list.at(r));
-            const double x =
-                double{own[0]} * row.place[0] + double{own[1]} * row.place[1] + double{own[2]} * row.place[2] + own[3];
-            far += x * x;
-        }
         Numbers numbers{};
-        const double across = 2 * static_cast<double>(i) / width - 1, w = std::sqrt(far / (across * across + 2));
-        numbers.toScreen[0][3] = static_cast<float>(across * w);
-        numbers.toScreen[1][3] = numbers.toScreen[3][3] = static_cast<float>(w);
+        LandOn(numbers.toScreen, i, width, p["to screen"], row.place); // An eye has none.
         card::Draw& draw = draws[i];
         draw.rows.assign(100, 0.0f);
         Rows rows(draw.rows.data(), draw.rows.size() * 4);
@@ -639,7 +582,7 @@ int main(int count, char** words)
 {
     const std::string what = count > 1 ? words[1] : "";
     std::string error;
-    const auto card = card::Card::Find(THINGS_COMPILED, error);
+    const auto card = card::Card::Find(SHADERS_COMPILED, error);
     if (!card)
         return Fail(error);
     if (what == "draw" && count == 5)

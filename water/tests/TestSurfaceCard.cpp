@@ -1,59 +1,27 @@
 // The shaders of water on a graphics card, with made-up water. Without a card everything passes, unless SEPTIM_CARD is
 // set. The numbers that are expected stand in the tables of water/BEHAVIOUR.md.
-#include "Card.h"
-#include "Check.h"
+#include "CardTest.h"
 #include "septim/water/Surface.h"
 
 #include <array>
 #include <cmath>
 #include <cstddef>
-#include <cstdio>
-#include <cstdlib>
 #include <cstring>
-#include <memory>
 #include <string>
 #include <vector>
 
 using namespace septim::water;
+using namespace made;
 
 namespace
 {
-card::Card* Here()
-{
-    static std::string error;
-    static const std::unique_ptr<card::Card> found = card::Card::Find(WATER_COMPILED, error);
-    static const bool told = []
-    {
-        std::printf("%s\n", found ? found->Name().c_str() : ("skipped: " + error).c_str());
-        return true;
-    }();
-    static_cast<void>(told);
-    if (!found)
-    {
-        const char* must = std::getenv("SEPTIM_CARD");
-        CHECK(!must || !*must);
-    }
-    return found.get();
-}
-
-using Three = std::array<float, 3>;
-using Four = std::array<float, 4>;
-
 constexpr std::uint32_t SIDE = 9;
 constexpr float DEGREE = 3.14159265f / 180;
 
-void Set(float (&to)[3], const Three& from) { std::memcpy(to, from.data(), sizeof(to)); }
-
 card::Picture Of(const std::vector<float>& dots, std::uint32_t width, bool repeats)
 {
-    card::Picture p;
-    p.kind = card::Kind::Floats;
-    p.smooth = true;
+    card::Picture p = PictureOf(width, static_cast<std::uint32_t>(dots.size()) / 4 / width, dots, true);
     p.repeats = repeats;
-    p.width = width;
-    p.height = static_cast<std::uint32_t>(dots.size()) / 4 / width;
-    p.bytes.resize(dots.size() * 4);
-    std::memcpy(p.bytes.data(), dots.data(), p.bytes.size());
     return p;
 }
 
@@ -113,48 +81,18 @@ Four Seen(card::Card& card, const Spot& spot)
         numbers.toScreen[axis][3] = -1e3f * spot.place[axis];
         numbers.fromEye[axis] -= spot.place[axis];
     }
-    card::Mesh mesh;
-    mesh.rowBytes = sizeof(Row);
-    mesh.rows.resize(sizeof(rows));
-    std::memcpy(mesh.rows.data(), rows, sizeof(rows));
-    mesh.values = {{PLACE, 3, 0}};
-    mesh.triangles = {0, 1, 2, 3};
-    mesh.strip = true;
+    const card::Mesh mesh = SquareOf(rows, {{PLACE, 3, 0}});
     card::Draw draw;
     draw.rows.assign(100, 1e9f);
     Rows to(draw.rows.data(), draw.rows.size() * 4);
     to.Put(septim::common::Light{});
     numbers.surface = to.Put(spot.surface);
-    draw.numbers.resize(sizeof(numbers));
-    std::memcpy(draw.numbers.data(), &numbers, sizeof(numbers));
+    draw.numbers = BytesOf(numbers);
     draw.vertex = "surface.vert";
     draw.pixel = spot.pixel;
     draw.mesh = &mesh;
     draw.pictures = {&spot.mirror, &spot.waves, &spot.own, &spot.depth, &spot.rings};
-    std::vector<float> seen, depth, alpha;
-    std::string error;
-    if (!card.Render(SIDE, SIDE, {0, 0, SIDE, SIDE}, {draw}, &seen, depth, error, &alpha))
-    {
-        std::printf("%s\n", error.c_str());
-        CHECK(false);
-        return {-2, -2, -2, -2};
-    }
-    const std::size_t at = SIDE / 2 * SIDE + SIDE / 2;
-    if (depth[at] >= 1)
-        return {-1, -1, -1, -1};
-    return {seen[3 * at], seen[3 * at + 1], seen[3 * at + 2], alpha[at]};
-}
-
-bool Near(float a, float b, float room = 0.006f)
-{
-    const bool good = std::fabs(a - b) <= room;
-    if (!good)
-        std::printf("  got %g, not %g\n", static_cast<double>(a), static_cast<double>(b));
-    return good;
-}
-bool Near(const Four& a, float r, float g, float b, float room = 0.006f)
-{
-    return Near(a[0], r, room) && Near(a[1], g, room) && Near(a[2], b, room);
+    return Pixel(card, draw, SIDE, SIDE / 2, SIDE / 2);
 }
 } // namespace
 

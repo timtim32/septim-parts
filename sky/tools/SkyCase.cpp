@@ -6,7 +6,6 @@
 //         The single points of sky.json: red, green, blue, alpha and, of a drop, its place; seven floats each.
 //     sky_case time CASE...
 //         The time on the card for one draw of each.
-#include "Card.h"
 #include "Recording.h"
 #include "septim/sky/Sky.h"
 
@@ -85,28 +84,15 @@ void GiveDrops(card::Draw& draw, DropsNumbers numbers, const Drops& drops)
     draw.numbers = BytesOf(numbers);
 }
 
-struct Case
+struct Case : Recorded
 {
-    json::Value c;
-    card::Mesh mesh;
     card::Picture pictures[2];
-    card::Draw draw;
-    std::uint32_t width = 0, height = 0, floats = OTHER_FLOATS; // Of the whole picture; for a corner.
+    std::uint32_t floats = OTHER_FLOATS; // For a corner.
 
     bool Read(const std::string& path, std::string& error)
     {
-        if (!json::Reader::Read(Load(path), c))
-        {
-            error = "no case: " + path;
+        if (!Open(path, error))
             return false;
-        }
-        width = Whole(c["screen"].list.at(0));
-        height = Whole(c["screen"].list.at(1));
-        mesh.rows = FromHex(c["rows"].text);
-        mesh.rowBytes = Whole(c["row_bytes"]);
-        mesh.strip = c["strip"].number != 0;
-        for (const json::Value& t : c["triangles"].list)
-            mesh.triangles.push_back(static_cast<std::uint16_t>(t.number));
         Add("place", PLACE, 3);
         const json::Value& n = c["numbers"];
         const std::string kind = c["kind"].text;
@@ -134,38 +120,26 @@ struct Case
         }
         draw.laid = c["laid"].text == "adds" ? card::Laid::AddsByAlpha : card::Laid::Mixes;
         draw.backs = c["sides"].text != "front";
-        draw.mesh = &mesh;
 
-        const std::size_t slash = path.find_last_of("/\\");
-        const std::string folder = (slash == std::string::npos ? "" : path.substr(0, slash + 1)) + "../pictures/";
         const std::string first = c["pictures"]["first"].text, second = c["pictures"]["second"].text;
-        if (!first.empty() &&
-            !(One(folder + first, 0, error) && One(folder + (second.empty() ? first : second), 1, error)))
+        if (!first.empty() && !(One(first, 0, error) && One(second.empty() ? first : second, 1, error)))
             return false;
         return true;
     }
 
 private:
-    void Add(const char* name, std::uint32_t location, std::uint32_t count)
-    {
-        mesh.values.push_back({location, count, Whole(c["values"][name].list.at(0))});
-    }
     template <class T> void Give(const char* shape, T numbers)
     {
-        for (std::size_t r = 0; r < 4; ++r)
-            Fill(numbers.toScreen[r], c["numbers"]["to screen"].list.at(r));
+        FillRows(numbers.toScreen, c["numbers"]["to screen"]);
         draw.numbers = BytesOf(numbers);
         draw.vertex = std::string(shape) + ".vert";
         draw.pixel = std::string(shape) + ".frag";
     }
-    bool One(const std::string& path, std::size_t which, std::string& error)
+    bool One(const std::string& file, std::size_t which, std::string& error)
     {
         card::Picture& p = pictures[which];
-        if (!LoadPicture(path, p))
-        {
-            error = "no picture " + path;
+        if (!Take(file, p, error))
             return false;
-        }
         p.repeats = c["repeats"].number != 0;
         draw.pictures.push_back(&p);
         return true;
@@ -255,7 +229,7 @@ int AllPoints(card::Card& card, const char* from, const char* to)
         const char* const names[2] = {drop || stars ? "picture" : "first", "second"};
         for (std::size_t k = 0; k < 2; ++k)
         {
-            float four[4] = {1, 1, 1, 1};
+            Four four = {1, 1, 1, 1};
             Fill(four, p[names[k]]);
             pictures[2 * i + k] = OneDot(four);
         }
@@ -324,7 +298,7 @@ int main(int count, char** words)
 {
     const std::string what = count > 1 ? words[1] : "";
     std::string error;
-    const auto card = card::Card::Find(SKY_COMPILED, error);
+    const auto card = card::Card::Find(SHADERS_COMPILED, error);
     if (!card)
         return Fail(error);
     if (what == "draw" && count == 5)

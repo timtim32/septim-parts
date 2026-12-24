@@ -8,7 +8,6 @@
 
 #include <algorithm>
 #include <array>
-#include <cmath>
 #include <cstdio>
 #include <string>
 #include <vector>
@@ -20,13 +19,7 @@ using Dots = std::vector<std::array<float, 4>>;
 
 inline card::Picture PictureOf(const Dots& dots, std::uint32_t width)
 {
-    card::Picture p;
-    p.kind = card::Kind::Floats;
-    p.width = width;
-    p.height = static_cast<std::uint32_t>(dots.size()) / width;
-    p.bytes.resize(dots.size() * sizeof(dots[0]));
-    std::memcpy(p.bytes.data(), dots.data(), p.bytes.size());
-    return p;
+    return made::PictureOf(width, static_cast<std::uint32_t>(dots.size()) / width, dots);
 }
 
 class Maker

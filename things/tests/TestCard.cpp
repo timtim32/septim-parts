@@ -1,44 +1,21 @@
 // The shaders on a graphics card, with made-up things. Without a card everything passes, unless SEPTIM_CARD is set. The
 // numbers that are expected stand in the tables of things/BEHAVIOUR.md.
-#include "Card.h"
-#include "Check.h"
+#include "CardTest.h"
 #include "septim/things/Things.h"
 
 #include <array>
 #include <cmath>
 #include <cstddef>
-#include <cstdio>
-#include <cstdlib>
 #include <cstring>
 #include <string>
 #include <utility>
 #include <vector>
 
 using namespace septim::things;
+using namespace made;
 
 namespace
 {
-card::Card* Here()
-{
-    static std::string error;
-    static const std::unique_ptr<card::Card> found = card::Card::Find(THINGS_COMPILED, error);
-    static const bool told = []
-    {
-        std::printf("%s\n", found ? found->Name().c_str() : ("skipped: " + error).c_str());
-        return true;
-    }();
-    static_cast<void>(told);
-    if (!found)
-    {
-        const char* must = std::getenv("SEPTIM_CARD");
-        CHECK(!must || !*must);
-    }
-    return found.get();
-}
-
-using Three = std::array<float, 3>;
-using Four = std::array<float, 4>;
-
 struct Row
 {
     Three place;
@@ -53,8 +30,6 @@ constexpr float DEGREE = 3.14159265f / 180;
 // A way that is turned from straight out of the surface toward its right, or toward its up.
 Three Right(float degrees) { return {std::sin(degrees * DEGREE), 0, std::cos(degrees * DEGREE)}; }
 Three Up(float degrees) { return {0, std::sin(degrees * DEGREE), std::cos(degrees * DEGREE)}; }
-
-void Set(float (&to)[3], const Three& from) { std::memcpy(to, from.data(), sizeof(to)); }
 
 // A flat square that fills the picture. Its right, up and facing are x, y and z, unless a test changes them.
 struct Square
@@ -120,19 +95,17 @@ struct Square
 
     bool Give(card::Mesh& mesh, card::Draw& draw)
     {
-        mesh.rowBytes = sizeof(Row);
-        mesh.rows.resize(sizeof(rows));
-        std::memcpy(mesh.rows.data(), rows, sizeof(rows));
-        mesh.values = {{PLACE, 3, offsetof(Row, place)},   {PICTURE_PLACE, 2, offsetof(Row, picture)},
-                       {FACING, 3, offsetof(Row, facing)}, {RIGHT, 3, offsetof(Row, right)},
-                       {UP, 3, offsetof(Row, up)},         {CORNER_COLOUR, 3, offsetof(Row, colour)}};
+        mesh = SquareOf(rows, {{PLACE, 3, offsetof(Row, place)},
+                               {PICTURE_PLACE, 2, offsetof(Row, picture)},
+                               {FACING, 3, offsetof(Row, facing)},
+                               {RIGHT, 3, offsetof(Row, right)},
+                               {UP, 3, offsetof(Row, up)},
+                               {CORNER_COLOUR, 3, offsetof(Row, colour)}});
         if (!bones.empty())
         {
             mesh.values.push_back({WEIGHTS, 3, offsetof(Row, weights)});
             mesh.values.push_back({BONES, 0, offsetof(Row, bones)});
         }
-        mesh.triangles = {0, 1, 2, 3};
-        mesh.strip = true;
 
         draw.rows.assign(400, 1e9f);
         Rows to(draw.rows.data(), draw.rows.size() * 4);
@@ -142,8 +115,7 @@ struct Square
         numbers.has = (numbers.has & 0xFFFF) | HasLamps(count);
         numbers.light = to.Put(light);
         numbers.firstBone = to.PutBones(bones.data(), static_cast<std::uint32_t>(bones.size() / 12));
-        draw.numbers.resize(sizeof(numbers));
-        std::memcpy(draw.numbers.data(), &numbers, sizeof(numbers));
+        draw.numbers = BytesOf(numbers);
         draw.vertex = (bones.empty() ? "thing_" : "body_") + std::to_string(slots) +
                       (pixel.find("_fine") != std::string::npos ? "_fine" : "") +
                       (pixel.find("_skin") != std::string::npos ? "_skin" : "") +
@@ -156,16 +128,6 @@ struct Square
         return numbers.thing != NONE && numbers.light != NONE;
     }
 };
-
-card::Picture OneDot(const Four& four)
-{
-    card::Picture p;
-    p.kind = card::Kind::Floats;
-    p.width = p.height = 1;
-    p.bytes.resize(sizeof(four));
-    std::memcpy(p.bytes.data(), four.data(), sizeof(four));
-    return p;
-}
 
 // The colour and alpha of one pixel, counted from the left and from the top.
 Four Seen(card::Card& card, Square square, std::size_t x = SIDE / 2, std::size_t y = SIDE / 2)
@@ -188,44 +150,7 @@ Four Seen(card::Card& card, Square square, std::size_t x = SIDE / 2, std::size_t
         draw.pictures[LAYER] = &layer;
         draw.pictures[BAND] = square.band;
     }
-    std::vector<float> seen, depth, alpha;
-    std::string error;
-    if (!card.Render(SIDE, SIDE, {0, 0, SIDE, SIDE}, {draw}, &seen, depth, error, &alpha))
-    {
-        std::printf("%s\n", error.c_str());
-        CHECK(false);
-        return {-2, -2, -2, -2};
-    }
-    const std::size_t at = y * SIDE + x;
-    return {seen[3 * at], seen[3 * at + 1], seen[3 * at + 2], alpha[at]};
-}
-
-bool Near(float a, float b, float room = 0.006f) { return std::fabs(a - b) <= room; }
-bool Near(const Four& a, float r, float g, float b, float room = 0.006f)
-{
-    const bool good = Near(a[0], r, room) && Near(a[1], g, room) && Near(a[2], b, room);
-    if (!good)
-        std::printf("  got %g %g %g, not %g %g %g\n", static_cast<double>(a[0]), static_cast<double>(a[1]),
-                    static_cast<double>(a[2]), static_cast<double>(r), static_cast<double>(g), static_cast<double>(b));
-    return good;
-}
-
-// A picture that tells its own place: red grows to the right and green down. Its alpha is one height. Of floats,
-// because a card may smooth a picture of bytes in whole steps of a byte.
-card::Picture Places(float height)
-{
-    card::Picture p;
-    p.kind = card::Kind::Floats;
-    p.smooth = true;
-    p.width = p.height = 64;
-    std::vector<float> dots;
-    for (int y = 0; y < 64; ++y)
-        for (int x = 0; x < 64; ++x)
-            for (const float part : {static_cast<float>(x) / 64, static_cast<float>(y) / 64, 0.0f, height})
-                dots.push_back(part);
-    p.bytes.resize(dots.size() * 4);
-    std::memcpy(p.bytes.data(), dots.data(), p.bytes.size());
-    return p;
+    return Pixel(card, draw, SIDE, x, y);
 }
 
 // The place that such a colour stands for.
@@ -939,7 +864,7 @@ TEST_CASE("with fine light a vertex half reads nothing from the row of the thing
         // Another row, with other numbers in it.
         Numbers numbers = s.numbers;
         numbers.thing = numbers.light;
-        std::memcpy(draw.numbers.data(), &numbers, sizeof(numbers));
+        draw.numbers = BytesOf(numbers);
         REQUIRE(card->Corners(draw, 22, other, error));
         CHECK(seen == other);
     }
@@ -990,8 +915,7 @@ TEST_CASE("a second draw with other shaders hits the same pixels at the same dep
                 card::Mesh mesh;
                 card::Draw draw;
                 REQUIRE(s.Give(mesh, draw));
-                mesh.rows.resize(corners.size() * sizeof(Row));
-                std::memcpy(mesh.rows.data(), corners.data(), mesh.rows.size());
+                mesh.rows = BytesOf(corners);
                 mesh.triangles.clear();
                 for (std::uint16_t i = 0; i < 300; ++i)
                     mesh.triangles.push_back(i);
@@ -1460,7 +1384,7 @@ struct Glance
         Rows rows(draw.rows.data(), draw.rows.size() * 4);
         rows.Put(Light{});
         square.numbers.thing = rows.Put(mirror);
-        std::memcpy(draw.numbers.data(), &square.numbers, sizeof(square.numbers));
+        draw.numbers = BytesOf(square.numbers);
         draw.vertex = "mirror.vert";
         draw.pixel = "mirror.frag";
         draw.laid = card::Laid::Adds;
@@ -1568,8 +1492,7 @@ card::Picture Bands(float across, float down)
                  {9.0f, 9.0f, 9.0f,
                   (across * (static_cast<float>(x) + 0.5f) + down * (static_cast<float>(y) + 0.5f)) / 64})
                 dots.push_back(part);
-    p.bytes.resize(dots.size() * 4);
-    std::memcpy(p.bytes.data(), dots.data(), p.bytes.size());
+    p.bytes = BytesOf(dots);
     return p;
 }
 

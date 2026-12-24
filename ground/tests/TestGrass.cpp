@@ -1,61 +1,28 @@
 // Grass on a graphics card, with made-up tufts. Without a card everything that draws passes, unless SEPTIM_CARD is set.
 // The numbers that are expected stand in the tables of ground/BEHAVIOUR.md, or follow from what it says.
-#include "Card.h"
-#include "Check.h"
+#include "CardTest.h"
 #include "septim/ground/Grass.h"
 
-#include <array>
 #include <cmath>
 #include <cstddef>
-#include <cstdio>
-#include <cstdlib>
 #include <cstring>
 #include <memory>
 #include <string>
 #include <vector>
 
 using namespace septim::ground;
+using namespace made;
 
 namespace
 {
-card::Card* Here()
-{
-    static std::string error;
-    static const std::unique_ptr<card::Card> found = card::Card::Find(GROUND_COMPILED, error);
-    if (!found)
-    {
-        const char* must = std::getenv("SEPTIM_CARD");
-        CHECK(!must || !*must);
-    }
-    return found.get();
-}
-
-using Three = std::array<float, 3>;
-using Four = std::array<float, 4>;
-
 constexpr std::uint32_t SIDE = 9;
 constexpr float TURN = 6.28318531f;
 constexpr std::uint32_t WRITTEN = 14;
 
-void Set(float (&to)[3], const Three& from) { std::memcpy(to, from.data(), sizeof(to)); }
 Three Cross(const Three& a, const Three& b)
 {
     return {a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]};
 }
-
-bool Near(float a, float b, float room = 0.006f)
-{
-    const bool good = std::fabs(a - b) <= room;
-    if (!good)
-        std::printf("  got %g, not %g\n", static_cast<double>(a), static_cast<double>(b));
-    return good;
-}
-bool Near(const Four& a, float r, float g, float b)
-{
-    const bool red = Near(a[0], r), green = Near(a[1], g), blue = Near(a[2], b);
-    return red && green && blue;
-}
-bool Near(const Four& a, float all) { return Near(a, all, all, all); }
 
 struct Row
 {
@@ -74,12 +41,8 @@ Stands Upright()
 
 card::Picture Dots(std::uint32_t side, const std::vector<float>& of)
 {
-    card::Picture p;
-    p.kind = card::Kind::Floats;
-    p.width = p.height = side;
+    card::Picture p = PictureOf(side, side, of);
     p.repeats = false;
-    p.bytes.resize(of.size() * 4);
-    std::memcpy(p.bytes.data(), of.data(), p.bytes.size());
     return p;
 }
 
@@ -122,25 +85,17 @@ struct Tuft
     std::unique_ptr<Given> Give()
     {
         auto g = std::make_unique<Given>();
-        g->mesh.rowBytes = sizeof(Row);
-        g->mesh.rows.resize(sizeof(rows));
-        std::memcpy(g->mesh.rows.data(), rows, sizeof(rows));
-        g->mesh.values = {{PLACE, 3, offsetof(Row, place)},
-                          {PICTURE_PLACE, 2, offsetof(Row, picture)},
-                          {FACING, 3, offsetof(Row, facing)},
-                          {CORNER_COLOUR, 4, offsetof(Row, colour)}};
-        g->mesh.triangles = {0, 1, 2, 3};
-        g->mesh.strip = true;
+        g->mesh = SquareOf(rows, {{PLACE, 3, offsetof(Row, place)},
+                                  {PICTURE_PLACE, 2, offsetof(Row, picture)},
+                                  {FACING, 3, offsetof(Row, facing)},
+                                  {CORNER_COLOUR, 4, offsetof(Row, colour)}});
         std::vector<Copy> packed;
         for (const Stands& s : copies)
             packed.push_back(Pack(s));
-        g->copies.rowBytes = sizeof(Copy);
-        g->copies.rows.resize(packed.size() * sizeof(Copy));
-        std::memcpy(g->copies.rows.data(), packed.data(), g->copies.rows.size());
-        g->copies.values = {{COPY_PLACE, 3, offsetof(Copy, place)},
-                            {COPY_TURN, card::SIGNED_16, offsetof(Copy, turn)},
-                            {COPY_SIZE, card::PARTS_16, offsetof(Copy, size)},
-                            {COPY_LIGHT, card::SIGNED_8, offsetof(Copy, slope)}};
+        g->copies = MeshOf(packed, {{COPY_PLACE, 3, offsetof(Copy, place)},
+                                    {COPY_TURN, card::SIGNED_16, offsetof(Copy, turn)},
+                                    {COPY_SIZE, card::PARTS_16, offsetof(Copy, size)},
+                                    {COPY_LIGHT, card::SIGNED_8, offsetof(Copy, slope)}});
         g->dot = Dots(1, {colour[0], colour[1], colour[2], colour[3]});
 
         card::Draw& draw = g->draw;
@@ -149,8 +104,7 @@ struct Tuft
         to.Put(Light{});
         numbers.grass = to.Put(grass);
         numbers.light = to.Put(light);
-        draw.numbers.resize(sizeof(numbers));
-        std::memcpy(draw.numbers.data(), &numbers, sizeof(numbers));
+        draw.numbers = BytesOf(numbers);
         draw.vertex = vertex;
         draw.pixel = pixel;
         draw.pictures = {picture ? picture : &g->dot};
@@ -163,19 +117,7 @@ struct Tuft
 // Colour and alpha of one pixel, counted from the left and from the top; -1 where nothing was drawn.
 Four Seen(card::Card& card, Tuft tuft, std::size_t x = SIDE / 2, std::size_t y = SIDE / 2)
 {
-    const auto given = tuft.Give();
-    std::vector<float> seen, depth, alpha;
-    std::string error;
-    if (!card.Render(SIDE, SIDE, {0, 0, SIDE, SIDE}, {given->draw}, &seen, depth, error, &alpha))
-    {
-        std::printf("%s\n", error.c_str());
-        CHECK(false);
-        return {-2, -2, -2, -2};
-    }
-    const std::size_t at = y * SIDE + x;
-    if (!(depth[at] < 1))
-        return {-1, -1, -1, -1};
-    return {seen[3 * at], seen[3 * at + 1], seen[3 * at + 2], alpha[at]};
+    return Pixel(card, tuft.Give()->draw, SIDE, x, y);
 }
 
 // Where each corner of each copy lands. The camera changes nothing in a test that asks for it.
@@ -189,12 +131,8 @@ std::vector<Three> Lands(card::Card& card, Tuft tuft)
     std::vector<float> seen;
     std::vector<Three> lands;
     std::string error;
-    if (!card.Corners(given->draw, WRITTEN, seen, error))
-    {
-        std::printf("%s\n", error.c_str());
-        CHECK(false);
+    if (!CHECK(Good(card.Corners(given->draw, WRITTEN, seen, error), error)))
         seen.assign(4 * WRITTEN * tuft.copies.size(), -2);
-    }
     for (std::size_t i = 0; i < seen.size(); i += WRITTEN)
         lands.push_back({seen[i], seen[i + 1], seen[i + 2]});
     return lands;

@@ -15,7 +15,9 @@ One row per source file. "Contact" is any earlier contact of the author with the
 | `common/tests/TestFrame.cpp` | timtim32, with Claude, session `tree-part`, then `render-part` | Own; what it expects follows from `things/BEHAVIOUR.md` | None |
 | `common/tests/card/Card.h` | timtim32, with Claude, session `tree-part`, then `render-part` | Own; begun as `shadows/tests/Card.h`, then in `foliage` | None |
 | `common/tests/card/Card.cpp` | timtim32, with Claude, session `tree-part`, then `render-part` | Own; begun as `shadows/tests/Card.cpp`, then in `foliage`; the public specification of Vulkan | None |
-| `common/tests/card/Recording.h` | timtim32, with Claude, session `tree-part` | Own; begun in `foliage`; the layout of the recordings of the describing side; the public description of DDS files | None |
+| `common/tests/card/Made.h` | timtim32, with Claude, session `render-part` | Own; put together from the card tests of the parts | None |
+| `common/tests/card/CardTest.h` | timtim32, with Claude, session `render-part` | Own; put together from the card tests of the parts | None |
+| `common/tests/card/Recording.h` | timtim32, with Claude, session `tree-part`, then `render-part` | Own; begun in `foliage`; the layout of the recordings of the describing side; the public description of DDS files | None |
 | `tools/bsa.py` | timtim32, with Claude (session `tree-reader-9de358`) | Own; the archive layout from UESP, [BSA File Format](https://en.uesp.net/wiki/Oblivion_Mod:BSA_File_Format) | Not a replacement |
 | `tools/check_origin.py` | timtim32, with Claude | Own | Not a replacement |
 | `tools/test_check_origin.py` | timtim32, with Claude, session in `~/Projects/septim-parts` | Own | Not a replacement |

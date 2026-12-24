@@ -1,42 +1,20 @@
 // The shaders on a graphics card, with made-up small things. Without a card everything passes, unless SEPTIM_CARD is
 // set.
-#include "Card.h"
-#include "Check.h"
+#include "CardTest.h"
 #include "septim/overlays/Overlays.h"
 
 #include <algorithm>
 #include <array>
 #include <cmath>
 #include <cstddef>
-#include <cstdio>
-#include <cstdlib>
 #include <cstring>
 #include <string>
 
 using namespace septim::overlays;
+using namespace made;
 
 namespace
 {
-card::Card* Here()
-{
-    static std::string error;
-    static const std::unique_ptr<card::Card> found = card::Card::Find(OVERLAYS_COMPILED, error);
-    static const bool told = []
-    {
-        std::printf("%s\n", found ? found->Name().c_str() : ("skipped: " + error).c_str());
-        return true;
-    }();
-    static_cast<void>(told);
-    if (!found)
-    {
-        const char* must = std::getenv("SEPTIM_CARD");
-        CHECK(!must || !*must);
-    }
-    return found.get();
-}
-
-using Three = std::array<float, 3>;
-using Four = std::array<float, 4>;
 constexpr std::uint32_t SIDE = 16;
 
 struct Row
@@ -57,28 +35,14 @@ std::vector<Row> Square(float depth = 0.5f, Four colour = {1, 1, 1, 1}, Three fa
 
 card::Mesh MeshOf(const std::vector<Row>& rows)
 {
-    card::Mesh m;
-    m.rowBytes = sizeof(Row);
-    m.values = {{PLACE, 3, offsetof(Row, place)},
-                {PICTURE_PLACE, 2, offsetof(Row, picturePlace)},
-                {FACING, 3, offsetof(Row, facing)},
-                {CORNER_COLOUR, 4, offsetof(Row, colour)}};
-    m.rows.resize(rows.size() * sizeof(Row));
-    std::memcpy(m.rows.data(), rows.data(), m.rows.size());
+    card::Mesh m = made::MeshOf(rows, {{PLACE, 3, offsetof(Row, place)},
+                                       {PICTURE_PLACE, 2, offsetof(Row, picturePlace)},
+                                       {FACING, 3, offsetof(Row, facing)},
+                                       {CORNER_COLOUR, 4, offsetof(Row, colour)}});
     for (std::size_t i = 0; i + 3 < rows.size(); i += 4)
         for (const std::size_t k : {0, 1, 2, 2, 1, 3})
             m.triangles.push_back(static_cast<std::uint16_t>(i + k));
     return m;
-}
-
-card::Picture OneDot(Four colour)
-{
-    card::Picture p;
-    p.kind = card::Kind::Floats;
-    p.width = p.height = 1;
-    p.bytes.resize(sizeof(colour));
-    std::memcpy(p.bytes.data(), colour.data(), sizeof(colour));
-    return p;
 }
 
 // `far`: the w of everything.
@@ -97,8 +61,7 @@ card::Draw DrawOf(const card::Mesh& mesh, const card::Picture& picture, std::uin
         numbers.light = all.Put(*light);
     if (small)
         numbers.small = all.Put(*small);
-    d.numbers.resize(sizeof(numbers));
-    std::memcpy(d.numbers.data(), &numbers, sizeof(numbers));
+    d.numbers = BytesOf(numbers);
     d.vertex = "small.vert";
     d.pixel = "small.frag";
     d.mesh = &mesh;
@@ -106,31 +69,9 @@ card::Draw DrawOf(const card::Mesh& mesh, const card::Picture& picture, std::uin
     return d;
 }
 
-struct Seen
-{
-    std::vector<float> colour, depth, alpha;
-    bool good = false;
-    Four At(std::uint32_t x, std::uint32_t y) const
-    {
-        const std::size_t i = std::size_t{y} * SIDE + x;
-        return {colour.at(3 * i), colour.at(3 * i + 1), colour.at(3 * i + 2), alpha.at(i)};
-    }
-};
-
-Seen Render(card::Card& card, const std::vector<card::Draw>& draws, float ground = 0)
-{
-    Seen s;
-    std::string error;
-    s.good = card.Render(SIDE, SIDE, {0, 0, SIDE, SIDE}, draws, &s.colour, s.depth, error, &s.alpha, &ground);
-    if (!s.good)
-        std::printf("%s\n", error.c_str());
-    return s;
-}
-
-bool Close(float a, float b) { return std::fabs(a - b) <= 0.002f; }
 bool Close(const Four& a, const Four& b)
 {
-    return Close(a[0], b[0]) && Close(a[1], b[1]) && Close(a[2], b[2]) && Close(a[3], b[3]);
+    return made::Close(a[0], b[0]) && made::Close(a[1], b[1]) && made::Close(a[2], b[2]) && made::Close(a[3], b[3]);
 }
 } // namespace
 
@@ -164,8 +105,8 @@ TEST_CASE("The colour and alpha of a small thing, lit or not, with corner colour
                  {LIT | CORNER_COLOURS, nullptr, {0.1f, 0.9f, 0, 0.6f}}};
     for (const auto& t : tries)
     {
-        const Seen plain = Render(*card, {DrawOf(mesh, white, t.has, &small, t.light)});
-        const Seen seen = Render(*card, {DrawOf(mesh, half, t.has, &small, t.light)});
+        const Result plain = Render(*card, {DrawOf(mesh, white, t.has, &small, t.light)});
+        const Result seen = Render(*card, {DrawOf(mesh, half, t.has, &small, t.light)});
         REQUIRE(plain.good && seen.good);
         CHECK(Close(plain.At(8, 8), t.want));
         CHECK(Close(seen.At(8, 8), {0.5f * t.want[0], t.want[1], 0.5f * t.want[2], 0.5f * t.want[3]}));
@@ -174,7 +115,7 @@ TEST_CASE("The colour and alpha of a small thing, lit or not, with corner colour
     // A facing that looks away from the sun gets only the sky.
     const card::Mesh away = MeshOf(Square(0.5f, {1, 1, 1, 1}, {0, 1, 0}));
     small.ownColour[0] = small.ownColour[1] = 0;
-    const Seen dark = Render(*card, {DrawOf(away, white, LIT, &small, &light)});
+    const Result dark = Render(*card, {DrawOf(away, white, LIT, &small, &light)});
     REQUIRE(dark.good);
     CHECK(Close(dark.At(8, 8), {0.2f, 0.4f, 0.1f, 0.3f}));
 }
@@ -194,8 +135,8 @@ TEST_CASE("The places in the picture turn and shift")
     Small small;
     const float turned[2][4] = {{0, 1, 0, 0}, {-1, 0, 1, 0}}; // Across comes from down, down from across turned round.
     std::memcpy(small.pictureTurned, turned, sizeof(turned));
-    const Seen plain = Render(*card, {DrawOf(mesh, p, 0)}),
-               other = Render(*card, {DrawOf(mesh, p, PICTURE_TURNED, &small)});
+    const Result plain = Render(*card, {DrawOf(mesh, p, 0)}),
+                 other = Render(*card, {DrawOf(mesh, p, PICTURE_TURNED, &small)});
     REQUIRE(plain.good && other.good);
     // Pixels 4 and 12 lie on the middles of the dots.
     CHECK(Close(plain.At(12, 4), {1, 0, 0, 1}));
@@ -228,7 +169,7 @@ TEST_CASE("Small things in one draw lie over each other in their order, and hide
     for (const auto& t : tries)
     {
         d.laid = t.laid;
-        const Seen open = Render(*card, {d}), behind = Render(*card, {DrawOf(wall, white, CORNER_COLOURS), d});
+        const Result open = Render(*card, {d}), behind = Render(*card, {DrawOf(wall, white, CORNER_COLOURS), d});
         REQUIRE(open.good && behind.good);
         const Four a = open.At(8, 8), b = behind.At(8, 8);
         CHECK(Close(a, {t.open[0], t.open[1], t.open[2], a[3]}));
@@ -250,7 +191,7 @@ TEST_CASE("The cut-off leaves out that alpha and less, and a program can thin sm
         const float cutOff = CutOffFor(84);
         std::memcpy(d.numbers.data() + offsetof(SmallNumbers, cutOff), &cutOff, sizeof(cutOff));
         d.pixel = "small_holes.frag";
-        const Seen s = Render(*card, {d});
+        const Result s = Render(*card, {d});
         REQUIRE(s.good);
         CHECK_EQ(s.depth[100] < 1, alpha > 84);
     }
@@ -261,7 +202,7 @@ TEST_CASE("The cut-off leaves out that alpha and less, and a program can thin sm
             const card::Mesh mesh = MeshOf(Square(0.5f, {1, 1, 1, alpha}));
             card::Draw d = DrawOf(mesh, white, CORNER_COLOURS, nullptr, nullptr, far);
             d.pixel = "opened_small.frag";
-            const Seen s = Render(*card, {d});
+            const Result s = Render(*card, {d});
             REQUIRE(s.good);
             CHECK_EQ(s.depth[100] < 1, alpha < 0.5f);
             if (alpha < 0.5f)
@@ -296,13 +237,12 @@ card::Mesh Wall(float half, float degrees = 0, Three colour = {1, 1, 1})
                         {u, v},
                         {1, 0, 0},
                         {0, 0, 0, 0}});
-    card::Mesh m;
-    m.rowBytes = sizeof(ThingRow);
-    m.values = {{PLACE, 3, offsetof(ThingRow, place)},           {PICTURE_PLACE, 2, offsetof(ThingRow, picturePlace)},
-                {FACING, 3, offsetof(ThingRow, facing)},         {septim::things::RIGHT, 3, offsetof(ThingRow, right)},
-                {septim::things::UP, 3, offsetof(ThingRow, up)}, {CORNER_COLOUR, 3, offsetof(ThingRow, colour)}};
-    m.rows.resize(rows.size() * sizeof(ThingRow));
-    std::memcpy(m.rows.data(), rows.data(), m.rows.size());
+    card::Mesh m = made::MeshOf(rows, {{PLACE, 3, offsetof(ThingRow, place)},
+                                       {PICTURE_PLACE, 2, offsetof(ThingRow, picturePlace)},
+                                       {FACING, 3, offsetof(ThingRow, facing)},
+                                       {septim::things::RIGHT, 3, offsetof(ThingRow, right)},
+                                       {septim::things::UP, 3, offsetof(ThingRow, up)},
+                                       {CORNER_COLOUR, 3, offsetof(ThingRow, colour)}});
     m.triangles = {0, 1, 2, 2, 1, 3};
     return m;
 }
@@ -327,8 +267,7 @@ card::Draw Over(const card::Mesh& mesh, float half, const char* vertex, const ch
     const float bone[12] = {1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0};
     numbers.firstBone = all.PutBones(bone, 1);
     numbers.has = has;
-    d.numbers.resize(sizeof(numbers));
-    std::memcpy(d.numbers.data(), &numbers, sizeof(numbers));
+    d.numbers = BytesOf(numbers);
     d.vertex = vertex;
     d.pixel = pixel;
     d.mesh = &mesh;
@@ -341,13 +280,8 @@ const Four FLAT = {0.5f, 0.5f, 1, 1}; // Bumps.
 // Dots of floats, read without smoothing.
 card::Picture Dots(std::uint32_t width, std::uint32_t height, const std::vector<Four>& dots, std::uint32_t levels = 1)
 {
-    card::Picture p;
-    p.kind = card::Kind::Floats;
-    p.width = width;
-    p.height = height;
+    card::Picture p = PictureOf(width, height, dots);
     p.levels = levels;
-    p.bytes.resize(dots.size() * sizeof(Four));
-    std::memcpy(p.bytes.data(), dots.data(), p.bytes.size());
     return p;
 }
 } // namespace
@@ -374,13 +308,15 @@ TEST_CASE("The edge of a glow by its angle, below 0 too, with the pattern on top
         glow.edgeNarrow = t.narrow;
         glow.fill[3] = 0;
         const auto put = [&](Rows& rows) { return rows.Put(glow); };
-        const Seen s = Render(*card, {Over(mesh, 1, "glow_thing.vert", "glow.frag", {nullptr, &flat, &pattern}, put)});
+        const Result s =
+            Render(*card, {Over(mesh, 1, "glow_thing.vert", "glow.frag", {nullptr, &flat, &pattern}, put)});
         REQUIRE(s.good);
         CHECK(Close(s.At(8, 8), {-0.8f * t.want, 0.4f * t.want, 0, 0.5f * t.want}));
 
         glow.fill[0] = 0.1f;
         glow.fill[3] = 0.4f; // A strength of 0.2 with that of the picture.
-        const Seen on = Render(*card, {Over(mesh, 1, "glow_thing.vert", "glow.frag", {nullptr, &flat, &pattern}, put)});
+        const Result on =
+            Render(*card, {Over(mesh, 1, "glow_thing.vert", "glow.frag", {nullptr, &flat, &pattern}, put)});
         REQUIRE(on.good);
         CHECK(Close(on.At(8, 8), {-0.8f * t.want + 0.12f, 0.4f * t.want, 0.05f, 0.5f * t.want + 0.2f}));
     }
@@ -388,9 +324,9 @@ TEST_CASE("The edge of a glow by its angle, below 0 too, with the pattern on top
     glow.fill[3] = 0;
     glow.edgeNarrow = 1;
     const card::Mesh mesh = Wall(1, 60);
-    const Seen s = Render(*card, {Over(
-                                     mesh, 1, "glow_thing.vert", "glow.frag", {nullptr, &flat, &pattern},
-                                     [&](Rows& rows) { return rows.Put(glow); }, septim::things::FOG, 40)});
+    const Result s = Render(*card, {Over(
+                                       mesh, 1, "glow_thing.vert", "glow.frag", {nullptr, &flat, &pattern},
+                                       [&](Rows& rows) { return rows.Put(glow); }, septim::things::FOG, 40)});
     REQUIRE(s.good);
     CHECK(Close(s.At(8, 8), {0, 1, 0, 0.25f}));
 }
@@ -416,8 +352,7 @@ TEST_CASE("A glow lands on the corners of the thing or the body, to the last bit
         r.weights[1] = 1 - r.weights[0];
         r.bones[1] = 1;
     }
-    mesh.rows.resize(rows.size() * sizeof(ThingRow));
-    std::memcpy(mesh.rows.data(), rows.data(), mesh.rows.size());
+    mesh.rows = BytesOf(rows);
     mesh.values.push_back({WEIGHTS, 3, offsetof(ThingRow, weights)});
     mesh.values.push_back({BONES, 0, offsetof(ThingRow, bones)});
     for (const bool body : {false, true})
@@ -436,7 +371,7 @@ TEST_CASE("A glow lands on the corners of the thing or the body, to the last bit
                                       {-0.102310374f, 0.959896743f, -0.261154056f, 290.1f},
                                       {-0.102306761f, 0.959862888f, -0.261144847f, 300.1f}};
         std::memcpy(numbers.toScreen, toScreen, sizeof(toScreen));
-        std::memcpy(d.numbers.data(), &numbers, sizeof(numbers));
+        d.numbers = BytesOf(numbers);
         std::vector<float> glow, thing;
         std::string error;
         d.vertex = body ? "seen_glow_body.vert" : "seen_glow_thing.vert";
@@ -470,7 +405,7 @@ TEST_CASE("The pattern of a glow lies around the thing, and closes without a sea
     for (const auto& [u, v] : {std::array<float, 2>{0, 0}, {0, 1}, {1, 0}, {1, 1}})
         rows.push_back({{2 * u - 1, 1 - 2 * v, 10}, {0, 0, 1}, {1, 0, 0}, {0, 1, 0}, {1, 1, 1}, {u, v}, {1, 0, 0}, {}});
     card::Mesh mesh = Wall(1);
-    std::memcpy(mesh.rows.data(), rows.data(), mesh.rows.size());
+    mesh.rows = BytesOf(rows);
     Glow glow;
     glow.fill[3] = 1;
     glow.eye[2] = 100;
@@ -484,8 +419,8 @@ TEST_CASE("The pattern of a glow lies around the thing, and closes without a sea
         std::memcpy(&numbers, d.numbers.data(), sizeof(numbers));
         const float up[4][4] = {{1, 0, 0, 0}, {0, 1, 0, 0}, {0, 0, 0, 0.5f}, {0, 0, 0, 1}};
         std::memcpy(numbers.toScreen, up, sizeof(up));
-        std::memcpy(d.numbers.data(), &numbers, sizeof(numbers));
-        const Seen s = Render(*card, {d});
+        d.numbers = BytesOf(numbers);
+        const Result s = Render(*card, {d});
         REQUIRE(s.good);
         for (std::uint32_t y = 0; y < SIDE; ++y)
             for (std::uint32_t x = 0; x < SIDE; ++x)
@@ -521,7 +456,7 @@ TEST_CASE("A mirror counts the alpha of the bumps, its strength and the corner c
     mirror.strength = 0.5f;
     for (const bool colours : {false, true})
     {
-        const Seen s =
+        const Result s =
             Render(*card, {Over(
                               mesh, 1, "thing.vert", "mirror.frag", {nullptr, &bumps, &around}, [&](Rows& rows)
                               { return rows.Put(mirror); }, colours ? septim::things::CORNER_COLOURS : 0)});
@@ -543,8 +478,8 @@ TEST_CASE("A mirror counts the alpha of the bumps, its strength and the corner c
     {
         const card::Mesh leans = Wall(1, degrees);
         const card::Picture other = degrees > 0 ? against : OneDot({0.75f, 0.5f, 1, 1});
-        const Seen s = Render(*card, {Over(leans, 1, "thing.vert", "mirror.frag", {nullptr, &other, &halves},
-                                           [&](Rows& rows) { return rows.Put(mirror); })});
+        const Result s = Render(*card, {Over(leans, 1, "thing.vert", "mirror.frag", {nullptr, &other, &halves},
+                                             [&](Rows& rows) { return rows.Put(mirror); })});
         REQUIRE(s.good);
         CHECK(Close(s.At(8, 8)[degrees > 0 ? 1 : 0], 1));
     }
@@ -565,14 +500,10 @@ TEST_CASE("Blood on a body: its quarter, and an alpha by the strength twice")
     // The stain goes further than its edge: there the edge goes on.
     for (const auto& [u, v] : {std::array<float, 2>{0, 0}, {0, 1}, {1, 0}, {1, 1}})
         rows.push_back({{2 * u - 1, 0.5f, 1 - 2 * v}, {3 * u - 1, 3 * v - 1, 0.5f}, {1, 0, 0}, {1, 0, 0, 0}});
-    card::Mesh mesh;
-    mesh.rowBytes = sizeof(BloodRow);
-    mesh.values = {{PLACE, 3, offsetof(BloodRow, place)},
-                   {PICTURE_PLACE, 3, offsetof(BloodRow, stain)},
-                   {WEIGHTS, 3, offsetof(BloodRow, weights)},
-                   {BONES, 0, offsetof(BloodRow, bones)}};
-    mesh.rows.resize(rows.size() * sizeof(BloodRow));
-    std::memcpy(mesh.rows.data(), rows.data(), mesh.rows.size());
+    card::Mesh mesh = made::MeshOf(rows, {{PLACE, 3, offsetof(BloodRow, place)},
+                                          {PICTURE_PLACE, 3, offsetof(BloodRow, stain)},
+                                          {WEIGHTS, 3, offsetof(BloodRow, weights)},
+                                          {BONES, 0, offsetof(BloodRow, bones)}});
     mesh.triangles = {0, 1, 2, 2, 1, 3};
     BloodNumbers numbers{};
     const float toScreen[4][4] = {{1, 0, 0, 0}, {0, 0, 1, 0}, {0, 1, 0, 0}, {0, 0, 0, 1}};
@@ -592,25 +523,24 @@ TEST_CASE("Blood on a body: its quarter, and an alpha by the strength twice")
     {
         numbers.quarter = q;
         numbers.strength = 0.8f; // 0.4 with that of the corners.
-        d.numbers.resize(sizeof(numbers));
-        std::memcpy(d.numbers.data(), &numbers, sizeof(numbers));
+        d.numbers = BytesOf(numbers);
         d.laid = card::Laid::Covers;
-        const Seen s = Render(*card, {d});
+        const Result s = Render(*card, {d});
         REQUIRE(s.good);
         CHECK(s.depth[8 * SIDE + 4] >= 1); // The bone has moved it.
         for (const std::uint32_t x : {9u, 12u, 15u})
             CHECK(Close(s.At(x, 8), {0.4f * want[q][0], 0.4f * want[q][1], 0.4f * want[q][2], 0.16f * want[q][3]}));
         d.laid = card::Laid::Darkens;
-        const Seen dark = Render(*card, {d}, 0.5f);
+        const Result dark = Render(*card, {d}, 0.5f);
         REQUIRE(dark.good);
         CHECK(Close(dark.At(12, 8)[0], 0.5f * (0.4f * want[q][0] + 1 - 0.16f * want[q][3])));
         CHECK(Close(dark.At(4, 8)[0], 0.5f));
     }
     // Where nothing is left, nothing is drawn.
     numbers.strength = 0;
-    std::memcpy(d.numbers.data(), &numbers, sizeof(numbers));
+    d.numbers = BytesOf(numbers);
     d.laid = card::Laid::Covers;
-    const Seen none = Render(*card, {d});
+    const Result none = Render(*card, {d});
     REQUIRE(none.good);
     CHECK(none.depth[8 * SIDE + 12] >= 1);
 }
@@ -645,7 +575,7 @@ TEST_CASE("Blood on a wall: its size, its distance, its angle, the order of stai
                                  mesh, 80, "thing.vert", pixel, {own, nullptr, &stains},
                                  [&](Rows& rows) { return rows.Put(all.data(), count); }, HasStains(count))});
     };
-    const Seen s = draw(wall, "stains.frag", nullptr);
+    const Result s = draw(wall, "stains.frag", nullptr);
     REQUIRE(s.good);
     // 10 units a pixel: 80 are 8 pixels, and the clear edge takes one from each side.
     int covered = 0;
@@ -658,7 +588,7 @@ TEST_CASE("Blood on a wall: its size, its distance, its angle, the order of stai
     for (const float away : {-128.0f, 64.0f, 256.0f, 300.0f})
     {
         all[0].hit[1] = 0.5f + away;
-        const Seen far = draw(wall, "stains.frag", nullptr);
+        const Result far = draw(wall, "stains.frag", nullptr);
         REQUIRE(far.good);
         const float left = std::max(1 - std::fabs(away) / 256, 0.0f);
         if (left > 0)
@@ -671,7 +601,7 @@ TEST_CASE("Blood on a wall: its size, its distance, its angle, the order of stai
     for (const auto& [angle, left] : {std::array<float, 2>{180, 1}, {92, 1}, {85, 0.40f}, {80, 0.15f}, {70, 0.015f}})
     {
         const card::Mesh turned = Wall(80, 180 - angle);
-        const Seen side = draw(turned, "stains.frag", nullptr);
+        const Result side = draw(turned, "stains.frag", nullptr);
         REQUIRE(side.good);
         CHECK(std::fabs(side.At(8, 8)[3] - left) < 0.005f);
     }
@@ -680,11 +610,11 @@ TEST_CASE("Blood on a wall: its size, its distance, its angle, the order of stai
     all.push_back(stain);
     all[1].quarter = 3;
     all[0].strength = 0.4f;
-    const Seen two = draw(wall, "stains.frag", nullptr);
+    const Result two = draw(wall, "stains.frag", nullptr);
     all[0].strength = 1;
-    const Seen full = draw(wall, "stains.frag", nullptr);
+    const Result full = draw(wall, "stains.frag", nullptr);
     const card::Picture half = OneDot({1, 1, 1, 0.5f}), none = OneDot({1, 1, 1, 0});
-    const Seen holes = draw(wall, "stains_holes.frag", &half), hole = draw(wall, "stains_holes.frag", &none);
+    const Result holes = draw(wall, "stains_holes.frag", &half), hole = draw(wall, "stains_holes.frag", &none);
     REQUIRE(two.good && full.good && holes.good && hole.good);
     CHECK(Close(two.At(8, 8), {0.2f, 0.5f, 0, 0.9f}));
     CHECK(Close(full.At(8, 8), {0.5f, 0.5f, 0, 1}));
@@ -731,7 +661,7 @@ TEST_CASE("How far a bending thing shifts the picture")
     for (const auto& t : tries)
     {
         const card::Mesh mesh = Wall(1, t.degrees);
-        const Seen s = Render(*card, {Over(mesh, 1, "thing.vert", "bend.frag", {nullptr, t.bumps}, put, 0, t.far)});
+        const Result s = Render(*card, {Over(mesh, 1, "thing.vert", "bend.frag", {nullptr, t.bumps}, put, 0, t.far)});
         REQUIRE(s.good);
         CHECK(Close(s.At(8, 8), {0.5f * t.across, 0.5f * t.down, 0, 1}));
     }
@@ -753,7 +683,8 @@ TEST_CASE("How far a bending thing shifts the picture")
     for (const auto& t : airs)
     {
         const card::Mesh mesh = Wall(1, t.degrees);
-        const Seen s = Render(*card, {Over(mesh, 1, "thing.vert", "bend_air.frag", {nullptr, t.bumps}, put, 0, t.far)});
+        const Result s =
+            Render(*card, {Over(mesh, 1, "thing.vert", "bend_air.frag", {nullptr, t.bumps}, put, 0, t.far)});
         REQUIRE(s.good);
         CHECK(Close(s.At(8, 8), {t.across, t.down, 0, 0.5f * t.share}));
     }
@@ -784,7 +715,7 @@ TEST_CASE("The picture bends only where both places bend")
     d.rows.assign(4, 0.0f);
     d.mesh = &mesh;
     d.pictures = {&picture, &shift};
-    const Seen s = Render(*card, {d});
+    const Result s = Render(*card, {d});
     REQUIRE(s.good);
     for (int y = 1; y < 16; ++y)
         for (int x = 1; x < 16; ++x)
@@ -797,7 +728,7 @@ TEST_CASE("The picture bends only where both places bend")
     std::vector<Four> all(256, Four{0.9f, 0, 0, 1});
     const card::Picture everywhere = Dots(16, 16, all);
     d.pictures = {&picture, &everywhere};
-    const Seen out = Render(*card, {d});
+    const Result out = Render(*card, {d});
     REQUIRE(out.good);
     CHECK(Close(out.At(1, 8)[0], 15));
     CHECK(Close(out.At(8, 8)[0], 8));

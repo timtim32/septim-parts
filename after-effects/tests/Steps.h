@@ -2,7 +2,7 @@
 #ifndef SEPTIM_AFTER_EFFECTS_STEPS_H
 #define SEPTIM_AFTER_EFFECTS_STEPS_H
 
-#include "Card.h"
+#include "Made.h"
 #include "septim/after_effects/AfterEffects.h"
 
 #include <cstring>
@@ -14,14 +14,8 @@ namespace steps
 // Red, green, blue and alpha as floats, read smoothly, and its edge goes on.
 inline card::Picture PictureOf(std::uint32_t width, std::uint32_t height, const std::vector<float>& four)
 {
-    card::Picture p;
-    p.kind = card::Kind::Floats;
-    p.smooth = true;
+    card::Picture p = made::PictureOf(width, height, four, true);
     p.repeats = false;
-    p.width = width;
-    p.height = height;
-    p.bytes.resize(four.size() * 4);
-    std::memcpy(p.bytes.data(), four.data(), p.bytes.size());
     return p;
 }
 
@@ -38,7 +32,7 @@ struct Step
             mesh.triangles.push_back(i);
         draw.vertex = "whole.vert";
         draw.pixel = pixel;
-        draw.numbers.resize(sizeof(numbers));
+        draw.numbers = made::BytesOf(numbers);
         std::memcpy(draw.numbers.data(), &numbers, sizeof(numbers));
         draw.rows.assign(4, 0.0f);
         draw.pictures = pictures;
