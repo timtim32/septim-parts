@@ -74,11 +74,11 @@ void PackLevel(Format format, std::uint32_t width, std::uint32_t height, RowOf&&
                     for (std::uint32_t x = 0; x < 4; ++x)
                         std::memcpy(beside + x * 4, row + std::size_t{std::min(b * 4 + x, width - 1)} * 4,
                                     4 * sizeof(T));
-                float* to = &blocks[std::size_t{b} * 64 + y * 16];
+                float* numbers = &blocks[std::size_t{b} * 64 + y * 16];
                 for (int i = 0; i < 16; ++i)
-                    to[i] = To255(beside[i]);
+                    numbers[i] = To255(beside[i]);
                 for (int i = 3; format == Format::Dxt1 && i < 16; i += 4)
-                    to[i] = static_cast<float>(beside[i]) >= solidFrom ? 255.0f : 0.0f;
+                    numbers[i] = static_cast<float>(beside[i]) >= solidFrom ? 255.0f : 0.0f;
             }
         }
         for (std::uint32_t b = 0; b < across; ++b, to += unit)
