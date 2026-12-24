@@ -8,8 +8,6 @@
 //   the pictures
 //                                        of a case that has nine layers
 //   ground_case field CASE               all pieces of a loaded square in one pass
-#include "Card.h"
-#include "Json.h"
 #include "Recording.h"
 #include "septim/ground/Ground.h"
 
@@ -46,7 +44,7 @@ void Use(card::Draw& draw, std::uint32_t layers, std::uint32_t lamps, bool glow,
 // One dot in place of what is not there, that has the sampler for all.
 card::Picture Dot(const json::Value& of, float without)
 {
-    float four[4] = {without, without, without, 1};
+    Four four = {without, without, without, 1};
     if (of.kind == json::Value::Kind::Number)
         four[0] = four[1] = four[2] = of.Float();
     Fill(four, of);
@@ -109,39 +107,29 @@ void PutPiece(const json::Value& n, bool hills, Numbers& numbers, Rows& rows)
     numbers.has |= HasLamps(count);
 }
 
-struct Case
+struct Case : Recorded
 {
-    json::Value c;
-    card::Mesh mesh;
     card::Picture pictures[PICTURES], dot;
-    card::Draw draw;
     Numbers numbers{};
     bool hills = false;
-    std::uint32_t layers = 0, lamps = 0, width = 0, height = 0;
+    std::uint32_t layers = 0, lamps = 0;
 
     bool Read(const std::string& path, std::string& error)
     {
-        if (!json::Reader::Read(Load(path), c))
-        {
-            error = "no case: " + path;
+        if (!Open(path, error))
             return false;
-        }
-        width = Whole(c["screen"].list.at(0));
-        height = Whole(c["screen"].list.at(1));
         const json::Value& n = c["numbers"];
         hills = c["kind"].text == "far ground";
         layers = hills ? 0 : Whole(n["layers"]);
         lamps = static_cast<std::uint32_t>(n["lamps"].list.size());
 
         // Weights that a mesh does not have are read as nothing.
-        const std::vector<std::uint8_t> bytes = FromHex(c["rows"].text);
-        const std::size_t rowBytes = Whole(c["row_bytes"]), corners = bytes.size() / rowBytes;
+        const std::vector<std::uint8_t> bytes = mesh.rows;
+        const std::size_t rowBytes = mesh.rowBytes, corners = bytes.size() / rowBytes;
         mesh.rowBytes = static_cast<std::uint32_t>(rowBytes) + (hills ? 0 : 32);
         mesh.rows.assign(corners * mesh.rowBytes, 0);
         for (std::size_t i = 0; i < corners; ++i)
             std::memcpy(&mesh.rows[i * mesh.rowBytes], &bytes[i * rowBytes], rowBytes);
-        for (const json::Value& t : c["triangles"].list)
-            mesh.triangles.push_back(static_cast<std::uint16_t>(t.number));
         Add("place", PLACE);
         Add("picture place", PICTURE_PLACE);
         if (!hills)
@@ -159,16 +147,12 @@ struct Case
 
         draw.rows.assign(400, 0.0f);
         Rows rows(draw.rows.data(), draw.rows.size() * 4);
-        for (std::size_t r = 0; r < 4; ++r)
-            Fill(numbers.toScreen[r], n["to screen"].list.at(r));
+        FillRows(numbers.toScreen, n["to screen"]);
         PutLight(n, numbers, rows);
         PutPiece(n, hills, numbers, rows);
-        draw.mesh = &mesh;
         draw.backs = c["sides"].text == "both";
         draw.oneSampler = true;
 
-        const std::size_t slash = path.find_last_of("/\\");
-        folder = (slash == std::string::npos ? "" : path.substr(0, slash + 1)) + "../pictures/";
         dot = Dot({}, 1);
         draw.pictures.assign(PICTURES, &dot);
         bool glow = false;
@@ -176,7 +160,7 @@ struct Case
         {
             const std::string& file = c["pictures"][name].text;
             card::Picture& picture = pictures[binding - 1];
-            if (file.empty() || !LoadPicture(folder + file, picture))
+            if (file.empty() || !Take(file, picture, error))
                 return false;
             draw.pictures[binding - 1] = &picture;
             return true;
@@ -215,7 +199,6 @@ struct Case
     }
 
 private:
-    std::string folder;
     void Add(const char* name, std::uint32_t location)
     {
         const json::Value& at = c["values"][name];
@@ -229,17 +212,13 @@ int DrawOne(card::Card& card, char** words)
     std::string error;
     if (!one.Read(words[0], error))
         return Fail(error);
-    std::vector<float> depth, colour, piece, seen;
+    std::vector<float> depth, colour, seen;
     card::Draw corners = one.draw;
     corners.vertex = "seen_" + corners.vertex;
     if (!card.Render(one.width, one.height, {0, 0, one.width, one.height}, {one.draw}, &colour, depth, error) ||
         !card.Corners(corners, one.hills ? 10 : 19, seen, error))
         return Fail(error);
-    const json::Value& d = one.c["colours"];
-    for (std::uint32_t y = 0; y < Whole(d["height"]); ++y)
-        for (std::uint32_t x = 0; x < 3 * Whole(d["width"]); ++x)
-            piece.push_back(colour.at((std::size_t{Whole(d["y"]) + y} * one.width + Whole(d["x"])) * 3 + x));
-    return Save(words[1], piece) && Save(words[2], seen) ? 0 : Fail("cannot write");
+    return Save(words[1], one.Cut(one.c["colours"], colour, 3)) && Save(words[2], seen) ? 0 : Fail("cannot write");
 }
 
 struct Row
@@ -249,15 +228,14 @@ struct Row
 
 card::Mesh MeshOf(const std::vector<Row>& rows)
 {
-    card::Mesh mesh;
-    mesh.rowBytes = sizeof(Row);
-    mesh.rows.resize(rows.size() * sizeof(Row));
-    std::memcpy(mesh.rows.data(), rows.data(), mesh.rows.size());
-    mesh.values = {{PLACE, 3, offsetof(Row, place)},     {PICTURE_PLACE, 2, offsetof(Row, picture)},
-                   {FACING, 3, offsetof(Row, facing)},   {RIGHT, 3, offsetof(Row, right)},
-                   {UP, 3, offsetof(Row, up)},           {CORNER_COLOUR, 3, offsetof(Row, colour)},
-                   {WEIGHTS, 4, offsetof(Row, weights)}, {MORE_WEIGHTS, 4, offsetof(Row, weights) + 16}};
-    return mesh;
+    return made::MeshOf(rows, {{PLACE, 3, offsetof(Row, place)},
+                               {PICTURE_PLACE, 2, offsetof(Row, picture)},
+                               {FACING, 3, offsetof(Row, facing)},
+                               {RIGHT, 3, offsetof(Row, right)},
+                               {UP, 3, offsetof(Row, up)},
+                               {CORNER_COLOUR, 3, offsetof(Row, colour)},
+                               {WEIGHTS, 4, offsetof(Row, weights)},
+                               {MORE_WEIGHTS, 4, offsetof(Row, weights) + 16}});
 }
 
 // Each point is a corner of its own that lands on one pixel, with everything as light.json gives it. So the light comes
@@ -303,19 +281,7 @@ int LightAll(card::Card& card, const char* from, const char* to)
         for (std::uint32_t b = 1; b <= PICTURES; ++b)
             put(draw, b, {}, 1);
         Numbers numbers{};
-        // It lands on pixel i, as far away for the fog as its own "to screen" puts it.
-        double far = 0;
-        for (const std::size_t r : {std::size_t{0}, std::size_t{1}, std::size_t{3}})
-        {
-            float own[4] = {};
-            Fill(own, p["to screen"].list.at(r));
-            const double x =
-                double{own[0]} * row.place[0] + double{own[1]} * row.place[1] + double{own[2]} * row.place[2] + own[3];
-            far += x * x;
-        }
-        const double across = 2 * static_cast<double>(i) / width - 1, w = std::sqrt(far / (across * across + 2));
-        numbers.toScreen[0][3] = static_cast<float>(across * w);
-        numbers.toScreen[1][3] = numbers.toScreen[3][3] = static_cast<float>(w);
+        LandOn(numbers.toScreen, i, width, p["to screen"], row.place);
         draw.rows.assign(400, 0.0f);
         Rows rows(draw.rows.data(), draw.rows.size() * 4);
         PutLight(p, numbers, rows);
@@ -621,7 +587,7 @@ int main(int count, char** words)
 {
     const std::string what = count > 1 ? words[1] : "";
     std::string error;
-    const auto card = card::Card::Find(GROUND_COMPILED, error);
+    const auto card = card::Card::Find(SHADERS_COMPILED, error);
     if (!card)
         return Fail(error);
     if (what == "draw" && count == 5)

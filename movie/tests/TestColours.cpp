@@ -33,7 +33,6 @@ std::vector<std::uint8_t> Converted(const Picture& picture, const ColourMatrix& 
     colours.Convert(picture.Get(), matrix, pixels.data(), picture.width * 4);
     return pixels;
 }
-
 } // namespace
 
 TEST_CASE("colours: known ones")
@@ -44,9 +43,9 @@ TEST_CASE("colours: known ones")
         int r, g, b;
     };
     // The bars of BT.601: black, white, red, green, blue, and values outside the range.
-    const Known all[] = {{16, 128, 128, 0, 0, 0},   {235, 128, 128, 255, 255, 255}, {81, 90, 240, 254, 0, 0},
-                         {145, 54, 34, 0, 255, 1},  {41, 240, 110, 0, 0, 255},      {126, 128, 128, 128, 128, 128},
-                         {0, 128, 128, 0, 0, 0},    {255, 128, 128, 255, 255, 255}, {255, 255, 255, 255, 125, 255}};
+    const Known all[] = {{16, 128, 128, 0, 0, 0},  {235, 128, 128, 255, 255, 255}, {81, 90, 240, 254, 0, 0},
+                         {145, 54, 34, 0, 255, 1}, {41, 240, 110, 0, 0, 255},      {126, 128, 128, 128, 128, 128},
+                         {0, 128, 128, 0, 0, 0},   {255, 128, 128, 255, 255, 255}, {255, 255, 255, 255, 125, 255}};
     for (const Known& k : all)
     {
         Picture p(5, 3);
@@ -92,7 +91,8 @@ TEST_CASE("colours: random pictures against the plainest way, of any size")
                 const int far = x % 2 ? 1 : -1, low = y % 2 ? 1 : -1;
                 const int sx = std::clamp(x / 2 + (i & 1 ? far : 0), 0, p.wide - 1);
                 const int sy = std::clamp(y / 2 + (i & 2 ? low : 0), 0, p.high - 1);
-                sum += samples[static_cast<std::size_t>(sy * p.wide + sx)] * (i & 1 ? 0.25 : 0.75) * (i & 2 ? 0.25 : 0.75);
+                sum +=
+                    samples[static_cast<std::size_t>(sy * p.wide + sx)] * (i & 1 ? 0.25 : 0.75) * (i & 2 ? 0.25 : 0.75);
             }
             return sum - 128;
         };
@@ -102,8 +102,8 @@ TEST_CASE("colours: random pictures against the plainest way, of any size")
             {
                 const double light = m.scale * (p.brightness[static_cast<std::size_t>(y * p.width + x)] - m.black);
                 const double b = between(p.blue, x, y), r = between(p.red, x, y);
-                const double expected[3] = {light + m.blueFromBlue * b, light + m.greenFromBlue * b + m.greenFromRed * r,
-                                            light + m.redFromRed * r};
+                const double expected[3] = {light + m.blueFromBlue * b,
+                                            light + m.greenFromBlue * b + m.greenFromRed * r, light + m.redFromRed * r};
                 const std::uint8_t* got = &pixels[static_cast<std::size_t>(y * rowBytes + x * 4)];
                 for (int i = 0; i < 3; ++i)
                 {

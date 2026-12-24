@@ -18,7 +18,7 @@ if(SEPTIM_PARTS_TESTS AND PROJECT_IS_TOP_LEVEL)
     find_package(Vulkan QUIET)
     if(Vulkan_FOUND)
         add_library(septim_card STATIC EXCLUDE_FROM_ALL tests/card/Card.cpp)
-        target_include_directories(septim_card PUBLIC tests/card)
+        target_include_directories(septim_card PUBLIC tests tests/card)
         target_link_libraries(septim_card PUBLIC Vulkan::Vulkan)
         if(NOT MSVC)
             # Vulkan's structs are filled in by name after their first number.

@@ -1,42 +1,20 @@
 // The shaders on a graphics card, with made-up trees. Without a card everything passes, unless SEPTIM_CARD is set.
-#include "Card.h"
-#include "Check.h"
+#include "CardTest.h"
 #include "septim/foliage/Foliage.h"
 
 #include <algorithm>
 #include <array>
 #include <cmath>
 #include <cstddef>
-#include <cstdio>
-#include <cstdlib>
 #include <cstring>
 #include <random>
 #include <string>
 
 using namespace septim::foliage;
+using namespace made;
 
 namespace
 {
-card::Card* Here()
-{
-    static std::string error;
-    static const std::unique_ptr<card::Card> found = card::Card::Find(FOLIAGE_COMPILED, error);
-    static const bool told = []
-    {
-        std::printf("%s\n", found ? found->Name().c_str() : ("skipped: " + error).c_str());
-        return true;
-    }();
-    static_cast<void>(told);
-    if (!found)
-    {
-        const char* must = std::getenv("SEPTIM_CARD");
-        CHECK(!must || !*must);
-    }
-    return found.get();
-}
-
-using Three = std::array<float, 3>;
-
 struct LeafRow
 {
     Three place, facing;
@@ -46,14 +24,10 @@ struct LeafRow
 
 card::Mesh MeshOf(const std::vector<LeafRow>& corners)
 {
-    card::Mesh m;
-    m.rowBytes = sizeof(LeafRow);
-    m.values = {{PLACE, 3, offsetof(LeafRow, place)},
-                {PICTURE_PLACE, 2, offsetof(LeafRow, picture)},
-                {TREE_VALUES, 4, offsetof(LeafRow, share)},
-                {FACING, 3, offsetof(LeafRow, facing)}};
-    m.rows.resize(corners.size() * sizeof(LeafRow));
-    std::memcpy(m.rows.data(), corners.data(), m.rows.size());
+    card::Mesh m = made::MeshOf(corners, {{PLACE, 3, offsetof(LeafRow, place)},
+                                          {PICTURE_PLACE, 2, offsetof(LeafRow, picture)},
+                                          {TREE_VALUES, 4, offsetof(LeafRow, share)},
+                                          {FACING, 3, offsetof(LeafRow, facing)}});
     for (std::size_t i = 0; i + 3 < corners.size(); i += 4)
         for (const std::size_t k : {0, 1, 2, 0, 2, 3})
             m.triangles.push_back(static_cast<std::uint16_t>(i + k));
@@ -74,13 +48,12 @@ card::Mesh Bark(float side, float x = 0, float share = 0)
     std::vector<BarkRow> rows;
     for (const auto& [u, v] : {std::array<float, 2>{0, 0}, {1, 0}, {0, 1}, {1, 1}})
         rows.push_back({{x + u * side, 50, v * side}, {0, 0, 1}, {1, 0, 0}, {0, 1, 0}, {u, v}, share, 4, 0.5f, 0});
-    card::Mesh m;
-    m.rowBytes = sizeof(BarkRow);
-    m.values = {{PLACE, 3, offsetof(BarkRow, place)},       {PICTURE_PLACE, 2, offsetof(BarkRow, picture)},
-                {TREE_VALUES, 4, offsetof(BarkRow, share)}, {FACING, 3, offsetof(BarkRow, facing)},
-                {BARK_RIGHT, 3, offsetof(BarkRow, right)},  {BARK_UP, 3, offsetof(BarkRow, up)}};
-    m.rows.resize(rows.size() * sizeof(BarkRow));
-    std::memcpy(m.rows.data(), rows.data(), m.rows.size());
+    card::Mesh m = made::MeshOf(rows, {{PLACE, 3, offsetof(BarkRow, place)},
+                                       {PICTURE_PLACE, 2, offsetof(BarkRow, picture)},
+                                       {TREE_VALUES, 4, offsetof(BarkRow, share)},
+                                       {FACING, 3, offsetof(BarkRow, facing)},
+                                       {BARK_RIGHT, 3, offsetof(BarkRow, right)},
+                                       {BARK_UP, 3, offsetof(BarkRow, up)}});
     m.triangles = {0, 1, 2, 3};
     m.strip = true;
     return m;
@@ -138,8 +111,7 @@ struct Tree
         numbers.card = rows.Put(card);
         numbers.light = rows.Put(light);
         numbers.tree = rows.Put(tree);
-        d.numbers.resize(sizeof(numbers));
-        std::memcpy(d.numbers.data(), &numbers, sizeof(numbers));
+        d.numbers = BytesOf(numbers);
         d.vertex = vertex;
         d.pixel = pixel;
         d.mesh = &mesh;
@@ -185,16 +157,6 @@ bool Colours(card::Card& card, const card::Draw& draw, std::vector<Three>& pixel
     return true;
 }
 
-card::Picture Four(float a, float b, float c, float d)
-{
-    const float all[4] = {a, b, c, d};
-    card::Picture p;
-    p.kind = card::Kind::Floats;
-    p.width = p.height = 1;
-    p.bytes.resize(sizeof(all));
-    std::memcpy(p.bytes.data(), all, sizeof(all));
-    return p;
-}
 constexpr std::size_t MIDDLE = 16 * 32 + 16;
 
 float Between(const Three& a, const Three& b) { return std::hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]); }
@@ -559,8 +521,8 @@ TEST_CASE("bark gets light by the way its bumps face, and not from the sky")
     if (!card)
         return;
     const card::Mesh mesh = Bark(32);
-    const card::Picture picture = Four(1, 0.5f, 0.25f, 1), flat = Four(0.5f, 0.5f, 1, 0),
-                        right = Four(0.8f, 0.5f, 0.9f, 0);
+    const card::Picture picture = OneDot({1, 0.5f, 0.25f, 1}), flat = OneDot({0.5f, 0.5f, 1, 0}),
+                        right = OneDot({0.8f, 0.5f, 0.9f, 0});
     Tree tree(32, 32);
     tree.light = {{0.1f, 0.2f, 0.4f}, 0, {1, 2, 4}, 0, {0, 0, 0}, 0};
     tree.tree.sunWay[0] = 0.6f;
@@ -594,7 +556,7 @@ TEST_CASE("shine lies over the bark, is never above 1, and dies out behind the e
     if (!card)
         return;
     const card::Mesh mesh = Bark(32);
-    const card::Picture black = Four(0, 0, 0, 1), bumps = Four(0.5f, 0.5f, 1, 0.5f);
+    const card::Picture black = OneDot({0, 0, 0, 1}), bumps = OneDot({0.5f, 0.5f, 1, 0.5f});
     Tree tree(32, 32);
     tree.light = {{1, 1, 1}, 0, {1, 1, 1}, 0, {0, 0, 0}, 0};
     tree.tree.shineLight[0] = 1;
@@ -670,7 +632,7 @@ TEST_CASE("what a program hangs in takes sun, shine and lamp from bark, and may 
     if (!card)
         return;
     const card::Mesh mesh = Bark(32, -16);
-    const card::Picture white = Four(1, 1, 1, 1), bumps = Four(0.5f, 0.5f, 1, 1);
+    const card::Picture white = OneDot({1, 1, 1, 1}), bumps = OneDot({0.5f, 0.5f, 1, 1});
     Tree tree(32, 32);
     tree.numbers.toScreen[0][3] = 0;
     tree.tree.sunWay[2] = 1;
@@ -705,7 +667,7 @@ TEST_CASE("a program hears how much a shadow can take, and at the end how much o
     // Sky, sun and lamp each have a colour of their own. The bark is dark, which must not show in what an opening is
     // given.
     const card::Mesh mesh = Bark(32, -16);
-    const card::Picture dark = Four(0.1f, 0.1f, 0.1f, 1), bumps = Four(0.5f, 0.5f, 1, 0.5f);
+    const card::Picture dark = OneDot({0.1f, 0.1f, 0.1f, 1}), bumps = OneDot({0.5f, 0.5f, 1, 0.5f});
     Tree tree(32, 32);
     tree.numbers.toScreen[0][3] = 0;
     tree.tree.sunWay[2] = 1;

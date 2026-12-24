@@ -995,5 +995,4 @@ TEST_CASE("damaged: small lists that ask for much memory")
     const std::string error = ErrorOf(hand.bytes);
     CHECK(error.find("the file asks for too much memory") != std::string::npos);
 }
-
 } // namespace

@@ -28,7 +28,6 @@ float Angle(const Vec& a, const Vec& b)
 {
     return std::acos(std::clamp((a.x * b.x + a.y * b.y + a.z * b.z) / (Length(a) * Length(b)), -1.0f, 1.0f));
 }
-
 } // namespace
 
 TEST_CASE("a pendulum swings, holds its point and keeps its height")

@@ -8,11 +8,9 @@
 //         a point shows nothing.
 //     surface_case time CASE...
 //         The time on the card for one draw of each.
-#include "Card.h"
 #include "Recording.h"
 #include "septim/water/Surface.h"
 
-#include <cmath>
 #include <cstddef>
 
 using namespace septim::water;
@@ -50,36 +48,21 @@ std::string PixelFor(const std::string& kind, bool own, bool depth)
     return "";
 }
 
-struct Case
+struct Case : Recorded
 {
-    json::Value c;
-    card::Mesh mesh;
     card::Picture pictures[5];
-    card::Draw draw;
-    std::uint32_t width = 0, height = 0; // Of the whole picture.
 
     bool Read(const std::string& path, std::string& error)
     {
-        if (!json::Reader::Read(Load(path), c))
-        {
-            error = "no case: " + path;
+        if (!Open(path, error))
             return false;
-        }
-        width = Whole(c["screen"].list.at(0));
-        height = Whole(c["screen"].list.at(1));
         const json::Value& n = c["numbers"];
-        mesh.rows = FromHex(c["rows"].text);
-        mesh.rowBytes = Whole(c["row_bytes"]);
-        mesh.strip = c["strip"].number != 0;
-        for (const json::Value& t : c["triangles"].list)
-            mesh.triangles.push_back(static_cast<std::uint16_t>(t.number));
-        mesh.values.push_back({PLACE, 3, Whole(c["values"]["place"].list.at(0))});
+        Add("place", PLACE, 3);
 
         Numbers numbers{};
         Surface surface{};
         FillSurface(surface, n);
-        for (std::size_t r = 0; r < 4; ++r)
-            Fill(numbers.toScreen[r], n["to screen"].list.at(r));
+        FillRows(numbers.toScreen, n["to screen"]);
         for (std::size_t r = 0; r < 3; ++r)
             numbers.fromEye[r] = n["to world"].list.at(r).list.at(3).Float();
         if (n["ring size"].kind == json::Value::Kind::Number)
@@ -101,15 +84,12 @@ struct Case
         rows.Put(before);
         numbers.surface = rows.Put(surface);
         draw.numbers = BytesOf(numbers);
-        draw.mesh = &mesh;
         draw.vertex = "surface.vert";
         draw.pixel =
             PixelFor(c["kind"].text, !c["pictures"]["own picture"].text.empty(), !c["pictures"]["depth"].text.empty());
         draw.backs = c["sides"].text == "both";
         draw.laid = card::Laid::Mixes;
 
-        const std::size_t slash = path.find_last_of("/\\");
-        const std::string folder = (slash == std::string::npos ? "" : path.substr(0, slash + 1)) + "../pictures/";
         const char* const names[] = {"mirror", "waves", "own picture", "depth", "rings"}; // By their bindings.
         draw.pictures.assign(5, nullptr);
         for (std::size_t i = 0; i < 5; ++i)
@@ -119,11 +99,8 @@ struct Case
                 continue;
             if (file.empty()) // Lava far away has none: there they are gone.
                 pictures[i] = OneDot({0.5f, 0.5f, 1, 1});
-            else if (!LoadPicture(folder + file, pictures[i]))
-            {
-                error = "no picture " + file;
+            else if (!Take(file, pictures[i], error))
                 return false;
-            }
             pictures[i].repeats = i == WAVES || i == OWN_PICTURE;
             pictures[i].cube = i == MIRROR && c["kind"].text == "inside";
             pictures[i].onEdge = 1;
@@ -223,7 +200,7 @@ int Points(card::Card& card, const char* from, const char* to)
         const char* const names[] = {"mirror", "waves", "own picture", "depth", "rings"};
         for (std::size_t k = 0; k < 5; ++k)
         {
-            float four[4] = {0, 0, 0, 1};
+            Four four = {0, 0, 0, 1};
             if (k == DEPTH)
                 four[0] = p["depth"].Float();
             else
@@ -298,9 +275,7 @@ int TimeOne(card::Card& card, const char* path)
     if (!card.Render(one.width, one.height, {0, 0, one.width, one.height}, {one.draw}, nullptr, depth, error) ||
         !card.Time(one.width, one.height, one.draw, true, nanoseconds, error))
         return Fail(error);
-    std::size_t pixels = 0;
-    for (const float z : depth)
-        pixels += z < 1;
+    const std::size_t pixels = Drawn(depth);
     std::printf("%-20s %-20s %7zu pixels  %7.1f microseconds a draw, %5.2f nanoseconds a pixel\n",
                 one.c["name"].text.c_str(), one.draw.pixel.c_str(), pixels, nanoseconds / 1000,
                 nanoseconds / static_cast<double>(std::max<std::size_t>(pixels, 1)));
@@ -312,7 +287,7 @@ int main(int count, char** words)
 {
     const std::string what = count > 1 ? words[1] : "";
     std::string error;
-    const auto card = card::Card::Find(WATER_COMPILED, error);
+    const auto card = card::Card::Find(SHADERS_COMPILED, error);
     if (!card)
         return Fail(error);
     if (what == "draw" && count == 5)

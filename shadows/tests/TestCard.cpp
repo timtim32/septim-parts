@@ -1,37 +1,18 @@
 // The shaders on a graphics card, with made-up things. Without a card everything passes, unless SEPTIM_CARD is set.
-#include "Check.h"
+#include "CardTest.h"
 #include "Drawing.h"
 
 #include <algorithm>
 #include <cmath>
 #include <cstddef>
-#include <cstdio>
-#include <cstdlib>
 #include <cstring>
 #include <random>
 
 using namespace drawing;
+using namespace made;
 
 namespace
 {
-card::Card* Here()
-{
-    static std::string error;
-    static const std::unique_ptr<card::Card> found = card::Card::Find(SHADOWS_COMPILED, error);
-    static const bool told = []
-    {
-        std::printf("%s\n", found ? found->Name().c_str() : ("skipped: " + error).c_str());
-        return true;
-    }();
-    static_cast<void>(told);
-    if (!found)
-    {
-        const char* must = std::getenv("SEPTIM_CARD");
-        CHECK(!must || !*must);
-    }
-    return found.get();
-}
-
 struct Corner
 {
     float place[3];
@@ -42,14 +23,10 @@ struct Corner
 
 card::Mesh MeshOf(const std::vector<Corner>& corners, const std::vector<std::uint16_t>& triangles)
 {
-    card::Mesh m;
-    m.rowBytes = sizeof(Corner);
-    m.values = {{PLACE, 3, offsetof(Corner, place)},
-                {PICTURE_PLACE, 2, offsetof(Corner, picture)},
-                {WEIGHTS, 3, offsetof(Corner, weights)},
-                {BONE_NUMBERS, card::WHOLE_BYTES, offsetof(Corner, bones)}};
-    m.rows.resize(corners.size() * sizeof(Corner));
-    std::memcpy(m.rows.data(), corners.data(), m.rows.size());
+    card::Mesh m = made::MeshOf(corners, {{PLACE, 3, offsetof(Corner, place)},
+                                          {PICTURE_PLACE, 2, offsetof(Corner, picture)},
+                                          {WEIGHTS, 3, offsetof(Corner, weights)},
+                                          {BONE_NUMBERS, card::WHOLE_BYTES, offsetof(Corner, bones)}});
     m.triangles = triangles;
     return m;
 }
@@ -86,26 +63,14 @@ card::Picture Alpha(std::uint32_t width, std::uint32_t height, const std::vector
 }
 
 // The same alpha everywhere. As a float, so that it can also lie between two whole steps.
-card::Picture Everywhere(float alpha)
-{
-    const float four[4] = {0, 0, 0, alpha};
-    card::Picture p;
-    p.kind = card::Kind::Floats;
-    p.width = p.height = 1;
-    p.bytes.resize(sizeof(four));
-    std::memcpy(p.bytes.data(), four, sizeof(four));
-    return p;
-}
+card::Picture Everywhere(float alpha) { return OneDot({0, 0, 0, alpha}); }
 
 // The depth alone.
 bool Depth(card::Card& card, std::uint32_t width, std::uint32_t height, const card::Rectangle& to,
            const std::vector<card::Draw>& draws, std::vector<float>& depth)
 {
     std::string error;
-    const bool good = card.Render(width, height, to, draws, nullptr, depth, error);
-    if (!good)
-        std::printf("%s\n", error.c_str());
-    return good;
+    return Good(card.Render(width, height, to, draws, nullptr, depth, error), error);
 }
 
 std::size_t Drawn(const std::vector<float>& depth)

@@ -1,43 +1,21 @@
 // The shaders on a graphics card, with a made-up sky and made-up drops. Without a card everything passes, unless
 // SEPTIM_CARD is set.
-#include "Card.h"
-#include "Check.h"
+#include "CardTest.h"
 #include "septim/sky/Sky.h"
 
 #include <algorithm>
 #include <array>
 #include <cmath>
 #include <cstddef>
-#include <cstdio>
-#include <cstdlib>
 #include <cstring>
 #include <random>
 #include <string>
 
 using namespace septim::sky;
+using namespace made;
 
 namespace
 {
-card::Card* Here()
-{
-    static std::string error;
-    static const std::unique_ptr<card::Card> found = card::Card::Find(SKY_COMPILED, error);
-    static const bool told = []
-    {
-        std::printf("%s\n", found ? found->Name().c_str() : ("skipped: " + error).c_str());
-        return true;
-    }();
-    static_cast<void>(told);
-    if (!found)
-    {
-        const char* must = std::getenv("SEPTIM_CARD");
-        CHECK(!must || !*must);
-    }
-    return found.get();
-}
-
-using Three = std::array<float, 3>;
-using Four = std::array<float, 4>;
 constexpr std::uint32_t SIDE = 16; // Of the pictures that are drawn here.
 
 struct Row
@@ -57,15 +35,12 @@ enum class Shape
 
 card::Mesh MeshOf(const std::vector<Row>& rows, Shape shape)
 {
-    card::Mesh m;
-    m.rowBytes = sizeof(Row);
+    card::Mesh m = made::MeshOf(rows, {});
     m.values.push_back({PLACE, 3, offsetof(Row, place)});
     if (shape != Shape::Dome)
         m.values.push_back({PICTURE_PLACE, 2, offsetof(Row, picturePlace)});
     m.values.push_back(shape == Shape::Drops ? card::Value{START, 3, offsetof(Row, start)}
                                              : card::Value{CORNER_COLOUR, 4, offsetof(Row, corner)});
-    m.rows.resize(rows.size() * sizeof(Row));
-    std::memcpy(m.rows.data(), rows.data(), m.rows.size());
     for (std::size_t i = 0; i + 3 < rows.size(); i += 4)
         for (const std::size_t k : {0, 1, 2, 2, 1, 3})
             m.triangles.push_back(static_cast<std::uint16_t>(i + k));
@@ -94,8 +69,7 @@ template <class T> card::Draw DrawOf(const card::Mesh& mesh, const char* shape, 
     d.vertex = std::string(shape) + ".vert";
     d.pixel = std::string(shape) + ".frag";
     d.mesh = &mesh;
-    d.numbers.resize(sizeof(numbers));
-    std::memcpy(d.numbers.data(), &numbers, sizeof(numbers));
+    d.numbers = BytesOf(numbers);
     return d;
 }
 
@@ -114,43 +88,11 @@ card::Draw DropsOf(const card::Mesh& mesh, const Drops& drops, const card::Pictu
     return d;
 }
 
-card::Picture OneDot(Four colour)
+bool Close(const Four& a, const Three& b, float by = 0.002f)
 {
-    card::Picture p;
-    p.kind = card::Kind::Floats;
-    p.width = p.height = 1;
-    p.bytes.resize(sizeof(colour));
-    std::memcpy(p.bytes.data(), colour.data(), sizeof(colour));
-    return p;
+    return made::Close(a[0], b[0], by) && made::Close(a[1], b[1], by) && made::Close(a[2], b[2], by);
 }
-
-struct Seen
-{
-    std::vector<float> colour, depth, alpha;
-    bool good = false;
-    Three At(std::uint32_t x, std::uint32_t y) const
-    {
-        const std::size_t i = 3 * (std::size_t{y} * SIDE + x);
-        return {colour.at(i), colour.at(i + 1), colour.at(i + 2)};
-    }
-};
-
-Seen Render(card::Card& card, const std::vector<card::Draw>& draws, float ground = 0)
-{
-    Seen s;
-    std::string error;
-    s.good = card.Render(SIDE, SIDE, {0, 0, SIDE, SIDE}, draws, &s.colour, s.depth, error, &s.alpha, &ground);
-    if (!s.good)
-        std::printf("%s\n", error.c_str());
-    return s;
-}
-
-bool Close(float a, float b, float by = 0.002f) { return std::fabs(a - b) <= by; }
-bool Close(const Three& a, const Three& b, float by = 0.002f)
-{
-    return Close(a[0], b[0], by) && Close(a[1], b[1], by) && Close(a[2], b[2], by);
-}
-bool AllAtFarEnd(const Seen& s)
+bool AllAtFarEnd(const Result& s)
 {
     return std::all_of(s.depth.begin(), s.depth.end(), [](float z) { return z >= 1 && z <= 1; });
 }
@@ -163,10 +105,7 @@ bool Corners(card::Card& card, card::Draw draw, std::vector<float>& seen)
     std::memcpy(draw.numbers.data(), same, sizeof(same));
     draw.vertex = "seen_" + draw.vertex;
     std::string error;
-    const bool good = card.Corners(draw, FLOATS, seen, error);
-    if (!good)
-        std::printf("%s\n", error.c_str());
-    return good;
+    return Good(card.Corners(draw, FLOATS, seen, error), error);
 }
 } // namespace
 
@@ -190,7 +129,7 @@ TEST_CASE("The dome adds up the three colours of the sky, and holds nothing at 1
     {
         SetColours(numbers, {1, 0, 0}, {0, 1, 0}, {0, 0, 1}, t.brightness);
         const card::Mesh mesh = MeshOf(Square(t.corner), Shape::Dome);
-        const Seen s = Render(*card, {DrawOf(mesh, "dome", numbers)});
+        const Result s = Render(*card, {DrawOf(mesh, "dome", numbers)});
         REQUIRE(s.good);
         CHECK(Close(s.At(8, 8), t.want));
     }
@@ -209,7 +148,7 @@ TEST_CASE("The rim of the dome lets the ground through, and its bands run into e
     const card::Mesh mesh = MeshOf(rows, Shape::Dome);
     card::Draw d = DrawOf(mesh, "dome", numbers);
     d.laid = card::Laid::Mixes;
-    const Seen s = Render(*card, {d}, 0.5f);
+    const Result s = Render(*card, {d}, 0.5f);
     REQUIRE(s.good);
     for (std::uint32_t y = 0; y < SIDE; ++y)
     {
@@ -243,7 +182,7 @@ TEST_CASE("The sky stands at exactly the far end, whatever its corners say, and 
     card::Draw second = DrawOf(pictureMesh, "picture", picture);
     second.pictures = {&grey, &grey};
     second.laid = card::Laid::AddsByAlpha;
-    const Seen s = Render(*card, {DrawOf(domeMesh, "dome", dome), second});
+    const Result s = Render(*card, {DrawOf(domeMesh, "dome", dome), second});
     REQUIRE(s.good);
     CHECK(AllAtFarEnd(s));
     for (const std::uint32_t x : {0u, 7u, 15u})
@@ -261,7 +200,7 @@ TEST_CASE("The sky stands at exactly the far end, whatever its corners say, and 
     }
     const card::Mesh thingMesh = MeshOf(half, Shape::Drops);
     const card::Picture white = OneDot({1, 1, 1, 1});
-    const Seen covered = Render(*card, {DropsOf(thingMesh, thing, &white), DrawOf(domeMesh, "dome", dome), second});
+    const Result covered = Render(*card, {DropsOf(thingMesh, thing, &white), DrawOf(domeMesh, "dome", dome), second});
     REQUIRE(covered.good);
     // The square goes from the left edge to the middle, or from the middle to the right edge.
     int sky = 0, things = 0;
@@ -309,7 +248,7 @@ TEST_CASE("A picture in the sky: tint, solid, brightness, and the change into a 
         const card::Picture first = OneDot(t.first), second = OneDot(t.second);
         card::Draw d = DrawOf(mesh, "picture", numbers);
         d.pictures = {&first, &second};
-        const Seen plain = Render(*card, {d});
+        const Result plain = Render(*card, {d});
         REQUIRE(plain.good);
         CHECK(Close(plain.At(3, 9), t.want));
         CHECK(Close(plain.alpha[100], t.alpha));
@@ -317,7 +256,7 @@ TEST_CASE("A picture in the sky: tint, solid, brightness, and the change into a 
         for (const bool adds : {true, false})
         {
             d.laid = adds ? card::Laid::AddsByAlpha : card::Laid::Mixes;
-            const Seen laid = Render(*card, {d}, 2);
+            const Result laid = Render(*card, {d}, 2);
             REQUIRE(laid.good);
             const float left = adds ? 2 : 2 * (1 - t.alpha);
             Three want{};
@@ -353,7 +292,7 @@ TEST_CASE("Clouds move along the second part of the picture place and repeat, an
     Flat(numbers);
     card::Draw d = DrawOf(many, "picture", numbers);
     d.pictures = {&p, &p};
-    const Seen small = Render(*card, {d});
+    const Result small = Render(*card, {d});
     REQUIRE(small.good);
     for (std::uint32_t i = 0; i < SIDE; ++i)
         CHECK(Close(small.At(i, 5)[0], small.At(i, 5)[1]));
@@ -365,7 +304,7 @@ TEST_CASE("Clouds move along the second part of the picture place and repeat, an
         numbers.movesUpBy = 0.25f * static_cast<float>(by);
         card::Draw moved = DrawOf(once, "picture", numbers);
         moved.pictures = {&p, &p};
-        const Seen s = Render(*card, {moved});
+        const Result s = Render(*card, {moved});
         REQUIRE(s.good);
         for (int dot = 0; dot < 4; ++dot)
             CHECK(Close(s.At(6, static_cast<std::uint32_t>(4 * dot + 2))[0],
@@ -530,7 +469,7 @@ TEST_CASE("The colour of a drop: the picture and the light of the sky, held at 1
     const card::Picture p = OneDot({0.4f, 0.5f, 0.9f, 0.5f});
     card::Draw d = DropsOf(mesh, drops, &p);
     d.laid = card::Laid::Covers;
-    const Seen s = Render(*card, {d});
+    const Result s = Render(*card, {d});
     REQUIRE(s.good);
     CHECK(Close(s.At(8, 8), {0.7f, 0.8f, 1}));
     CHECK(Close(s.alpha[100], 0.5f));
@@ -542,7 +481,7 @@ TEST_CASE("The colour of a drop: the picture and the light of the sky, held at 1
     const card::Mesh behind = MeshOf(rows, Shape::Drops);
     card::Draw two[2] = {DropsOf(mesh, drops, &p), DropsOf(behind, drops, &p)};
     two[0].writesDepth = two[1].writesDepth = false;
-    const Seen both = Render(*card, {two[0], two[1]});
+    const Result both = Render(*card, {two[0], two[1]});
     REQUIRE(both.good);
     const float first = 0.5f, second = 0.5f * 0.5625f; // Three quarters of the box: a quarter from its middle.
     CHECK(Close(both.At(8, 8)[0], 0.7f * (first * (1 - second) + second)));
@@ -555,7 +494,7 @@ TEST_CASE("The colour of a drop: the picture and the light of the sky, held at 1
         const float toScreen[4][4] = {{far, 0, 0, 0}, {0, 0, far, 0}, {0, 0, 0, 0.5f * far}, {0, 0, 0, far}};
         std::memcpy(opened.numbers.data(), toScreen, sizeof(toScreen));
         opened.pixel = "opened_drops.frag";
-        const Seen thin = Render(*card, {opened});
+        const Result thin = Render(*card, {opened});
         REQUIRE(thin.good);
         CHECK(Close(thin.At(8, 8), {0.7f, 0.8f, 1}));
         CHECK(Close(thin.alpha[100], 0.5f * std::min(std::max((100 - far) / 50, 0.0f), 1.0f)));

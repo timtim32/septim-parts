@@ -29,17 +29,14 @@ Value ValueOf(const std::string& name)
         return Picture(number);
     if (name.compare(0, 6, "extra ") == 0)
         return Extra(number);
-    return name == "place" ? Value::Place
-           : name == "normal" ? Value::Normal
-           : name == "colour" ? Value::Colour
+    return name == "place"     ? Value::Place
+           : name == "normal"  ? Value::Normal
+           : name == "colour"  ? Value::Colour
            : name == "weights" ? Value::Weights
-           : name == "bones" ? Value::Bones
-                             : Value::Count;
+           : name == "bones"   ? Value::Bones
+                               : Value::Count;
 }
-Form FormOf(const std::string& name)
-{
-    return name == "4b" ? Form::Numbers4 : static_cast<Form>(name[0] - '1');
-}
+Form FormOf(const std::string& name) { return name == "4b" ? Form::Numbers4 : static_cast<Form>(name[0] - '1'); }
 
 struct List
 {
@@ -64,7 +61,6 @@ std::vector<std::uint8_t> FromHex(const std::string& hex)
         bytes.push_back(static_cast<std::uint8_t>(std::stoi(hex.substr(i, 2), nullptr, 16)));
     return bytes;
 }
-
 } // namespace
 
 TEST_CASE("geometry cases of the describing side")
@@ -161,9 +157,9 @@ TEST_CASE("geometry layouts of the game")
                 static const char* const FORMS[] = {"1f", "2f", "3f", "4f", "4b"};
                 const int v = static_cast<int>(e.value);
                 back += back.empty() ? "" : "; ";
-                back += v < 5                         ? NAMES[v]
-                        : e.value < Value::Extra0     ? "picture " + std::to_string(v - 5)
-                        : e.value < Value::Weights    ? "extra " + std::to_string(v - 13)
+                back += v < 5                       ? NAMES[v]
+                        : e.value < Value::Extra0   ? "picture " + std::to_string(v - 5)
+                        : e.value < Value::Weights  ? "extra " + std::to_string(v - 13)
                         : e.value == Value::Weights ? "weights"
                                                     : "bones";
                 back += std::string(":") + FORMS[static_cast<int>(e.form)];

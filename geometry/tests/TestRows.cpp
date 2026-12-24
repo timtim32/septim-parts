@@ -134,7 +134,6 @@ struct Simple
         part.triangles = {partNumbers.data(), partNumbers.size(), false};
     }
 };
-
 } // namespace
 
 TEST_CASE("rows: every layout, random meshes, whole and in pieces")
@@ -394,8 +393,7 @@ TEST_CASE("rows: what to make again")
     s.mesh.inUse = 2;
     CHECK_EQ(what(&made, Changes::Never, NOTHING).groups, NOTHING);
     s.mesh.inUse = 4;
-    for (const Made& old : {Made{layout, 3, 4}, {layout, 4, 3},
-                                              {LayoutOf(GameLayout::Land), 4, 4}})
+    for (const Made& old : {Made{layout, 3, 4}, {layout, 4, 3}, {LayoutOf(GameLayout::Land), 4, 4}})
     {
         const ToMake again = what(&old, Changes::Never, NOTHING);
         CHECK(again.anew && again.groups == EVERYTHING);
@@ -457,6 +455,7 @@ TEST_CASE("rows: many threads, and how fast")
             WriteRows(made.mesh, part, rows, RowsWanted(), out.data(), out.size(), error);
             best = std::min(best, std::chrono::duration<double>(std::chrono::steady_clock::now() - start).count());
         }
-        std::printf("  rows of %u bytes: %.1f GB per second\n", rows.RowSize(), static_cast<double>(out.size()) / best / 1e9);
+        std::printf("  rows of %u bytes: %.1f GB per second\n", rows.RowSize(),
+                    static_cast<double>(out.size()) / best / 1e9);
     }
 }
