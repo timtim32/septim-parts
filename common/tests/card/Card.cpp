@@ -80,6 +80,7 @@ public:
 #endif
         info.enabledExtensionCount = static_cast<std::uint32_t>(wanted.size());
         info.ppEnabledExtensionNames = wanted.data();
+        KeepDriver(info);
         Must(vkCreateInstance(&info, nullptr, &instance), "no Vulkan");
         try
         {
@@ -96,8 +97,8 @@ public:
     std::string Name() const override { return properties.deviceName; }
 
     bool Render(std::uint32_t width, std::uint32_t height, const Rectangle& to, const std::vector<Draw>& draws,
-                std::vector<float>* colour, std::vector<float>& depth, std::string& error,
-                std::vector<float>* alpha) override
+                std::vector<float>* colour, std::vector<float>& depth, std::string& error, std::vector<float>* alpha,
+                const float* ground) override
     {
         return Try(error,
                    [&]
@@ -116,7 +117,7 @@ public:
                        Run(
                            [&](VkCommandBuffer c)
                            {
-                               Pass(c, t, to, steps, 1, covers ? -1.0f : 0.0f);
+                               Pass(c, t, to, steps, 1, ground ? *ground : covers ? -1.0f : 0.0f);
                                Copy(c, t.depth, VK_IMAGE_ASPECT_DEPTH_BIT, width, height, deep);
                                if (colour)
                                    Copy(c, t.colour, VK_IMAGE_ASPECT_COLOR_BIT, width, height, seen);
@@ -131,7 +132,7 @@ public:
                            alpha->resize(pixels);
                        for (std::size_t i = 0; i < pixels; ++i)
                        {
-                           const bool empty = !covers && !(z[i] < 1);
+                           const bool empty = !ground && !covers && !(z[i] < 1);
                            for (std::size_t k = 0; k < 3; ++k)
                                (*colour)[3 * i + k] = empty ? -1 : four[4 * i + k];
                            if (alpha)
@@ -229,6 +230,19 @@ private:
         once(times);
         const Spent full = quickest(times), empty = quickest(0);
         return {full.card - empty.card, full.processor - empty.processor};
+    }
+
+    // One instance is never ended, so that the driver stays loaded until the program ends. A driver keeps some memory
+    // for itself, which the software card of Linux does not give back when it is unloaded. The leak checker then takes
+    // that for a leak of ours. As long as the driver is there, its own memory is seen to be in use.
+    static void KeepDriver(const VkInstanceCreateInfo& info)
+    {
+        static const VkInstance kept = [&]
+        {
+            VkInstance made = VK_NULL_HANDLE;
+            return vkCreateInstance(&info, nullptr, &made) == VK_SUCCESS ? made : VK_NULL_HANDLE;
+        }();
+        static_cast<void>(kept);
     }
 
     void Start()
@@ -594,8 +608,9 @@ private:
     VkPipeline Pipeline(const Draw& d, bool colour, Laid laid)
     {
         std::string key = d.vertex + " " + d.pixel;
-        for (const std::uint32_t x : {std::uint32_t{colour}, static_cast<std::uint32_t>(laid), std::uint32_t{d.backs},
-                                      std::uint32_t{d.points}, std::uint32_t{d.mesh->strip}, d.mesh->rowBytes})
+        for (const std::uint32_t x :
+             {std::uint32_t{colour}, static_cast<std::uint32_t>(laid), std::uint32_t{d.backs},
+              std::uint32_t{d.writesDepth}, std::uint32_t{d.points}, std::uint32_t{d.mesh->strip}, d.mesh->rowBytes})
             key += " " + std::to_string(x);
         for (const Value& v : d.mesh->values)
             key += " " + std::to_string(v.location) + ":" + std::to_string(v.floats) + ":" + std::to_string(v.offset);
@@ -641,11 +656,12 @@ private:
         VkPipelineMultisampleStateCreateInfo samples{VK_STRUCTURE_TYPE_PIPELINE_MULTISAMPLE_STATE_CREATE_INFO};
         samples.rasterizationSamples = VK_SAMPLE_COUNT_1_BIT;
         VkPipelineDepthStencilStateCreateInfo depth{VK_STRUCTURE_TYPE_PIPELINE_DEPTH_STENCIL_STATE_CREATE_INFO};
-        depth.depthTestEnable = depth.depthWriteEnable = VK_TRUE;
+        depth.depthTestEnable = VK_TRUE;
+        depth.depthWriteEnable = d.writesDepth;
         depth.depthCompareOp = VK_COMPARE_OP_LESS_OR_EQUAL;
         VkPipelineColorBlendAttachmentState mix{};
         mix.blendEnable = laid != Laid::Covers;
-        mix.srcColorBlendFactor = laid == Laid::Mixes ? VK_BLEND_FACTOR_SRC_ALPHA : VK_BLEND_FACTOR_ONE;
+        mix.srcColorBlendFactor = laid == Laid::Adds ? VK_BLEND_FACTOR_ONE : VK_BLEND_FACTOR_SRC_ALPHA;
         mix.dstColorBlendFactor = laid == Laid::Mixes ? VK_BLEND_FACTOR_ONE_MINUS_SRC_ALPHA : VK_BLEND_FACTOR_ONE;
         mix.srcAlphaBlendFactor = VK_BLEND_FACTOR_ONE; // The alpha of the last draw stays.
         mix.colorWriteMask =
