@@ -230,16 +230,23 @@ void SetDown(const Scene& place, const std::vector<Vec>& starts, const Settings&
         return;
     ++report.inside;
     person.SetDown(at);
-    const auto begin = std::chrono::steady_clock::now();
-    person.Step(world, {}, 1.0f / 60);
-    const auto after = std::chrono::steady_clock::now();
-    const bool room = person.HasRoom(world, person.Now().place);
+    // Where room is hard to find, that takes more than one step.
+    bool room = false;
+    int steps = 0;
+    for (; steps < 300 && !room; ++steps)
+    {
+        const auto begin = std::chrono::steady_clock::now();
+        person.Step(world, {}, 1.0f / 60);
+        const std::chrono::duration<double, std::micro> one = std::chrono::steady_clock::now() - begin;
+        report.lettingOut.push_back(one.count());
+        room = person.HasRoom(world, person.Now().place);
+    }
+    report.stepsToGetOut.push_back(steps);
     const Vec there = person.Now().place;
     const auto next = std::chrono::steady_clock::now();
     for (int frame = 0; frame < 60; ++frame)
         person.Step(world, {}, 1.0f / 60);
-    const std::chrono::duration<double, std::micro> one = after - begin, rest = std::chrono::steady_clock::now() - next;
-    report.lettingOut.push_back(one.count());
+    const std::chrono::duration<double, std::micro> rest = std::chrono::steady_clock::now() - next;
     if (room && Outside(world, there, high))
     {
         ++report.outside;

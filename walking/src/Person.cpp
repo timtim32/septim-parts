@@ -51,6 +51,10 @@ constexpr float INSIDE = 2.0f;  // Who is less deep in something has room there:
 constexpr float SEES = 2000.0f; // Who is in a rock sees it from behind on every side, when it is not bigger than this.
 constexpr float OUT = 400.0f;   // As far as he is let out of something at most,
 constexpr float AGAIN = 5.0f;   // and this many seconds later once more, when there was no room.
+// What looking at a place costs, and how much of that fits in one step. Measured: 15 to 27 microseconds inside
+// something, up to 360 in the midst of many triangles; less than one where he has room but no ground; 15 to 30 for all
+// questions.
+constexpr int FULL = 10, EMPTY = 1, ALL = 10, IN_A_STEP = 240;
 constexpr float DEEPEST = 2000.0f; // There must be ground under that place, at most so far.
 constexpr float LEAN = 0.1f;       // Seconds until a third of a new lean is left.
 
@@ -373,20 +377,25 @@ public:
         return true;
     }
 
-    // Who lies in a crevice that he cannot leave goes back to where he last stood well, straight through what holds
-    // him, when he wants to go in that direction. Not further up than a jump from good ground brings anybody, so that
+    // Who lies in a crevice that he cannot leave goes back to where he last stood well, through what holds him,
+    // when he wants to go in that direction. Not further up than a jump from good ground brings anybody, so that
     // it opens no way.
     bool Returns(float seconds)
     {
         const Vec way = person.stood - person.feet;
         const float length = Length(way);
-        if (!person.returns)
+        const bool begins = !person.returns;
+        if (begins)
             person.returns = person.onGround && person.held > HELD && length < FAR_BACK && way.z < JUMPS_BACK &&
                              Dot(way, wanted) > 0 && Fits(person.stood, Who::Nobody) &&
                              (person.support.steep || Enclosed());
         if (!person.returns)
             return false;
         const float go = std::max(Length(wanted), SLOW) * seconds;
+        // What he meets pushes him aside, and so he often comes round it. Where he comes hardly nearer that way, it
+        // stops.
+        person.forces = !begins && (person.forces || length > person.toGo);
+        person.toGo = length - go / 10;
         person.returns = go < length;
         person.feet = person.returns ? person.feet + way * (go / length) : person.stood;
         person.speed = {};
@@ -513,14 +522,15 @@ public:
     // from his middle the way there goes only through what his middle is in, and out of that once. So it opens no way
     // through a wall or a floor. Only who was just set down, and has no such place, may have been behind a wall or
     // under the ground: he comes back through that from behind.
-    bool LetOut(bool wasSetDown)
+    // This finds the lines on which he may look, and LooksOn goes along them.
+    void LetOut(bool wasSetDown)
     {
         const Vec middle = BodyAt(person.feet);
         std::vector<Crossing> crossings;
         const std::vector<Holder> holders = HoldersOf(middle, crossings);
         const float deep = query.Depth(*person.body, middle, Who::Nobody);
         if (holders.empty() && deep < INSIDE)
-            return false;
+            return;
 
         std::vector<Line> straight, back;
         const auto look = [&](const Vec& way)
@@ -563,15 +573,37 @@ public:
         look({0, 0, 1});
         look({0, 0, -1});
 
-        const Vec before = person.feet;
         const bool behind = holders.empty() && !IsOpen(middle);
-        if (Search(before, behind ? back : straight, true) || Search(before, behind ? straight : back, true) ||
-            Search(before, straight, false))
+        WayOut& out = person.wayOut;
+        out.looks = true;
+        out.wasSetDown = wasSetDown;
+        out.round = 0;
+        out.left = behind ? back : straight;
+        out.second = behind ? straight : back;
+        out.last = straight;
+    }
+
+    // Goes on along these lines, for as long as one step may take. Then he is out, or there is no place, unless he
+    // still looks.
+    bool LooksOn()
+    {
+        WayOut& out = person.wayOut;
+        const Vec before = person.feet;
+        for (int left = IN_A_STEP; out.looks;)
         {
-            Settle();
-            return true;
+            if (Search(before, out.left, out.round < 2, left))
+            {
+                out.looks = false;
+                Settle();
+                return true;
+            }
+            person.feet = before;
+            if (!out.left.empty())
+                return false;
+            ++out.round;
+            out.left = out.round == 1 ? out.second : out.last;
+            out.looks = out.round < 3;
         }
-        person.feet = before;
         return false;
     }
 
@@ -618,13 +650,6 @@ private:
         return holders;
     }
 
-    // A part of a line on which his middle would be in the open, and how far along it he looks next.
-    struct Line
-    {
-        Vec way;
-        float from, to, next;
-    };
-
     // Before he is out of what he is in as deep as that, there is no room. Nor when a surface is nearer to his middle
     // than his side.
     void Add(std::vector<Line>& lines, Line line, float deep) const
@@ -636,14 +661,14 @@ private:
             lines.push_back(line);
     }
 
-    // The nearest place on any of them. Then his feet are there.
-    bool Search(const Vec& from, std::vector<Line> lines, bool mustBeOpen)
+    // The nearest place on any of them. Then his feet are there. `left` is how much that may still cost.
+    bool Search(const Vec& from, std::vector<Line>& lines, bool mustBeOpen, int& left)
     {
-        while (!lines.empty())
+        while (!lines.empty() && left > 0)
         {
             const auto line = std::min_element(lines.begin(), lines.end(),
                                                [](const Line& a, const Line& b) { return a.next < b.next; });
-            const float more = Lacks(from + line->way * line->next, mustBeOpen);
+            const float more = Lacks(from + line->way * line->next, mustBeOpen, left);
             if (more <= 0)
                 return true;
             line->next += std::max(more, 0.03f * line->next);
@@ -655,15 +680,17 @@ private:
 
     // Can he be there, and go on from there? Then it is 0 and his feet are there, on the ground when that is a little
     // higher. Otherwise how much further he has to look at least.
-    float Lacks(const Vec& at, bool mustBeOpen)
+    float Lacks(const Vec& at, bool mustBeOpen, int& left)
     {
         constexpr float TOUCHES = 0.05f, ELSEWHERE = 8;
         const float deep = query.Depth(*person.body, BodyAt(at), Who::Standing);
+        left -= deep > TOUCHES ? FULL : EMPTY;
         if (deep > TOUCHES)
             return std::max(1.0f, 0.9f * deep);
         person.feet = at;
         if (!person.inWater && !query.Ray(BodyAt(at), {0, 0, -DEEPEST}).found)
             return ELSEWHERE;
+        left -= ALL;
         Vec wall;
         const Hit ground = FindGround(at.z, wall);
         if (Length(wall) > 0)
@@ -1112,6 +1139,7 @@ void Person::SetDown(const Vec& place, bool swims, float to, const Vec& his)
     onGround = !swims && !falls;
     isNew = true;
     inside = 0;
+    wayOut = {};
     leaps = false;
     inWater = swims;
     through = carried = wedged = stairs = false;
@@ -1131,6 +1159,12 @@ const Outcome& Person::Step(const World& world, const Ask& ask, float seconds)
     if (isNew && !inWater)
         move.LetOut(true);
     isNew = false;
+    if (wayOut.looks)
+    {
+        inside = move.LooksOn() || wayOut.wasSetDown ? 0 : -AGAIN;
+        if (wayOut.looks)
+            return StandsStill();
+    }
     const Vec before = feet;
     move.wanted = Flat(ask.speed);
     move.gravity = ask.gravity;
@@ -1142,9 +1176,14 @@ const Outcome& Person::Step(const World& world, const Ask& ask, float seconds)
     }
     move.Carry();
     move.Turn(ask.heading);
-    inside = move.Free() || returns || through ? 0 : inside + seconds;
+    inside = (returns && forces) || move.Free() || returns || through ? 0 : inside + seconds;
     if (inside > HELD && (!inWater || held > HELD))
-        inside = move.LetOut(false) ? 0 : -AGAIN;
+    {
+        move.LetOut(false);
+        inside = move.LooksOn() ? 0 : -AGAIN;
+        if (wayOut.looks)
+            return StandsStill();
+    }
     move.Water(ask);
 
     const bool stands = onGround && !returns && (!support.steep || wedged);
@@ -1199,6 +1238,17 @@ const Outcome& Person::Step(const World& world, const Ask& ask, float seconds)
     outcome.airTime = onGround || inWater ? 0 : airTime;
     outcome.standsOn = onGround ? support.body : JPH::BodyID();
     outcome.standsOnPart = support.part;
+    return outcome;
+}
+
+// While he looks for a way out.
+const Outcome& Person::StandsStill()
+{
+    outcome.state = inWater ? State::Water : onGround ? State::Ground : State::Air;
+    outcome.speed = outcome.push = {};
+    outcome.pushes = {};
+    outcome.mayJump = false;
+    outcome.hardTime = 0;
     return outcome;
 }
 

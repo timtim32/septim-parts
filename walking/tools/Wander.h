@@ -32,12 +32,13 @@ struct SetDowns
 {
     long inside = 0; // So often there was no room, or he could not go on.
     int outside = 0; // He was put where most surfaces are seen from behind: on a ceiling, or behind the walls.
-    int out = 0;     // Of those he has room after one step and can go on after a second.
+    int out = 0;     // Of those he has room after at most 300 steps, and can go on a second later.
     int fell = 0;    // He fell out of the scene: he was set down behind its walls.
     int left = 0;    // Neither.
     long well = 0;   // So often he stood well before,
     int moved = 0;   // and he did not stay there.
     std::vector<double> lettingOut; // Microseconds of each step that lets him out,
+    std::vector<int> stepsToGetOut; // how many he needed,
     double later = 0;               // and of the steps after it.
     long steps = 0;
     std::vector<std::string> first;

@@ -179,6 +179,13 @@ int main(int argc, char** argv)
                 "  microseconds to let out: %.0f in the middle, %.0f in the slowest of a hundred, %.0f at most; %.1f "
                 "a step after it\n",
                 part(0.5), part(0.99), part(1), sets.later / static_cast<double>(std::max(1L, sets.steps)));
+            std::vector<int>& steps = sets.stepsToGetOut;
+            std::sort(steps.begin(), steps.end());
+            if (!steps.empty())
+                std::printf(
+                    "  steps: %d in the middle, %d in the slowest of a hundred, %d at most; %ld of %zu in one\n",
+                    steps[steps.size() / 2], steps[steps.size() * 99 / 100], steps.back(),
+                    static_cast<long>(std::count(steps.begin(), steps.end(), 1)), steps.size());
             for (const std::string& what : sets.first)
                 std::printf("  %s\n", what.c_str());
             continue;
