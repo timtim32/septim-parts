@@ -60,6 +60,8 @@ struct Draw
     std::vector<float> rows;                        // The storage buffer of set 0.
     const std::vector<float>* sharedRows = nullptr; // Instead of `rows`: one buffer for all draws that name the same.
     std::vector<const Picture*> pictures;           // The bindings of set 1; null where nothing is.
+    bool oneSampler = false; // Binding 0 of set 1 is a sampler, that of the first picture, and the pictures have none
+                             // of their own. They begin at binding 1.
     Laid laid = Laid::Covers;
     bool backs = true;   // Triangles whose corners run with the clock are drawn too.
     bool points = false; // Each corner as one pixel, instead of triangles. For a "seen_" vertex half.
