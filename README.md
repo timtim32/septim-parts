@@ -51,5 +51,6 @@ tests. `-DSEPTIM_MOVIE_FFMPEG=OFF` leaves out the only piece that needs FFmpeg.
     python3 -I tools/check_origin.py
 
 The tests need no game and no graphics card. With Vulkan and `glslc` the shaders are tested too, on the card that is there. GitHub runs them on Linux and Windows; the run for macOS is started by hand.
+One of the tests gives damaged files to every reader; [tools/damage](tools/damage) says how to do that for longer.
 
 Not affiliated with Bethesda. The Elder Scrolls and Oblivion are trademarks of ZeniMax Media.

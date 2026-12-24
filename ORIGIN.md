@@ -21,6 +21,16 @@ One row per source file. "Contact" is any earlier contact of the author with the
 | `tools/bsa.py` | timtim32, with Claude (session `tree-reader-9de358`) | Own; the archive layout from UESP, [BSA File Format](https://en.uesp.net/wiki/Oblivion_Mod:BSA_File_Format) | Not a replacement |
 | `tools/check_origin.py` | timtim32, with Claude | Own | Not a replacement |
 | `tools/test_check_origin.py` | timtim32, with Claude, session in `~/Projects/septim-parts` | Own | Not a replacement |
+| `tools/damage/Damage.h` | timtim32, with Claude, session in `~/Projects/septim-parts` | Own | Not a replacement |
+| `tools/damage/Damage.cpp` | timtim32, with Claude, session in `~/Projects/septim-parts` | Own; the numbers that look like chance after Steele, Lea and Flood, "Fast splittable pseudorandom number generators", 2014 | Not a replacement |
+| `tools/damage/Reader.h` | timtim32, with Claude, session in `~/Projects/septim-parts` | Own | Not a replacement |
+| `tools/damage/Main.cpp` | timtim32, with Claude, session in `~/Projects/septim-parts` | Own; the public documentation of the sanitizers | Not a replacement |
+| `tools/damage/TryModels.cpp` | timtim32, with Claude, session in `~/Projects/septim-parts` | Own | None |
+| `tools/damage/TryPictures.cpp` | timtim32, with Claude, session in `~/Projects/septim-parts` | Own | None |
+| `tools/damage/TryFaces.cpp` | timtim32, with Claude, session in `~/Projects/septim-parts` | Own; what it does with a file after `faces/tests/TestDamage.cpp` | None |
+| `tools/damage/TryAnimation.cpp` | timtim32, with Claude, session in `~/Projects/septim-parts` | Own | None |
+| `tools/damage/TryTrees.cpp` | timtim32, with Claude, session in `~/Projects/septim-parts` | Own | None |
+| `tools/damage/TryMovie.cpp` | timtim32, with Claude, session in `~/Projects/septim-parts` | Own | None |
 | `movie/include/septim/movie/Place.h` | timtim32, with Claude, session in `~/Projects/septim-parts` | `movie/BEHAVIOUR.md` | None |
 | `movie/src/Place.cpp` | timtim32, with Claude, session in `~/Projects/septim-parts` | `movie/BEHAVIOUR.md` | None |
 | `movie/tests/TestPlace.cpp` | timtim32, with Claude, session in `~/Projects/septim-parts` | `movie/BEHAVIOUR.md` | None |
@@ -44,6 +54,7 @@ One row per source file. "Contact" is any earlier contact of the author with the
 | `trees/src/Fields.h` | timtim32, with Claude (session `tree-reader-9de358`, then the session of the movie part) | The game's tree files, and ByroRedux `crates/spt` (MIT) at `9bbc76bc`, see below | None in this session |
 | `trees/src/TreeFile.cpp` | timtim32, with Claude (session `tree-reader-9de358`) | The game's tree files, and ByroRedux `crates/spt` (MIT) at `9bbc76bc`, see below | None in this session |
 | `trees/src/WriteBack.h` | timtim32, with Claude (session `tree-reader-9de358`) | The game's tree files | None in this session |
+| `trees/tests/Made.h` | timtim32, with Claude (session `tree-reader-9de358`, and the session of the movie part) | Own; the order of the tags as in `trees/FORMAT.md`; begun in `TestTreeFile.cpp` and `TestTree.cpp` | None in this session |
 | `trees/tests/TestTreeFile.cpp` | timtim32, with Claude (session `tree-reader-9de358`) | Own; the order of the tags as in `trees/FORMAT.md` | None in this session |
 | `trees/tools/TreeInfo.cpp` | timtim32, with Claude (session `tree-reader-9de358`) | Own | None in this session |
 | `trees/src/CurveTable.cpp` | timtim32, with Claude (session `tree-reader-9de358`) | Measurements of the describing side, the game's tree files, and public descriptions of the two methods; see `trees/GROWING.md` | None while writing; see "A note" below |
@@ -75,6 +86,7 @@ One row per source file. "Contact" is any earlier contact of the author with the
 | `models/src/Reader.h` | timtim32, with Claude (the session of the movie part, in `~/Projects/septim-parts`) | Own | None |
 | `models/src/Model.cpp` | timtim32, with Claude (the session of the movie part, in `~/Projects/septim-parts`) | niflib (BSD) at `e2916618`, and the game's model files; see `models/FORMAT.md` | None |
 | `models/src/WriteBack.h` | timtim32, with Claude (the session of the movie part, in `~/Projects/septim-parts`) | Own, with the frame of the file as in `models/FORMAT.md` | None |
+| `models/tests/Made.h` | timtim32, with Claude (the session of the movie part, in `~/Projects/septim-parts`) | Own; begun in `TestModels.cpp` | None |
 | `models/tests/TestModels.cpp` | timtim32, with Claude (the session of the movie part, in `~/Projects/septim-parts`) | Own; the layout of the files made by hand as in `models/FORMAT.md` | None |
 | `models/tools/ModelInfo.cpp` | timtim32, with Claude (the session of the movie part, in `~/Projects/septim-parts`) | Own | None |
 | `animation/include/septim/animation/AnimationData.h` | timtim32, with Claude (an agent for `animation`, started from the session of the movie part) | `animation/BEHAVIOUR.md` | None |
