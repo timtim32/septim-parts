@@ -173,6 +173,10 @@ One row per source file. "Contact" is any earlier contact of the author with the
 | `numbers/tests/TestNumbers.cpp` | timtim32, with Claude, session in `~/Projects/septim-parts` | Own; what it expects follows from `numbers/BEHAVIOUR.md` | None |
 | `numbers/tools/NumbersCompare.cpp` | timtim32, with Claude, session in `~/Projects/septim-parts` | Own; the layout of the measurements of the describing side | None |
 | `numbers/tools/NumbersTime.cpp` | timtim32, with Claude, session in `~/Projects/septim-parts` | Own | None |
+| `draws/include/septim/draws/Draws.h` | timtim32, with Claude, session in `~/Projects/septim-parts` | `draws/BEHAVIOUR.md` | None |
+| `draws/src/Draws.cpp` | timtim32, with Claude, session in `~/Projects/septim-parts` | `draws/BEHAVIOUR.md` | None |
+| `draws/tests/TestDraws.cpp` | timtim32, with Claude, session in `~/Projects/septim-parts` | Own; what it expects follows from `draws/BEHAVIOUR.md` | None |
+| `draws/tools/DrawsCompare.cpp` | timtim32, with Claude, session in `~/Projects/septim-parts` | Own; reads the recordings of the describing side | None |
 | `pictures/src/Levels.h` | timtim32, with Claude, session in `~/Projects/septim-parts` | `pictures/BEHAVIOUR.md` | None |
 | `pictures/src/Levels.cpp` | timtim32, with Claude, session in `~/Projects/septim-parts` | `pictures/BEHAVIOUR.md`; keeping the solid part the same is own | None |
 | `pictures/src/Others.h` | timtim32, with Claude, session in `~/Projects/septim-parts` | `pictures/BEHAVIOUR.md` | None |

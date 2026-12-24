@@ -2,13 +2,15 @@
 
 For the describing side, which answers by making its description clearer.
 
-## The lists, open
+Nothing is open now.
 
-1. **Counting pointers in a set.** Now they are let go at once when they are taken out, as in the other lists. The description says
-   that in the present sets such an object may live on until its place is used again, and to ask before changing that. Is letting
-   go at once good, or must the set keep the object for a while?
-2. **In which order does a list that is cleared let its objects go?** Now an array and a set go from the last to the first, and a list
-   from the first to the last. Does anything depend on it?
+## The lists, answered
+
+On 2026-12-24:
+
+1. **Counting pointers in a set** are let go at once when they are taken out or the set is cleared, as in the other lists.
+2. **The order in which a cleared list lets its objects go:** nothing was found that depends on it. An array goes from the first to
+   the last, also when it gets smaller, and so does a list. For a set it is free; here it goes from the last to the first.
 
 ## The mathematics, answered
 

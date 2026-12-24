@@ -290,8 +290,8 @@ TEST_CASE("lists: an object that uses the list again while it goes")
     a.RemoveAll();
     s.RemoveAll();
     l.RemoveAll();
-    // Each time the one that goes is out already: two less in the array, for its size and what is filled.
-    CHECK(sizes == std::vector<std::uint32_t>({10, 8, 6, 5, 4, 3, 2, 1, 0}));
+    // Each time the one that goes is out already. In the array it leaves a hole, and the size follows at the end.
+    CHECK(sizes == std::vector<std::uint32_t>({11, 10, 9, 5, 4, 3, 2, 1, 0}));
     sizes.clear();
     fill();
     a.RemoveAt(2);
@@ -305,6 +305,36 @@ TEST_CASE("lists: an object that uses the list again while it goes")
     s.RemoveAll();
     l.RemoveAll();
     CHECK_EQ(alive, 0);
+}
+
+TEST_CASE("lists: an array lets go from the first to the last, also when one of them puts something in")
+{
+    int alive = 0;
+    std::vector<int> gone;
+    Array<Pointer> a;
+    const auto make = [&](int number)
+    {
+        Thing* const t = new Thing(alive, number);
+        t->atEnd = [&gone, number] { gone.push_back(number); };
+        return Pointer(t);
+    };
+    for (int i = 0; i < 6; ++i)
+        a.Add(make(i));
+    a.RemoveAt(4);
+    gone.clear();
+    a.SetRoom(3);
+    CHECK(gone == std::vector<int>({3, 5}));
+    CHECK(a.Size() == 3 && a.Filled() == 3);
+    gone.clear();
+    // The second one that goes fills the hole of the first.
+    a[1]->atEnd = [&]
+    {
+        gone.push_back(1);
+        a.AddFirstEmpty(make(7));
+    };
+    a.RemoveAll();
+    CHECK(gone == std::vector<int>({0, 1, 2, 7}));
+    CHECK(a.Size() == 0 && a.Filled() == 0 && a.Room() == 3 && alive == 0);
 }
 
 TEST_CASE("lists: many random actions, against a plain model")
