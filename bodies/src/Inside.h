@@ -5,6 +5,7 @@
 #include "septim/bodies/World.h"
 
 #include "Convert.h"
+#include "Touching.h"
 
 #include <Jolt/Core/JobSystemSingleThreaded.h>
 #include <Jolt/Core/TempAllocator.h>
@@ -14,10 +15,12 @@
 #include <Jolt/Physics/Collision/CollisionCollectorImpl.h>
 #include <Jolt/Physics/Collision/NarrowPhaseQuery.h>
 #include <Jolt/Physics/Collision/RayCast.h>
+#include <Jolt/Physics/PhysicsStepListener.h>
 #include <Jolt/Physics/PhysicsSystem.h>
 
 #include <algorithm>
 #include <cmath>
+#include <map>
 
 namespace septim
 {
@@ -79,6 +82,20 @@ private:
     JPH::BodyID body;
 };
 
+// What a body may not pass: no zone, and nothing that it does not meet.
+class Stops final : public JPH::BodyFilter
+{
+public:
+    explicit Stops(const JPH::Body& its) : body(its) {}
+    bool ShouldCollideLocked(const JPH::Body& other) const override
+    {
+        return !other.IsSensor() && body.GetCollisionGroup().CanCollide(other.GetCollisionGroup());
+    }
+
+private:
+    const JPH::Body& body;
+};
+
 // The geometric mean, so that something without bounce does not bounce on a floor that has some.
 inline float Combine(float one, float other) { return std::sqrt(std::max(one, 0.0f) * std::max(other, 0.0f)); }
 
@@ -91,6 +108,26 @@ inline bool Size(float value) { return std::isfinite(value) && value >= 0; }
 
 inline JPH::BodyID Id(BodyId body) { return JPH::BodyID(body.value); }
 inline BodyId Id(JPH::BodyID body) { return {body.GetIndexAndSequenceNumber()}; }
+
+// What pulls at some bodies before each part of a step: a hand, and what they move in.
+class Pulls final : public JPH::PhysicsStepListener
+{
+public:
+    explicit Pulls(World::Inside& its) : inside(its) {}
+    void OnStep(const JPH::PhysicsStepListenerContext& context) override;
+
+    struct Pull
+    {
+        bool held = false, wet = false;
+        Grip grip;
+        JPH::Vec3 to = JPH::Vec3::sZero(); // In metres.
+        Medium medium;
+    };
+    std::map<std::uint32_t, Pull> all; // By the number of the body.
+
+private:
+    World::Inside& inside;
+};
 
 struct World::Inside
 {
@@ -105,13 +142,24 @@ struct World::Inside
         JPH::Quat restTurn = JPH::Quat::sIdentity();
         float restFor = 0;
         Rest rest;
+        Motion motion = Motion::Still;
+        bool zone = false;
+        bool canFall = false;    // It has a weight.
+        bool awake = false;      // Held or in water: it may not sleep.
+        std::uint32_t drive = 0; // The step that it was last driven for.
+        std::uint32_t puts = 0;  // How often it was put somewhere.
+        float size = 1;
+        JPH::RefConst<JPH::Shape> shape; // At size 1.
+        Named name;
         float reach = 0;                     // From its middle to its furthest corner, in metres.
         JPH::Vec3 core = JPH::Vec3::sZero(); // A place inside it, from its middle, in metres.
         std::uint32_t back = 0;              // The last one in which it was turned back.
         std::uint32_t step = 0;              // The last one that told of it.
     };
 
-    explicit Inside(const Settings& its) : settings(its), temporary(16 * 1024 * 1024), alone(JPH::cMaxPhysicsJobs)
+    explicit Inside(const Settings& its)
+        : settings(its), temporary(16 * 1024 * 1024), alone(JPH::cMaxPhysicsJobs), asking(new Asking(*this)),
+          touching(*this), pulls(*this)
     {
         system.Init(its.mostBodies, 0, its.mostPairs, its.mostTouches, layers, layerPairs, pairs);
         system.SetGravity(To(its.gravity, its.unit));
@@ -129,6 +177,8 @@ struct World::Inside
         physics.mTimeBeforeSleep = STEP;
         physics.mPointVelocitySleepThreshold = 1000;
         system.SetPhysicsSettings(physics);
+        system.SetContactListener(&touching);
+        system.AddStepListener(&pulls);
         kept.resize(its.mostBodies);
     }
 
@@ -138,9 +188,13 @@ struct World::Inside
     Pairs pairs;
     JPH::TempAllocatorImplWithMallocFallback temporary;
     JPH::JobSystemSingleThreaded alone;
+    JPH::RefConst<Asking> asking;
+    Touching touching;
+    Pulls pulls;
     JPH::PhysicsSystem system;
     std::vector<Kept> kept;
     std::vector<JPH::BodyID> movedLast, awakeBefore; // The last step.
+    std::vector<JPH::BodyID> drivenLast, drivenNext;
     std::uint32_t steps = 0;
 
     JPH::Body* Find(BodyId body) const
@@ -184,7 +238,7 @@ struct World::Inside
         const JPH::RRayCast ray(from, way);
         system.GetNarrowPhaseQueryNoLock().CastRay(ray, bothSides, first,
                                                    JPH::SpecifiedBroadPhaseLayerFilter(JPH::BroadPhaseLayer(STILL)),
-                                                   JPH::SpecifiedObjectLayerFilter(STILL));
+                                                   JPH::SpecifiedObjectLayerFilter(STILL), Stops(body));
         if (!first.HadHit())
             return;
         // No longer towards the surface, and slower round, or the next step does the same.
@@ -208,7 +262,7 @@ struct World::Inside
                 system.GetNarrowPhaseQueryNoLock().CastRay(
                     JPH::RRayCast(from, lift), bothSides, above,
                     JPH::SpecifiedBroadPhaseLayerFilter(JPH::BroadPhaseLayer(STILL)),
-                    JPH::SpecifiedObjectLayerFilter(STILL));
+                    JPH::SpecifiedObjectLayerFilter(STILL), Stops(body));
             if (above.HadHit())
                 lift *= above.mHit.mFraction * 0.5f;
         }
@@ -229,8 +283,27 @@ struct World::Inside
         if (way > its.rest.way * settings.unit)
             Settle(its, body);
         its.restFor += STEP;
-        if (its.restFor < its.rest.seconds)
+        const bool goes = body.IsKinematic() && (body.GetLinearVelocity() != JPH::Vec3::sZero() ||
+                                                 body.GetAngularVelocity() != JPH::Vec3::sZero());
+        if (its.awake || goes || its.restFor < its.rest.seconds)
             body.ResetSleepTimer();
+    }
+
+    // One that is loose now, and in the world.
+    JPH::Body* Loose(BodyId body) const
+    {
+        JPH::Body* its = Find(body);
+        return its != nullptr && its->IsDynamic() && its->IsInBroadPhase() ? its : nullptr;
+    }
+
+    // Another part may have put bodies of its own into the world, of which nothing is kept here.
+    bool Mine(const JPH::Body& body) const { return Of(body).name.body == Id(body.GetID()); }
+
+    static void Describe(const JPH::Body& body, JPH::SubShapeID where, std::uint32_t& part, std::uint32_t& material)
+    {
+        // Every piece was given both: see Shape.cpp.
+        part = static_cast<std::uint32_t>(body.GetShape()->GetSubShapeUserData(where));
+        material = static_cast<const Material*>(body.GetShape()->GetMaterial(where))->number;
     }
 
     State Tell(const JPH::Body& body) const
@@ -265,6 +338,8 @@ struct World::Inside
 
     void WakeIt(JPH::Body& body)
     {
+        if (!body.IsInBroadPhase())
+            return;
         if (!body.IsActive())
             Settle(Of(body), body);
         Bodies().ActivateBody(body.GetID());

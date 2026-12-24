@@ -4,7 +4,7 @@ if(NOT TARGET septim_jolt)
     return()
 endif()
 
-add_library(septim_bodies STATIC src/Shape.cpp src/World.cpp)
+add_library(septim_bodies STATIC src/Looking.cpp src/Pulls.cpp src/Shape.cpp src/Touching.cpp src/World.cpp)
 target_include_directories(septim_bodies PUBLIC include)
 target_link_libraries(septim_bodies PRIVATE septim_jolt)
 
@@ -15,7 +15,7 @@ if(PROJECT_IS_TOP_LEVEL)
 endif()
 
 if(SEPTIM_PARTS_TESTS)
-    add_executable(bodies_tests tests/TestShapes.cpp tests/TestWorld.cpp)
+    add_executable(bodies_tests tests/TestPulls.cpp tests/TestShapes.cpp tests/TestTouches.cpp tests/TestWorld.cpp)
     add_executable(bodies_throws tests/TestThrows.cpp)
     foreach(program bodies_tests bodies_throws)
         target_link_libraries(${program} PRIVATE septim_bodies septim_jolt septim_test)

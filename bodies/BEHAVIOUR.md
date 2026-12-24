@@ -37,6 +37,34 @@ The rest is feel: a player would call it the same as today.
 - Things at rest lie in each other by a tenth of a unit at most.
 - The top spin in the files is 31.4 radians a second, and things pass it: up to 75 after a hit.
 
+## What the game does to a body
+
+- **A push at a point**: so much weight times speed. Beside the middle it also turns the body. A blow, an arrow, a spell, somebody who walks into it.
+- **A speed added**, whatever it weighs, and **a force for one step**: a blast, wind.
+- **Held**: a point of the body is pulled softly to a place that moves. It hangs 0.7 units under it, a light thing like a heavy one. In a quarter turn in half a
+  second it trails 23 to 25 units. It never goes faster than about 450 units a second. It does not go through a wall. Let go, it keeps its speed: that is how
+  players throw.
+- **In water** the game gives a body its own share of gravity, and brakes for up and down, sideways and spin. The water may carry it beside its middle, and then
+  it turns.
+- **Driven** to a place, at the speed that takes, and nothing stops it. Then let go with that speed. Persons are driven too.
+- **Another weight, top speed or size**, while it is there.
+
+## What meets
+
+- The game answers for each two bodies. The answer may change at any time.
+- What never moves, and what is driven, do not stop each other. But a person against a driven trap is told.
+- A zone stops nothing.
+
+## What the game is told
+
+- **A touch, once**, when it begins: both bodies, which piece of each and its material, the point, the direction of the surface, how fast each went there, and how
+  fast they came together. That is for the sound and for the harm that a trap does; a second time would hurt twice. Lying, sliding and rolling on are not new touches.
+- **When it ends.** Falling asleep is no end.
+- The same for coming into a zone and leaving it.
+- What came close and passed is not told.
+- Always in the same order.
+- **What a line hits first, or a shape moved along a line**: body, piece, material, point, direction of the surface. Zones are not found.
+
 ## Still to be built, and described when it is
 
-Pushes, holding in the hand, what may meet, triggers and hits; joints, ragdolls and traps; saves.
+Joints, ragdolls and traps; saves.

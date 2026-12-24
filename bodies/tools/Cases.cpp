@@ -3,6 +3,7 @@
 // bodies_cases LIST: a file with a line "SCENE OUT STEPS" for each case.
 #include "Scene.h"
 
+#include <cmath>
 #include <cstdio>
 #include <fstream>
 #include <sstream>
@@ -11,6 +12,7 @@ using namespace septim::bodies;
 
 namespace
 {
+// Where a point of a body is.
 Vec Middle(const Place& place, const Vec& m)
 {
     const Turn& t = place.turn;
@@ -54,8 +56,42 @@ std::string Run(const std::string& file, const std::string& out, int steps)
         std::fprintf(csv, "# body %zu %s %s\n", i, scene.items[i].reference.c_str(), scene.items[i].name.c_str());
     std::fprintf(csv, "step,body,x,y,z,qx,qy,qz,qw,vx,vy,vz,wx,wy,wz,awake\n");
     bool room = true;
+    size_t hold = 0;
+    BodyId held;
     for (int step = 0; step <= steps; ++step)
     {
+        while (hold < scene.holds.size() && scene.holds[hold].step < step)
+            ++hold;
+        if (hold < scene.holds.size() && scene.holds[hold].step == step)
+        {
+            if (!held)
+            {
+                // The files name the thing, not which body of it: that is the one whose point is nearest to the hand.
+                float nearest = 1e9f;
+                for (const auto& [i, id] : loose)
+                {
+                    if (scene.items[i].reference != scene.holds[hold].reference)
+                        continue;
+                    const Vec point = Middle(world.Read(id).place, scene.holds[hold].point);
+                    const Vec& to = scene.holds[hold].to;
+                    const float away = std::hypot(point.x - to.x, point.y - to.y, point.z - to.z);
+                    if (away < nearest)
+                    {
+                        nearest = away;
+                        held = id;
+                    }
+                }
+            }
+            Grip grip;
+            grip.point = scene.holds[hold].point;
+            if (!world.Hold(held, grip, scene.holds[hold].to))
+                return "nothing to hold";
+        }
+        else if (held)
+        {
+            world.LetGo(held);
+            held = BodyId();
+        }
         if (step > 0)
             room = world.Step() && room;
         for (const auto& [i, id] : loose)

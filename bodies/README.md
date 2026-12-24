@@ -5,7 +5,7 @@ Loose things that fall, slide and roll through the world, on [Jolt Physics](http
 - [BEHAVIOUR.md](BEHAVIOUR.md): what it must do.
 - [QUESTIONS.md](QUESTIONS.md): what is open.
 
-Built so far: the world with loose bodies. Pushing, holding, triggers and hits come next, then joints and the dead, then saves.
+Built so far: the world with loose bodies, what the game does to them, what may meet and what the game is told of it. Joints and the dead come next, then saves.
 
 ## Use
 
@@ -41,6 +41,23 @@ const Place place = world.Between(id, time / STEP); // For the picture.
 - **`Step` says no** when `Settings` left too little room. Then some things did not see each other.
 - An id is not given out again until its place was used 255 times more.
 
+```cpp
+struct Rules : Meetings                             // What meets. Asked often, and from more threads at once.
+{
+    bool MayMeet(const Named& one, const Named& other) const override { return table[one.layer][other.layer]; }
+};
+
+world.Push(id, {0, 300, 0}, point);                 // A blow.
+world.Hold(id, grip, hand);                         // In the hand; MoveHold in each step, then LetGo.
+for (const Touch& touch : world.Touches())          // After each step.
+    if (touch.begins && !touch.zone)
+        PlaySound(touch.one.material, touch.other.material, touch.speed, touch.point);
+```
+
+- A person is a `Driven` body, which gets a new place in each step. Then zones and traps see them.
+- A zone does not see what already slept when it came.
+- Other parts may put bodies of their own into the world. They stop these and are stopped, but nothing is told of them and no ray finds them.
+
 ## How it works
 
 - **Two half steps** of Jolt in each step, and every loose body looks ahead along its way. Without both, thin floors do not hold what falls fast.
@@ -50,6 +67,9 @@ const Place place = world.Between(id, time / STEP); // For the picture.
 - **Triangles are kept twice**, once for each side, because Jolt stops things at the front of a triangle only. First neighbours are made to face the same way,
   or things would catch on the seams of a flat floor.
 - **The rounding** goes around a hull by moving each of its faces out.
+- **The hand** is a spring that is worked out from where it will be after the step, so that it never swings up, whatever its strength. A held thing loses
+  a quarter of its speed in each step, which gives it its top speed; its spin is left alone.
+- **Touches** are kept by pair of bodies, not by piece. Jolt also tells of what is only near; that counts when the two would meet within the half step.
 - **Falling asleep**: Jolt has one time for everything; here each body has its own. The part looks itself how long each body stayed in its place, and
   Jolt only sees to it that what touches falls asleep together.
 

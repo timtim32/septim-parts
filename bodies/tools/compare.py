@@ -22,7 +22,8 @@ HAIR = 0.05  # Of a unit. A step that moves a thing less than this, or turns it 
 RATES = (30, 60, 144)
 AT_ONCE = 3
 CASES = ("plate", "sword", "plateslope", "swordslope", "barrel", "stack", "dropped", "bookarrow", "bookblade", "bookspell",
-         "clotharrow", "clothblade", "clothspell")
+         "clotharrow", "clothblade", "clothspell",
+         "hand", "handthrow", "handsword")
 # Margin as a size and as a share: how far outside today's spread still looks the same.
 NUMBERS = {
     "still after, s": (0.35, 0.2),
@@ -116,7 +117,9 @@ def scenes(measured, case, rate):
     """Each start of a case with the bodies it has: scene, and for each of its bodies which one it is in today's way."""
     name = f"{case}-{rate}"
     today, heads = rows(measured / f"{name}.csv")
-    later = measured / "jolt" / f"{name}.scene.later"
+    later = measured / "jolt" / f"{name}.scene.held"
+    if not later.exists():
+        later = measured / "jolt" / f"{name}.scene.later"
     whole = measured / f"{name}.scene"
     names = {}  # Reference -> bodies in today's way.
     for head in heads:
@@ -179,7 +182,8 @@ def main():
             way = way[start:]
             for who, numbered in ((rate, numbers(way)), ("new", numbers(mine[:len(way)]))):
                 for name, value in numbered.items():
-                    table[case, name][who].append(value)
+                    if name != "bounce" or not case.startswith("hand"):  # The hand lifts it, so it says nothing.
+                        table[case, name][who].append(value)
     same = total = 0
     result = {}
     text = ["| Case | Number | Game 30 | Game 60 | Game 144 | New | |", "|---|---|---|---|---|---|---|"]

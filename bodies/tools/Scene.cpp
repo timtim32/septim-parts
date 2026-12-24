@@ -60,9 +60,20 @@ std::string Read(std::istream& in, Scene& scene)
             scene.items.push_back(item);
             continue;
         }
-        if (what == "joint" || what == "soft" || what == "apart" || what == "hold" || what == "water")
+        if (what == "joint" || what == "soft" || what == "apart" || what == "water")
         {
             ++scene.left;
+            continue;
+        }
+        if (what == "hold")
+        {
+            Hold hold;
+            line >> hold.step >> hold.reference;
+            if (!Take(line, f, 6))
+                return where + "a hold without its two points";
+            hold.to = Long(f);
+            hold.point = Long(f + 3);
+            scene.holds.push_back(hold);
             continue;
         }
         if (scene.items.empty())

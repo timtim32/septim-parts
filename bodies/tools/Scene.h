@@ -20,10 +20,19 @@ struct Item
     septim::bodies::Body body; // Without its shape.
 };
 
+// Before this step a hand pulls a point of a body to a place in the world. In a step without one it has let go.
+struct Hold
+{
+    int step = 0;
+    std::string reference;
+    septim::bodies::Vec to, point;
+};
+
 struct Scene
 {
     std::vector<Item> items;
-    int left = 0; // Lines of a kind that this step of the part does not know.
+    std::vector<Hold> holds; // One step after the other.
+    int left = 0;            // Lines of a kind that this step of the part does not know.
 };
 
 // What is wrong, or nothing.
