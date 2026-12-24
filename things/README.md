@@ -22,8 +22,9 @@ GLSL for Vulkan 1.0 and later, in [shaders](shaders). Compile them with `glslc`,
 |---|---|---|
 | Thing | `thing.vert` | place, picture place, facing, right, up, corner colour |
 | Body | `body.vert` | the same, with weights and bone numbers |
+| What an eye mirrors | `mirror.vert` | place, picture place, corner colour |
 
-`thing.frag` is the pixel half of both. Compile it a second time with `-DHOLES` for draws with a cut-off: a card can leave out early what
+`mirror.frag` goes with `mirror.vert`; see "Eyes". `thing.frag` is the pixel half of the other two. Compile it a second time with `-DHOLES` for draws with a cut-off: a card can leave out early what
 lies behind something else, but not when the shader may throw pixels away.
 
 | Word for the compiler | Gives |
@@ -34,9 +35,10 @@ lies behind something else, but not when the shader may throw pixels away.
 | `-DADDED`, pixel half | a draw that is added on top of another one of the same thing. See "Use" |
 | `-DDEPTH`, the same for both halves | stone with depth: the alpha of the picture is a height. Not with `-DHOLES`. It always needs the eye |
 | `-DFINE`, the same for both halves | the ways of the light worked out at each pixel. For what the game draws with all lamps at once; see below. Not with `-DMATT` |
+| `-DSKIN`, the same for both halves | skin: light along its edges, and two pictures more. Never shine. Not with `-DDEPTH` |
 | `-DMATT`, the same for both halves | no shine from the lamps; the sun still shines. Quicker for a thing without shine and with many lamps |
 
-**Room for lamps costs room between the two halves:** 22 locations for 8 lamps, 88 numbers, or 14 with `-DMATT`; `-DDEPTH` takes one more.
+**Room for lamps costs room between the two halves:** 22 locations for 8 lamps, 88 numbers, or 14 with `-DMATT` or `-DSKIN`; `-DDEPTH` and `-DSKIN` take one more.
 Every card of a normal computer has 124 or more, but Vulkan only promises 64, enough for 5, and with `-DMATT` for 8: look at
 `maxVertexOutputComponents` and `maxFragmentInputComponents`.
 
@@ -98,6 +100,26 @@ things.
 writes no marks** for later steps, but the pipeline must leave the pictures of those marks alone too: put nothing in their colour mask, or
 draw in a pass without them.
 
+### Skin
+
+`FACE_TONE` and `FACE_DETAIL` in [Things.h](include/septim/things/Things.h) are the bindings of its two pictures more. A body part without one
+takes a picture of one dot: 0.5 for the tone, 0.25 for the detail. All lamps go in the one draw, with the colour.
+
+### Eyes
+
+The eye itself is a plain thing. On top of it comes a draw of the same mesh with `mirror.vert` and `mirror.frag`, that is added and writes no
+depth. It takes the push constants of any draw, and in the rows a `Mirror` in place of the `Thing`:
+
+```cpp
+Mirror mirror{};
+... // From the eye to the world, the middle of its ball, who looks, and the light.
+numbers.thing = rows.Put(mirror);
+numbers.has = CORNER_COLOURS; // Or 0. Nothing else counts.
+```
+
+The mirror picture is a cube, at binding `MIRROR`. It comes from the game, and the program loads it. Where an eye turns away by more than 37 degrees nothing is
+left, so a program can leave the draw out for a head that looks away.
+
 ### What a program can hang in
 
 `openings.glsl` holds functions for what Septim adds itself: the shadow of the sun and of each lamp, light of the sky by direction, and more
@@ -107,7 +129,7 @@ all this adds nothing. To add something, write an `openings.glsl` of your own an
 
     glslc -I my/shaders -I things/shaders things/shaders/thing.frag -o thing.frag.spv
 
-It may use set 1 from binding 3 on, which stays free, the sets from 2 on, and more push constants behind the 84 bytes. An output of its
+It may use the bindings 3 to 7 of set 1, which stay free, the sets from 2 on, and more push constants behind the 84 bytes. An output of its
 own, such as one for what `End` is given, goes to location 1 or later.
 
 ## Design
@@ -118,6 +140,7 @@ own, such as one for what `End` is given, goes to location 1 or later.
 - **With `-DFINE` the corners give how the surface lies,** its right, up and facing, and each is made 1 long again at the pixel before the ways
   are measured against them.
 - **Depth is one read of the picture more,** and no search along the way to the eye, as in the game.
+- **The mirror of an eye is worked out in the world** and at the corners, so its dots stay where they are when a head turns.
 - **A smooth end of the shine** where the light goes down, in place of a step.
 - **`precise` and `invariant` places.** Every shader puts a corner on the same spot to the last bit, so a second draw of a thing with other
   shaders hits it. A test looks at that for all of them.
@@ -149,6 +172,10 @@ off. The 210 single points are right in light, and in how far the picture moves:
 drawn, is 0.6 % off as a whole and 10.4 % in single pixels, where 20 % is allowed: its bump picture is very fine, and cards choose
 differently between the sizes of it. All 100 single points are right.
 
+**Skin and eyes,** 11 recorded draws: all right on the card. Without a lamp, and with light only, skin is at most 0.3 % off as a whole and 0.4 % in
+single pixels. The two small pieces with a lamp, of 313 and 517 pixels, are 2.9 % and 2.1 % off as a whole, where 5 % and 3.5 % are allowed. The mirror over an eye is 1.8 % off as
+a whole and 7.3 % in single pixels, where 10 % is allowed. All 210 single points are right.
+
 The 340 single points of light of plain things, put through both halves on the card, are all right. The worst are 6.3 % off, where the shine
 ends; 20 % is allowed there.
 
@@ -163,6 +190,10 @@ ends; 20 % is allowed there.
 | Stone with depth and shine that fills much of the picture (`shine-near`) | 8.2 | 292 | 134,732 |
 | Stone with depth, shine and a lamp (`lamp-near`) | 1.4 | 51 | 2,318 |
 | A body with shine and a lamp (`shine-lamp-body`) | 6.4 | 1,075 | 82,310 |
+| Skin of a body (`body-market`) | 3.8 | 1,275 | 11,060 |
+| Skin of a head (`head`) | 2.2 | 742 | 1,283 |
+| Skin with two lamps (`light-ruin`) | 5.8 | 1,275 | 25,241 |
+| The mirror over an eye (`eye`) | 0.9 | 186 | 1,553 |
 
 | Microseconds, by the number of lamps that reach the whole thing | 0 | 1 | 2 | 4 | 8 |
 |---|---:|---:|---:|---:|---:|
@@ -197,6 +228,7 @@ in one pass and take the quickest of the passes, while other programs use the ca
 
 **No recording has** a stone with depth that is a body, has a lamp without shine, more than one lamp, or glow; and none has three lamps or
 more, glow with a lamp or on a body, or shine alone on a body. `things_card_tests` has made-up ones of each, except a stone with glow: they
-follow the rules of the description, not a picture of the game.
+follow the rules of the description, not a picture of the game. Of skin there is no recording in fog, with corner colours, with colour and more than one lamp,
+or of a face close by; the first two have single points.
 
 **Not checked:** in the game, on another real card, and next to the old shaders for time.
