@@ -1,0 +1,97 @@
+# Things and bodies in the picture: what the part must do
+
+Written by the builder in own words, after the first version of the describing side (24 December 2026). Where that differs from this
+page, it counts.
+
+Marks: `[code]` found in the present program by the describing side, `[counted]` counted in recordings of the running game,
+`[card]` seen in pictures that the graphics card made, `[point]` measured by the describing side on single points with a known light,
+`[tried]` found by the builder: the recorded draws come out right this way and not another, `[own]` our choice.
+
+## In short
+
+Walls, houses, stones, furniture, weapons, animals, people and what they wear: most of what is drawn. One pair of shaders does
+all of it, in one draw for a thing. `[own]`
+
+Not its work: trunks and leaves (`foliage`), shadow maps (`shadows`), the rows of a mesh (`geometry`), ground, water, skin, hair and
+eyes, stones with depth, and what reads the shadow maps.
+
+## Light
+
+Colours are light and may be far above 1. They are handed on like that. `[code]`
+
+- **The sun** goes by the cosine of the angle between the way a spot faces and the sun: nothing from behind. `[point]`
+- **A lamp** does the same by its angle, times 1 less the square of the distance as a part of its reach: 0.75 at half its reach. `[point]`
+- **The sky** gives the same on every side and does not notice bumps. It may be a little below 0 in a dark mood, and takes from the
+  other light then; the sum is never below 0. `[point]`
+- Lights add up and nothing is held at 1. `[point]` All lamps are in one draw, where the game takes several. `[own]`
+
+**Bumps.** The bump picture says for each pixel which way it faces: half is nothing, red goes to the right in the picture on the
+surface, green up, blue straight out. Only the direction counts. A bump can see the sun although the surface looks away. `[point]`
+
+**The way to a light belongs to the corners.** Each corner measures it against its own right, up and facing, as they are, and makes
+what comes out 1 long. `[tried]` In between it is spread and gets shorter; it is not made 1 long again, or a rock with few corners is
+10 % too bright. `[card]` The spots of the bump picture are per pixel.
+
+**Glow.** A second picture says where the thing gives light of its own, and a colour of the material how much. It comes on top of the
+other light and takes the colour of the thing like that. `[point]` Own light without such a picture belongs in the light of the sky, and the
+program puts it there. `[code]`
+
+**Colour.** The light times the picture, times the corner colour if the thing says that it has those. `[point]`
+
+## Shine
+
+A bright spot where the eye sees a light mirrored: the cosine between the way a spot faces and the way in the middle between eye and
+light, to a power that belongs to the material. `[point]`
+
+- That middle way belongs to the corners as well. In between it **is** made 1 long again. `[tried]`
+- Times the alpha of the bump picture, times the light, and at most 1 for each colour and each light. For a lamp the distance counts as for its
+  light, before it is held at 1. `[point]`
+- A thing says how much of its shine is left, 0 to 1. For the sun and for every lamp that makes the light weaker that shines, before the 1
+  where it is held; the light itself stays. So a light of 2 with half left still gives all of its shine. `[point]` The game lets shine go like
+  that between some 500 and 800 units from the eye; the program works out the number. `[code]`
+- It comes on top: neither the picture nor the corner colour counts. Sky and glow give none. `[point]`
+- Where the light goes down it ends: all of it up to about 73 degrees, half at 90, nothing from 120. The game has a step at 78; here
+  it is smooth. `[point]` `[own]`
+
+## Fog
+
+From its near to its far end the thing gives way to the colour of the fog, light, shine and glow alike. Alpha does not change. The distance
+is taken after the camera, where the edges are pulled outward: at the edge of the picture there is more fog. Everything around does
+the same, so a thing must too. `[point]` A thing says whether it takes fog.
+
+## What a program hangs in
+
+The sun's shadow takes light and shine; light of the sky by direction comes in place of the plain one; light from below is added. `[own]` As
+in `foliage`, there is a call before everything else and one after it, and a shadow is told how much it can take. `[code]`
+
+## Holes, fading and backs
+
+- **Alpha:** that of the picture times "solid", which is 1 for a normal thing and less while it fades. Neither changes the colour; the card
+  mixes. The alpha of the corner colour does not count. `[point]`
+- **Holes:** a pixel counts when the alpha of the picture times 255 is above the cut-off. `[point]` "Solid" does not count for that, so a
+  thing that fades keeps its holes as they are. `[own]`
+- **The back** of a triangle is the side whose corners run with the clock, turned round for every second triangle of a strip. It is only
+  drawn when the draw asks for it. `[card]`
+
+## Bodies
+
+Each corner goes along with four of at most 18 bones: three weights, and the rest for the fourth. Its right, up and facing turn along, and
+only their direction counts: bones may be stretched. `[counted]` `[point]` Sun, lamps and eye are given as seen from the body.
+
+## Every draw puts a corner on the same spot
+
+Draws that come on top of a thing are tested for "the same depth", so the place of a corner is worked out in one way for all, to the last
+bit. `[code]` As long as one draw of a thing is old, all of them must stay old.
+
+## How good is good enough
+
+The limits of the describing side `[own]`, as parts of the middle brightness; in brackets for pieces under 500 pixels:
+
+| | Allowed |
+|---|---:|
+| Covered pixels that differ | 1 % (3 %), with holes 5 % |
+| The colour of the whole | 3.5 % (5 %) |
+| Blocks of 8 x 8 pixels | 4 % (7 %) |
+| Single pixels | 10 % (12 %) |
+| Corners | 0.01 pixel |
+| Single points, of the brightest light | 2 %; 20 % where the shine ends |

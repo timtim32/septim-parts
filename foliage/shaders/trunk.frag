@@ -23,14 +23,6 @@ vec3 InBark(vec3 way)
     return of * inversesqrt(max(dot(of, of), 1e-8));
 }
 
-// The part of the shine that is left where the bark turns from the sun, by the cosine of that angle: all of it up to 73
-// degrees, nothing from 120 on, and no step in between.
-float ShineEnd(float angle)
-{
-    const float low = clamp(angle + 0.5, 0.0, 1.0);
-    return mix(low, 1.0, smoothstep(0.1, 0.3, angle));
-}
-
 void main()
 {
     Begin();
@@ -45,7 +37,7 @@ void main()
     {
         const vec3 toEye = Eye() - spot;
         const vec3 between = toEye * inversesqrt(max(dot(toEye, toEye), 1e-8)) + SunWay(); // InBark makes it 1 long.
-        const float bright = pow(max(dot(faces, InBark(between)), 1e-4), mirrored.w) * ShineEnd(angle) * bump.a;
+        const float bright = Shine(dot(faces, InBark(between)), mirrored.w, angle) * bump.a;
         shine = min(bright * mirrored.rgb, 1.0);
     }
     const float left = SunLeft(spot, sun + shine).x;
