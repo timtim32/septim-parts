@@ -1,6 +1,7 @@
 #include "septim/animation/Player.h"
 
 #include "Channels.h"
+#include "Remainder.h"
 #include "Text.h"
 #include "Turns.h"
 #include "septim/animation/Clock.h"
@@ -9,6 +10,7 @@
 #include <array>
 #include <cmath>
 #include <exception>
+#include <limits>
 
 namespace septim::animation
 {
@@ -108,8 +110,6 @@ std::optional<std::size_t> SameMark(const Animation& from, std::size_t mark, con
     }
     return found;
 }
-
-Quat ToQuat(const Turn& t) { return {t.w, t.x, t.y, t.z}; }
 
 // Turns are added up by share, each with the sign that brings it nearest to the sum so far.
 struct TurnSum
@@ -215,6 +215,23 @@ template <typename Part> void ShareOut(Part* parts, std::size_t count)
 }
 } // namespace
 
+namespace
+{
+// Whether it still counts when every change is over.
+bool Stays(State state) { return state == State::On || state == State::FadingIn || state == State::ChangingTo; }
+
+std::uint32_t BitOf(std::size_t slot) { return std::uint32_t{1} << slot; }
+
+struct TrackOfBone
+{
+    std::size_t bone;
+    template <typename Slot> std::int32_t operator()(const Slot& slot) const
+    {
+        return bone < slot.binding->trackOfBone.size() ? slot.binding->trackOfBone[bone] : -1;
+    }
+};
+} // namespace
+
 Player::Slot* Player::Find(Id id) noexcept
 {
     return id < m_slots.size() && m_slots[id].binding ? &m_slots[id] : nullptr;
@@ -256,7 +273,10 @@ Id Player::Add(std::shared_ptr<const Binding> binding) noexcept
 void Player::Remove(Id id) noexcept
 {
     if (Slot* slot = Find(id))
+    {
+        BeforeChange(id, 0);
         *slot = Slot();
+    }
 }
 
 bool Player::Rebind(Id id, std::shared_ptr<const Binding> binding) noexcept
@@ -286,6 +306,7 @@ bool Player::Rebind(Id id, std::shared_ptr<const Binding> binding) noexcept
         }
         slot->frozen = std::move(frozen);
     }
+    Renumber(slot->binding->trackOfBone, binding->trackOfBone);
     slot->binding = std::move(binding);
     return true;
 }
@@ -364,6 +385,7 @@ bool Player::Start(Id id, const StartSettings& settings) noexcept
     Slot* slot = Find(id);
     if (!slot || !Good(settings.weight) || !Good(settings.length))
         return false;
+    BeforeChange(id, settings.length);
     Playing& p = slot->playing;
     const float from = FarIn(p, slot->weight, slot->ease);
     Begin(p, settings.length > 0 ? State::FadingIn : State::On, settings.length, from);
@@ -385,6 +407,7 @@ bool Player::Stop(Id id, double length) noexcept
     Playing& p = slot->playing;
     if (p.state == State::Off)
         return true;
+    BeforeChange(id, length);
     const bool atOnce = length == 0 || slot->waits;
     if (!atOnce && p.standsAt)
     {
@@ -440,6 +463,8 @@ bool Player::MatchedChange(Id from, Id to, const StartSettings& settings) noexce
     Slot &old = *Find(from), &fresh = *Find(to);
     if (old.playing.state == State::Off)
         return false;
+    BeforeChange(from, settings.length);
+    BeforeChange(to, settings.length);
     Begin(old.playing, State::ChangingFrom, settings.length, FarIn(old.playing, old.weight, old.ease));
     old.playing.follows = to;
     old.frozen.clear();
@@ -474,6 +499,7 @@ bool Player::ChangeFromPose(Id to, const Pose* now, std::size_t bones, const Sta
             pose.hasSize = pose.hasSize && std::isfinite(pose.size);
             pose.turn = ToTurn(Normalized(ToQuat(pose.turn)));
         }
+        BeforeChange(to, settings.length);
         Begin(slot->playing, State::ChangingTo, settings.length, 0);
         slot->frozen = std::move(frozen);
     }
@@ -672,16 +698,17 @@ Player::Way Player::WayOf(const Slot& slot) noexcept
     return backwards ? way.Back() : way;
 }
 
-// Everyone who has a track for something. `onTheWay` is for the root: only those that came from somewhere in the last
-// step, as one that joins starts to count its way at that step and does not hold up the others.
-template <typename TrackOf>
-std::size_t Player::Gather(Part* parts, TrackOf trackOf, std::size_t bone, bool onTheWay) const noexcept
+// Everyone who has a track for something. For the way of the root only those that came from somewhere in the last step,
+// as one that joins starts to count its way at that step and does not hold up the others.
+template <Player::Asks ASKS, typename TrackOf>
+std::size_t Player::Gather(Part* parts, TrackOf trackOf, std::size_t bone) const noexcept
 {
     std::size_t count = 0;
     int waits = -1, highest = -1;
     for (const Slot& slot : m_slots)
     {
-        if (!slot.binding || slot.playing.state == State::Off || (onTheWay && !slot.moved))
+        if (!slot.binding || slot.playing.state == State::Off || (ASKS == Asks::Way && !slot.moved) ||
+            (ASKS == Asks::Aim && !Stays(slot.playing.state)))
             continue;
         const std::int32_t track = trackOf(slot);
         if (track < 0)
@@ -698,10 +725,10 @@ std::size_t Player::Gather(Part* parts, TrackOf trackOf, std::size_t bone, bool 
             continue;
         }
         highest = std::max(highest, static_cast<int>(part.priority));
-        part.weight = slot.weight;
-        part.ease = slot.ease;
+        part.weight = ASKS == Asks::Aim ? slot.playing.weight : slot.weight;
+        part.ease = ASKS == Asks::Aim ? 1 : slot.ease;
         parts[count++] = part;
-        if (bone < slot.frozen.size())
+        if (ASKS != Asks::Aim && bone < slot.frozen.size())
         {
             part.frozen = true;
             part.weight = slot.playing.weight - slot.weight;
@@ -723,7 +750,7 @@ void Player::MoveRoot() noexcept
         return track ? static_cast<std::int32_t>(*track) : -1;
     };
     // The frozen pose does not go anywhere, but holds the others up by its share.
-    const std::size_t count = Gather(parts.data(), root, 0, true);
+    const std::size_t count = Gather<Asks::Way>(parts.data(), root, 0);
     if (count == 0)
         return;
     std::array<double, 2 * MOST> shares{};
@@ -773,6 +800,8 @@ void Player::Step(double clock) noexcept
         if (slot.binding && slot.playing.follows != NOBODY)
             Follow(slot, clock);
     MoveRoot();
+    if (m_soft > 0)
+        KeepPace(passed);
     for (Slot& slot : m_slots)
         if (slot.binding && slot.leaves)
         {
@@ -788,6 +817,8 @@ void Player::ShiftClock(double by) noexcept
     if (!std::isfinite(by) || !std::isfinite(m_clock + by))
         return;
     m_clock += by;
+    if (m_shownAt)
+        *m_shownAt += by;
     for (Slot& slot : m_slots)
         slot.playing.offset -= by;
 }
@@ -799,64 +830,372 @@ RootMotion Player::TakeRoot() noexcept
     return taken;
 }
 
+// The pose of one bone by shares, at the own times of the last step or at other ones.
+void Player::Mix(Pose& to, const Part* parts, std::size_t count, std::size_t bone, SplineWeights* weights,
+                 const Moments* moments) const noexcept
+{
+    to = {};
+    std::array<double, 3> place{};
+    TurnSum turn;
+    double size = 0, sharePlace = 0, shareSize = 0;
+    for (std::size_t i = 0; i < count; ++i)
+    {
+        const Part& part = parts[i];
+        if (part.share == 0)
+            continue;
+        const Animation& a = *part.slot->binding->animation;
+        const std::size_t track = static_cast<std::size_t>(part.track);
+        const std::size_t at = static_cast<std::size_t>(part.slot - m_slots.data());
+        Pose pose = part.frozen ? part.slot->frozen[bone]
+                                : a.PoseWith(track, moments ? (*moments)[at] : *part.slot->playing.time, weights[at]);
+        if (a.RootTrack() == track)
+            pose.hasPlace = pose.hasTurn = false;
+        if (part.share == 1)
+        {
+            to = pose;
+            return;
+        }
+        if (pose.hasPlace)
+        {
+            place[0] += pose.place.x * part.share;
+            place[1] += pose.place.y * part.share;
+            place[2] += pose.place.z * part.share;
+            sharePlace += part.share;
+            to.hasPlace = true;
+        }
+        if (pose.hasTurn)
+        {
+            turn.Add(Normalized(ToQuat(pose.turn)), part.share);
+            to.hasTurn = true;
+        }
+        if (pose.hasSize)
+        {
+            size += pose.size * part.share;
+            shareSize += part.share;
+            to.hasSize = true;
+        }
+    }
+    if (sharePlace > 0)
+        to.place = {ToFloat(place[0] / sharePlace), ToFloat(place[1] / sharePlace), ToFloat(place[2] / sharePlace)};
+    if (Dot(turn.sum, turn.sum) > 0)
+        to.turn = ToTurn(Normalized(turn.sum));
+    if (shareSize > 0)
+        to.size = ToFloat(size / shareSize);
+}
+
 void Player::Poses(Pose* bones, std::size_t count) const noexcept
 {
     std::array<Part, 2 * MOST> parts;
     std::array<SplineWeights, MOST> weights;
     for (std::size_t bone = 0; bone < count; ++bone)
     {
-        Pose& to = bones[bone];
-        to = {};
-        const auto trackOf = [bone](const Slot& slot)
-        { return bone < slot.binding->trackOfBone.size() ? slot.binding->trackOfBone[bone] : -1; };
-        const std::size_t all = Gather(parts.data(), trackOf, bone, false);
+        const std::size_t all = m_soft > 0 ? Gather<Asks::Aim>(parts.data(), TrackOfBone{bone}, bone)
+                                           : Gather<Asks::Now>(parts.data(), TrackOfBone{bone}, bone);
+        Mix(bones[bone], parts.data(), all, bone, weights.data());
+    }
+}
 
-        std::array<double, 3> place{};
-        TurnSum turn;
-        double size = 0, sharePlace = 0, shareSize = 0;
-        for (std::size_t i = 0; i < all; ++i)
+bool Player::SetSoftChanges(double factor) noexcept
+{
+    if (factor != 0 && !(factor >= 1 && factor <= 3))
+        return false;
+    m_soft = factor;
+    if (factor == 0)
+    {
+        m_shown.clear();
+        m_renumbered.clear();
+        m_shownAt.reset();
+    }
+    return true;
+}
+
+namespace
+{
+// So long after it was last shown, a character comes back as it should be.
+constexpr double FORGOTTEN = 0.1;
+
+template <typename Part, typename Slot> std::uint32_t BitsOf(const Part* parts, std::size_t count, const Slot* first)
+{
+    std::uint32_t bits = 0;
+    for (std::size_t i = 0; i < count; ++i)
+        if (parts[i].share > 0)
+            bits |= BitOf(static_cast<std::size_t>(parts[i].slot - first));
+    return bits;
+}
+
+std::array<float, 7> ToFloats(const Step7& step)
+{
+    std::array<float, 7> floats{};
+    std::transform(step.begin(), step.end(), floats.begin(), ToFloat);
+    return floats;
+}
+Step7 ToStep(const std::array<float, 7>& floats)
+{
+    Step7 step{};
+    std::copy(floats.begin(), floats.end(), step.begin());
+    return step;
+}
+
+// What the second one says, and what only the first one says.
+Pose Over(Pose pose, const Pose& other)
+{
+    if (other.hasPlace)
+        pose.place = other.place;
+    if (other.hasTurn)
+        pose.turn = other.turn;
+    if (other.hasSize)
+        pose.size = other.size;
+    pose.hasPlace = pose.hasPlace || other.hasPlace;
+    pose.hasTurn = pose.hasTurn || other.hasTurn;
+    pose.hasSize = pose.hasSize || other.hasSize;
+    return pose;
+}
+} // namespace
+
+// How fast each own time goes, after a step in which the clock went `passed`.
+void Player::KeepPace(double passed) noexcept
+{
+    constexpr double FASTEST = 4;
+    for (Slot& slot : m_slots)
+    {
+        if (!slot.binding)
+            continue;
+        const Animation& a = *slot.binding->animation;
+        if (!slot.moved)
+            slot.pace = a.Speed();
+        else if (passed > 1e-6)
         {
-            const Part& part = parts[i];
-            if (part.share == 0)
+            const double went = slot.time - slot.timeBefore + slot.roundsOff * (a.End() - a.Begin());
+            if (went >= 0 && went <= FASTEST * a.Speed() * passed) // Otherwise it was put elsewhere.
+                slot.pace = went / passed;
+        }
+    }
+}
+
+// Two own times for each, SPEED_OVER apart, to see how fast the bones go: ahead of now or back from it. Never over the
+// seam of a loop, where the pose may jump.
+void Player::Around(bool ahead, Moments& early, Moments& late) const noexcept
+{
+    for (std::size_t i = 0; i < m_slots.size(); ++i)
+    {
+        const Slot& slot = m_slots[i];
+        early[i] = late[i] = slot.playing.time.value_or(0);
+        if (!slot.binding || !slot.playing.time || slot.playing.standsAt)
+            continue;
+        const Animation& a = *slot.binding->animation;
+        const double at = GoesRound(a) ? *slot.playing.time : slot.time, way = slot.pace * SPEED_OVER;
+        const bool goesAhead = ahead ? !GoesRound(a) || at + way <= a.End() : at - way < a.Begin();
+        early[i] = Within(a.Begin(), a.End(), AtEnd::Stay, goesAhead ? at : at - way);
+        late[i] = Within(a.Begin(), a.End(), AtEnd::Stay, goesAhead ? at + way : at);
+    }
+}
+
+// How many seconds from the last step to the next `Hit`; 0 when it was passed in that step.
+double Player::UntilHit(const Slot& slot) const noexcept
+{
+    double until = std::numeric_limits<double>::infinity();
+    if (!slot.binding || !slot.playing.time || slot.waits)
+        return until;
+    const Animation& a = *slot.binding->animation;
+    const Playing& p = slot.playing;
+    for (std::optional<std::size_t> key = a.FindText("Hit"); key; key = a.FindText("Hit", *key + 1))
+    {
+        const double hit = a.TextKeys()[*key].time;
+        double way = hit - (GoesRound(a) ? *p.time : slot.time);
+        const double stepped = slot.moved ? slot.time - slot.timeBefore : 0;
+        if (way <= 0 && -way <= stepped && (way == 0 || -way < stepped))
+            return 0;
+        if (way < 0 && GoesRound(a))
+            way += a.End() - a.Begin();
+        if (way < 0)
+            continue;
+        if (p.standsAt)
+            until = std::min(until, std::max(p.length - p.passed, 0.0) + way / a.Speed());
+        else if (slot.pace > 0)
+            until = std::min(until, way / slot.pace);
+    }
+    return until;
+}
+
+bool Player::IsFresh() const noexcept { return m_shownAt && m_clock - *m_shownAt <= FORGOTTEN + NEARLY; }
+
+// Before an animation is started, stopped or changed: how fast do the bones go that this may change?
+void Player::BeforeChange(Id id, double length) noexcept
+{
+    if (!(m_soft > 0))
+        return;
+    const std::uint32_t bit = BitOf(id);
+    m_changed |= bit;
+    m_lengths[id] = std::max(m_lengths[id], length);
+    if (!IsFresh())
+        return;
+    std::array<Part, 2 * MOST> parts;
+    std::array<SplineWeights, MOST> weightsEarly, weightsLate;
+    Moments early{}, late{};
+    Around(false, early, late);
+    for (std::size_t i = 0; i < m_shown.size(); ++i)
+    {
+        Shown& bone = m_shown[i];
+        if (bone.hasSpeed || bone.aims == 0 || ((bone.aims & bit) == 0 && TrackOfBone{i}(m_slots[id]) < 0))
+            continue;
+        const std::size_t all = Gather<Asks::Aim>(parts.data(), TrackOfBone{i}, i);
+        Pose before, now;
+        Mix(before, parts.data(), all, i, weightsEarly.data(), &early);
+        Mix(now, parts.data(), all, i, weightsLate.data(), &late);
+        const Remainder& left = bone.remainder;
+        bone.speed = ToFloats(StepTo(Moved(before, StepAt(left, static_cast<double>(left.passed) - SPEED_OVER)),
+                                     Moved(now, StepAt(left, left.passed))));
+        bone.hasSpeed = true;
+    }
+}
+
+// The bones have other numbers from now on. A track tells which bone is which. Every animation that is bound again
+// adds the bones it knows.
+void Player::Renumber(const std::vector<std::int32_t>& before, const std::vector<std::int32_t>& now) noexcept
+{
+    bool same = true;
+    for (std::size_t bone = 0; bone < std::min(before.size(), now.size()); ++bone)
+        same = same && (before[bone] == now[bone] || before[bone] < 0 || now[bone] < 0);
+    if (m_shown.empty() || (same && m_renumbered.empty()))
+        return;
+    try
+    {
+        if (m_renumbered.size() < now.size())
+            m_renumbered.resize(now.size());
+    }
+    catch (const std::exception&)
+    {
+        m_shown.clear();
+        m_renumbered.clear();
+        m_shownAt.reset();
+        return;
+    }
+    for (std::size_t bone = 0; bone < now.size(); ++bone)
+    {
+        const std::size_t old =
+            static_cast<std::size_t>(std::find(before.begin(), before.end(), now[bone]) - before.begin());
+        if (now[bone] >= 0 && old < std::min(before.size(), m_shown.size()))
+            m_renumbered[bone] = m_shown[old];
+    }
+}
+
+void Player::ShownPoses(Pose* bones, std::size_t count) noexcept
+{
+    if (!m_renumbered.empty())
+    {
+        m_shown.swap(m_renumbered);
+        m_renumbered.clear();
+    }
+    try
+    {
+        if (m_soft > 0)
+            m_shown.resize(count);
+    }
+    catch (const std::exception&)
+    {
+        m_shownAt.reset();
+    }
+    if (!(m_soft > 0) || m_shown.size() != count)
+        return Poses(bones, count);
+
+    const bool isFresh = IsFresh();
+    const double passed = isFresh ? std::max(m_clock - *m_shownAt, 0.0) : 0;
+    std::array<Part, 2 * MOST> parts;
+    std::array<SplineWeights, MOST> weights, weightsEarly, weightsLate;
+    Moments early{}, late{}, untilHit{};
+    if (m_changed != 0)
+        Around(true, early, late);
+    std::uint32_t waits = 0;
+    for (std::size_t i = 0; i < m_slots.size(); ++i)
+    {
+        waits |= m_slots[i].waits ? BitOf(i) : 0;
+        untilHit[i] = -1; // Not worked out yet.
+    }
+    // The first `Hit` of those that count.
+    const auto hitOf = [&](std::uint32_t aims)
+    {
+        double first = std::numeric_limits<double>::infinity();
+        for (std::size_t i = 0; i < m_slots.size(); ++i)
+        {
+            if ((aims & BitOf(i)) == 0)
                 continue;
-            const Animation& a = *part.slot->binding->animation;
-            const std::size_t track = static_cast<std::size_t>(part.track);
-            Pose pose = part.frozen ? part.slot->frozen[bone]
-                                    : a.PoseWith(track, *part.slot->playing.time,
-                                                 weights[static_cast<std::size_t>(part.slot - m_slots.data())]);
-            if (a.RootTrack() == track)
-                pose.hasPlace = pose.hasTurn = false;
-            if (part.share == 1)
+            if (untilHit[i] < 0)
+                untilHit[i] = UntilHit(m_slots[i]);
+            first = std::min(first, untilHit[i]);
+        }
+        return first;
+    };
+
+    for (std::size_t i = 0; i < count; ++i)
+    {
+        Shown& bone = m_shown[i];
+        if (!isFresh)
+            bone = {};
+        const TrackOfBone trackOf{i};
+        const std::size_t all = Gather<Asks::Aim>(parts.data(), trackOf, i);
+        const std::uint32_t aims = BitsOf(parts.data(), all, m_slots.data());
+        std::uint32_t mayAim = bone.aims | aims;
+        for (std::size_t slot = 0; waits != 0 && slot < m_slots.size(); ++slot)
+            if ((waits & BitOf(slot)) != 0 && trackOf(m_slots[slot]) >= 0)
+                mayAim |= BitOf(slot);
+        const std::uint32_t changed = mayAim & m_changed;
+        if (waits != 0 && changed != 0 && isFresh)
+        {
+            // Asked between a start and the first step after it: nothing goes on yet, so the bone stays as it is.
+            bones[i] = bone.pose;
+            continue;
+        }
+        Pose& aim = bones[i];
+        Mix(aim, parts.data(), all, i, weights.data());
+        Remainder& left = bone.remainder;
+        if (aims == 0 || (changed & m_atOnce) != 0 || (changed == 0 && aims != bone.aims))
+            left = {};
+        else if (changed != 0)
+        {
+            Pose from = bone.pose;
+            double length = 0;
+            for (std::size_t slot = 0; slot < m_slots.size(); ++slot)
             {
-                to = pose;
-                break;
+                if ((changed & BitOf(slot)) == 0)
+                    continue;
+                length = std::max(length, m_lengths[slot] * m_soft);
+                // Nobody moved it, so the pose that the caller gave says best where it is.
+                if (bone.aims == 0 && i < m_slots[slot].frozen.size())
+                    from = Over(from, m_slots[slot].frozen[i]);
             }
-            if (pose.hasPlace)
+            constexpr double LONGEST = 1000; // Of a change that makes sense.
+            length = isFresh ? std::min({length, hitOf(aims), LONGEST}) : 0;
+            left = {};
+            if (length > 0)
             {
-                place[0] += pose.place.x * part.share;
-                place[1] += pose.place.y * part.share;
-                place[2] += pose.place.z * part.share;
-                sharePlace += part.share;
-                to.hasPlace = true;
-            }
-            if (pose.hasTurn)
-            {
-                turn.Add(Normalized(ToQuat(pose.turn)), part.share);
-                to.hasTurn = true;
-            }
-            if (pose.hasSize)
-            {
-                size += pose.size * part.share;
-                shareSize += part.share;
-                to.hasSize = true;
+                Pose before, after;
+                Mix(before, parts.data(), all, i, weightsEarly.data(), &early);
+                Mix(after, parts.data(), all, i, weightsLate.data(), &late);
+                const Step7 aimSpeed = StepTo(before, after);
+                left =
+                    BeginRemainder(from, bone.hasSpeed ? ToStep(bone.speed) : Step7{}, passed, aim, aimSpeed, length);
             }
         }
-        if (sharePlace > 0)
-            to.place = {ToFloat(place[0] / sharePlace), ToFloat(place[1] / sharePlace), ToFloat(place[2] / sharePlace)};
-        if (Dot(turn.sum, turn.sum) > 0)
-            to.turn = ToTurn(Normalized(turn.sum));
-        if (shareSize > 0)
-            to.size = ToFloat(size / shareSize);
+        else if (left.length > 0)
+        {
+            // Faster when it would not be gone at the `Hit` otherwise.
+            const double rest = static_cast<double>(left.length) - left.passed, until = passed + hitOf(aims);
+            const double goes = rest <= until ? passed : until > 0 ? rest * passed / until : rest;
+            left.passed = ToFloat(left.passed + goes);
+            if (goes >= rest || left.passed >= left.length)
+                left = {};
+        }
+        if (left.length > 0)
+            bones[i] = Moved(aim, StepAt(left, left.passed));
+        bone.pose = Over(bone.pose, bones[i]);
+        bone.aims = aims;
+        bone.hasSpeed = false;
+    }
+    m_shownAt = m_clock;
+    if (waits == 0)
+    {
+        m_changed = m_atOnce = 0;
+        m_lengths = {};
     }
 }
 
@@ -870,7 +1209,7 @@ void Player::Values(Value* values, std::size_t count) noexcept
         const auto trackOf = [at](const Slot& slot)
         { return at < slot.binding->trackOfValue.size() ? slot.binding->trackOfValue[at] : -1; };
         // A frozen pose has no values: there is no bone of this number.
-        const std::size_t all = Gather(parts.data(), trackOf, static_cast<std::size_t>(-1), false);
+        const std::size_t all = Gather<Asks::Now>(parts.data(), trackOf, static_cast<std::size_t>(-1));
 
         std::array<double, 3> sum{};
         double shares = 0, largest = 0;
@@ -928,9 +1267,7 @@ double Player::ShareOf(Id id, std::size_t bone) const noexcept
     if (!slot)
         return 0;
     std::array<Part, 2 * MOST> parts;
-    const auto trackOf = [bone](const Slot& one)
-    { return bone < one.binding->trackOfBone.size() ? one.binding->trackOfBone[bone] : -1; };
-    const std::size_t all = Gather(parts.data(), trackOf, bone, false);
+    const std::size_t all = Gather<Asks::Now>(parts.data(), TrackOfBone{bone}, bone);
     for (std::size_t i = 0; i < all; ++i)
         if (parts[i].slot == slot && !parts[i].frozen)
             return parts[i].share;
@@ -995,11 +1332,21 @@ bool Player::Set(Id id, const Playing& playing) noexcept
         return false;
     const Animation& a = *slot->binding->animation;
     Playing& p = slot->playing;
+    const Playing before = p;
     p = playing;
     if (p.time)
         p.time = OwnTime(a, *p.time);
     if (p.standsAt)
         p.standsAt = Within(a.Begin(), a.End(), AtEnd::Stay, *p.standsAt);
+    // When this says where the bones should be from now on, they are there at once. How far a change is does not.
+    const bool isSame = Stays(p.state) == Stays(before.state) && p.weight == before.weight &&
+                        p.priority == before.priority && p.time == before.time && p.standsAt == before.standsAt &&
+                        p.afresh == before.afresh && p.fromOffset == before.fromOffset;
+    if ((Stays(p.state) || Stays(before.state)) && !isSame && m_soft > 0)
+    {
+        m_changed |= BitOf(id);
+        m_atOnce |= BitOf(id);
+    }
     const bool changes = p.state != State::Off && p.state != State::On;
     slot->time = slot->timeBefore = p.time.value_or(a.Begin());
     slot->waits = p.state != State::Off && (p.afresh || p.fromOffset || !p.time);

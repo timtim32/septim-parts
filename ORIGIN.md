@@ -138,6 +138,8 @@ One row per source file. "Contact" is any earlier contact of the author with the
 | `animation/src/Text.h` | timtim32, with Claude (an agent for `animation`, started from the session of the movie part) | Own | None |
 | `animation/src/Player.cpp` | timtim32, with Claude (an agent for `animation`, started from the session of the movie part) | `animation/BEHAVIOUR.md`, own | None |
 | `animation/tools/ComparePlays.cpp` | timtim32, with Claude (an agent for `animation`, started from the session of the movie part) | `animation/BEHAVIOUR.md`, own | None |
+| `animation/src/Remainder.h` | timtim32, with Claude, session `tree-part` | `animation/BEHAVIOUR.md` chapter 11; a curve of the fifth degree with given ends is textbook mathematics | None |
+| `animation/tests/TestSoft.cpp` | timtim32, with Claude, session `tree-part` | `animation/BEHAVIOUR.md` chapter 11, own | None |
 | `core/include/septim/core/Numbers.h` | timtim32, with Claude, session in `~/Projects/septim-parts` | `core/BEHAVIOUR.md`; the order of the sums was found by trying against measured answers | None |
 | `core/include/septim/core/Points.h` | timtim32, with Claude, session in `~/Projects/septim-parts` | `core/BEHAVIOUR.md`; the order of the sums was found by trying against measured answers | None |
 | `core/include/septim/core/Matrix.h` | timtim32, with Claude, session in `~/Projects/septim-parts` | `core/BEHAVIOUR.md`; the order of the sums was found by trying against measured answers | None |
