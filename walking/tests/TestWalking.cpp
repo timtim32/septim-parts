@@ -767,6 +767,37 @@ TEST_CASE("A narrow pit lets him out, and a cliff with notches does not let him 
     }
 }
 
+TEST_CASE("Out of a gap behind a leaning side he goes back, also slowly and at many frames")
+{
+    // The top of a slab on a slope of 20 degrees, and a wall close behind it. He jumps against the wall and falls into
+    // the gap. So the way back to where he stood goes through the slab.
+    const float a = 20 * 3.14159265f / 180, half = 220, thick = 60;
+    const Vec edge{0, half * std::cos(a) - thick * std::sin(a), 60 + half * std::sin(a) + thick * std::cos(a)};
+    int fell = 0;
+    for (const float gap : {30.0f, 42.0f, 54.0f})
+        for (int rate : {30, 144, 240})
+        {
+            Stage stage(Box({0, 0, 60}, {300, half, thick}, 20) + Box({0, edge.y + gap + 100, 300}, {300, 100, 500}),
+                        rate);
+            Person person;
+            const Vec from{0, edge.y - 120, edge.z - 120 * std::tan(a) + ON + 2};
+            person.SetDown(from);
+            const auto step = [&](float wish, float jump)
+            { return person.Step(stage.scene.World(), Asks({0, wish, 0}, jump), stage.Frame()).place; };
+            step(0, 0);
+            step(0, 0);
+            step(330, 114);
+            while (stage.time < 2.5f)
+                step(330, 0);
+            const bool in = person.Now().place.z < edge.z - 20;
+            fell += in;
+            while (stage.time < 9 && person.Now().place.y > from.y + 5)
+                step(-90, 0);
+            CHECK(person.Now().place.y < from.y + 6);
+        }
+    CHECK(fell > 5);
+}
+
 TEST_CASE("Stairs whose steps are less deep than he is wide")
 {
     const auto up = [](float high, float deep, float speed, int rate)
@@ -921,7 +952,7 @@ std::string Rock(bool hull, Vec foot, float radius, float height)
 TEST_CASE("Set down inside a rock he is let out, near to where he was")
 {
     double letsOut = 0, after = 0;
-    int times = 0, steps = 0;
+    int times = 0, steps = 0, more = 0;
     for (const bool hull : {true, false})
         for (const Vec size : {Vec{60, 0, 90}, Vec{90, 0, 200}, Vec{200, 0, 300}})
             for (const float in : {-10.0f, 0.0f, 15.0f, 30.0f, 0.5f * size.x, 0.9f * size.x})
@@ -935,10 +966,20 @@ TEST_CASE("Set down inside a rock he is let out, near to where he was")
                     if (person.HasRoom(world, from))
                         continue; // Beside a flat side.
                     person.SetDown(from);
+                    // Where room is hard to find he stands still for some steps.
                     const auto begin = std::chrono::steady_clock::now();
-                    const Vec now = person.Step(world, {}, 1.0f / 60).place;
+                    Vec now = person.Step(world, {}, 1.0f / 60).place;
+                    int looks = 0;
+                    for (; looks < 10 && !person.HasRoom(world, now); ++looks)
+                    {
+                        CHECK(now.x == from.x && now.y == from.y && now.z == from.z);
+                        CHECK(!person.Now().mayJump);
+                        CHECK(person.Now().speed.x == 0 && person.Now().speed.z == 0);
+                        now = person.Step(world, {}, 1.0f / 60).place;
+                    }
                     const auto then = std::chrono::steady_clock::now();
-                    CHECK(person.HasRoom(world, now));
+                    CHECK(looks < 10);
+                    more += looks > 0;
                     // To the side, or on top of it, whichever is nearer.
                     const float went = std::hypot(now.x - from.x, now.y - from.y, now.z - from.z);
                     CHECK(went < std::min(in + 40, size.z - from.z + 15));
@@ -958,7 +999,7 @@ TEST_CASE("Set down inside a rock he is let out, near to where he was")
                     const Vec last = person.Now().place;
                     CHECK(std::hypot(last.x, last.y) > size.x + 100 && std::fabs(last.z - ON) < 0.1f);
                 }
-    CHECK(times > 100);
+    CHECK(times > 100 && more > 0);
     std::printf("  let out of a rock in %.0f microseconds, and %.1f for a step after it\n", letsOut / times,
                 after / steps);
 }

@@ -14,6 +14,8 @@
 #include <Jolt/Physics/Collision/NarrowPhaseQuery.h>
 #include <Jolt/Physics/Collision/ObjectLayer.h>
 
+#include <vector>
+
 namespace septim
 {
 namespace walking
@@ -122,6 +124,7 @@ public:
 
     // At once and to the unit. He stands or falls from there in the next step. When he is inside something there, that
     // step puts him beside it or on it, as near as there is room; so what surrounds him must be in the world by then.
+    // Where room is hard to find he stands still for some steps first, and does nothing that is asked.
     // For who swims there it is the place of a swimmer. With a speed he is in the air, such as in a game that was saved
     // while he fell.
     void SetDown(const Vec& place, bool swims = false, float heading = 0, const Vec& speed = Vec());
@@ -143,6 +146,7 @@ public:
 
 private:
     class Move; // One frame of work.
+    const Outcome& StandsStill();
 
     // What carries him, or did a moment ago.
     struct Support
@@ -156,6 +160,21 @@ private:
         bool touches = true; // And does not hang a little over it.
     };
 
+    // A part of a line on which his middle would be in the open, and how far along it he looks next.
+    struct Line
+    {
+        Vec way;
+        float from = 0, to = 0, next = 0;
+    };
+
+    // The nearest place where he is let out of something. Looking for it may take more than one step.
+    struct WayOut
+    {
+        bool looks = false, wasSetDown = false;
+        int round = 0;                        // Of three, each with lines and wishes of its own.
+        std::vector<Line> second, last, left; // The lines of later rounds, and what is left of them in this one.
+    };
+
     Settings settings;
     Outcome outcome;
     Vec feet;  // On the ground: `place` and `sink` higher.
@@ -166,13 +185,16 @@ private:
     float steer = 0.1f; // In the air: how slowly his speed follows the wish.
     float airTime = 0, hardTime = 0;
     bool inWater = false;
-    bool stairs = false;                   // A step further up holds him by his body, higher than his foot does:
-    Vec stair, stairAhead;                 // a point of its edge, and which way it goes up.
-    Vec stood;                             // Where he last could walk on, on ground that is not steep.
-    float held = 0;                        // Seconds that he stands and wants to go, but does not move,
-    bool returns = false;                  // and so now he goes back there.
-    bool isNew = false;                    // Just set down: nobody has looked yet whether there is room.
-    float inside = 0;                      // Seconds that he is in something and cannot get out sideways.
+    bool stairs = false;   // A step further up holds him by his body, higher than his foot does:
+    Vec stair, stairAhead; // a point of its edge, and which way it goes up.
+    Vec stood;             // Where he last could walk on, on ground that is not steep.
+    float held = 0;        // Seconds that he stands and wants to go, but does not move,
+    bool returns = false;  // and so now he goes back there.
+    float toGo = 0;        // So near he should be by the next step,
+    bool straight = false; // and because he was not, he goes through whatever is in the way.
+    bool isNew = false;    // Just set down: nobody has looked yet whether there is room.
+    float inside = 0;      // Seconds that he is in something and cannot get out sideways.
+    WayOut wayOut;
     bool leaps = false;                    // Out of the water: until he falls it does not take him back.
     bool wedged = false;                   // On steep ground, but something else holds him there.
     bool carried = false;                  // What he stands on takes him along,

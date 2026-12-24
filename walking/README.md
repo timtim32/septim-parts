@@ -41,7 +41,7 @@ const Outcome& now = person.Step(world, ask, seconds);
 - **Whether somebody swims** the game decides: 100 deep he begins, 95 deep he stands again.
 - **A blow from above**: only what goes sideways in a knock counts.
 - **Set down** he is at that place to the unit, and at the first step after it he is let out of what he is inside of, if anything. So whatever stands
-  there must be in the world by then. With a speed he is in the air: a saved game can go on in the middle of a fall. How long he had already fallen too fast
+  there must be in the world by then. Where room is hard to find that takes some steps more; until then he stands still and does nothing that is asked. With a speed he is in the air: a saved game can go on in the middle of a fall. How long he had already fallen too fast
   is not known then, and does not count for damage.
 - **Out of the water** he jumps with `Ask::jump` while his place is less than 35 under `Ask::surface`; `Outcome::mayJump` says so. While he rises,
   `Ask::swims` does not count.
@@ -60,13 +60,13 @@ On stairs whose treads are less deep than he is wide, his body meets a step that
 he can reach, and the stair is no steeper than 24 high and 12 deep, he is lifted over it.
 
 On ground that is too steep he slides down and may not jump. Where something holds him there he may, but no higher than from the place where he last stood
-well; and where that does not help, he goes back to that place. So nobody stays in a crevice, and nobody climbs a cliff from notch to notch.
+well; and where that does not help, he goes back to that place, through what holds him. So nobody stays in a crevice, and nobody climbs a cliff from notch to notch.
 
 Who is inside something is let out at the first step after he was set down, and later when he is in it for half a second and cannot get out sideways. From his middle,
 lines go out in 50 directions, and he goes to the nearest place on them where he has room, has ground under him and can go on. His middle may only go through what it is in,
 and out of that once; anything else on the line ends it. So he does not come out on the other side of a wall or a floor. A rock can be a bare skin of triangles that touches him
 nowhere. He is inside such a skin when lines to all sides and up come out of it once more than they go in. A house of which all triangles face the wrong way
-would look the same. Who was set down behind the wall of a room or under the ground sees most surfaces from behind, and comes back through the one that is nearest. Who swims
+would look the same. One step looks at a limited number of places, and the next one goes on from there. Who was set down behind the wall of a room or under the ground sees most surfaces from behind, and comes back through the one that is nearest. Who swims
 is only let out when he cannot move.
 
 Jolt's own classes for characters are not used. They hold a person up in another way at edges and on steps, and those are what the
@@ -129,26 +129,28 @@ no direction leads him away.
 
 | | Walks | Through a surface | More than 2 deep | Stuck |
 |---|---|---|---|---|
-| Persons in seven real places | 7,000 | 0 | 2 | 0 |
+| Persons in seven real places | 7,000 | 0 | 3 | 0 |
 | Ogres in the same places | 7,000 | 0 | 3 | 0 |
 | A horse outdoors | 1,000 | 0 | 0 | 0 |
-| Persons in 150 made-up places | 41,422 | 0 | 1 | 1 |
+| Persons in 150 made-up places | 44,700 | 0 | 2 | 0 |
 
-- Those that are too deep lie pinched between two walls or rocks. Two of them were looked at and were 2 to 3 deep. The one that is stuck is among them.
+- Those that are too deep lie pinched between two walls or rocks. Two of them were looked at and were 2 to 3 deep. Those
+  in the made-up places are on their way back out of a crevice.
 - A horse was not let loose indoors: none comes there, and it is too long for many rooms.
 - Thirty persons together take 0.3 to 0.9 ms a frame on an Apple M5 Pro, and up to 1.3 in the slowest frame of a hundred. The most is for thirty in
   one spot outdoors. One person takes 0.002 to 0.014 ms.
 
-With `set-down` at the end the same tool sets persons down where there is no room: up to 80 behind the first surface in some direction. In six real places, 1,000 times each:
+With `set-down` at the end the same tool sets persons down where there is no room: up to 80 behind the first surface in some direction. In seven real places, 1,000 times each:
 
 | | |
 |---|---|
-| Inside something | 4,578 |
-| Then has room, and can go on | 4,576 |
-| Of those, where most surfaces are seen from behind | 140, some of them on top of a ceiling |
-| Stood well before, and was moved when set down again on that spot | 0 of 5,976 |
-| The step that lets him out | 0.5 to 1.3 ms in the middle, 3 to 12 in the slowest of a hundred |
-| A step after it | 0.004 to 0.012 ms |
+| Inside something | 5,216 |
+| Then has room, and can go on | 5,214 |
+| Of those, where most surfaces are seen from behind | 142, some of them on top of a ceiling |
+| Stood well before, and was moved when set down again on that spot | 0 of 6,976 |
+| Steps until he is out | 1 or 2 in the middle, 4 to 20 in the slowest of a hundred, 34 at most |
+| Such a step | 0.2 to 0.4 ms in the middle, 0.7 to 2.5 in the slowest of a hundred, 4.1 at most |
+| A step after it | 0.004 to 0.010 ms |
 
 These times were taken while the machine did other work. Out of a rock of some 30 triangles it takes 0.3 ms.
 
