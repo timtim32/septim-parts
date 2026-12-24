@@ -156,6 +156,11 @@ One row per source file. "Contact" is any earlier contact of the author with the
 | `pictures/src/Rows.cpp` | timtim32, with Claude, session in `~/Projects/septim-parts` | `pictures/BEHAVIOUR.md`; Microsoft's public pages on the formats; IEEE 754 for numbers of 16 bits | None |
 | `pictures/src/Dxt.h` | timtim32, with Claude, session in `~/Projects/septim-parts` | `pictures/BEHAVIOUR.md` | None |
 | `pictures/src/Dxt.cpp` | timtim32, with Claude, session in `~/Projects/septim-parts` | Microsoft's public pages on block compression (BC1, BC2, BC3); the packing is own, with principal component analysis and least squares from textbooks | None |
+| `numbers/include/septim/numbers/Numbers.h` | timtim32, with Claude, session in `~/Projects/septim-parts` | `numbers/BEHAVIOUR.md` | None |
+| `numbers/src/Numbers.cpp` | timtim32, with Claude, session in `~/Projects/septim-parts` | `numbers/BEHAVIOUR.md` | None |
+| `numbers/tests/TestNumbers.cpp` | timtim32, with Claude, session in `~/Projects/septim-parts` | Own; what it expects follows from `numbers/BEHAVIOUR.md` | None |
+| `numbers/tools/NumbersCompare.cpp` | timtim32, with Claude, session in `~/Projects/septim-parts` | Own; the layout of the measurements of the describing side | None |
+| `numbers/tools/NumbersTime.cpp` | timtim32, with Claude, session in `~/Projects/septim-parts` | Own | None |
 | `pictures/src/Levels.h` | timtim32, with Claude, session in `~/Projects/septim-parts` | `pictures/BEHAVIOUR.md` | None |
 | `pictures/src/Levels.cpp` | timtim32, with Claude, session in `~/Projects/septim-parts` | `pictures/BEHAVIOUR.md`; keeping the solid part the same is own | None |
 | `pictures/src/Others.h` | timtim32, with Claude, session in `~/Projects/septim-parts` | `pictures/BEHAVIOUR.md` | None |
@@ -202,3 +207,4 @@ What could only be learned from the source of a replaced library is not passed o
 | `geometry/BEHAVIOUR.md`, `geometry/tests/cases.json`, `geometry/tests/layouts.csv` | timtim32, with Claude, 2026-12-23 | Project Septim's program and its behaviour, and the model files of the game; the cases are made up |
 | `core/BEHAVIOUR.md` | timtim32, with Claude, 2026-12-24: the builder, after a description by the describing side | That description, which rests on Project Septim's program and on answers of its functions |
 | `pictures/BEHAVIOUR.md` | timtim32, with Claude, 2026-12-23: the builder, after a description by the describing side | That description, which rests on Project Septim's program and the picture files of the game |
+| `numbers/BEHAVIOUR.md` | timtim32, with Claude, 2026-12-24: the builder, after a description by the describing side | That description, which rests on Project Septim's program and on counting in the running game |
