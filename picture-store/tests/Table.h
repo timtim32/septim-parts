@@ -49,6 +49,8 @@ public:
         using septim::picture_store::Do;
         const auto image = images.find(t.image);
         const std::string name = "image " + std::to_string(t.image) + " in frame " + std::to_string(frame);
+        if (t.what != Do::Make && t.what != Do::ThrowAway)
+            thrown = septim::picture_store::NO_PICTURE;
         switch (t.what)
         {
         case Do::Make:
@@ -59,7 +61,10 @@ public:
             if (t.standIn)
                 over = std::max(over, bytes - std::min(bytes, room));
             else
-                Note(bytes <= room, name + " does not fit");
+                // When those of 1 x 1 are over the room, a picture may still make place for a smaller one of itself.
+                Note(bytes <= room || (thrown == t.picture && septim::picture_store::BytesOf(t.shape) < thrownBytes),
+                     name + " does not fit");
+            thrown = septim::picture_store::NO_PICTURE;
             ++makes;
             break;
         case Do::Fill:
@@ -74,7 +79,9 @@ public:
                 return;
             Note(image->second.used <= done, name + " is thrown away while the card uses it");
             Note(image->second.drawnIn != frame, name + " is thrown away, and this frame drew with it");
-            bytes -= septim::picture_store::BytesOf(image->second.shape);
+            thrown = t.picture;
+            thrownBytes = septim::picture_store::BytesOf(image->second.shape);
+            bytes -= thrownBytes;
             if (present[t.picture] == t.image)
                 present.erase(t.picture);
             images.erase(image);
@@ -123,6 +130,8 @@ private:
     }
 
     std::uint64_t room, frame = 0, time = 1, done = 0;
+    septim::picture_store::Id thrown = septim::picture_store::NO_PICTURE; // By the step just before this one.
+    std::uint64_t thrownBytes = 0;
     std::map<std::uint64_t, std::uint64_t> ends;
 };
 

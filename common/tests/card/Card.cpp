@@ -702,8 +702,12 @@ private:
         depth.depthCompareOp = VK_COMPARE_OP_LESS_OR_EQUAL;
         VkPipelineColorBlendAttachmentState mix{};
         mix.blendEnable = laid != Laid::Covers;
-        mix.srcColorBlendFactor = laid == Laid::Adds ? VK_BLEND_FACTOR_ONE : VK_BLEND_FACTOR_SRC_ALPHA;
-        mix.dstColorBlendFactor = laid == Laid::Mixes ? VK_BLEND_FACTOR_ONE_MINUS_SRC_ALPHA : VK_BLEND_FACTOR_ONE;
+        mix.colorBlendOp = laid == Laid::Brightest ? VK_BLEND_OP_MAX : VK_BLEND_OP_ADD;
+        mix.srcColorBlendFactor = laid == Laid::Adds      ? VK_BLEND_FACTOR_ONE
+                                  : laid == Laid::Darkens ? VK_BLEND_FACTOR_DST_COLOR
+                                                          : VK_BLEND_FACTOR_SRC_ALPHA;
+        mix.dstColorBlendFactor =
+            laid == Laid::Mixes || laid == Laid::Darkens ? VK_BLEND_FACTOR_ONE_MINUS_SRC_ALPHA : VK_BLEND_FACTOR_ONE;
         mix.srcAlphaBlendFactor = VK_BLEND_FACTOR_ONE; // The alpha of the last draw stays.
         mix.colorWriteMask =
             VK_COLOR_COMPONENT_R_BIT | VK_COLOR_COMPONENT_G_BIT | VK_COLOR_COMPONENT_B_BIT | VK_COLOR_COMPONENT_A_BIT;
