@@ -32,7 +32,7 @@ layout(set = 1, binding = 4) uniform sampler2D ringPicture;
 #endif
 
 const float END = 8192.0;         // From here on there are no waves and no own picture.
-const float PATCH = 1.0 / 1024.0; // Of who wades.
+const float PATCH = 1.0 / 1024.0; // Of who wades: 1 / WADING_SIZE.
 
 float To01(float x) { return clamp(x, 0.0, 1.0); }
 float Fifth(float x) { return x * x * x * x * x; }

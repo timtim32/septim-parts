@@ -39,14 +39,17 @@ void main()
     for (uint i = 0u; i < presses; ++i)
     {
         const vec4 press = rows[firstRow + i];
-        const vec2 way = press.zw - press.xy;
         vec2 away = gl_FragCoord.xy - press.xy;
-#ifndef WADING
-        away -= side * round(away / side); // Over the edge it comes in at the other side.
-#endif
+#ifdef WADING
+        const vec2 way = press.zw - press.xy;
         away -= way * clamp(dot(away, way) / max(dot(way, way), 1e-6), 0.0, 1.0);
-        if (dot(away, away) < size * size)
-            next.x = height;
+        const float far = length(away);
+#else
+        away = abs(away - side * round(away / side)); // A square. Over the edge it comes in at the other side.
+        const float far = max(away.x, away.y);
+#endif
+        if (far < size)
+            next = vec2(height, 0.0);
     }
 #ifdef WADING
     next *= 1.0 - smoothstep(0.4, 0.5, length(gl_FragCoord.xy / side - 0.5));

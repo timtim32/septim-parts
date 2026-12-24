@@ -117,7 +117,7 @@ public:
         {
             Press drops[MOST_DROPS_IN_STEP];
             const std::uint32_t count = rain.Step(dropsInSecond, drops);
-            sheet = Next(sheet, StepOf(kind, 0, count), {drops, drops + count}, false);
+            sheet = Next(sheet, RainStep(kind, 0, count), {drops, drops + count}, false);
         }
         return sheet;
     }

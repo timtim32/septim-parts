@@ -43,12 +43,13 @@ for (std::uint32_t i = rainSteps.Go(seconds); i > 0; --i)
 {
     Press drops[MOST_DROPS_IN_STEP];
     const std::uint32_t count = rain.Step(howHard * FULL_RAIN, drops);
-    const Step step = StepOf(kind, putInTheBuffer(drops, count), count);
+    const Step step = RainStep(kind, putInTheBuffer(drops, count), count);
     ...                                                // rings_step.frag
 }
 ```
 
-For who wades there is `Wader`: it gives the line that they press and how many dots the sheet has to move. Both belong to the first step of a picture alone.
+For who wades there is `Wader`, one for each, with a sheet and a `StepTime(WADING_STEPS)` of their own: it gives the line that they press, for `WadingStep`, and
+how many dots the sheet has to move. Both belong to the first step of a picture alone.
 When no step is due, keep the sheet, and do not call it: then nothing gets lost.
 
 ## The surface
@@ -156,9 +157,11 @@ Pictures that an opening needs itself, such as the depth of the world behind the
 - **Two passes instead of one sum over all waves:** first all waves in x for each column, then all of them in y. That is 98 steps for a dot in place of 2,145, and
   no fast Fourier transform is needed.
 - **Leaning comes from the heights of the neighbours**, as far away in a fine picture as in a coarse one, so that both show the same waves.
+- **Rings lean by the sum of Sobel over the eight neighbours, times how strong they show**, and no further number. Both the worked-out rain and the recorded one
+  fit with it.
 - **Time comes as a part of a loop** of nine hours, worked out in doubles. Each wave runs a whole number of times in it, so nothing trembles after a long game and
   nothing jumps at its end.
-- **The sheet of who wades moves by whole dots.** Then the rings stay sharp, however slowly somebody walks. Its middle is `Wader::Middle`, up to 8 units away
+- **The sheet of who wades moves by whole dots.** Then the rings stay sharp, however slowly somebody walks. Its middle is `Wader::Middle`, up to 4 units away
   from the person.
 
 ## Checked
@@ -171,7 +174,8 @@ On an Apple M5 Pro, through MoltenVK. `water_card_tests` holds the waves, the ri
 | Day | 0.55 | 0.59 | 0.60 |
 | Caves | 0.41 | 0.58 | 0.44 |
 | Lava | 0.51 | 0.52 | 0.53 |
-| Full rain on the sea, 5 seconds after it began | 0.48 | | |
+| Full rain on the sea, 266 drops a second, 5 seconds after it began | 0.12 | | |
+| The recorded rain, 1200 drops a second | 0.21 | | |
 
 Of twelve sets of chance numbers seven pass in every wind; set 12 is the best.
 
@@ -179,7 +183,7 @@ Of twelve sets of chance numbers seven pass in every wind; set 12 is the best.
 |---|---:|
 | Waves of 128 dots, both passes | 54 |
 | Waves of 256 dots | 105 |
-| One step of rain with 15 drops, and its picture | 14 |
+| One step of rain with 7 drops, and its picture | 10 |
 
 - One drop gives the numbers of all four tables.
 - **Not checked:** in the game, on another real card, the swamp, and how the rings of who wades look: no recording says how deep they press.
@@ -212,3 +216,5 @@ and lets the `compare.py` of the describing side judge them, each twice: as the 
 
 **Not checked:** in the game, on another real card, the mark of a patch, a draw in its two halves over a real world, and next to the old shaders for time. No recording has water
 outside without a mirror, or somebody who wades in a cave or in rain; the first has single points, the others follow the same rules.
+- **Not checked:** in the game, on another real card, the swamp, and fresh rings of who wades: the one recording has old ones, about a second
+  after somebody stopped.

@@ -28,10 +28,10 @@ constexpr std::uint32_t RINGS = 4;       // Held at its edge. Only with WADES. W
 
 // ---- The numbers of a sheet ----
 
-constexpr float PATCH = 1024;        // How wide the patch of somebody who wades is, with (0, 0) in its middle.
+constexpr float PATCH = WADING_SIZE; // How wide the patch of somebody who wades is, with (0, 0) in its middle.
 constexpr float PATCH_ABOVE = 0.1f;  // How far it lies above the water.
 constexpr float WAVES_END = 8192;    // From this distance on there are no waves and no own picture.
-constexpr double WAVE_PICTURE = 4096 / 3.0; // Units of water that one wave picture covers.
+constexpr double WAVE_PICTURE = 4096 / 3.0; // WAVES_SIZE, without its rounding: far from the middle of the world that counts.
 constexpr float PIECE = 4096;        // One piece of land. The depth picture covers three by three.
 
 // Push constants, for both halves.
