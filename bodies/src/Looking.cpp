@@ -24,7 +24,12 @@ public:
     Chosen(const World::Inside& its, const Choice* which) : inside(its), choice(which) {}
     bool ShouldCollideLocked(const JPH::Body& body) const override
     {
-        return !body.IsSensor() && inside.Mine(body) && (choice == nullptr || choice->Sees(inside.Of(body).name));
+        if (!inside.Mine(body))
+            return false;
+        const World::Inside::Kept& its = inside.Of(body);
+        if (its.zone)
+            return choice != nullptr && choice->SeesZone(its.name);
+        return choice == nullptr || choice->Sees(its.name);
     }
 
 private:
@@ -76,6 +81,7 @@ Found Tell(const World::Inside& inside, const JPH::Body& body, JPH::SubShapeID w
     Found found;
     found.who = inside.Of(body).name;
     World::Inside::Describe(body, where, found.part, found.material);
+    found.zone = inside.Of(body).zone;
     found.point = From(point, inside.settings.unit);
     found.away = From(away);
     found.share = share;

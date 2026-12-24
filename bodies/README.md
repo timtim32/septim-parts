@@ -72,7 +72,10 @@ world.AddJoint(knee);
   `rounds = 4`, `rest.seconds = 0.5` and `rest.way = 3`: they stir a little for long. In the hand every limb is pulled equally hard,
   whatever it weighs: `Grip::most = 225000 / weight`.
 - A person is a `Driven` body, which gets a new place in each step. Then zones and traps see them.
-- A zone does not see what already slept when it came.
+- **A zone** tells of everybody that `Meetings` lets it meet and that can move: awake, asleep or standing still, from its first step on. Who is in it is looked for after
+  each step, so what passes right through within one step is not told. Who is in stays in until he is 0.1 unit away from it. A zone of triangles sees only who touches the triangles;
+  make its shape `For::Loose` to have what is between them too. It does not see other shapes of triangles.
+- A ray finds a zone only when `Choice::SeesZone` says yes; `Found::zone` says that it is one.
 - **A ray** (`Ray`, `RayThrough`) meets a triangle only when it runs against the direction in `Piece::fronts`; the land's is up. Everything else, moved
   shapes too, is stopped from both sides. It does not meet a solid piece that it begins in.
 - **A moved shape** (`Sweep`, `SweepThrough`) that touches something at its start is stopped by it only when it goes further in, by more than a hundredth of a

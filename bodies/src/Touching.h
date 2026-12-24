@@ -32,7 +32,9 @@ public:
         Meet(a, b, where);
     }
 
-    // After a step: what began and what ended in it.
+    // After a step: who is in each zone, awake or asleep.
+    void Watch();
+    // After that: what began and what ended in it.
     void Tell(std::vector<Touch>& touches);
 
 private:
@@ -52,7 +54,13 @@ private:
     };
     static constexpr size_t TABLES = 16;
 
+    static std::uint64_t Key(const JPH::Body& a, const JPH::Body& b);
+    Table& TableOf(std::uint64_t key) { return tables[((key >> 32) * 31 + (key & 0xffffffff)) % TABLES]; }
     void Meet(const JPH::Body& a, const JPH::Body& b, const JPH::ContactManifold& where);
+    // `normal` goes from a to b.
+    void Begin(Pair& pair, const JPH::Body& a, const JPH::Body& b, JPH::SubShapeID partA, JPH::SubShapeID partB,
+               JPH::Vec3 point, JPH::Vec3 normal) const;
+    void Look(const JPH::Body& zone, const JPH::Body& body);
 
     World::Inside& inside;
     Table tables[TABLES];
@@ -64,6 +72,8 @@ class Asking final : public JPH::GroupFilter
 public:
     explicit Asking(const World::Inside& its) : inside(its) {}
     bool CanCollide(const JPH::CollisionGroup& one, const JPH::CollisionGroup& other) const override;
+    // Whether the game lets the two at these places meet, and no joint holds them apart.
+    bool MayMeet(std::uint32_t one, std::uint32_t other) const;
 
 private:
     const World::Inside& inside;

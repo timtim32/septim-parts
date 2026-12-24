@@ -77,7 +77,7 @@ struct Body
     bool awake = false; // What was just loaded sleeps, even when it hangs in the air.
 
     Motion motion = Motion::Loose; // Without a weight that means still.
-    bool zone = false;             // Stops nothing and only watches who is in it. It does not see what sleeps.
+    bool zone = false;             // Stops nothing and only watches who is in it, awake or asleep.
     std::uint32_t layer = 0;       // For Meetings.
 
     // 0 never moves by itself. Everything from here to `rest` is only for what has a weight.
@@ -158,17 +158,20 @@ struct Found
     Named who;
     std::uint32_t part = 0;
     std::uint32_t material = 0;
+    bool zone = false;
     Vec point;
     Vec away;        // Straight off the surface, towards where it came from. Of length 1.
     float share = 1; // Of the way that was free.
 };
 
-// Leaves bodies out of a search. Zones are never found.
+// Leaves bodies out of a search.
 class Choice
 {
 public:
     virtual ~Choice() = default;
     virtual bool Sees(const Named& body) const = 0;
+    // Asked of zones instead. Without a choice none is found.
+    virtual bool SeesZone(const Named&) const { return false; }
 };
 
 // Whether the things that lie on a body notice that it goes. No is for a piece of the world that is let go as a whole.

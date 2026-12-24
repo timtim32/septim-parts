@@ -107,6 +107,37 @@ void MeasureRays()
 
 TEST_CASE("what a ray costs") { MeasureRays(); }
 
+TEST_CASE("what zones cost")
+{
+    for (const int zones : {0, 100})
+    {
+        World world;
+        AddStill(world, Floor(1500, 60));
+        for (int i = 0; i < 100; ++i) // In each zone three things that sleep.
+        {
+            const Vec at = {static_cast<float>(i % 10) * 200 - 900, static_cast<float>(i / 10) * 200 - 900, 30};
+            for (int k = -1; k < 2; ++k)
+            {
+                Body body = Thing({Box({5, 5, 5})}, {at.x + 20 * static_cast<float>(k), at.y, 5});
+                body.awake = false;
+                world.Add(body);
+            }
+            Body zone;
+            zone.shape = Shape::Make({Box({50, 50, 30})}, Shape::For::Still);
+            zone.place.at = at;
+            zone.zone = true;
+            if (i < zones)
+                world.Add(zone);
+        }
+        Steps(world, 60);
+        const auto start = std::chrono::steady_clock::now();
+        for (int i = 0; i < STEPS; ++i)
+            world.Step();
+        const std::chrono::duration<double, std::milli> took = std::chrono::steady_clock::now() - start;
+        std::printf("%d zones with three things in each, all asleep: %.4f ms a step\n", zones, took.count() / STEPS);
+    }
+}
+
 TEST_CASE("what a step costs")
 {
     const World first; // Starts Jolt.

@@ -61,17 +61,19 @@ The rest is feel: a player would call it the same as today.
 
 - The game answers for each two bodies. The answer may change at any time.
 - What never moves, and what is driven, do not stop each other. But a person against a driven trap is told.
-- A zone stops nothing.
+- A zone stops nothing. It sees everything that the game lets it meet: people, loose things, limbs and driven things, awake or asleep, moving or not. Another
+  answer of the game counts from the next step, also for who is in it already.
 
 ## What the game is told
 
 - **A touch, once**, when it begins: both bodies, which piece of each and its material, the point, the direction of the surface, how fast each went there, and how
   fast they came together. That is for the sound and for the harm that a trap does; a second time would hurt twice. Lying, sliding and rolling on are not new touches.
 - **When it ends.** Falling asleep is no end.
-- The same for coming into a zone and leaving it.
+- The same for coming into a zone and leaving it. Who is in it when it appears, moves or grows comes in, in the first step. Lying still or falling
+  asleep in it is no going out; being taken out of the world is. What counts is where both are after a step.
 - What came close and passed is not told.
 - Always in the same order.
-- **What a line hits first, or a shape moved along a line**: body, piece, material, point, direction of the surface. Zones are not found.
+- **What a line hits first, or a shape moved along a line**: body, piece, material, point, direction of the surface. Zones are found only by who asks for them.
 - **Triangles stop rays from their front only.** The game gives the front as a direction, which often leans and need not fit the order of the corners. Without
   one, rays are stopped from both sides, as everything else always is. The direction told is that of the triangle itself, towards where the ray came from.
 - A ray that begins inside a box, ball, capsule, cylinder or hull does not meet that piece, and finds the next thing.

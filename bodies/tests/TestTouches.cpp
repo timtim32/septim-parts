@@ -214,6 +214,221 @@ TEST_CASE("a zone stops nothing and tells once who comes and who goes")
     CHECK(!world.Add(watch));
 }
 
+namespace
+{
+Body Watcher(Vec half, Vec at)
+{
+    Body zone;
+    zone.shape = Shape::Make({Box(half)}, Shape::For::Still);
+    zone.place.at = at;
+    zone.zone = true;
+    return zone;
+}
+
+Body Person(Vec at)
+{
+    Piece capsule;
+    capsule.kind = Piece::Kind::Capsule;
+    capsule.radius = 20;
+    capsule.ends[0] = {0, 0, 20};
+    capsule.ends[1] = {0, 0, 110};
+    Body person;
+    person.shape = Shape::Make({capsule}, Shape::For::Loose);
+    person.motion = Motion::Driven;
+    person.layer = PERSON;
+    person.place.at = at;
+    return person;
+}
+} // namespace
+
+TEST_CASE("a zone sees who sleeps or stands still in it, from its first step on")
+{
+    World world;
+    const BodyId floor = AddStill(world, Box({500, 500, 10}), {0, 0, -10});
+    Body stone = Thing({Box({5, 5, 5})}, {20, 20, 5});
+    stone.awake = false;
+    const BodyId sleeps = world.Add(stone), walker = world.Add(Person({-10, 0, 0}));
+    stone.place.at.x = 90;
+    const BodyId outside = world.Add(stone);
+    Steps(world, 10);
+    const BodyId zone = world.Add(Watcher({40, 40, 30}, {0, 0, 30})),
+                 second = world.Add(Watcher({40, 40, 30}, {5, 0, 30}));
+
+    CHECK(world.Step());
+    Count stoneIn, walkerIn, none;
+    const auto take = [&]
+    {
+        stoneIn.Take(world, zone, sleeps);
+        walkerIn.Take(world, zone, walker);
+        for (const BodyId other : {outside, floor, second})
+            none.Take(world, zone, other);
+    };
+    take();
+    CHECK_EQ(stoneIn.begins, 1);
+    CHECK_EQ(walkerIn.begins, 1);
+    REQUIRE(!walkerIn.all.empty());
+    CHECK(walkerIn.all[0].zone);
+    CHECK_EQ(walkerIn.all[0].speed, 0.0f);
+
+    // Minutes later nothing was told again.
+    Steps(world, 7200, take);
+    CHECK(!world.Read(sleeps).awake);
+    CHECK_EQ(stoneIn.begins + walkerIn.begins, 2);
+    CHECK_EQ(stoneIn.ends + walkerIn.ends, 0);
+
+    // Taken out, put back, and gone for good.
+    CHECK(world.TakeOut(walker));
+    Steps(world, 1, take);
+    CHECK_EQ(walkerIn.ends, 1);
+    CHECK(world.PutBack(walker));
+    Steps(world, 5, take);
+    CHECK_EQ(walkerIn.begins, 2);
+    world.Remove(sleeps);
+    Steps(world, 1, take);
+    CHECK_EQ(stoneIn.ends, 1);
+    world.Remove(zone);
+    Steps(world, 1, take);
+    CHECK_EQ(walkerIn.ends, 2);
+    CHECK_EQ(none.begins, 0);
+    Steps(world, 5, take);
+    CHECK_EQ(walkerIn.begins, 2);
+}
+
+TEST_CASE("a zone may grow, be put elsewhere and hang on something that swings")
+{
+    World world;
+    Body stone = Thing({Box({5, 5, 5})}, {60, 0, 0});
+    stone.awake = false;
+    const BodyId id = world.Add(stone);
+    Body watch = Watcher({20, 20, 20}, {0, 0, 0});
+    const BodyId zone = world.Add(watch);
+    Count in;
+    const auto after = [&](int steps) { Steps(world, steps, [&] { in.Take(world, zone, id); }); };
+    after(3);
+    CHECK_EQ(in.begins, 0);
+    CHECK(world.SetSize(zone, 3));
+    after(1);
+    CHECK_EQ(in.begins, 1);
+    CHECK(world.SetSize(zone, 1));
+    after(1);
+    CHECK_EQ(in.ends, 1);
+    CHECK(world.Put(zone, {{50, 0, 0}, {}}));
+    after(1);
+    CHECK_EQ(in.begins, 2);
+    CHECK(world.Put(zone, {{-100, 0, 0}, {}}));
+    after(1);
+    CHECK_EQ(in.ends, 2);
+
+    // It swings past the stone and back, and the stone sleeps on.
+    watch.motion = Motion::Driven;
+    const BodyId swings = world.Add(watch);
+    Count swung;
+    float round = 0;
+    Steps(world, 240,
+          [&]
+          {
+              swung.Take(world, swings, id);
+              round += 6.2831853f / 240;
+              CHECK(world.Drive(swings, {{150 * std::sin(round), 0, 0}, {}}));
+          });
+    CHECK_EQ(swung.begins, 2);
+    CHECK_EQ(swung.ends, 2);
+    CHECK(!world.Read(id).awake);
+}
+
+TEST_CASE("who may be in a zone may change at any time")
+{
+    struct Changing final : Meetings
+    {
+        bool yes = true;
+        bool MayMeet(const Named&, const Named&) const override { return yes; }
+    } rules;
+    Settings settings;
+    settings.meetings = &rules;
+    World world(settings);
+    const BodyId walker = world.Add(Person({0, 0, 0})), zone = world.Add(Watcher({40, 40, 40}, {0, 0, 40}));
+    Count in;
+    const auto after = [&](int steps) { Steps(world, steps, [&] { in.Take(world, zone, walker); }); };
+    after(1);
+    CHECK_EQ(in.begins, 1);
+    rules.yes = false;
+    after(1);
+    CHECK_EQ(in.ends, 1);
+    after(5);
+    rules.yes = true;
+    after(1);
+    CHECK_EQ(in.begins, 2);
+    CHECK_EQ(in.ends, 1);
+}
+
+TEST_CASE("who stands at the edge of a zone does not come in again and again")
+{
+    World world;
+    const BodyId walker = world.Add(Person({0, 0, 0})), zone = world.Add(Watcher({40, 40, 40}, {59.98f, 0, 40}));
+    Count in;
+    float breath = 0;
+    Steps(world, 200,
+          [&]
+          {
+              in.Take(world, zone, walker);
+              breath += 0.3f;
+              CHECK(world.Drive(walker, {{0.05f * std::sin(breath), 0, 0}, {}}));
+          });
+    CHECK_EQ(in.begins, 1);
+    CHECK_EQ(in.ends, 0);
+}
+
+TEST_CASE("a zone of triangles sees who touches them, their rounding too")
+{
+    World world;
+    Piece plate = Floor(50, 5);
+    plate.rounding = 0.7f;
+    Body watch;
+    watch.shape = Shape::Make({plate}, Shape::For::Still);
+    watch.zone = true;
+    const BodyId zone = world.Add(watch);
+    Body stone = Thing({Box({5, 5, 5})}, {10, 10, 5.5f});
+    stone.awake = false;
+    const BodyId on = world.Add(stone);
+    stone.place.at = {-20, 10, 6.5f};
+    const BodyId above = world.Add(stone);
+    Count in, high;
+    Steps(world, 3,
+          [&]
+          {
+              in.Take(world, zone, on);
+              high.Take(world, zone, above);
+          });
+    CHECK_EQ(in.begins, 1);
+    CHECK_EQ(high.begins, 0);
+}
+
+TEST_CASE("a ray finds a zone only for who asks for it")
+{
+    struct Zones final : Choice
+    {
+        bool Sees(const Named&) const override { return true; }
+        bool SeesZone(const Named& zone) const override { return zone.layer == SMOKE; }
+    } zones;
+    World world;
+    Body watch = Watcher({10, 10, 10}, {100, 0, 0});
+    watch.layer = SMOKE;
+    const BodyId smoke = world.Add(watch);
+    watch.layer = THING;
+    watch.place.at.x = 50;
+    world.Add(watch);
+    const BodyId wall = AddStill(world, Box({10, 10, 10}), {200, 0, 0});
+    CHECK(world.Ray({0, 0, 0}, {300, 0, 0}).who.body == wall);
+    const NotLayer others(THING);
+    CHECK(world.Ray({0, 0, 0}, {300, 0, 0}, &others).who.body == wall);
+    std::vector<Found> all;
+    world.RayThrough({0, 0, 0}, {300, 0, 0}, all, &zones);
+    REQUIRE(all.size() == 2);
+    CHECK(all[0].who.body == smoke && all[0].zone);
+    CHECK(all[1].who.body == wall && !all[1].zone);
+    CHECK(world.Sweep(Shape::Make({Box({2, 2, 2})}, Shape::For::Loose), {}, {300, 0, 0}, &zones).zone);
+}
+
 TEST_CASE("a person against a driven trap is told, and against a still wall not")
 {
     World world;

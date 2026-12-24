@@ -139,7 +139,7 @@ BodyId World::Add(const Body& body, std::string* wrong)
     if (canFall || motion == Motion::Driven)
     {
         settings.mAllowDynamicOrKinematic = true;
-        settings.mCollideKinematicVsNonDynamic = true; // A person in a zone, or against a trap that moves.
+        settings.mCollideKinematicVsNonDynamic = true; // A person against a trap that moves.
     }
     settings.mIsSensor = body.zone;
     settings.mNumVelocityStepsOverride = body.rounds;
@@ -163,6 +163,9 @@ BodyId World::Add(const Body& body, std::string* wrong)
     const JPH::AABox bounds = made->GetShape()->GetLocalBounds(); // About its middle.
     its.reach = JPH::Vec3::sMax(bounds.mMin.Abs(), bounds.mMax.Abs()).Length();
     its.rounding = form.rounding;
+    inside->roundest = std::max(inside->roundest, its.rounding);
+    if (its.zone)
+        inside->zones.push_back(made->GetID());
     its.core = form.core - made->GetShape()->GetCenterOfMass();
     Inside::Remember(its, *made);
     Inside::Settle(its, *made);
@@ -182,6 +185,7 @@ void World::Remove(BodyId body, Others others)
     while (!inside->Of(*inside->Find(body)).joints.empty())
         RemoveJoint({inside->Of(*inside->Find(body)).joints.back()});
     inside->Of(*inside->Find(body)).shape = nullptr;
+    inside->zones.erase(std::remove(inside->zones.begin(), inside->zones.end(), Id(body)), inside->zones.end());
     inside->Bodies().DestroyBody(Id(body));
 }
 
@@ -269,6 +273,7 @@ bool World::Step(JPH::JobSystem* workers)
         in.TurnBack(*body);
         tell(*body); // It fell asleep.
     }
+    in.touching.Watch();
     in.touching.Tell(touches);
     return error == JPH::EPhysicsUpdateError::None;
 }
@@ -401,6 +406,7 @@ bool World::SetSize(BodyId body, float size)
     }
     kept.reach *= grown;
     kept.rounding *= grown;
+    inside->roundest = std::max(inside->roundest, kept.rounding);
     kept.core *= grown;
     kept.size = size;
     for (const std::uint32_t number : kept.joints)

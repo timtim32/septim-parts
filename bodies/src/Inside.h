@@ -234,6 +234,8 @@ struct World::Inside
     std::vector<Kept> kept;
     std::vector<JPH::BodyID> movedLast, awakeBefore; // The last step.
     std::vector<JPH::BodyID> drivenLast, drivenNext;
+    std::vector<JPH::BodyID> zones;
+    float roundest = 0; // The largest rounding of triangles that any body had, in metres.
     std::uint32_t steps = 0;
 
     JPH::Body* Find(BodyId body) const
@@ -380,6 +382,12 @@ struct World::Inside
         // Every piece was given both: see Shape.cpp.
         part = static_cast<std::uint32_t>(body.GetShape()->GetSubShapeUserData(where));
         material = static_cast<const Material*>(body.GetShape()->GetMaterial(where))->number;
+    }
+
+    // In metres, and 0 for all but triangles.
+    float RoundingOf(const JPH::Body& body, JPH::SubShapeID where) const
+    {
+        return static_cast<const Material*>(body.GetShape()->GetMaterial(where))->rounding * Of(body).size;
     }
 
     State Tell(const JPH::Body& body) const
