@@ -424,6 +424,7 @@ One row per source file. "Contact" is any earlier contact of the author with the
 | `faces/tests/TestCases.cpp` | timtim32, with Claude, session `tree-part` | Own; what it expects stands in the cases of the describing side | None |
 | `faces/tests/TestDamage.cpp` | timtim32, with Claude, session `tree-part` | Own | None |
 | `faces/tests/TestFaces.cpp` | timtim32, with Claude, session `tree-part` | Own; what it expects follows from `faces/BEHAVIOUR.md` | None |
+| `faces/tools/FacesCompare.cpp` | timtim32, with Claude, session `tree-part` | Own; SHA-256 after FIPS 180-4; the layout of the measurements of the describing side | None |
 
 **ByroRedux and the tree files.** `trees/` rests on the notes and the tag table in `crates/spt` of
 [ByroRedux](https://github.com/matiaszanolli/ByroRedux), as they were on 2026-11-18, commit

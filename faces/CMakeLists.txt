@@ -7,6 +7,13 @@ if(NOT MSVC)
     target_compile_options(septim_faces PRIVATE -ffp-contract=off)
 endif()
 
+# Holds the part to the game's own files, on the computer of somebody who has them.
+if(PROJECT_IS_TOP_LEVEL)
+    add_executable(faces_compare tools/FacesCompare.cpp)
+    target_include_directories(faces_compare PRIVATE ../common/tests)
+    target_link_libraries(faces_compare PRIVATE septim_faces)
+endif()
+
 if(SEPTIM_PARTS_TESTS)
     add_executable(faces_tests tests/CountMemory.cpp tests/TestCases.cpp tests/TestDamage.cpp tests/TestFaces.cpp)
     target_link_libraries(faces_tests PRIVATE septim_faces septim_test)
