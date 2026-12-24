@@ -38,6 +38,9 @@ The rest is feel: a player would call it the same as today.
 - Loose things made of triangles are the hull around their corners; no hollow matters. Nearly flat ones have their rounding as thickness.
 - After a fall of 100 a plate or sword lies still in 1 to 2 seconds, dropped from the hand in half a second.
 - A roll of cloth pushed at 80 rolls 415 far, at 150 it rolls 771; pushed along its length at 100 it slides 44, at 250 it slides 178.
+- Slow things are braked: a roll that comes below 5.2 units and one radian a second loses 12% of both in every step: 3.5 after a tenth of a
+  second, 1.4 after two, 0.55 after three, and then it lies still. Faster it loses 8% in a second.
+- Nothing lands inside the floor, not even a sword that turns and lands on its point: in the game never more than a hair.
 - A stack stays up and settles within half a second.
 - Things at rest lie in each other by a tenth of a unit at most.
 - The top spin in the files is 31.4 radians a second, and things pass it: up to 75 after a hit.

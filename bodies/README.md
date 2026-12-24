@@ -91,10 +91,14 @@ world.AddJoint(knee);
   can do. The points are held by Jolt.
 - **Touches** are kept by pair of bodies, not by piece. Jolt also tells of what is only near; that counts when the two would meet within the half step.
 - **Falling asleep**: Jolt has one time for everything; here each body has its own. The part looks itself how long each body stayed in its place, or crept
-  so slowly that nobody sees it, and
-  Jolt only sees to it that what touches falls asleep together.
+  so slowly that nobody sees it, and Jolt only sees to it that what touches falls asleep together.
 - **Touches are used again only while two bodies hardly moved**, 0.02 millimetre: of something that rolls the old point lies behind its middle and
   pushes it on. With the millimetre of Jolt everything round ended up rolling at 8 units a second for ever.
+- **Slow things are braked**, as in the game: what is slower than 5.2 units and one radian a second loses 12% of both in each step, unless it is held or
+  in water. Without it a roll that hangs on an arrow for a moment rolls off again.
+- **Touches are seen ahead as far as a thing turns.** Jolt looks along the way of its middle, but the point of a
+  sword that turns comes down much faster, and went up to 1.8 units into the floor. Jolt also starts to look ahead at a
+  lower speed than by itself, for the end that swings down when the other end has hit.
 
 ## Build
 
