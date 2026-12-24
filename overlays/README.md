@@ -146,28 +146,40 @@ It may use set 1 from binding 1 on, the sets from 2 on, and more push constants 
 
 On an Apple M5 Pro, through MoltenVK. `overlays_card_tests` draws made-up things. `tools/compare_cases.py` draws the
 recorded draws of the game, puts the single points through both halves on the card, and lets the `compare.py` of the
-describing side judge them. Each draw is judged twice: as the card drew it, and worked out slowly by `compare.py` from
-what the vertex half gives.
+describing side judge them. The draws of small things are judged twice: as the card drew them, and worked out slowly by
+`compare.py` from what the vertex half gives.
 
-All 45 single points of small things are right, with nothing worth naming between them.
+All 359 single points are right. The furthest off is a third of what is allowed: the place in the pattern of a glow.
 
 | Recorded draw | Pixels | Middle colour off | Blocks | Single pixels | Time on the card, microseconds |
 |---|---:|---:|---:|---:|---:|
-| Flames | 372 | 1.2 % | 1.2 % | 1.4 % | 1.3 |
+| Flames | 372 | 1.2 % | 1.2 % | 1.4 % | 1.0 |
 | Smoke | 197 | 3.9 % | 4.0 % | 4.4 % | 1.5 |
-| Puff in the sun | 175 | 0.6 % | 0.6 % | 0.8 % | 1.2 |
-| Halo | 15,900 | 0.2 % | 0.2 % | 0.3 % | 0.7 |
+| Puff in the sun | 175 | 0.6 % | 0.6 % | 0.8 % | 1.1 |
+| Halo | 15,900 | 0.2 % | 0.2 % | 0.3 % | 0.8 |
 | Half solid | 184 | 1.3 % | 1.4 % | 9.1 % | 0.3 |
+| Glow that adds | 198 | 3.4 % | 3.4 % | 3.6 % | 0.6 |
+| Glow that mixes | 184 | 0.9 % | 0.9 % | 1.8 % | 0.7 |
+| Glow, the brightest counts | 197 | 0.6 % | 0.7 % | 1.1 % | 0.8 |
+| Mirror, a jar | 1,923 | 0.2 % | 0.3 % | 1.4 % | 1.2 |
+| Mirror, armour | 3,044 | 0.0 % | 1.6 % | 6.7 % | 4.4 |
+| Blood on a body | 49 | 0.9 % | 0.0 % | 1.3 % | 0.5 |
+| Blood on the ground | 6,450 | 0.5 % | 0.1 % | 0.0 % | 94 |
 
-Covered pixels are the same everywhere, and corners at most 0.0008 pixel off. The smoke is very dark; worked out slowly
-it is 4.0 % off as well. The single pixels of the last one lie in a fine picture seen from far away, where cards choose
-differently between its sizes.
+Covered pixels are the same but for the two of blood, 4.1 % of 49 and 1.3 % of 6,450. Corners are at most 0.006 pixel
+off. The smoke is very dark; worked out slowly it is 4.0 % off as well. The single pixels of half solid and of armour
+lie in a fine picture seen from far away, where cards choose differently between its sizes.
 
 `overlays_case time` draws a case 200 times in one pass and takes the quickest of 15 passes, while other programs use
 the card too.
 
 GitHub runs the made-up draws on Linux, on a graphics card in software.
 
-**Not checked:** a small thing that covers, and one with a cut-off, against a recording (made-up ones are tested);
-lightning and the sparks of spells, which were not recorded; in the game, on another real card, and next to the old
-shaders for time.
+The time of a glow or a mirror is that of the thing drawn once more, without the thing itself. The blood on the ground
+takes long because that piece of ground covers at least nine tenths of the screen, and each pixel of it looks at four
+stains.
+
+**Not checked:** bending, against a recording (its points are right, and made-up ones are tested); a glow in thick fog;
+blood turned by a quarter or more, but for its points; a small thing that covers, and one with a cut-off, against a
+recording (made-up ones are tested); lightning and the sparks of spells, which were not recorded; in the game, on
+another real card, and next to the old shaders for time.
