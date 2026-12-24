@@ -11,6 +11,7 @@ const int WAYS = 1;
 const int WAYS = 2;
 #endif
 // With -DDEPTH, for both halves too, it is stone with depth: the alpha of its picture is a height.
+// With -DFINE, not together with -DMATT, for both halves too, the ways of the light are worked out at each pixel instead of at the corners.
 #include "../../common/shaders/rows.glsl"
 
 layout(push_constant, row_major) uniform Numbers
@@ -32,6 +33,8 @@ vec3 Eye() { return rows[thing + 1u].xyz; }
 float ShinePower() { return rows[thing + 1u].w; }
 vec3 OwnLight() { return rows[thing + 2u].xyz; }
 float ShineLeft() { return rows[thing + 2u].w; }
+
+vec3 OneLong(vec3 way) { return way * inversesqrt(max(dot(way, way), 1e-12)); }
 
 int LampCount() { return min(int(has >> 16), LAMPS); }
 vec4 LampPlace(int lamp) { return rows[thing + 3u + 2u * uint(lamp)]; } // With 1 / the square of its reach.

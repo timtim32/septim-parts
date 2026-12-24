@@ -11,6 +11,7 @@
 #include <cstdlib>
 #include <cstring>
 #include <string>
+#include <utility>
 #include <vector>
 
 using namespace septim::things;
@@ -141,6 +142,7 @@ struct Square
         draw.numbers.resize(sizeof(numbers));
         std::memcpy(draw.numbers.data(), &numbers, sizeof(numbers));
         draw.vertex = (bones.empty() ? "thing_" : "body_") + std::to_string(slots) +
+                      (pixel.find("_fine") != std::string::npos ? "_fine" : "") +
                       (pixel.find("_depth") != std::string::npos ? "_depth" : "") +
                       (pixel.find("_matt") != std::string::npos ? "_matt.vert" : ".vert");
         draw.pixel = pixel;
@@ -184,7 +186,11 @@ Four Seen(card::Card& card, Square square, std::size_t x = SIDE / 2, std::size_t
 bool Near(float a, float b, float room = 0.006f) { return std::fabs(a - b) <= room; }
 bool Near(const Four& a, float r, float g, float b, float room = 0.006f)
 {
-    return Near(a[0], r, room) && Near(a[1], g, room) && Near(a[2], b, room);
+    const bool good = Near(a[0], r, room) && Near(a[1], g, room) && Near(a[2], b, room);
+    if (!good)
+        std::printf("  got %g %g %g, not %g %g %g\n", static_cast<double>(a[0]), static_cast<double>(a[1]),
+                    static_cast<double>(a[2]), static_cast<double>(r), static_cast<double>(g), static_cast<double>(b));
+    return good;
 }
 
 // A picture that tells its own place: red grows to the right and green down. Its alpha is one height. Of floats,
@@ -855,11 +861,12 @@ TEST_CASE("a second draw with other shaders hits the same pixels at the same dep
             row.bones[1] = row.bones[3] = 1;
         }
         std::vector<float> first;
-        for (const char* kind : {"", "_matt", "_depth", "_depth_matt"})
+        for (const char* kind : {"", "_matt", "_depth", "_depth_matt", "_fine", "_fine_depth"})
             for (const int room : {0, 1, 2, 4, 8})
             {
                 const bool matt = std::strstr(kind, "_matt") != nullptr;
-                if ((matt && room == 0) || (std::strcmp(kind, "_depth_matt") == 0 && room != 4))
+                if ((matt && room == 0) ||
+                    ((std::strcmp(kind, "_depth_matt") == 0 || std::strcmp(kind, "_fine_depth") == 0) && room != 4))
                     continue;
                 s.Room(room, kind);
                 s.lamps.clear();
@@ -1062,6 +1069,97 @@ TEST_CASE("a stone of middle height looks as a plain thing, with lamps, shine an
             const Four matt = Seen(*card, s);
             s.Room(room, "_depth_matt");
             CHECK(Near(Seen(*card, s), matt[0], matt[1], matt[2], 1e-4f));
+        }
+}
+
+TEST_CASE("with fine light a lamp close by is worked out at the pixel, with its shine")
+{
+    card::Card* card = Here();
+    if (!card)
+        return;
+    for (const int room : {1, 2, 4, 8})
+        for (const bool body : {false, true})
+        {
+            Square s;
+            s.Room(room, "_fine");
+            if (body)
+                s.bones = {1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0};
+            s.Shine({0, 0, 1}, 1e4f, {1, 0.5f, 0});
+            // Pixel 4 lies 1/9 to the left of the middle and above it, as in the pictures of the game, and pixel 2 5/9.
+            const float middle = 1 / std::sqrt(1 + 2.0f / 81), aside = 1 / std::sqrt(1 + 26.0f / 81);
+            CHECK(Near(Seen(*card, s), middle, middle / 2, 0));
+            CHECK(Near(Seen(*card, s, 2), aside, aside / 2, 0));
+            Set(s.thing.eye, {0, 0, 1});
+            s.numbers.has = SHINE;
+            for (const auto& [x, cosine] : {std::pair<std::size_t, float>{4, middle}, {2, aside}})
+            {
+                const float all = cosine + std::pow(cosine, 30.0f);
+                CHECK(Near(Seen(*card, s, x), all, all / 2, 0));
+            }
+        }
+    // With the way from the corners it is as dark in the middle as there.
+    Square s;
+    s.Room(1);
+    s.Shine({0, 0, 1}, 1e4f, {1, 0.5f, 0});
+    CHECK(Near(Seen(*card, s)[0], 1 / std::sqrt(3.0f)));
+}
+
+TEST_CASE("with fine light a bent surface is not darker between its corners")
+{
+    card::Card* card = Here();
+    if (!card)
+        return;
+    for (const char* kind : {"", "_fine"})
+    {
+        Square s;
+        s.Room(0, kind);
+        s.Sun({0, 0, 1});
+        for (int i = 0; i < 4; ++i)
+        {
+            const float turned = i & 1 ? 60.0f : -60.0f;
+            s.rows[i].facing = Right(turned);
+            s.rows[i].right = Right(turned + 90);
+        }
+        const float want = *kind ? 1 / std::sqrt(1 + 3.0f / 81) : 0.5f; // Turned a little at 1/9 from the middle.
+        CHECK(Near(Seen(*card, s), want, want, want));
+    }
+}
+
+TEST_CASE("on a flat surface with everything far away fine light is the same light")
+{
+    card::Card* card = Here();
+    if (!card)
+        return;
+    for (const int room : {0, 1, 2, 4, 8})
+        for (const char* kind : {"", "_glow", "_holes", "_depth"})
+        {
+            const bool deep = std::strcmp(kind, "_depth") == 0, holes = std::strcmp(kind, "_holes") == 0;
+            if ((deep && room != 4) || (holes && room != 0 && room != 4))
+                continue;
+            Square s;
+            const card::Picture places = Places(0.9f);
+            if (deep)
+                s.picture = &places;
+            s.Room(room, kind);
+            s.numbers.has = SHINE | FOG | CORNER_COLOURS;
+            s.rows[1].colour = {0.2f, 0.7f, 1};
+            SetFog(s.light, 0, 5);
+            Set(s.light.fog, {0.3f, 0.1f, 0.2f});
+            Set(s.light.sky, {0.1f, 0.2f, 0.1f});
+            Set(s.thing.ownLight, {0.4f, 0, 0});
+            s.glow = {1, 1, 1, 1};
+            s.colour = {0.5f, 0.6f, 0.7f, 0.8f};
+            s.bump = {0.6f, 0.4f, 0.9f, 0.7f};
+            s.thing.shineLeft = 0.7f;
+            s.Sun(Right(40), {0.5f, 0.6f, 0.4f});
+            s.Look(Up(-30));
+            for (int i = 0; i < room; ++i)
+                s.Shine({3e5f * static_cast<float>(i % 3), -9e4f * static_cast<float>(i), 4e5f}, 1e6f, {0.2f, 0.3f, 1});
+            const Four want = Seen(*card, s);
+            s.Room(room, (std::string("_fine") + kind).c_str());
+            const Four got = Seen(*card, s);
+            CHECK(Near(got, want[0], want[1], want[2], 1e-3f));
+            CHECK(Near(got[3], want[3], 1e-5f));
         }
 }
 
