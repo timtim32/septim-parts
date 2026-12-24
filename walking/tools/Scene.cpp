@@ -1,6 +1,5 @@
 #include "Scene.h"
 
-#include <Jolt/Core/Factory.h>
 #include <Jolt/Physics/Body/BodyCreationSettings.h>
 #include <Jolt/Physics/Collision/Shape/BoxShape.h>
 #include <Jolt/Physics/Collision/Shape/CapsuleShape.h>
@@ -9,7 +8,6 @@
 #include <Jolt/Physics/Collision/Shape/MeshShape.h>
 #include <Jolt/Physics/Collision/Shape/SphereShape.h>
 #include <Jolt/Physics/Collision/Shape/StaticCompoundShape.h>
-#include <Jolt/RegisterTypes.h>
 
 #include <fstream>
 #include <sstream>
@@ -55,15 +53,6 @@ struct Parts
     int count = 0;
 };
 } // namespace
-
-void StartJolt()
-{
-    if (JPH::Factory::sInstance != nullptr)
-        return; // Once is enough.
-    JPH::RegisterDefaultAllocator();
-    JPH::Factory::sInstance = new JPH::Factory();
-    JPH::RegisterTypes();
-}
 
 std::string Scene::Read(const std::string& file)
 {

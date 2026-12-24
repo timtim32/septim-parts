@@ -30,7 +30,9 @@ const Outcome& now = person.Step(world, ask, seconds);
 
 - **One `Person` for each person**, small and without anything shared, so several threads may each do some, as long as nobody changes the
   world meanwhile. The world is only read.
-- **The program starts Jolt itself**: its allocator, factory and types.
+- **The program starts Jolt**: with `septim::jolt::Start()` of [common/jolt](../common/jolt), as [bodies](../bodies) does, or in its own way.
+- **With `bodies`** `physics` is the `Physics()` of its world. Zones are in there too, and `everythingButHimself` must leave them out: they are sensors. The body with which
+  others meet him is a driven one. [This test](../common/jolt/tests/TestTogether.cpp) shows it.
 - **Lengths are game units.** `World::unit` says how long one is in Jolt.
 - A long frame is done in pieces of a 60th of a second.
 - **Others meet him as a body** in the world that the game moves with him: `Person::BodyForOthers`, a radius of 20 for a person and 51 for an
@@ -85,7 +87,7 @@ How broad a horse is was not measured, nor how big other animals are: see questi
 
 ## Build
 
-Jolt is not in this repository. Give one of these, or the part is left out:
+Jolt is not in this repository, and [common/jolt](../common/jolt/CMakeLists.txt) finds it. Give one of these, or the part is left out:
 
 | | |
 |---|---|
