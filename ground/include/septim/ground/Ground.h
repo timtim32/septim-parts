@@ -7,7 +7,6 @@
 
 #include <algorithm>
 #include <cstdint>
-#include <cstring>
 
 namespace septim
 {
@@ -141,15 +140,9 @@ public:
     // A piece and the lamps that shine on it, at most MOST_LAMPS. NONE, with nothing written, with more.
     std::uint32_t Put(const Piece& piece, const Lamp* lamps = nullptr, std::uint32_t count = 0) noexcept
     {
-        if (count > MOST_LAMPS || (count > 0 && !lamps))
-            return NONE;
-        void* const to = Take(sizeof(piece) + count * sizeof(Lamp));
-        if (!to)
-            return NONE;
-        std::memcpy(to, &piece, sizeof(piece));
-        if (count > 0)
-            std::memcpy(static_cast<unsigned char*>(to) + sizeof(piece), lamps, count * sizeof(Lamp));
-        return static_cast<std::uint32_t>((BytesUsed() - sizeof(piece) - count * sizeof(Lamp)) / 16);
+        return count > MOST_LAMPS || (count > 0 && !lamps)
+                   ? NONE
+                   : PutBytes(&piece, sizeof(piece), lamps, count * sizeof(Lamp));
     }
 };
 } // namespace ground
