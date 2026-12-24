@@ -133,10 +133,35 @@ double Middle(std::vector<double> v)
     return v[v.size() / 2];
 }
 
-// `cold`: other work has put the particles out of the nearest memory before each picture, as in a game.
-void Time(const std::shared_ptr<const Effect>& effect, std::size_t count, bool cold)
+enum class Memory
 {
-    std::vector<Copy> copies = CopiesOf(effect, count);
+    Warm,
+    Cold, // Other work has put the particles out of the nearest memory before each picture, as in a game.
+    Apart // And the copies lie far from each other, in no order: a computer cannot guess which comes next.
+};
+
+void Time(const std::shared_ptr<const Effect>& effect, std::size_t count, Memory memory)
+{
+    const bool cold = memory != Memory::Warm;
+    std::vector<Copy> copies;
+    std::vector<std::vector<char>> between;
+    std::vector<std::size_t> order;
+    std::string error;
+    std::uint64_t chance = 1;
+    for (std::size_t c = 0; c < count; ++c)
+    {
+        if (std::optional<Copy> copy = Copy::Make(effect, c, error))
+            copies.push_back(std::move(*copy));
+        if (memory == Memory::Apart)
+            for (int i = 0; i < 20; ++i)
+            {
+                chance = chance * 6364136223846793005ULL + 1442695040888963407ULL;
+                between.emplace_back(16 + (chance >> 33) % 3000);
+            }
+        order.push_back(c);
+        if (memory == Memory::Apart)
+            std::swap(order[c], order[(chance >> 33) % (c + 1)]);
+    }
     std::vector<Drawn> drawn(MostRoom(*effect));
     std::vector<std::uint64_t> other(cold ? 8 << 20 : 0, 1); // 64 MB.
     std::vector<double> steps, writes;
@@ -147,7 +172,7 @@ void Time(const std::shared_ptr<const Effect>& effect, std::size_t count, bool c
         for (const std::uint64_t v : other)
             kept += v;
         const Clock::time_point begin = Clock::now();
-        for (std::size_t c = 0; c < copies.size(); ++c)
+        for (const std::size_t c : order)
         {
             StepInput input;
             input.seconds = 1.0 / 60;
@@ -156,9 +181,10 @@ void Time(const std::shared_ptr<const Effect>& effect, std::size_t count, bool c
         }
         const Clock::time_point middle = Clock::now();
         std::size_t now = 0;
-        for (const Copy& copy : copies)
-            for (std::size_t s = 0; s < copy.Systems(); ++s)
+        for (const std::size_t c : order)
+            for (std::size_t s = 0; s < copies[c].Systems(); ++s)
             {
+                const Copy& copy = copies[c];
                 copy.Write(s, drawn.data());
                 kept += static_cast<std::uint64_t>(drawn.empty() ? 0 : drawn[0].halfSide > 0);
                 now += copy.Living(s);
@@ -170,8 +196,9 @@ void Time(const std::shared_ptr<const Effect>& effect, std::size_t count, bool c
         writes.push_back(std::chrono::duration<double, std::micro>(end - middle).count());
         living = std::max(living, now);
     }
-    std::printf("  %s: step %.1f us, write %.1f us; at most %zu alive%s\n", cold ? "cold" : "warm", Middle(steps),
-                Middle(writes), living, kept == 1 ? "." : "");
+    const char* const names[] = {"warm", "cold", "apart"};
+    std::printf("  %s: step %.1f us, write %.1f us; at most %zu alive%s\n", names[static_cast<int>(memory)],
+                Middle(steps), Middle(writes), living, kept == 1 ? "." : "");
 }
 } // namespace
 
@@ -193,8 +220,8 @@ int main(int argc, char** argv)
                     path.substr(path.find_last_of("/\\") + 1).c_str());
         if (count > 0)
         {
-            Time(effect, count, false);
-            Time(effect, count, true);
+            for (const Memory memory : {Memory::Warm, Memory::Cold, Memory::Apart})
+                Time(effect, count, memory);
         }
     }
     return 0;
