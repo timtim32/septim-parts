@@ -45,7 +45,7 @@ Shed ShedOn(Spot s, vec3 way, vec3 middle, vec3 strength, bool shines)
     {
         const float seen = dot(s.faces, middle) * inversesqrt(max(dot(middle, middle), 1e-12));
         const float turned = angle * inversesqrt(max(dot(way, way), 1e-12));
-        shed.shine = min(strength * (Shine(seen, ShinePower(), turned) * s.shines), 1.0) * ShineLeft();
+        shed.shine = min(strength * (ShineLeft() * Shine(seen, ShinePower(), turned) * s.shines), 1.0);
     }
     return shed;
 }

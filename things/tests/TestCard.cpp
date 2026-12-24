@@ -617,25 +617,32 @@ TEST_CASE("the shine of a lamp fades with the distance, and is held at 1 for eac
     }
 }
 
-TEST_CASE("less shine is left of the sun and of every lamp, and all of their light")
+TEST_CASE("less shine is left of the sun and of every lamp, before it is held at 1, and all of their light")
 {
     card::Card* card = Here();
     if (!card)
         return;
+    const float shares[] = {1, 0.75f, 0.5f, 0.25f, 0.1f, 0};
+    // For light 1, 2 and 3.
+    const float table[3][6] = {
+        {0.8f, 0.6f, 0.4f, 0.2f, 0.08f, 0}, {1, 1, 0.8f, 0.4f, 0.16f, 0}, {1, 1, 1, 0.6f, 0.24f, 0}};
     for (const bool body : {false, true})
-        for (const float left : {1.0f, 0.75f, 0.25f, 0.0f})
+        for (std::size_t i = 0; i < 6; ++i)
         {
             Square s;
             s.Room(4);
             if (body)
                 s.bones = {1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0};
             s.numbers.has = SHINE;
-            s.thing.shineLeft = left;
+            s.thing.shineLeft = shares[i];
+            s.bump[3] = 0.8f;
             s.colour = {0.5f, 0.5f, 0.5f, 1};
-            s.Sun({0, 0, 1}, {0.5f, 2, 0}); // The green of its shine is held at 1 first.
-            s.Shine({0, 0, 5000}, 1e4f, {0, 4, 1});
-            s.Shine({0, 0, 5000}, 1e4f, {0, 0, 1});
-            CHECK(Near(Seen(*card, s), 0.25f + 0.5f * left, 2.5f + 2 * left, 0.75f + 1.5f * left));
+            const float one = table[0][i], two = table[1][i], three = table[2][i];
+            s.Sun({0, 0, 1}, {1, 2, 3});
+            CHECK(Near(Seen(*card, s), 0.5f + one, 1 + two, 1.5f + three));
+            s.Shine({0, 0, 5000}, 1e7f, {3, 1, 2});
+            s.Shine({0, 0, 5000}, 1e7f, {0, 0, 2});
+            CHECK(Near(Seen(*card, s), 2 + one + three, 1.5f + two + one, 3.5f + three + 2 * two));
         }
 }
 
