@@ -67,6 +67,9 @@ void PutWord(std::uint8_t* b, unsigned v)
 
 int Whole(float v, int most) { return static_cast<int>(std::clamp(v, 0.0f, static_cast<float>(most)) + 0.5f); }
 
+// How often the ends of a block are worked out again with the steps that the points took.
+constexpr int AGAIN = 2;
+
 struct Vec
 {
     float r = 0, g = 0, b = 0;
@@ -111,247 +114,271 @@ struct FlatTable
     }
 };
 
-// The points of a block that have a colour.
-struct Points
+// One number for each point of a block. The loops over these are plain, and sums go in four parts, so that a compiler
+// can do four points at once.
+using Sixteen = float[16];
+
+float Sum(const Sixteen& v)
 {
-    float r[16], g[16], b[16];
-    int where[16];
-    int count = 0;
+    float part[4] = {};
+    for (int i = 0; i < 16; i += 4)
+        for (int l = 0; l < 4; ++l)
+            part[l] += v[i + l];
+    return part[0] + part[1] + (part[2] + part[3]);
+}
+// Of the products of two.
+float Sum(const Sixteen& v, const Sixteen& w)
+{
+    float part[4] = {};
+    for (int i = 0; i < 16; i += 4)
+        for (int l = 0; l < 4; ++l)
+            part[l] += v[i + l] * w[i + l];
+    return part[0] + part[1] + (part[2] + part[3]);
+}
+
+struct Colours
+{
+    Sixteen r, g, b;
+    Sixteen there; // 0 for a hole, 1 for all others.
+    float count;
 };
 
 struct Fit
 {
     unsigned first = 0, second = 0;
-    std::uint8_t picks[16] = {}; // For each of the points.
+    Sixteen steps; // Of each point, from the second end to the first.
     float error = 1e30f;
 };
 
-// Gives every point the nearest colour. With holes there are three colours, otherwise four.
-Fit Try(const Points& points, unsigned first, unsigned second, bool holes)
+// Between the ends lie two colours, or one in a block with holes. So the first end lies three or two steps away.
+float StepsOf(bool holes) { return holes ? 2.0f : 3.0f; }
+
+// Gives every point the nearest colour: all of them lie on one line, so its place along that line says which.
+void Try(const Colours& points, unsigned first, unsigned second, bool holes, Fit& fit)
 {
-    Fit fit;
     // The order of the two says whether there can be a hole.
     if (holes ? first > second : first < second)
         std::swap(first, second);
     fit.first = first;
     fit.second = second;
-    fit.error = 0;
-    Colour p[4];
-    Palette(first, second, holes, p);
-    const int colours = holes ? 3 : 4;
-    float best[16];
-    std::fill(best, best + 16, 1e30f);
-    int pick[16] = {};
-    for (int c = 0; c < colours; ++c)
+    const Colour one = Wide(first), other = Wide(second);
+    const float r = static_cast<float>(other.r), g = static_cast<float>(other.g), b = static_cast<float>(other.b);
+    const float dr = static_cast<float>(one.r) - r, dg = static_cast<float>(one.g) - g,
+                db = static_cast<float>(one.b) - b;
+    const float all = StepsOf(holes), length = dr * dr + dg * dg + db * db;
+    const float scale = length > 0 ? all / length : 0, share = 1 / all;
+    // With two equal ends every point gets the first.
+    const float half = length > 0 ? 0.5f : all;
+    Sixteen off;
+    for (int i = 0; i < 16; ++i)
     {
-        const float r = static_cast<float>(p[c].r), g = static_cast<float>(p[c].g), b = static_cast<float>(p[c].b);
-        for (int i = 0; i < 16; ++i)
-        {
-            const float dr = points.r[i] - r, dg = points.g[i] - g, db = points.b[i] - b;
-            const float d = dr * dr + dg * dg + db * db;
-            pick[i] = d < best[i] ? c : pick[i];
-            best[i] = d < best[i] ? d : best[i];
-        }
+        const float x = points.r[i] - r, y = points.g[i] - g, z = points.b[i] - b;
+        float at = (x * dr + y * dg + z * db) * scale;
+        at = at > 0 ? at : 0;
+        at = (at < all ? at : all) + half;
+        const float step = static_cast<float>(static_cast<int>(at)), part = step * share;
+        const float ex = x - part * dr, ey = y - part * dg, ez = z - part * db;
+        fit.steps[i] = step;
+        off[i] = (ex * ex + ey * ey + ez * ez) * points.there[i];
     }
-    for (int i = 0; i < points.count; ++i)
-    {
-        fit.picks[i] = static_cast<std::uint8_t>(pick[i]);
-        fit.error += best[i];
-    }
-    return fit;
+    fit.error = Sum(off);
 }
 
-// The two ends that fit best when every point keeps the colour it has.
-bool Better(const Points& points, const Fit& fit, bool holes, Vec& first, Vec& second)
+// The two ends that fit best when every point keeps its step.
+bool Better(const Colours& points, const Sixteen& steps, bool holes, Vec& first, Vec& second)
 {
-    static constexpr float FOUR[4] = {1, 0, 2 / 3.0f, 1 / 3.0f}, THREE[4] = {1, 0, 0.5f, 0};
-    float aa = 0, ab = 0, bb = 0;
-    Vec a, b;
-    for (int i = 0; i < points.count; ++i)
+    const float share = 1 / StepsOf(holes);
+    Sixteen s, t;
+    for (int i = 0; i < 16; ++i)
     {
-        const float s = holes ? THREE[fit.picks[i]] : FOUR[fit.picks[i]], t = 1 - s;
-        aa += s * s;
-        ab += s * t;
-        bb += t * t;
-        a = {a.r + s * points.r[i], a.g + s * points.g[i], a.b + s * points.b[i]};
-        b = {b.r + t * points.r[i], b.g + t * points.g[i], b.b + t * points.b[i]};
+        s[i] = steps[i] * share * points.there[i];
+        t[i] = points.there[i] - s[i];
     }
+    const float aa = Sum(s, s), ab = Sum(s, t), bb = Sum(t, t);
     const float whole = aa * bb - ab * ab;
-    if (!(whole > 1e-4f))
+    if (!(whole > 1e-3f))
         return false; // All points have one colour.
     const float f = 1 / whole;
-    first = {(a.r * bb - b.r * ab) * f, (a.g * bb - b.g * ab) * f, (a.b * bb - b.b * ab) * f};
-    second = {(b.r * aa - a.r * ab) * f, (b.g * aa - a.g * ab) * f, (b.b * aa - a.b * ab) * f};
+    const auto solve = [&](const Sixteen& v, float& one, float& other)
+    {
+        const float a = Sum(s, v), b = Sum(t, v);
+        one = (a * bb - b * ab) * f;
+        other = (b * aa - a * ab) * f;
+    };
+    solve(points.r, first.r, second.r);
+    solve(points.g, first.g, second.g);
+    solve(points.b, first.b, second.b);
     return true;
 }
 
-Fit PackColours(const Points& points, bool holes)
+void PackColours(const Colours& points, bool holes, Fit& fit)
 {
-    const float share = 1 / static_cast<float>(points.count);
-    Vec mean, low{255, 255, 255}, high;
-    for (int i = 0; i < points.count; ++i)
+    const float share = 1 / points.count;
+    const Vec mean{Sum(points.r, points.there) * share, Sum(points.g, points.there) * share,
+                   Sum(points.b, points.there) * share};
+    Sixteen r, g, b;
+    for (int i = 0; i < 16; ++i)
     {
-        mean = {mean.r + points.r[i] * share, mean.g + points.g[i] * share, mean.b + points.b[i] * share};
-        low = {std::min(low.r, points.r[i]), std::min(low.g, points.g[i]), std::min(low.b, points.b[i])};
-        high = {std::max(high.r, points.r[i]), std::max(high.g, points.g[i]), std::max(high.b, points.b[i])};
+        r[i] = (points.r[i] - mean.r) * points.there[i];
+        g[i] = (points.g[i] - mean.g) * points.there[i];
+        b[i] = (points.b[i] - mean.b) * points.there[i];
     }
-    const float wide = std::max({high.r - low.r, high.g - low.g, high.b - low.b});
-    if (wide < 1.5f && !holes)
+    const float rr = Sum(r, r), gg = Sum(g, g), bb = Sum(b, b);
+    if (rr + gg + bb < 4 && !holes) // Half a step from the mean, or less.
     {
         static const FlatTable TABLE; // Never changes.
-        const Ends r = TABLE.five[Whole(mean.r, 255)], g = TABLE.six[Whole(mean.g, 255)],
-                   b = TABLE.five[Whole(mean.b, 255)];
-        return Try(points, static_cast<unsigned>(r.near << 11 | g.near << 5 | b.near),
-                   static_cast<unsigned>(r.far << 11 | g.far << 5 | b.far), false);
+        const Ends one = TABLE.five[Whole(mean.r, 255)], two = TABLE.six[Whole(mean.g, 255)],
+                   three = TABLE.five[Whole(mean.b, 255)];
+        return Try(points, static_cast<unsigned>(one.near << 11 | two.near << 5 | three.near),
+                   static_cast<unsigned>(one.far << 11 | two.far << 5 | three.far), false, fit);
     }
 
-    float rr = 0, rg = 0, rb = 0, gg = 0, gb = 0, bb = 0;
-    for (int i = 0; i < points.count; ++i)
-    {
-        const float r = points.r[i] - mean.r, g = points.g[i] - mean.g, b = points.b[i] - mean.b;
-        rr += r * r;
-        rg += r * g;
-        rb += r * b;
-        gg += g * g;
-        gb += g * b;
-        bb += b * b;
-    }
     // The direction in which the colours differ most: the matrix pulls any other toward it.
+    const float rg = Sum(r, g), rb = Sum(r, b), gb = Sum(g, b);
     Vec line = rr >= gg && rr >= bb ? Vec{rr, rg, rb} : gg >= bb ? Vec{rg, gg, gb} : Vec{rb, gb, bb};
-    for (int i = 0; i < 6; ++i)
-    {
-        const float most = std::max({std::fabs(line.r), std::fabs(line.g), std::fabs(line.b)});
-        if (!(most > 1e-6f))
-            break;
-        const Vec l{line.r / most, line.g / most, line.b / most};
-        line = {rr * l.r + rg * l.g + rb * l.b, rg * l.r + gg * l.g + gb * l.b, rb * l.r + gb * l.g + bb * l.b};
-    }
-    int least = 0, most = 0;
-    float leastAt = 1e30f, mostAt = -1e30f;
-    for (int i = 0; i < points.count; ++i)
-    {
-        const float at = points.r[i] * line.r + points.g[i] * line.g + points.b[i] * line.b;
-        if (at < leastAt)
+    const float small = 1 / (rr + gg + bb + 1e-6f); // Keeps the numbers near 1.
+    for (int i = 0; i < 4; ++i)
+        line = {(rr * line.r + rg * line.g + rb * line.b) * small, (rg * line.r + gg * line.g + gb * line.b) * small,
+                (rb * line.r + gb * line.g + bb * line.b) * small};
+    Sixteen at;
+    float low[4] = {}, high[4] = {}; // The mean lies at 0, and a hole too.
+    for (int i = 0; i < 16; i += 4)
+        for (int l = 0; l < 4; ++l)
         {
-            leastAt = at;
-            least = i;
+            const float v = r[i + l] * line.r + g[i + l] * line.g + b[i + l] * line.b;
+            at[i + l] = v;
+            low[l] = v < low[l] ? v : low[l];
+            high[l] = v > high[l] ? v : high[l];
         }
-        if (at > mostAt)
-        {
-            mostAt = at;
-            most = i;
-        }
-    }
-    Fit fit = Try(points, Narrow({points.r[most], points.g[most], points.b[most]}),
-                  Narrow({points.r[least], points.g[least], points.b[least]}), holes);
-    for (int i = 0; i < 3 && fit.error > 0; ++i)
+    const float least = std::min(std::min(low[0], low[1]), std::min(low[2], low[3]));
+    const float most = std::max(std::max(high[0], high[1]), std::max(high[2], high[3]));
+
+    // Every point takes a step as if the ends were the outermost points. The best ends for those steps are the first
+    // try.
+    Vec first = mean, second = mean;
+    if (most > least)
     {
-        Vec first, second;
-        if (!Better(points, fit, holes, first, second))
+        const float scale = StepsOf(holes) / (most - least);
+        for (int i = 0; i < 16; ++i)
+            fit.steps[i] = static_cast<float>(static_cast<int>((at[i] - least) * scale + 0.5f));
+        Better(points, fit.steps, holes, first, second);
+    }
+    Try(points, Narrow(first), Narrow(second), holes, fit);
+    for (int i = 0; i < AGAIN && fit.error > 0; ++i)
+    {
+        if (!Better(points, fit.steps, holes, first, second))
             break;
-        const Fit next = Try(points, Narrow(first), Narrow(second), holes);
+        const unsigned one = Narrow(first), other = Narrow(second);
+        if ((one == fit.first && other == fit.second) || (one == fit.second && other == fit.first))
+            break;
+        Fit next;
+        Try(points, one, other, holes, next);
         if (!(next.error < fit.error))
             break;
         fit = next;
     }
-    return fit;
 }
 
-void PackColourBlock(const float (&in)[16][4], bool mayHaveHoles, std::uint8_t* block)
+void PackColourBlock(const float (&in)[4][16], bool mayHaveHoles, std::uint8_t* block)
 {
-    Points points;
+    Colours points;
     for (int i = 0; i < 16; ++i)
-        if (!mayHaveHoles || in[i][3] >= 128)
-        {
-            points.r[points.count] = in[i][0];
-            points.g[points.count] = in[i][1];
-            points.b[points.count] = in[i][2];
-            points.where[points.count++] = i;
-        }
+    {
+        points.r[i] = in[0][i];
+        points.g[i] = in[1][i];
+        points.b[i] = in[2][i];
+        points.there[i] = !mayHaveHoles || in[3][i] >= 128 ? 1.0f : 0.0f;
+    }
+    points.count = Sum(points.there);
     const bool holes = points.count < 16;
-    std::uint32_t picks = holes ? 0xFFFFFFFF : 0;
+    std::uint32_t picks = 0;
     Fit fit;
     if (points.count > 0)
-    {
-        for (int i = points.count; i < 16; ++i) // So that every loop can be over 16.
-            points.r[i] = points.g[i] = points.b[i] = 0;
-        fit = PackColours(points, holes);
-        for (int i = 0; i < points.count; ++i)
-        {
-            const int at = 2 * points.where[i];
-            picks = (picks & ~(3u << at)) | std::uint32_t{fit.picks[i]} << at;
-        }
-    }
-    // Two ends that are equal make a block with holes. Then no point may pick the last colour.
-    if (!holes && fit.first == fit.second)
-        picks = 0;
+        PackColours(points, holes, fit);
+    // Which number stands for a step. Two ends that are equal make a block with holes, and there every point has the
+    // first.
+    static constexpr std::uint32_t FOUR[4] = {1, 3, 2, 0}, THREE[4] = {1, 2, 0, 0};
+    const std::uint32_t(&numbers)[4] = holes ? THREE : FOUR;
+    for (int i = 0; i < 16; ++i)
+        picks |= (points.there[i] > 0 ? numbers[static_cast<int>(fit.steps[i])] : 3u) << 2 * i;
     PutWord(block, fit.first);
     PutWord(block + 2, fit.second);
     PutWord(block + 4, picks & 0xFFFF);
     PutWord(block + 6, picks >> 16);
 }
 
-float TryAlpha(const float (&in)[16][4], int first, int second, std::uint8_t (&picks)[16])
+void PackAlphaBlock(const float (&in)[4][16], std::uint8_t* block)
 {
-    int p[8];
-    AlphaPalette(first, second, p);
-    float error = 0;
-    for (int i = 0; i < 16; ++i)
-    {
-        float best = 1e30f;
-        for (int c = 0; c < 8; ++c)
-        {
-            const float d = in[i][3] - static_cast<float>(p[c]);
-            if (d * d < best)
-            {
-                best = d * d;
-                picks[i] = static_cast<std::uint8_t>(c);
-            }
-        }
-        error += best;
-    }
-    return error;
-}
-
-void PackAlphaBlock(const float (&in)[16][4], std::uint8_t* block)
-{
-    // Once with 8 steps between the least and the most, and once with 6 between those that are not 0 or 255, which then
+    const Sixteen& alpha = in[3];
+    // Once with 8 values from the least to the most, and once with 6 between those that are not 0 or 255, which then
     // have a place of their own.
-    float low = 255, high = 0, innerLow = 255, innerHigh = 0;
-    for (const auto& point : in)
-    {
-        const float a = point[3];
-        low = std::min(low, a);
-        high = std::max(high, a);
-        if (a >= 0.5f && a < 254.5f)
+    float lows[4] = {255, 255, 255, 255}, highs[4] = {}, innerLows[4] = {255, 255, 255, 255}, innerHighs[4] = {};
+    for (int i = 0; i < 16; i += 4)
+        for (int l = 0; l < 4; ++l)
         {
-            innerLow = std::min(innerLow, a);
-            innerHigh = std::max(innerHigh, a);
+            const float a = alpha[i + l];
+            const float up = a < 0.5f ? 255 : a, down = a >= 254.5f ? 0 : a;
+            lows[l] = a < lows[l] ? a : lows[l];
+            highs[l] = a > highs[l] ? a : highs[l];
+            innerLows[l] = up < innerLows[l] ? up : innerLows[l];
+            innerHighs[l] = down > innerHighs[l] ? down : innerHighs[l];
         }
-    }
+    const auto least = [](const float(&v)[4]) { return std::min(std::min(v[0], v[1]), std::min(v[2], v[3])); };
+    const auto most = [](const float(&v)[4]) { return std::max(std::max(v[0], v[1]), std::max(v[2], v[3])); };
+    const float low = least(lows), high = most(highs);
     int first = Whole(high, 255), second = Whole(low, 255);
-    std::uint8_t picks[16] = {};
+    std::uint64_t bits = 0;
     if (first != second)
     {
-        const float error = TryAlpha(in, first, second, picks);
-        if (error > 0 && (low < 0.5f || high >= 254.5f))
+        const float from = static_cast<float>(second), scale = 7 / static_cast<float>(first - second),
+                    back = static_cast<float>(first - second) / 7;
+        std::int32_t steps[16];
+        Sixteen off;
+        for (int i = 0; i < 16; ++i)
         {
-            const bool none = innerLow > innerHigh;
-            const int a = none ? 0 : Whole(innerLow, 255), b = none ? 255 : Whole(innerHigh, 255);
-            std::uint8_t others[16];
-            if (TryAlpha(in, a, b, others) < error)
+            float at = (alpha[i] - from) * scale;
+            at = at > 0 ? at : 0;
+            steps[i] = static_cast<std::int32_t>((at < 7 ? at : 7) + 0.5f);
+            off[i] = alpha[i] - from - static_cast<float>(steps[i]) * back;
+        }
+        const float error = Sum(off, off);
+        static constexpr std::uint8_t EIGHT[8] = {1, 7, 6, 5, 4, 3, 2, 0};
+        const std::uint8_t* numbers = EIGHT;
+        if (error > 1 && (low < 0.5f || high >= 254.5f))
+        {
+            const float innerLow = least(innerLows), innerHigh = most(innerHighs);
+            const bool none = innerLow > innerHigh; // Only 0 and 255.
+            const int one = none ? 0 : Whole(innerLow, 255), other = none ? 255 : Whole(innerHigh, 255);
+            const float start = static_cast<float>(one), width = static_cast<float>(other - one);
+            const float closer = width > 0 ? 5 / width : 0, wider = width / 5;
+            std::int32_t others[16];
+            for (int i = 0; i < 16; ++i)
             {
-                first = a;
-                second = b;
-                std::memcpy(picks, others, sizeof(picks));
+                const float a = alpha[i];
+                float at = (a - start) * closer;
+                at = at > 0 ? at : 0;
+                const std::int32_t step = static_cast<std::int32_t>((at < 5 ? at : 5) + 0.5f);
+                const float d = a - start - static_cast<float>(step) * wider, full = 255 - a;
+                const float inside = d * d, black = a * a, white = full * full;
+                const float ends = black < white ? black : white;
+                const std::int32_t end = black < white ? 6 : 7;
+                others[i] = ends < inside ? end : step;
+                off[i] = ends < inside ? ends : inside;
+            }
+            if (Sum(off) < error)
+            {
+                static constexpr std::uint8_t SIX[8] = {0, 2, 3, 4, 5, 1, 6, 7};
+                numbers = SIX;
+                first = one;
+                second = other;
+                std::memcpy(steps, others, sizeof(steps));
             }
         }
+        for (int i = 0; i < 16; ++i)
+            bits |= std::uint64_t{numbers[steps[i]]} << 3 * i;
     }
     block[0] = static_cast<std::uint8_t>(first);
     block[1] = static_cast<std::uint8_t>(second);
-    std::uint64_t bits = 0;
-    for (int i = 0; i < 16; ++i)
-        bits |= std::uint64_t{picks[i]} << 3 * i;
     for (int i = 0; i < 6; ++i)
         block[2 + i] = static_cast<std::uint8_t>(bits >> 8 * i);
 }
@@ -449,7 +476,7 @@ void HalveBlocks(Format format, const std::uint8_t* blocks, std::size_t count, s
             to[i] = static_cast<std::uint16_t>((to[i] * 257u + 2) / 4);
 }
 
-void PackBlock(Format format, const float (&points)[16][4], std::uint8_t* block) noexcept
+void PackBlock(Format format, const float (&points)[4][16], std::uint8_t* block) noexcept
 {
     if (format == Format::Dxt1)
         return PackColourBlock(points, true, block);
@@ -458,7 +485,7 @@ void PackBlock(Format format, const float (&points)[16][4], std::uint8_t* block)
         return PackAlphaBlock(points, block);
     for (int i = 0; i < 8; ++i)
         block[i] =
-            static_cast<std::uint8_t>(Whole(points[2 * i][3] / 17, 15) | Whole(points[2 * i + 1][3] / 17, 15) << 4);
+            static_cast<std::uint8_t>(Whole(points[3][2 * i] / 17, 15) | Whole(points[3][2 * i + 1] / 17, 15) << 4);
 }
 
 bool HasHole(const std::uint8_t* block) noexcept
