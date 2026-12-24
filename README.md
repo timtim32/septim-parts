@@ -23,6 +23,7 @@ Everything here can be used under the [MIT licence](LICENSE), in Septim or anywh
 | [things](things) | Shaders that draw things and bodies in the picture, and what feeds them | Built: light, shine, lamps, glow, fog, holes and fading; not yet used by the game |
 | [water](water) | Shaders that make the waves of water, and the rings of rain and of who wades, and what feeds them | Started: waves and rings; the surface comes next; not yet used by the game |
 | [sky](sky) | Shaders that draw the sky, rain and snow, and what feeds them | Built: dome, clouds, sun, moons, stars, glare, rain, snow and mist; not yet used by the game |
+| [overlays](overlays) | Shaders that draw what lies over a thing or stands for one, and what feeds them | Started: flames, smoke, dust and other small things; not yet used by the game |
 | [walking](walking) | Moves persons through the world, on Jolt Physics | Built, not yet used by the game |
 | [bodies](bodies) | Loose things that fall, slide and roll, on Jolt Physics | Started: loose bodies of every shape; not yet used by the game |
 | common | What more than one part needs, such as shaders for light and bones, and the test helper | Started |

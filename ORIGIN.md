@@ -271,6 +271,15 @@ One row per source file. "Contact" is any earlier contact of the author with the
 | `sky/tests/TestCard.cpp` | timtim32, with Claude, session `render-part` | Own, begun as `foliage/tests/TestCard.cpp`; what it expects follows from `sky/BEHAVIOUR.md` | None |
 | `sky/tools/SkyCase.cpp` | timtim32, with Claude, session `render-part` | Own, begun as `foliage/tools/FoliageCase.cpp`; the layout of the recordings of the describing side | None |
 | `sky/tools/compare_cases.py` | timtim32, with Claude, session `render-part` | Own, begun as `foliage/tools/compare_cases.py`; calls the `compare.py` of the describing side, nothing copied from it | None |
+| `overlays/include/septim/overlays/Overlays.h` | timtim32, with Claude, session `render-part` | `overlays/BEHAVIOUR.md` | None |
+| `overlays/shaders/small.glsl` | timtim32, with Claude, session `render-part` | `overlays/BEHAVIOUR.md`; the public specification of GLSL | None |
+| `overlays/shaders/small.vert` | timtim32, with Claude, session `render-part` | `overlays/BEHAVIOUR.md`; the public specification of GLSL | None |
+| `overlays/shaders/small.frag` | timtim32, with Claude, session `render-part` | `overlays/BEHAVIOUR.md`; the public specification of GLSL | None |
+| `overlays/shaders/openings.glsl` | timtim32, with Claude, session `render-part` | Own | None |
+| `overlays/tests/openings/openings.glsl` | timtim32, with Claude, session `render-part` | Own | None |
+| `overlays/tests/TestCard.cpp` | timtim32, with Claude, session `render-part` | Own, begun as `sky/tests/TestCard.cpp`; what it expects follows from `overlays/BEHAVIOUR.md` | None |
+| `overlays/tools/OverlaysCase.cpp` | timtim32, with Claude, session `render-part` | Own, begun as `sky/tools/SkyCase.cpp`; the layout of the recordings of the describing side | None |
+| `overlays/tools/compare_cases.py` | timtim32, with Claude, session `render-part` | Own, begun as `sky/tools/compare_cases.py`; calls the `compare.py` of the describing side, nothing copied from it | None |
 | `walking/include/septim/walking/Person.h` | timtim32, with Claude, session in `~/Projects/septim-parts` | `walking/BEHAVIOUR.md`; calls Jolt Physics (MIT), nothing copied from it | None |
 | `bodies/BEHAVIOUR.md` | timtim32, with Claude, 2026-12-24: the builder, after a description by the describing side | That description, which rests on measurements in the running game and on the model files of the game |
 | `walking/src/Person.cpp` | timtim32, with Claude, session in `~/Projects/septim-parts` | `walking/BEHAVIOUR.md`; calls Jolt Physics (MIT), nothing copied from it. The numbers at the top were fitted to the measured tracks | None |
@@ -376,5 +385,6 @@ What could only be learned from the source of a replaced library is not passed o
 | `foliage/BEHAVIOUR.md` | timtim32, with Claude, 2026-12-24: the builder, after a description by the describing side | That description, which rests on Project Septim's program and on draws recorded in the running game |
 | `things/BEHAVIOUR.md` | timtim32, with Claude, 2026-12-24: the builder, after a description by the describing side | That description, which rests on Project Septim's program and on draws recorded in the running game |
 | `sky/BEHAVIOUR.md` | timtim32, with Claude, 2026-12-24: the builder, after a description by the describing side | That description, which rests on Project Septim's program and on draws recorded in the running game |
+| `overlays/BEHAVIOUR.md` | timtim32, with Claude, 2026-12-24: the builder, after a description by the describing side | That description, which rests on Project Septim's program and on draws recorded in the running game |
 | `walking/BEHAVIOUR.md` | timtim32, with Claude, 2026-12-24: the builder, after a description by the describing side | That description, which rests on measurements in the running game |
 | `water/BEHAVIOUR.md` | timtim32, with Claude, session `bodies-part`, 2026-12-24: the builder, after a description by the describing side | That description, which rests on Project Septim's program, on pictures that the graphics card made and on the game's files |
