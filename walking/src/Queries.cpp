@@ -159,7 +159,7 @@ Hit Queries::Ray(const Vec& from, const Vec& way) const
     return hit;
 }
 
-bool Queries::PushOut(const JPH::Shape& shape, const Vec& middle, float most, Vec& out) const
+bool Queries::PushOut(const JPH::Shape& shape, const Vec& middle, float most, Vec& out, float gap) const
 {
     out = {};
     for (int round = 0; round < 8; ++round)
@@ -167,14 +167,20 @@ bool Queries::PushOut(const JPH::Shape& shape, const Vec& middle, float most, Ve
         const JPH::RVec3 base = ToJolt(middle + out);
         JPH::CollideShapeSettings settings;
         settings.mBackFaceMode = JPH::EBackFaceMode::CollideWithBackFaces;
+        settings.mMaxSeparationDistance = gap / 2 * world.unit;
         JPH::ClosestHitCollisionCollector<JPH::CollideShapeCollector> hits; // The deepest.
         world.query->CollideShape(
             &shape, JPH::Vec3::sReplicate(1), Upright(base, turned).PreTranslated(shape.GetCenterOfMass()), settings,
             base, hits, Or(world.broadPhase, allBroadPhase), Or(world.layers, allLayers), Counts(world, Who::Standing));
-        const float deep = hits.HadHit() ? hits.mHit.mPenetrationDepth / world.unit : 0;
-        if (deep < 0.02f)
+        if (!hits.HadHit())
             return true;
+        float deep = hits.mHit.mPenetrationDepth / world.unit;
         const JPH::Vec3 normal = -hits.mHit.mPenetrationAxis.NormalizedOr(JPH::Vec3::sZero());
+        // Beside a wall he gets the whole gap back: of two shapes that just touch, a cast does not know the normal.
+        if (gap > 0 && std::abs(normal.GetZ()) < 0.1f)
+            deep += gap;
+        else if (deep < 0.02f)
+            return true;
         // Sideways only. Against a floor or a ceiling the nearest way is up or down, so there it goes from the point.
         Vec side{normal.GetX(), normal.GetY(), 0};
         float length = Length(side), step = 0;

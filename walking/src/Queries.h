@@ -50,7 +50,7 @@ public:
     // The surface that a ray meets.
     Hit Ray(const Vec& from, const Vec& way) const;
     // How to move sideways out of everything that the shape is in. False when that is not possible.
-    bool PushOut(const JPH::Shape& shape, const Vec& middle, float most, Vec& out) const;
+    bool PushOut(const JPH::Shape& shape, const Vec& middle, float most, Vec& out, float gap = 0) const;
     // How deep the shape is in anything.
     float Depth(const JPH::Shape& shape, const Vec& middle, Who who) const;
 

@@ -143,7 +143,9 @@ public:
             person.support.climbs = person.support.edge && height > before.z + 0.01f;
             const Vec& n = person.support.normal;
             const Vec gone = person.feet - before;
-            person.speed.z = person.support.edge ? 0 : std::min(0.0f, -(n.x * gone.x + n.y * gone.y) / (n.z * t));
+            // Only as far as he really went down: at the top of a slope he may touch it before he goes along it.
+            const float along = std::max(-(n.x * gone.x + n.y * gone.y) / n.z, gone.z);
+            person.speed.z = person.support.edge ? 0 : std::min(0.0f, along / t);
             return;
         }
         if (!Sink(fallen))
@@ -371,7 +373,7 @@ public:
     void Free()
     {
         Vec out;
-        if (query.PushOut(*person.body, BodyAt(person.feet), 2 * shape.radius, out))
+        if (query.PushOut(*person.body, BodyAt(person.feet), 2 * shape.radius, out, GAP))
             person.feet = person.feet + out;
     }
 
@@ -446,7 +448,7 @@ private:
             way = way * PUSHES;
         const Who who = person.through ? Who::Standing : Who::Everybody;
         Vec walls[4];
-        int count = 0;
+        int count = 0, ducked = 0;
         while (count < 4)
         {
             const float length = Length(way);
@@ -460,6 +462,21 @@ private:
             }
             Vec wall = Flat(hit.normal);
             const float flat = Length(wall);
+            if (!person.onGround && !person.inWater && hit.normal.z < -0.2f && hit.part > 0 && ducked < 2)
+            {
+                // In the air a ceiling that comes lower takes him down with it, and hardly any speed.
+                const float go = std::max(0.0f, hit.part * (length + GAP) - GAP);
+                person.feet = person.feet + way * (go / length);
+                way = way * ((length - go) / length);
+                const float down = Dot(way, hit.normal) / hit.normal.z;
+                ++ducked;
+                if (down > 0 && !query.Cast(*person.body, BodyAt(person.feet), {0, 0, -down - GAP}).found)
+                {
+                    person.feet.z -= down + GAP;
+                    person.speed.z = std::min(person.speed.z, 0.0f);
+                    continue;
+                }
+            }
             if (flat < 0.05f)
                 wall = way * (-1 / length); // Something that hangs down to just in his way.
             else
@@ -498,7 +515,23 @@ private:
         return person.feet - from;
     }
 
-    bool Lift(float up) const { return !query.Cast(*person.body, BodyAt(person.feet), {0, 0, up}).found; }
+    // Is there room for him so much higher? Under a ceiling that slants he moves aside for it.
+    bool Lift(float up)
+    {
+        const Hit hit = query.Cast(*person.body, BodyAt(person.feet), {0, 0, up});
+        if (!hit.found)
+            return true;
+        const Vec aside = Flat(hit.normal);
+        const float flat = Length(aside);
+        if (up > shape.step || flat < 0.1f || hit.normal.z > 0)
+            return false;
+        const Vec before = person.feet;
+        SlideAlong(aside * ((up * -hit.normal.z / flat + GAP) / flat));
+        if (!query.Cast(*person.body, BodyAt(person.feet), {0, 0, up}).found)
+            return true;
+        person.feet = before;
+        return false;
+    }
 
     // Down to `z`, past what is too far out to stand on. False when he does not fit there; then he stays.
     bool Sink(float z)
