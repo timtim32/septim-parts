@@ -89,16 +89,21 @@ struct Walker
         // A track may say that he swims where he has ground under him, from what he did before. Then it is not so.
         const Vec from{asks(0, "x"), asks(0, "y"), asks(0, "z")};
         Vec ground;
-        const bool swims = asks(0, "state") == 5 && !person.FindPlace(scene.World(), from, 95, ground);
+        const bool deep = asks(0, "state") == 5 || std::fabs(from.z + 5 - Surface(scene)) < 0.1f;
+        const bool swims = deep && !person.FindPlace(scene.World(), from, 95, ground);
         person.SetDown(from, swims);
         Write(0, person.Now());
         world = scene.World();
-        water = scene.Water();
-        // Some places are under water that their scene does not have.
-        if (water < -1e8f)
-            for (std::size_t at = 0; at < asks.rows.size() && water < -1e8f; ++at)
-                if (asks(at, "state") == 5)
-                    water = asks(at, "z") + 5;
+        water = Surface(scene);
+    }
+
+    // Some places are under water that their scene does not have. The first moments of a track do not count.
+    float Surface(const scene::Scene& scene) const
+    {
+        for (std::size_t at = 0; at < asks.rows.size() && scene.Water() < -1e8f; ++at)
+            if (asks(at, "state") == 5 && asks(at, "time") > asks(0, "time") + 0.5f)
+                return asks(at, "z") + 5;
+        return scene.Water();
     }
 
     void Write(std::size_t at, const Outcome& o)
