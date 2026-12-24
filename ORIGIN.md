@@ -243,6 +243,8 @@ One row per source file. "Contact" is any earlier contact of the author with the
 | `walking/tools/WanderMain.cpp` | timtim32, with Claude, session in `~/Projects/septim-parts` | Own work; calls Jolt Physics (MIT), nothing copied from it | None |
 | `walking/tools/compare.py` | timtim32, with Claude, session in `~/Projects/septim-parts` | The describing side's page about its files | None |
 | `walking/tests/TestWalking.cpp` | timtim32, with Claude, session in `~/Projects/septim-parts` | `walking/BEHAVIOUR.md`; the places are made up | None |
+| `common/jolt/include/septim/jolt/Start.h` | timtim32, with Claude (session `bodies-part`) | Own; calls Jolt Physics (MIT), nothing copied from it | None |
+| `common/jolt/src/Start.cpp` | timtim32, with Claude (session `bodies-part`) | Own; calls Jolt Physics (MIT), nothing copied from it | None |
 
 **ByroRedux and the tree files.** `trees/` rests on the notes and the tag table in `crates/spt` of
 [ByroRedux](https://github.com/matiaszanolli/ByroRedux), as they were on 2026-11-18, commit

@@ -20,6 +20,7 @@ if(PROJECT_IS_TOP_LEVEL)
 endif()
 
 add_subdirectory(common)
+add_subdirectory(common/jolt)
 add_subdirectory(animation)
 add_subdirectory(core)
 add_subdirectory(movie)
