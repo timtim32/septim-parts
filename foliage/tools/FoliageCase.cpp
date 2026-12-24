@@ -82,6 +82,7 @@ void PutFlat(const json::Value& n, bool far, bool ends, FlatNumbers& numbers, ca
         SetEnd(woods, ends ? n["fade"]["begins"].Float() : 1e9f, n["fade"]["over"].Float());
         numbers.woods = rows.Put(woods);
     }
+    numbers.sizeShift = far ? FAR_SIZE_SHIFT : CARD_SIZE_SHIFT; // The recordings were made with the game as it comes.
     draw.vertex = far ? "far_tree.vert" : "tree_card.vert";
     draw.pixel = far ? "far_tree.frag" : "tree_card.frag";
 }

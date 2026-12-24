@@ -30,6 +30,7 @@ TEST_CASE("the numbers stand where the shaders read them")
     CHECK_EQ(offsetof(FlatNumbers, cutOff), std::size_t{76});
     CHECK_EQ(offsetof(FlatNumbers, light), std::size_t{80});
     CHECK_EQ(offsetof(FlatNumbers, woods), std::size_t{84});
+    CHECK_EQ(offsetof(FlatNumbers, sizeShift), std::size_t{88});
     CHECK_EQ(offsetof(FarTree, size), std::size_t{12});
     CHECK_EQ(offsetof(Woods, goneAt), std::size_t{12});
     CHECK_EQ(offsetof(Woods, right), std::size_t{16});

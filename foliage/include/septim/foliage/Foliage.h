@@ -112,10 +112,15 @@ struct FlatNumbers
     float cutOff; // FAR_CUT_OFF for far trees. For a card from CutOffFor: 84 when it is wholly there, 255 when gone.
     std::uint32_t light; // From Rows::Put, as the next one.
     std::uint32_t woods; // Far trees only.
+    float sizeShift;     // Added to the size of the picture that the card picks, in steps of half: below 0 is sharper.
 };
-static_assert(sizeof(FlatNumbers) == 88, "the shaders count on this");
+static_assert(sizeof(FlatNumbers) == 92, "the shaders count on this");
 
 constexpr float FAR_CUT_OFF = 0.45f;
+
+// The size shift as the game comes. A player can set both, and they can change from one frame to the next.
+constexpr float FAR_SIZE_SHIFT = -0.75f;
+constexpr float CARD_SIZE_SHIFT = -0.25f;
 
 // One far tree. They stand in a vertex buffer that goes on by one for each tree ("instance rate"), and the mesh is
 // there once. Made when the land is loaded. Everything is in the world.

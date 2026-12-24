@@ -27,7 +27,7 @@ stands in [common/shaders](../common/shaders); they find it by themselves, as lo
 | Far trees, each one flat picture | `far_tree.vert` | `flat_tree.frag` with `-DFAR` | place, picture place, and for each tree a `FarTree` |
 | A tree card: one tree as a flat picture | `tree_card.vert` | `flat_tree.frag` | place, picture place, facing |
 
-- **The numbers of a draw are push constants,** 88 bytes, 80 for a shadow; every card takes 128.
+- **The numbers of a draw are push constants,** 88 bytes, 80 for a shadow and 92 for flat trees; every card takes 128.
 - **All else stands in one storage buffer** for the whole frame, that is bound once. A draw says at which row its own begin.
   So the wind of a tree is written once for its trunk, its leaves and all their shadows, and the corners once for a kind of
   tree.
@@ -85,16 +85,17 @@ FarTree tree{{x, y, z}, size, brightness};
 Woods woods{};
 SetView(woods, eye, look);         // Where the camera looks, not the way to a tree.
 SetEnd(woods, 100352, 12288);      // As the game gives it. A tree goes at once; a fourth number gives it a soft end.
-FlatNumbers numbers{};             // Push constants, as large as Numbers.
+FlatNumbers numbers{};             // Push constants, 92 bytes.
 numbers.woods = rows.Put(woods);
 numbers.light = rows.Put(light);   // With SetFog, as for all around it.
+numbers.sizeShift = FAR_SIZE_SHIFT; // Or what the player has set.
 numbers.cutOff = FAR_CUT_OFF;      // And toScreen and sunWay, both from the world.
 vkCmdDrawIndexed(commands, 6, trees, 0, 0, 0);
 ```
 
 A tree card is a draw of its own: `toScreen` and `sunWay` from its own space, and `CutOffFor` of a cut-off from 84, wholly there, to
-255, gone. For both the sampler of the picture stops at the edge ("clamp to edge"), and has no bias of its own: the shader already
-reads the picture a little sharper, as the game does.
+255, gone. For both the sampler of the picture stops at the edge ("clamp to edge"), and has no bias of its own: that is `sizeShift`, a
+number of each draw. It is a setting of the player, `CARD_SIZE_SHIFT` for a card as the game comes, and 0 is what a card does by itself.
 
 ### What a program can hang in
 
@@ -105,8 +106,8 @@ write an `openings.glsl` of your own and name its folder first:
 
     glslc -I my/shaders -I foliage/shaders foliage/shaders/leaves.frag -o leaves.frag.spv
 
-It may use set 1 from binding 2 on, which stays free, the sets from 2 on, and more push constants behind the 88 bytes. An output of its own,
-such as one for what `End` is given, goes to location 1 or later.
+It may use set 1 from binding 2 on, which stays free, the sets from 2 on, and more push constants behind the 88 bytes, or 92 for flat
+trees. An output of its own, such as one for what `End` is given, goes to location 1 or later.
 
 ## Design
 
@@ -170,7 +171,7 @@ smooth here; four were allowed.
 | Single pixels | 8 % | 0.2 % |
 | Corners | 0.01 pixel | 0.004 |
 
-That close only with a picture that is read a little sharper: see question 6 in [QUESTIONS.md](QUESTIONS.md). Of the 200 single points
+That close only with the size shift of the game as it comes; without it single pixels of far trees are 5.5 % off. Of the 200 single points
 all are right, also which trees are gone: the worst is 0.5 % off.
 
 | Time on the card for one draw | Microseconds | Corners |
