@@ -1,6 +1,6 @@
-// Draws with any shaders on a graphics card, without a window, for tests and tools. It knows nothing of trees.
-#ifndef SEPTIM_FOLIAGE_CARD_H
-#define SEPTIM_FOLIAGE_CARD_H
+// Draws with any shaders on a graphics card, without a window, for tests and tools. It knows nothing of what it draws.
+#ifndef SEPTIM_CARD_H
+#define SEPTIM_CARD_H
 
 #include <cstdint>
 #include <memory>
@@ -24,11 +24,12 @@ struct Picture
     std::uint32_t width = 0, height = 0, levels = 1;
     std::vector<std::uint8_t> bytes; // All levels behind each other.
     float onEdge = 1;                // Samples for a surface seen on edge.
+    bool repeats = true;             // In both directions. Otherwise its edge goes on.
 };
 
 struct Value
 {
-    std::uint32_t location, floats, offset;
+    std::uint32_t location, floats, offset; // 0 floats: four bytes that are whole numbers.
 };
 
 struct Mesh
@@ -41,6 +42,14 @@ struct Mesh
     std::uint32_t Rows() const { return static_cast<std::uint32_t>(rows.size() / rowBytes); }
 };
 
+// How a draw is laid over what is there.
+enum class Laid
+{
+    Covers,
+    Adds,
+    Mixes // By its alpha.
+};
+
 struct Draw
 {
     std::string vertex, pixel; // Names of compiled shaders. Without a pixel half only the depth counts.
@@ -48,7 +57,9 @@ struct Draw
     std::vector<std::uint8_t> numbers;    // Push constants, at most 128 bytes.
     std::vector<float> rows;              // The storage buffer of set 0.
     std::vector<const Picture*> pictures; // The bindings of set 1.
-    bool points = false;                  // Each corner as one pixel, instead of triangles. For a "seen_" vertex half.
+    Laid laid = Laid::Covers;
+    bool backs = true;   // Triangles whose corners run with the clock are drawn too.
+    bool points = false; // Each corner as one pixel, instead of triangles. For a "seen_" vertex half.
 };
 
 struct Rectangle
@@ -67,9 +78,11 @@ public:
 
     // Draws into a rectangle of an empty picture of width x height, half a pixel to the right and down, and gives that
     // whole picture back, from the top. Depth: 1 is empty. Colour: red, green, blue as floats, -1 where nothing was
-    // drawn; without `colour` there is no colour picture at all.
+    // drawn; without `colour` there is no colour picture at all. Draws that add or mix start from black. `alpha`: what
+    // the pixel half gave for it.
     virtual bool Render(std::uint32_t width, std::uint32_t height, const Rectangle& to, const std::vector<Draw>& draws,
-                        std::vector<float>* colour, std::vector<float>& depth, std::string& error) = 0;
+                        std::vector<float>* colour, std::vector<float>& depth, std::string& error,
+                        std::vector<float>* alpha = nullptr) = 0;
 
     // What a "seen_" vertex half wrote down: `floats` numbers for each row of the mesh.
     virtual bool Corners(const Draw& draw, std::uint32_t floats, std::vector<float>& seen, std::string& error) = 0;

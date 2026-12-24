@@ -2,7 +2,7 @@
 #extension GL_GOOGLE_include_directive : require
 // Trunk and branches in the picture. trunk.frag is the pixel half.
 #include "numbers.glsl"
-#include "to_screen.glsl"
+#include "../../common/shaders/to_screen.glsl"
 #include "wind.glsl"
 #include "bark.glsl"
 #include "light.glsl"

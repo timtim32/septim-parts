@@ -2,7 +2,7 @@
 #extension GL_GOOGLE_include_directive : require
 // Leaves in the picture. Their cards face the player. leaves.frag is the pixel half.
 #include "numbers.glsl"
-#include "to_screen.glsl"
+#include "../../common/shaders/to_screen.glsl"
 #include "wind.glsl"
 #include "leaf.glsl"
 #include "light.glsl"

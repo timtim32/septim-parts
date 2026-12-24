@@ -7,77 +7,17 @@
 //     foliage_case time CASE...
 //         The time on the card for one draw of each.
 #include "Card.h"
-#include "Json.h"
+#include "Recording.h"
 #include "septim/foliage/Foliage.h"
 
 #include <cstdio>
 #include <cstring>
-#include <fstream>
-#include <sstream>
 
 using namespace septim::foliage;
+using namespace recording;
 
 namespace
 {
-std::string Load(const std::string& path)
-{
-    std::ifstream file(path, std::ios::binary);
-    std::ostringstream text;
-    text << file.rdbuf();
-    return text.str();
-}
-
-std::vector<std::uint8_t> FromHex(const std::string& text)
-{
-    const auto digit = [](char c) { return c <= '9' ? c - '0' : (c | 32) - 'a' + 10; };
-    std::vector<std::uint8_t> bytes(text.size() / 2);
-    for (std::size_t i = 0; i < bytes.size(); ++i)
-        bytes[i] = static_cast<std::uint8_t>(digit(text[2 * i]) << 4 | digit(text[2 * i + 1]));
-    return bytes;
-}
-
-std::uint32_t Whole(const json::Value& v) { return static_cast<std::uint32_t>(v.number); }
-
-template <std::size_t N> void Fill(float (&to)[N], const json::Value& from)
-{
-    for (std::size_t i = 0; i < N && i < from.list.size(); ++i)
-        to[i] = from.list[i].Float();
-}
-
-bool LoadPicture(const std::string& path, card::Picture& p)
-{
-    const std::string file = Load(path);
-    if (file.size() < 128 || file.compare(0, 4, "DDS ") != 0)
-        return false;
-    const auto number = [&](std::size_t at)
-    {
-        std::uint32_t n;
-        std::memcpy(&n, file.data() + at, 4);
-        return n;
-    };
-    p.height = number(12);
-    p.width = number(16);
-    p.levels = number(28);
-    const std::string kind = file.substr(84, 4);
-    p.kind = kind == "DXT1" ? card::Kind::Dxt1 : kind == "DXT3" ? card::Kind::Dxt3 : card::Kind::Dxt5;
-    p.bytes.assign(file.begin() + 128, file.end());
-    p.onEdge = 8;
-    return true;
-}
-
-template <class T> bool Save(const char* path, const std::vector<T>& values)
-{
-    std::ofstream file(path, std::ios::binary);
-    file.write(reinterpret_cast<const char*>(values.data()), static_cast<std::streamsize>(values.size() * sizeof(T)));
-    return file.good();
-}
-
-int Fail(const std::string& why)
-{
-    std::fprintf(stderr, "%s\n", why.c_str());
-    return 1;
-}
-
 // From the numbers of a case, or of a point of light.json.
 TreeLight TreeLightOf(const json::Value& n)
 {
@@ -292,11 +232,7 @@ int LightAll(card::Card& card, const char* from, const char* to)
         {
             float four[4] = {1, 1, 1, 1};
             Fill(four, p[names[k]]);
-            card::Picture& picture = pictures[2 * i + k];
-            picture.kind = card::Kind::Floats;
-            picture.width = picture.height = 1;
-            picture.bytes.resize(sizeof(four));
-            std::memcpy(picture.bytes.data(), four, sizeof(four));
+            pictures[2 * i + k] = OneDot(four);
         }
 
         Numbers numbers{};

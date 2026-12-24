@@ -13,7 +13,8 @@ shaders.
 
 ## The shaders
 
-GLSL for Vulkan 1.0 and later, in [shaders](shaders). Compile them with `glslc`, or with `glslangValidator -V`:
+GLSL for Vulkan 1.0 and later, in [shaders](shaders). Compile them with `glslc`, or with `glslangValidator -V`. What other parts need as well
+stands in [common/shaders](../common/shaders); they find it by themselves, as long as the folders of this repository stay together.
 
     glslc -I foliage/shaders foliage/shaders/leaves_shadow.vert -o leaves_shadow.vert.spv
 
@@ -74,18 +75,20 @@ In the picture the alpha is not written: leave it out of the colour mask. No mix
 ### What a program can hang in
 
 `openings.glsl` holds functions for what Septim adds itself: the shadow of the sun and of a lamp, and light of the
-sky by direction. By itself it adds nothing. To add something, write
+sky by direction. Beside those it calls `Begin` before everything else and, for trunks, `End` after it. By itself all this adds nothing. To add something, write
 an `openings.glsl` of your own and name its folder first:
 
     glslc -I my/shaders -I foliage/shaders foliage/shaders/leaves.frag -o leaves.frag.spv
 
-It may use descriptor sets from 2 on, and more push constants behind the 88 bytes.
+It may use set 1 from binding 2 on, which stays free, the sets from 2 on, and more push constants behind the 88 bytes. An output of its own,
+such as one for what `End` is given, goes to location 1 or later.
 
 ## Design
 
 - **One draw for a trunk.** Light, shine and fog are in one shader; without a lamp or shine that piece is skipped.
 - **A trunk's shadow has a shader of its own** and does not go through `solid.vert` of `shadows`: the branches of the shadow must
   bend with the leaves of the shadow.
+- **A shadow is told what it can take.** `SunLeft` and `LampLeft` are given that light, so they can skip the reading where it is 0.
 - **Light is worked out at the corners** of a leaf and spread over the card. The three kinds go to the pixel half as shares, one
   number each, so a shadow can still take its part there.
 

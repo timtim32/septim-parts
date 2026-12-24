@@ -82,8 +82,13 @@ must be the fog of everything around the tree. `[measured]`
 | The sky's light by direction | - | in place of the plain one |
 | The lamp's shadow | - | takes the lamp's share |
 
-So sky, sun and lamp stay apart until the
-end of the pixel half.
+So sky, sun and lamp stay apart until the end of the pixel half. What a program needs around that `[code]`:
+
+- **A call before everything else,** also before a leaf throws a pixel away: a shadow works out its place from how things change to the pixels
+  beside it, and after a hole that cannot be trusted.
+- **How much a shadow could take,** along with the question. Reading a shadow is dear, and there is no need where no sun arrives.
+- **At the end of a trunk** how much of the light was sun, without shine and before the colour of the bark. What darkens corners later wants to
+  know it.
 
 ## Wind
 
@@ -93,6 +98,11 @@ In this order, for every point of a tree `[code]`:
 2. The matrix of the wind group, as far as the share says.
 
 The other order looks as good, but then everywhere: trunk, leaves and both shadows.
+
+**The shadow of a trunk bends with it.** Today it stands still while the shadow of its leaves moves; that is a fault and not a look to keep, so there
+is no recording to hold it against. At rest it is as good as a solid thing. `[counted]` `[own]`
+
+The phases stay small: the program takes off whole swings. `[code]`
 
 ## Settings of a draw
 

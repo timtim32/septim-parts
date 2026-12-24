@@ -11,6 +11,7 @@
 #include <cstdlib>
 #include <cstring>
 #include <random>
+#include <string>
 
 using namespace septim::foliage;
 
@@ -693,5 +694,37 @@ TEST_CASE("what a program hangs in takes sun, shine and lamp from bark, and may 
         CHECK(plain[MIDDLE][0] > 0.49f);
         CHECK(Between(open[MIDDLE + 5], plain[MIDDLE + 5]) < 1e-6f);
         CHECK(std::fabs(open[MIDDLE - 5][0] - share[what] * plain[MIDDLE - 5][0]) < 1e-5f);
+    }
+}
+
+TEST_CASE("a program hears how much a shadow can take, and at the end how much of the light was sun")
+{
+    card::Card* card = Here();
+    if (!card)
+        return;
+    // Sky, sun and lamp each have a colour of their own. The bark is dark, which must not show in what an opening is
+    // given.
+    const card::Mesh mesh = Bark(32, -16);
+    const card::Picture dark = Four(0.1f, 0.1f, 0.1f, 1), bumps = Four(0.5f, 0.5f, 1, 0.5f);
+    Tree tree(32, 32);
+    tree.numbers.toScreen[0][3] = 0;
+    tree.tree.sunWay[2] = 1;
+    tree.tree.eye[1] = 50;
+    tree.tree.eye[2] = 1e5f;
+    tree.light = {{0, 0, 0.5f}, 0, {0.8f, 0, 0}, 0, {9, 9, 9}, 0};
+    SetLamp(tree.tree, {0, 1, 0}, {0, 50, 5e5f}, 1e6f); // Three quarters of it arrive.
+    tree.tree.shineLight[0] = 1;                        // Half of it by the alpha of the bump picture.
+    tree.tree.shinePower = 4;
+    const Three lit[4] = {{0.8f, 0, 0}, {0.8f, 0.75f, 0.5f}, {1.3f, 0, 0}, {0, 0.75f, 0}};
+    const Three shaded[4] = {{0.2f, 0, 0}, {0.2f, 0.375f, 0.5f}, {1.3f, 0, 0}, {0, 0.75f, 0}};
+    for (std::size_t show = 0; show < 4; ++show)
+    {
+        const std::string pixel = "shown" + std::to_string(show + 1) + "_trunk.frag";
+        card::Draw d = tree.Draw(mesh, "trunk.vert", pixel.c_str());
+        d.pictures = {&dark, &bumps};
+        std::vector<Three> pixels;
+        REQUIRE(Colours(*card, d, pixels));
+        CHECK(Between(pixels[MIDDLE + 5], lit[show]) < 1e-3f);
+        CHECK(Between(pixels[MIDDLE - 5], shaded[show]) < 1e-3f);
     }
 }
