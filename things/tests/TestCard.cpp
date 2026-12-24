@@ -734,7 +734,7 @@ TEST_CASE("every shader puts a corner on the same spot to the last bit")
             s.rows[i].weights = {0.31f, 0.17f + 0.1f * f, 0.23f};
             s.rows[i].bones[1] = s.rows[i].bones[3] = 1;
         }
-        std::vector<float> first;
+        float first[16] = {};
         for (const int room : {0, 1, 2, 4, 8})
         {
             s.Room(room);
@@ -749,12 +749,12 @@ TEST_CASE("every shader puts a corner on the same spot to the last bit")
             std::vector<float> seen;
             std::string error;
             REQUIRE(card->Corners(draw, static_cast<std::uint32_t>(floats), seen, error));
-            std::vector<float> spots;
+            float spots[16];
             for (std::size_t i = 0; i < 4; ++i)
-                spots.insert(spots.end(), &seen[i * floats], &seen[i * floats] + 4);
-            if (first.empty())
-                first = spots;
-            CHECK(std::memcmp(first.data(), spots.data(), 64) == 0);
+                std::memcpy(spots + 4 * i, &seen[i * floats], 16);
+            if (room == 0)
+                std::memcpy(first, spots, sizeof(first));
+            CHECK(std::memcmp(first, spots, sizeof(first)) == 0);
         }
     }
 }
