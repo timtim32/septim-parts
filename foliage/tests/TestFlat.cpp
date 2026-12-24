@@ -187,7 +187,7 @@ TEST_CASE("the picture lies as the corners say, and its edge goes on")
     }
 }
 
-TEST_CASE("the picture of a flat tree is read a little sharper than a card does by itself")
+TEST_CASE("the picture of a flat tree is read as much sharper as the draw says")
 {
     card::Card* card = Here();
     if (!card)
@@ -205,7 +205,12 @@ TEST_CASE("the picture of a flat tree is read a little sharper than a card does 
         flat.light.sun[0] = flat.light.sun[1] = flat.light.sun[2] = 0;
         flat.light.sky[0] = flat.light.sky[1] = flat.light.sky[2] = 1;
         flat.picture = &sizes;
-        CHECK(Near(Seen(*card, flat)[0], far ? 0.25f : 0.75f, 0.02f));
+        const float asItComes = far ? FAR_SIZE_SHIFT : CARD_SIZE_SHIFT;
+        for (const float shift : {asItComes, 0.0f, -0.5f, -1.0f, -100.0f, 100.0f})
+        {
+            flat.numbers.sizeShift = shift;
+            CHECK(Near(Seen(*card, flat)[0], std::fmin(std::fmax(1 + shift, 0.0f), 1.0f), 0.02f));
+        }
     }
 }
 

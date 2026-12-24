@@ -85,9 +85,10 @@ near enough to become a real tree soon, and the program turns it.
   the way a tree is still whole, and then it is gone at once. `[measured]` A soft end, by holes that grow, is allowed. `[own]`
 - **Holes:** a pixel of a far tree counts when the alpha of the picture is above 0.45; of a card above its cut-off, 84 when it is
   wholly there and 255 when it is gone. `[measured]` `[counted]` The program works that out with the rules of `trees`.
-- **The picture** is read sharper than a card does by itself: by 0.75 of a size for far trees and 0.25 for cards. The builder found
-  that by holding the draws against the recordings; [QUESTIONS.md](QUESTIONS.md) asks where it comes from. Without it far woods are
-  thinner and less clear. The picture stops at its edge and does not repeat. Both sides are drawn, and depth is tested and written. `[counted]`
+- **How sharp the picture is read** is a setting of the player, one for each kind, and it can change from one frame to the next. It is
+  added to the size of the picture that a card picks by itself, in steps of half: -0.75 for far trees and -0.25 for tree cards as the
+  game comes, so both are read a little sharper. 0 is good where a card cannot shift. It holds for these pictures only. `[measured]`
+- **The picture** stops at its edge and does not repeat. Both sides are drawn, and depth is tested and written. `[counted]`
 - **Fog** as below. By depth alone, trees on hills at the side of the picture would be off by up to 17 %. `[worked out]` In rain cards are
   fog and nothing else, and still drawn.
 

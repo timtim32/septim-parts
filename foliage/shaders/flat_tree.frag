@@ -15,18 +15,10 @@ layout(location = 3) flat in vec3 up;
 layout(location = 0) out vec4 colour; // Its alpha is not written: leave it out of the pipeline's mask.
 #include <openings.glsl>
 
-// The picture is read this part of a size sharper than a card does by itself, as in the recordings. Without it a far wood is thinner and
-// less clear. The sampler must not do the same once more.
-#ifdef FAR
-const float SHARPER = -0.75;
-#else
-const float SHARPER = -0.25;
-#endif
-
 void main()
 {
     Begin();
-    const vec4 seen = texture(picture, atAndFog.xy, SHARPER);
+    const vec4 seen = texture(picture, atAndFog.xy, sizeShift);
     if (!(seen.a > bySunAndCutOff.w))
         discard;
 #ifdef FAR
