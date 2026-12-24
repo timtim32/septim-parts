@@ -57,6 +57,9 @@ std::memcpy(rain.skyLight, skyLight, 12);
 numbers.drops = rows.Put(rain); // NONE: the buffer is too small.
 ```
 
+- **Hand over only what the drops have fallen,** for the look of the game: there the rain walks along with the player.
+  Take the way of the eye off `fallen` as well, and the rain stands in the world. That is another look, so it is a
+  choice for who makes the game.
 - **How each is laid** stands in [BEHAVIOUR.md](BEHAVIOUR.md). Adds: source alpha, one. Mixes: source alpha, one minus
   source alpha. The shaders give the colour not yet scaled by the alpha.
 - **Depth test "less or equal"; no depth written;** the alpha of the picture is not written. The far end is depth 1.

@@ -59,6 +59,9 @@ and how large the glare is. The game works those out and hands them over as numb
 
 - One mesh of small flat shapes; all corners of a shape carry the same start. A drop is at start + the way moved, in a
   box around the eye; what leaves on one side comes in on the other. `[point]`
+- **All of it walks along with the eye.** The box moves with the eye and does not turn with the head. Nothing of the
+  player's way is taken off what the drops have moved, so only their own speed moves them as seen from the eye. The same
+  for snow and mist. `[code]`
 - **Where the speed in a direction is exactly 0** the old way turns the place round in the middle of the box. Nobody
   sees that. The shader does not do it; a program can ask for it to put two pictures beside each other. `[point]`
   `[own]`

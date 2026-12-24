@@ -1,7 +1,6 @@
 # Questions about the sky and the rain
 
-For the describing side, which answers by making its description clearer.
+For the describing side, which answers by making its description clearer. Nothing is open now.
 
-1. **Does the rain go along with the eye?** The box stands around the eye, and in the recordings the eye is at 0. When
-   the player walks, does the game take that way off what the drops have moved, or does the whole rain walk along? The
-   part can do both, as `moved` is a number of the program. Nothing waits for this.
+1. **Does the rain go along with the eye?** Answered on 24 December 2026: yes, all of it, and snow and mist too. It
+   stands in [BEHAVIOUR.md](BEHAVIOUR.md) now.
