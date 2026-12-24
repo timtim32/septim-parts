@@ -1,4 +1,4 @@
-# Ground and far ground: what the part must do
+# Ground, far ground and grass: what the part must do
 
 Written by the builder in own words, after the first version of the describing side (24 December 2026). Where that differs from this
 page, it counts, except where this page says "not as in the game".
@@ -16,6 +16,7 @@ Light by angle, bumps and fog are those of [things](../things/BEHAVIOUR.md) and 
 - Toward the end of the ground that exists in full, one large and coarse picture comes over it: that of the hills far away. So nobody sees
   where the one stops.
 - **Far ground** is the hills behind that, with the same picture.
+- **Grass** is one draw with many copies of a tuft. Each stands, leans, turns, sways and shines a little differently.
 - The game draws a piece up to ten times: layers, lamps, glow, far picture, fog. Here it is **one draw**. `[own]`
 
 Not its work: the shadows, the rows of a mesh, water, and marks on the ground such as blood.
@@ -79,23 +80,53 @@ usual 5 by 5 cells, half at 9216, all from 10240 on. The game hands over both en
   ground is drawn there. `[code]`
 - The game clears the depth after it. `[code]`
 
+## Grass
+
+One draw is one kind of tuft with a list of up to 228 copies. A forest has 178 such draws, 40,584 tufts of 20 to 35 triangles; the largest tuft
+has 108. `[counted]`
+
+- **A copy** says where its root is, how it stands, how large it is (width and height apart), how the slope below it lies, how much of the light of the
+  sun it shows, and how late it is in the round of the wind. The tuft is first scaled, then turned, then put in its place, and then comes the wind.
+- **Forward is right and up together,** and as long as those two make it. A tuft whose "up" is not 1 long is wider that way too. `[tried]`
+
+**Wind.** The push is flat, to the north and back, in a smooth wave. It grows with the square of the sway, so the root stands still: with strength
+100 a corner of sway 0.25, 0.5, 0.75 and 1 goes 6.3, 25, 56 and 100 units. "Late" is added to the moment. Tufts beside each other have nearly the
+same one, so waves run over the field. The strength is 5 to 125 units, by the weather. `[code]`
+
+**Light.** `[point]`
+
+- The sun by the angle of the slope below the tuft, or for some kinds of the tuft's own corner, which turns along. Times the corner colour, times the
+  brightness of the copy. The same on both sides of a blade.
+- The sky takes neither the corner colour nor the brightness.
+- No bumps, no shine, no lamps, no upper limit.
+
+**Holes and fading.**
+
+- Where the alpha of the picture is not above the cut-off there is nothing. All the rest is solid, whatever that alpha is. `[point]`
+- A whole tuft fades in a straight line between two distances, near by and far away, by where its root is. `[point]`
+- **Not as in the game: the distance is the true one.** The game counts the depth twice, so a tuft in the middle of the picture was gone at 1 / 1.41 of the
+  distance that its setting names, and one at the edge farther away. Tufts at the edge came and went when the player turned. Now
+  both numbers are divided by 1.41, and it does not matter where the player looks. `[own]`
+- Fog is worked out at the corners and lies over the light. It leaves the alpha alone. `[point]`
+- Grass is mixed over what is there, is tested for depth and writes depth. Both sides are drawn. `[code]`
+
 ## What Septim adds itself
 
 A shadow of the sun that may tint what is left, shadows of the lamps, light of the sky by direction, and light such as that of lava. They are
-for the ground as a whole: worked out once for a pixel, with the shape of the ground, and given to every layer. When they are off, this page
-holds. `[own]`
+for the ground as a whole: worked out once for a pixel, with the shape of the ground, and given to every layer. Grass takes only the shadow of the
+sun. When they are off, this page holds. `[own]`
 
 ## Good enough
 
 The limits of the describing side, as parts of the middle brightness: `[own]`
 
-| | Allowed | Pieces under 500 pixels |
-|---|---:|---:|
-| Pixels covered or not | 1 % | 3 % |
-| The colour of the whole | 2 % | 5 % |
-| Blocks of 8 by 8 pixels | 2.5 % | 7 % |
-| Single pixels | 7 % | 12 % |
-| Corners | 0.01 pixel | 0.01 pixel |
+| | Ground, far ground | Grass | Pieces under 500 pixels |
+|---|---:|---:|---:|
+| Pixels covered or not | 1 % | 8 % | 3 % |
+| The colour of the whole | 2 % | 3.5 % | 5 % |
+| Blocks of 8 by 8 pixels | 2.5 % | 4 % | 7 % |
+| Single pixels | 7 % | 10 % | 12 % |
+| Corners | 0.01 pixel | 0.01 pixel | 0.01 pixel |
 
-Single points: at most 2 % of the brightest light in the point. No recording has the hills in the mirror of water, more than one lamp, or glow
-with a lamp.
+Single points: at most 2 % of the brightest light in the point, and for grass at most 0.1 unit from where the corner must be. No recording has the hills in the mirror of water, more than one lamp, or glow
+with a lamp; nor grass that fades, that is upright, or that is lit by its own corners. The single points have those three.

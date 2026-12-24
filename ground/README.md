@@ -1,7 +1,7 @@
 # Ground
 
-The shaders that draw the ground and the hills far away, with numbers of our own layout, and what a program needs to feed them. No
-dependencies, no global state, no threads; the C++ side is one header that does not talk to a graphics card and can be read by C++14.
+The shaders that draw the ground, the hills far away and grass, with numbers of our own layout, and what a program needs to feed them. No
+dependencies, no global state, no threads; the C++ side is two headers that do not talk to a graphics card and can be read by C++14.
 
 - [BEHAVIOUR.md](BEHAVIOUR.md): what the part must do.
 - [QUESTIONS.md](QUESTIONS.md): what is open.
@@ -19,6 +19,7 @@ themselves, as long as the folders of this repository stay together.
 |---|---|---|---|
 | A piece of ground | `ground.vert` | `ground.frag` | place, picture place, facing, right, up, corner colour, weights |
 | Far ground | `hills.vert` | `hills.frag` | place, picture place |
+| Grass | `grass.vert` | `grass.frag` | place, picture place, corner colour with the sway as alpha, and the rows of the copies |
 
 | Word for the compiler | Gives |
 |---|---|
@@ -26,6 +27,7 @@ themselves, as long as the folders of this repository stay together.
 | `-DLAMPS=n`, 1 to 8, the same for both halves | room for so many lamps. A draw says how many there are |
 | `-DGLOW`, pixel half of the ground | layers can have a glow picture |
 | `-DFAR`, pixel half of the ground | the far picture comes over the piece. Only for the pieces that reach that far: see "Use" |
+| `-DOWN_FACING`, vertex half of grass | light by how the tuft's own corner faces, which it then reads, and not by the slope below the tuft |
 | `-DMIRROR`, pixel half of the far ground | the middle of the loaded square is left out. For the mirror of water |
 
 - **The numbers of a draw are push constants,** 80 bytes. All else stands in one storage buffer for the whole frame, that is bound once.
@@ -42,6 +44,9 @@ themselves, as long as the folders of this repository stay together.
 | `Light` | 48 | place: the same for all things under one sky |
 | `Piece` | 48, and 32 for each lamp | piece and frame |
 | `Hills` | 48 | frame |
+| `GrassNumbers` | 80 | draw of grass |
+| `Grass` | 64 | kind of grass and frame |
+| `Copy` | 32 | tuft that stands somewhere, when the grass is made |
 
 **The rows of a mesh** can be smaller than the 104 bytes of the game. The shader reads floats, and the card makes them out of anything: weights
 of one byte (`R8G8B8A8_UNORM`), the ways and the colour of four bytes. That is 40 bytes for a corner. Bind no weights when a piece has one
@@ -84,13 +89,36 @@ are left out. The alpha that comes out is 1.
   shader without `-DFAR`; its row can stay the same. The far ground gets `loweredBy` 0, `leftOut` 0.6 of the half width, and `-DMIRROR`.
 - **Fog is off** without `FOG`, for a piece that lies nearer as a whole than where the fog begins.
 
+### Grass
+
+```cpp
+#include "septim/ground/Grass.h"
+
+std::vector<Copy> copies; // Once, when the grass is made. A vertex buffer whose rate is "instance", 32 bytes a row.
+for (const Stands& s : ...)
+    copies.push_back(Pack(s));
+
+Grass grass{}; // Each picture.
+... // The way of the sun, the eye, and the moment, strength and way of the wind.
+SetFade(grass, 0, 0, GameFade(7000), GameFade(8000)); // Without a near end; the far end out of the game's settings.
+numbers.grass = rows.Put(grass);
+vkCmdDrawIndexed(commands, corners, copies.size(), 0, 0, 0); // The tuft itself is in memory once.
+```
+
+- **Mixed over what is there,** with depth tested and written, and both sides drawn. The colour comes out not yet multiplied by its alpha.
+- **The light of the sun** already has the number that the weather holds for grass in it.
+- **A draw of which no tuft fades** may also be drawn solid, without mixing. That gives the same picture, and is no quicker on our card.
+- **A wind of your own:** write a `grass_wind.glsl` with `WindOn` and name its folder first. It hears where the tuft stands, how much the corner sways
+  and how late the tuft is.
+- A size over 16 is held at 16. A number that makes no sense gives a tuft that is wrong or not there, and nothing worse.
+
 ### What a program can hang in
 
 `openings.glsl` holds functions for what Septim adds itself: a shadow of the sun that may tint what is left, the shadow of each lamp, light of
 the sky by direction, and more light, such as that of lava. They are asked **once for a pixel** and not for each layer, with the shape of the
 ground. The answers go to every layer and to the far picture. Glow takes none of them. `End` gets the light of the sun and all light, how much of the
 sun its shadow left, and how far away the pixel is; of several layers it gets the middle, by how much of each is seen. The far ground asks
-the same functions, except that for lamps, with the shape that its bump picture has.
+the same functions, except that for lamps, with the shape that its bump picture has. Grass asks only for the shadow of the sun, and tells `End`.
 
 By itself all this adds nothing. To add something, write an `openings.glsl` of your own and name its folder first:
 
@@ -111,7 +139,16 @@ location 1 or later. It differs from the one of `things` in one way: `SunLeft` g
 - **The far picture and the far ground come out of one function,** so they are the same where they meet.
 - **The far ground faces as its bump picture says** for the openings. Its mesh has few corners and knows less.
 
+- **A copy is 32 bytes:** three floats for the place, a turn as four numbers of 16 bits, three sizes and "late" of 16 bits, and the slope and the
+  brightness of 8 bits. All of it is worked out when the grass is made, so a picture needs no work on the processor for each tuft.
+- **A tuft that is not there costs no pixels:** its corners go before the eye, where the card drops them.
+
 ## Where it differs from the game on purpose
+
+**Grass fades by its true distance.** The game counts the depth twice, so a tuft in the middle of the picture was gone sooner than one at the edge, and
+tufts there came and went when the player turned. `GameFade` divides a number out of the game's settings by 1.41, which gives the same distance as in
+the game in the middle of the picture. Grass at the edges now goes somewhat sooner. That shows in no recorded draw: none has grass that fades. The
+test "grass comes and goes by its true distance, on every side alike" holds it.
 
 **A layer covers the lamps and the glow of what lies below it.** In the game those of an upper layer come on top and nothing covers them. The
 recordings have it that way, so they differ from what this part draws in:
@@ -142,6 +179,18 @@ drew it, and worked out slowly from what the vertex half gives.
 
 With lamps and glow that means with the one difference above put in. All 360 single points are right: the worst is 0.4 % off, in fog, where 2 % is
 allowed.
+
+| Recorded draws of grass, 5 | Allowed | Worst on the card |
+|---|---:|---:|
+| Covered pixels that differ | 8 % | 2.5 % |
+| The colour of the whole | 3.5 % | 0.5 % |
+| Blocks of 8 x 8 pixels | 4 % | 1.4 % |
+| Single pixels | 10 % | 4.2 % |
+| Corners | 0.01 pixel | 0.0079 |
+
+All 100 single points of grass are right: at most 0.4 % off, and corners at most 0.009 units, where 0.1 is allowed. The program for them is `grass_case`:
+
+    python3 -I ground/tools/compare_grass.py build/ground/grass_case FOLDER
 
 **Time on the card,** M5 Pro. One made-up piece close by that fills a picture of 1920 x 1080, so 2,073,600 pixels, with pictures of 512 x 512
 from the game. "Patches": each layer lies in patches of its own, as in most of the game. "Everywhere": every layer above the lowest
@@ -175,6 +224,18 @@ Near pieces first or any order makes no difference that can be told from the noi
 `ground_case near` and `ground_case field` measure this with the pictures of `ground-nine`, and `ground_case time` the recorded draws: 2.7 to 19 microseconds
 each. Every one is the quickest of 15 passes, and for the field the middle one of 15 such measurements, while other programs use the card too.
 
-**No recording has** the hills in the mirror of water, more than one lamp, or glow with a lamp. `ground_card_tests` has made-up ones of each.
+**Grass:** 178 draws of 228 copies of a tuft of 35 triangles, 1.4 million triangles, on a flat field around the eye in the same picture. It covers
+963,037 pixels.
+
+| Milliseconds for all of it | Card | Processor |
+|---|---:|---:|
+| Mixed, in any order | 0.53 | 0.06 |
+| Mixed, near draws first | 0.52 | 0.05 |
+| Solid, in any order | 0.62 | 0.05 |
+| Solid, near draws first | 0.62 | 0.04 |
+
+So drawing it solid is no quicker on this card. One recorded draw of 228 copies takes 9 to 25 microseconds.
+
+**No recording has** the hills in the mirror of water, more than one lamp, glow with a lamp, or grass that fades. `ground_card_tests` has made-up ones of each.
 
 **Not checked:** in the game, on another real card, and next to the old shaders for time.
