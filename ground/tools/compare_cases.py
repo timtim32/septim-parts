@@ -2,8 +2,8 @@
 card, and lets its compare.py judge them. PROGRAM is ground_case, FOLDER the one of the page, with compare.py, light.json, cases and
 pictures. The recordings come from the game and are not in this repository.
 
-Here a layer covers the lamps and the glow of what lies below it. In the recordings it does not. So the points with lamps and with glow are
-judged twice: as they were recorded, and with that one difference worked out and put in."""
+Here a layer covers the lamps and the glow of what lies below it. In the recordings it does not. So points and draws with lamps or with glow
+are judged twice: as they were recorded ("recorded", which does not count), and with that one difference worked out and put in."""
 import concurrent.futures
 import glob
 import importlib.util
@@ -80,8 +80,9 @@ def in_fog(n, colour, share):
     return [a * (1 - share) + b * share for a, b in zip(colour, n['fog']['colour'])] if n['fog'] else colour
 
 
-def shader(case, compare):
-    """The pixel half once more, for compare.draw: what comes in is what the vertex half gave, and for ground right, up and the weights."""
+def shader(case, compare, game=False):
+    """The pixel half once more, for compare.draw: what comes in is what the vertex half gave, and for ground right, up and the weights.
+    With `game` nothing covers the lamps and the glow of the upper layers, as in the recordings."""
     n, pictures = case['numbers'], compare.pictures(case)
 
     def far(at, right, below, scale=1, move=(0, 0)):
@@ -95,7 +96,7 @@ def shader(case, compare):
 
     def ground(at, right, below):
         places = [p[:2] for p in (at, right, below)]
-        out, weights, spot = [0] * 3, [1, *at[21:]], at[6:9]
+        out, more, weights, spot = [0] * 3, [0] * 3, [1, *at[21:]], at[6:9]
         ways = [at[15:18], at[18:21], at[9:12]]
         for i in range(n['layers']):
             if weights[i] < LEAST:
@@ -104,9 +105,14 @@ def shader(case, compare):
                     for k in ('colour', 'bump', 'glow') if 'layer %d %s' % (i + 1, k) in pictures}
             way = faces(look['bump'])
             part = max(dot(way, at[12:15]), 0)
-            light = [max(a + b * part + c, 0) + d for a, b, c, d in zip(
-                n['sky light'], n['sun light'], lamp_light(n['lamps'], spot, ways, way), look.get('glow', [0] * 3))]
-            out = [a * (1 - weights[i]) + weights[i] * b * c * d for a, b, c, d in zip(out, light, look['colour'], at[3:6])]
+            light = [a + b * part for a, b in zip(n['sky light'], n['sun light'])]
+            lamps, glow = lamp_light(n['lamps'], spot, ways, way), look.get('glow', [0] * 3)
+            tint = [weights[i] * a * b for a, b in zip(look['colour'], at[3:6])]
+            if game and i:
+                more = [a + b * (c + d) for a, b, c, d in zip(more, tint, lamps, glow)]
+                lamps = glow = [0] * 3
+            out = [a * (1 - weights[i]) + b * (max(c + d, 0) + e) for a, b, c, d, e in zip(out, tint, light, lamps, glow)]
+        out = [a + b for a, b in zip(out, more)]
         blend = n['far blend']
         if blend:
             share = clamp((math.dist(spot[:2], blend['centre']) - blend['begins']) / (blend['full'] - blend['begins']))
@@ -132,9 +138,15 @@ def seen(program, folder, path):
     if case['kind'] == 'ground':
         values = [[*v, *value(case, r, 'right'), *value(case, r, 'up'),
                    *(value(case, r, 'weights') if 'weights' in case['values'] else ())] for v, r in zip(values, rows)]
-    return [('card', *compare.judge(case, {(i % width, i // width): c for i, c in enumerate(colours) if c[0] >= 0})),
-            ('worked out', *compare.judge(case, compare.draw(case, places, values, shader(case, compare)))),
-            ('corners', *compare.corners(case, places))]
+    card = {(i % width, i // width): c for i, c in enumerate(colours) if c[0] >= 0}
+    slow = compare.draw(case, places, values, shader(case, compare))
+    corners = ('corners', *compare.corners(case, places))
+    if not case['numbers'].get('lamps') and not any(k.endswith('glow') for k in case['pictures']):
+        return [('card', *compare.judge(case, card)), ('worked out', *compare.judge(case, slow)), corners]
+    game = compare.draw(case, places, values, shader(case, compare, True))
+    as_there = {k: [a + b - c for a, b, c in zip(card[k], game[k], slow[k])] for k in card.keys() & game.keys()}
+    return [('card', *compare.judge(case, as_there)), ('recorded', *compare.judge(case, card)),
+            ('worked out', *compare.judge(case, game)), corners]
 
 
 def covering(point):
