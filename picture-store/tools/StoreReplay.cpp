@@ -119,10 +119,12 @@ std::vector<Row> RowsOf(const json::Value& story)
             r.shape = ShapeOf(v);
             const std::string& from = v["from"].text;
             r.target = from == "drawn into" || from == "depth";
-            // The recording does not say where a picture that was there already came from. DXT with sizes is from a
-            // file.
+            // The recording does not say where a picture that was there already came from. By the answer of the
+            // describing side it is a file with more than one size, or DXT; but a DXT5 of 32 x 32 with one size is a
+            // face, which the game makes.
+            const bool face = v["kind"].text == "DXT5" && r.shape.width == 32 && r.shape.height == 32;
             r.file = from.compare(0, 4, "file") == 0 ||
-                     (from == "there already" && r.shape.kind.blocks && r.shape.sizes > 1);
+                     (from == "there already" && (r.shape.sizes > 1 || (r.shape.kind.blocks && !face)));
             r.bytes = static_cast<std::uint64_t>(v["bytes"].number);
         }
         rows.push_back(r);

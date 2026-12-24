@@ -55,6 +55,7 @@ enum class Fault : std::uint8_t
     NotATarget,
     NotBorrowed,
     ReadsItsTarget,
+    NotOnCard,     // Only a picture from a file can be away. Nothing was read back: its points are in the file.
     DepthTooSmall, // Smaller than the picture that is drawn into with it.
     ReadBackAgain  // Carried out, but the frame before had one too, and each stops everything.
 };
@@ -76,7 +77,9 @@ enum class Do : std::uint8_t
 };
 
 // One thing to do on the card. A Make with `from` File is filled by the caller too, from the file, with all sizes from
-// `skipped` on: the file is read again when a picture comes back or changes its size.
+// `skipped` on: the file is read again when a picture comes back or changes its size. When a picture gets smaller, the
+// ThrowAway of its old image and the Make of the new one come out of one Take, in this order and with the same
+// `picture`. So a program can keep the old image a moment longer, and copy the smaller sizes from it instead.
 struct Thing
 {
     Do what;
@@ -144,6 +147,7 @@ public:
     // What a pass draws into, its depth picture and all other pictures that it reads. NO_PICTURE for none. Counts as
     // DrawnWith. With a fault nothing is noted, and the pass must not be drawn.
     Fault Pass(const Id* into, std::size_t intoCount, Id depth, const Id* reads, std::size_t readCount) noexcept;
+    // Of any picture that is on the card.
     Fault ReadBack(Id picture) noexcept;
     // All targets are gone, borrowed or not. New ones are made when somebody asks.
     void NewWindow(std::uint32_t width, std::uint32_t height) noexcept;

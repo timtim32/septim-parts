@@ -1,6 +1,7 @@
 #include "Check.h"
 #include "Table.h"
 
+#include <algorithm>
 #include <atomic>
 #include <random>
 #include <thread>
@@ -241,7 +242,7 @@ TEST_CASE("reading back every frame is noticed")
     CHECK(b.store.StartFrame(2) == Fault::BadFrame);
 }
 
-TEST_CASE("when room runs short: free targets, what waits, old files, a smaller new one, smaller others")
+TEST_CASE("when room runs short: free targets, old files, a smaller new one, smaller others")
 {
     // Files of 1024 x 1024 take 1.4 MB.
     const std::uint64_t one = BytesOf(FileOf(1024));
@@ -414,7 +415,7 @@ TEST_CASE("a wait halfway through a frame that is taken in the next one belongs 
     CHECK(b.Clean());
 }
 
-TEST_CASE("reading back a picture from a file that is not on the card gives nothing to do")
+TEST_CASE("a picture from a file that is not on the card cannot be read back")
 {
     Both b(3 * MB);
     b.Next();
@@ -425,12 +426,93 @@ TEST_CASE("reading back a picture from a file that is not on the card gives noth
         b.store.Want(FileOf(1024), From::File);
     b.CarryOut();
     CHECK_EQ(b.table.present.count(old), std::size_t{0});
-    for (int i = 0; i < 2; ++i) // Nor does it count as one that stopped everything.
+    for (int i = 0; i < 2; ++i) // It does not count as one that stopped everything.
     {
-        CHECK(b.store.ReadBack(old) == Fault::None);
+        CHECK(b.store.ReadBack(old) == Fault::NotOnCard);
         CHECK(!b.store.Waiting());
         b.Next();
     }
+    b.Draw(old); // Then it is there.
+    CHECK(b.store.ReadBack(old) == Fault::None);
+    b.CarryOut();
+    CHECK(b.Clean());
+}
+
+TEST_CASE("old files give way before the card is waited for, one by one, and it is waited for once in a frame")
+{
+    const std::uint64_t one = BytesOf(FileOf(1024));
+    Both b(10 * one); // Nine fit beside the piece that is kept back.
+    std::vector<Id> old, used;
+    for (int i = 0; i < 4; ++i)
+    {
+        b.Next(2);
+        old.push_back(b.store.Want(FileOf(1024), From::File).picture);
+    }
+    for (int i = 0; i < 4; ++i)
+        used.push_back(b.store.Want(FileOf(1024), From::File).picture);
+    b.CarryOut();
+    for (int i = 0; i < 605; ++i)
+    {
+        b.Next(2);
+        for (const Id id : used)
+            b.Draw(id);
+    }
+    b.Next(2);
+    b.store.Drop(used[0]);
+    b.store.Drop(used[1]);
+    CHECK_EQ(b.store.Count().waitingBytes, 2 * one);
+    const auto want = [&]
+    {
+        const Id id = b.store.Want(FileOf(1024), From::File).picture;
+        b.CarryOut();
+        return id;
+    };
+    const auto skippedOfNew = [&] { return b.ImageOf(want()).skipped; };
+    const Id first = want();
+    CHECK_EQ(b.store.Count().away, 0u);
+    for (std::uint32_t i = 0; i < 4; ++i)
+    {
+        const std::uint32_t skipped = skippedOfNew(); // CHECK_EQ would ask twice.
+        CHECK_EQ(skipped, 0u);
+        CHECK_EQ(b.store.Count().away, i + 1);
+        CHECK_EQ(b.table.present.count(old[i]), std::size_t{0}); // The one that was unseen longest.
+    }
+    CHECK_EQ(b.table.waits, std::uint64_t{0});
+    // No old ones are left: now the card must be waited for, and that comes before a smaller picture.
+    std::uint32_t skipped = skippedOfNew();
+    CHECK_EQ(skipped, 0u);
+    CHECK_EQ(b.table.waits, std::uint64_t{1});
+    skipped = skippedOfNew();
+    CHECK_EQ(skipped, 0u);
+    // What this frame has made is busy until it is done. No second wait for that.
+    b.store.Drop(first);
+    skipped = skippedOfNew();
+    CHECK_EQ(skipped, 1u);
+    CHECK_EQ(b.table.waits, std::uint64_t{1});
+    CHECK(b.Clean());
+}
+
+TEST_CASE("a picture that gets smaller is thrown away and made again in one Take")
+{
+    Both b(10 * BytesOf(FileOf(1024)));
+    b.Next();
+    for (int i = 0; i < 9; ++i)
+        b.store.Want(FileOf(1024), From::File);
+    b.CarryOut();
+    b.Next(1); // The card is not done with them yet.
+    b.store.Borrow(TargetOf(1024, 1024));
+    b.CarryOut();
+    int smaller = 0;
+    for (std::size_t i = 0; i < b.things.size(); ++i)
+    {
+        const Thing& made = b.things[i];
+        if (made.what != Do::Make || made.skipped == 0)
+            continue;
+        ++smaller;
+        CHECK(std::any_of(b.things.begin(), b.things.begin() + static_cast<std::ptrdiff_t>(i),
+                          [&](const Thing& t) { return t.what == Do::ThrowAway && t.picture == made.picture; }));
+    }
+    CHECK(smaller > 1);
     CHECK(b.Clean());
 }
 

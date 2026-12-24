@@ -83,6 +83,8 @@ const char* TextOf(Fault fault) noexcept
         return "a pass reads what it draws into";
     case Fault::DepthTooSmall:
         return "a depth picture is smaller than what is drawn with it";
+    case Fault::NotOnCard:
+        return "a picture is read back that is not on the card; its points are in its file";
     case Fault::ReadBackAgain:
         return "a picture is read back in every frame, and that stops everything";
     }
@@ -216,33 +218,31 @@ struct Store::Book
         }
     }
 
-    // Has the card finish what it did until this moment.
-    void WaitFor(std::uint64_t moment)
+    // Has the card finish all frames before this one: a stop for one of them can give back what waits for any. So there
+    // is at most one in a frame.
+    void WaitForPast()
     {
         ++waits;
-        if (moment < now)
-        {
-            std::size_t i = 0;
-            while (ended[i].moment < moment)
-                ++i;
-            Add(Do::Wait, NO_PICTURE, 0).frame = ended[i].frame;
-            done = ended[i].moment;
-            ended.erase(ended.begin(), ended.begin() + static_cast<std::ptrdiff_t>(i) + 1);
-        }
-        else
-        {
-            Add(Do::Wait, NO_PICTURE, 0).frame = frame;
-            done = now++;
-            ended.clear();
-            // What this frame drew with stays until its end: the draw itself may still have to come.
-            for (Old& old : olds)
-                if (old.drawnIn == frame)
-                    old.moment = now;
-            for (Picture& p : pictures)
-                if (DrawnNow(p))
-                    p.moment = now;
-            std::make_heap(olds.begin(), olds.end());
-        }
+        Add(Do::Wait, NO_PICTURE, 0).frame = ended.back().frame;
+        done = ended.back().moment;
+        ended.clear();
+        Release();
+    }
+    // The same with all of this frame that has been handed out until now.
+    void WaitForAll()
+    {
+        ++waits;
+        Add(Do::Wait, NO_PICTURE, 0).frame = frame;
+        done = now++;
+        ended.clear();
+        // What this frame drew with stays until its end: the draw itself may still have to come.
+        for (Old& old : olds)
+            if (old.drawnIn == frame)
+                old.moment = now;
+        for (Picture& p : pictures)
+            if (DrawnNow(p))
+                p.moment = now;
+        std::make_heap(olds.begin(), olds.end());
         Release();
     }
 
@@ -292,12 +292,12 @@ struct Store::Book
     // The same, but the room must be there at once. False when that cannot be.
     bool TakeOffNow(Picture& p, bool stopHere)
     {
-        if (p.moment > done)
-        {
-            if (p.moment == now && !stopHere)
-                return false;
-            WaitFor(p.moment);
-        }
+        if (p.moment == now && !stopHere)
+            return false;
+        if (p.moment == now)
+            WaitForAll();
+        else if (p.moment > done)
+            WaitForPast();
         TakeOff(p);
         return true;
     }
@@ -367,30 +367,45 @@ struct Store::Book
         Remove(p);
     }
 
-    // The first three steps: free targets, what waits for the card, and what was not drawn with for long.
-    void MakeRoom(std::uint64_t bytes)
+    // Free targets, until the bytes fit; and with those that the card may still use, until they would after a wait.
+    void ForgetTargets(std::uint64_t bytes, bool alsoBusy)
     {
-        for (std::size_t i = 0; i < idle.size() && !Fits(bytes) && cardBytes - waitingBytes + bytes > Limit();)
-            if (DrawnNow(pictures[idle[i]]))
+        for (std::size_t i = 0; i < idle.size() && !Fits(bytes);)
+        {
+            if (alsoBusy && cardBytes - waitingBytes + bytes <= Limit())
+                return;
+            const Picture& p = pictures[idle[i]];
+            if (DrawnNow(p) || (p.moment > done && !alsoBusy))
                 ++i;
             else
                 Forget(i);
-        while (!Fits(bytes) && !olds.empty() && olds.front().moment < now)
-            WaitFor(olds.front().moment);
+        }
+    }
+
+    // The first three steps: free targets, files that were not drawn with for long, and what waits for the card. A wait
+    // stops the whole game, and can be seen; reading a file again seldom can. So no file goes that need not, and none
+    // for which the card must be waited for.
+    void MakeRoom(std::uint64_t bytes)
+    {
+        ForgetTargets(bytes, false);
         while (!Fits(bytes))
         {
             Picture* p = Next(0);
             if (!p)
-                return;
-            TakeOffNow(*p, false);
+                break;
+            if (p->moment <= done)
+                TakeOff(*p);
         }
+        ForgetTargets(bytes, true);
+        if (!Fits(bytes) && !olds.empty() && olds.front().moment < now)
+            WaitForPast();
     }
 
     // Stops halfway through a frame, when that gives anything back.
     void Stop()
     {
         if (std::any_of(olds.begin(), olds.end(), [&](const Old& o) { return o.drawnIn != frame; }))
-            WaitFor(now);
+            WaitForAll();
     }
 
     // The last step: the largest pictures from files do with one size less.
@@ -841,8 +856,8 @@ Fault Store::ReadBack(Id picture) noexcept
                        Book::Picture* p = b.Find(picture);
                        if (!p)
                            return Fault::NoSuchPicture;
-                       if (p->image == 0) // A picture from a file: its points are there.
-                           return Fault::None;
+                       if (p->image == 0)
+                           return Fault::NotOnCard;
                        Thing& t = b.Add(Do::ReadBack, picture, p->image);
                        t.shape =
                            p->standIn ? Shape{1, 1, p->shape.kind, 1, p->shape.sides} : Without(p->shape, p->skipped);

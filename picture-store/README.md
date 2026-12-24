@@ -41,8 +41,14 @@ if (store.Waiting())
 - **A `Make` of a picture from a file** is filled by the program, from that file, without the `skipped` largest sizes.
   The same picture can come by more than once: it went away for a while, or changes its size.
 - **`ThrowAway` can be carried out at once.** The part has already waited for the card.
-- **`ReadBack` of a picture from a file that is not on the card** gives nothing to do and no fault: there is no image to
-  copy, and its points are in the file.
+- **When a picture gets smaller**, the `ThrowAway` of its old image and the `Make` of the new one come out of one `Take`,
+  in this order and with the same `picture`. So the program can keep the old image a moment longer and copy the smaller
+  sizes from it, instead of reading the file. Its room is then taken a moment longer too: keep some free for that. One
+  that gets larger or comes back is read from its file.
+- **"From a file" is a promise**: the program can read it again at any moment. A picture for which that is not so is one
+  of the game's own, and never gives way.
+- **`ReadBack` of a picture from a file that is not on the card** gives the fault `NotOnCard`, and nothing to do: there
+  is no image to copy, and its points are in the file.
 - **`Wait` for the present frame** means: hand in what there is, and wait. It comes only when a target or a picture of
   the game would find no room otherwise, or when one frame has used up even the room for pictures of 1 x 1.
 
@@ -66,15 +72,15 @@ save, maps, another window and a card that ran full. They are not in this reposi
 |---|---|
 | 1. Replay, with room enough | In all six cases the numbers and bytes of `totals.json`, 262 to 355 MB at the end; nothing refused |
 | 2. The card three frames late | Nothing thrown away before the card is done with it; at most 371 MB, with what waits for the card |
-| 3. A load with 250 MB and with 200 MB | Never above the limit, no target refused, nothing of 1 x 1; 5 and 0 pictures smaller, 534 and 858 not on the card because nobody had drawn with them for long |
+| 3. A load with 250 MB and with 200 MB | Never above the limit, no target refused, nothing of 1 x 1; 4 and 0 pictures smaller, 540 and 863 not on the card because nobody had drawn with them for long. No wait with a quick card; 3 and 4 in the whole load with one that is three frames late |
 | 4. Another window | 67 targets made after it, none in the old size |
 | 5. Passes | 1,076 good ones, none refused; each one that was changed to read its own target was noticed |
 | 6 and 7. Borrowing; open and gone | In `picture_store_tests` |
 
 | Time | Asked | Measured |
 |---|---|---|
-| A frame of the walk, with 15,000 draws that name their picture | 0.1 ms | 0.012 ms |
-| An order in a load | 1 µs | 0.05 µs, and 0.13 µs with only 200 MB |
+| A frame of the walk, with 15,000 draws that name their picture | 0.1 ms | 0.013 ms |
+| An order in a load | 1 µs | 0.06 µs, and 0.15 µs with only 200 MB |
 
 `picture_store_tests` runs without the game. A stand-in for the card carries out what the store says and notes every
 step that a real card could not bear. It also gets 72,000 random orders with a card that is up to two frames late, and
