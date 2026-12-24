@@ -168,6 +168,10 @@ One row per source file. "Contact" is any earlier contact of the author with the
 | `pictures/src/Rows.cpp` | timtim32, with Claude, session in `~/Projects/septim-parts` | `pictures/BEHAVIOUR.md`; Microsoft's public pages on the formats; IEEE 754 for numbers of 16 bits | None |
 | `pictures/src/Dxt.h` | timtim32, with Claude, session in `~/Projects/septim-parts` | `pictures/BEHAVIOUR.md` | None |
 | `pictures/src/Dxt.cpp` | timtim32, with Claude, session in `~/Projects/septim-parts` | Microsoft's public pages on block compression (BC1, BC2, BC3); the packing is own, with principal component analysis and least squares from textbooks | None |
+| `picture-store/include/septim/picture-store/Store.h` | timtim32, with Claude, session `render-part` | `picture-store/BEHAVIOUR.md` | None |
+| `picture-store/src/Store.cpp` | timtim32, with Claude, session `render-part` | `picture-store/BEHAVIOUR.md` | None |
+| `picture-store/tests/Table.h` | timtim32, with Claude, session `render-part` | Own; what it watches follows from `picture-store/BEHAVIOUR.md` | None |
+| `picture-store/tests/TestStore.cpp` | timtim32, with Claude, session `render-part` | Own; what it expects follows from `picture-store/BEHAVIOUR.md` | None |
 | `numbers/include/septim/numbers/Numbers.h` | timtim32, with Claude, session in `~/Projects/septim-parts` | `numbers/BEHAVIOUR.md` | None |
 | `numbers/src/Numbers.cpp` | timtim32, with Claude, session in `~/Projects/septim-parts` | `numbers/BEHAVIOUR.md` | None |
 | `numbers/tests/TestNumbers.cpp` | timtim32, with Claude, session in `~/Projects/septim-parts` | Own; what it expects follows from `numbers/BEHAVIOUR.md` | None |
@@ -249,6 +253,7 @@ What could only be learned from the source of a replaced library is not passed o
 | `core/BEHAVIOUR.md` | timtim32, with Claude, 2026-12-24: the builder, after a description by the describing side | That description, which rests on Project Septim's program and on answers of its functions |
 | `core/LISTS.md` | timtim32, with Claude, 2026-12-24: the builder, after a description by the describing side | That description, which rests on the behaviour of Project Septim's program and on its lists used as a closed box |
 | `pictures/BEHAVIOUR.md` | timtim32, with Claude, 2026-12-23: the builder, after a description by the describing side | That description, which rests on Project Septim's program and the picture files of the game |
+| `picture-store/BEHAVIOUR.md` | timtim32, with Claude, 2026-12-24: the builder, after a description by the describing side | That description, which rests on Project Septim's program and on recordings of the running game |
 | `numbers/BEHAVIOUR.md` | timtim32, with Claude, 2026-12-24: the builder, after a description by the describing side | That description, which rests on Project Septim's program and on counting in the running game |
 | `shadows/BEHAVIOUR.md` | timtim32, with Claude, 2026-12-24: the builder, after a description by the describing side | That description, which rests on Project Septim's program and on draws recorded in the running game |
 | `walking/BEHAVIOUR.md` | timtim32, with Claude, 2026-12-24: the builder, after a description by the describing side | That description, which rests on measurements in the running game |

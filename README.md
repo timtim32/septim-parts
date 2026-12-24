@@ -15,6 +15,7 @@ Everything here can be used under the [MIT licence](LICENSE), in Septim or anywh
 | [geometry](geometry) | Turns meshes into rows for the graphics card, and shares out buffers | Built, not yet used by the game |
 | [core](core) | Points, matrices, turns and the other mathematics under everything, and lists | Built, not yet used by the game |
 | [pictures](pictures) | Reads picture files and says where each level is | Built, not yet used by the game |
+| [picture-store](picture-store) | The one book of all pictures on the graphics card: what to make, throw away or make smaller, and when | Built, not yet used by the game |
 | [numbers](numbers) | Keeps the numbers that shaders read, and says which bytes are new | Built, not yet used by the game |
 | [draws](draws) | Checks each draw as one complete order, and says what the graphics card must be told anew | Built, not yet used by the game |
 | [shadows](shadows) | Shaders that draw shadow maps, and what feeds them | Built: solid things, holes and bodies; leaves wait; not yet used by the game |
