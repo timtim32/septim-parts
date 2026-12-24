@@ -48,6 +48,10 @@ constexpr float LOOKS_FROM = 0.4f, SINKS = 0.05f;
 constexpr JPH::uint ROUNDS_ALONE = 10, ROUNDS_EACH = 20, ROUNDS = 50;
 // Of what puts joints back in their place. With the 2 of Jolt an arm of a dead man that is dragged opens up to 3 units.
 constexpr JPH::uint JOINT_ROUNDS = 4;
+// What hangs on a joint with limits resists turning about each axis with at least this share of what it does about its
+// heaviest. A sword does so 500 times less about its length than across it; at the hip of a dead man on the floor it
+// spun at its top speed, and shook him for seconds.
+constexpr float LEAST_EVEN = 0.02f;
 // What is slower than this, in game units and radians a second, loses this share of both in each step. [measured]
 constexpr float SLOW = 5.2f, SLOW_SPIN = 1.0f, SLOW_LOSES = 0.122f;
 constexpr float LIES_ON = 1.0f; // Game units: what is this close to a body lies on it.
@@ -196,7 +200,8 @@ struct World::Inside
         std::uint32_t rounds = 0; // As the game gave them, or 0.
         std::uint32_t under = 0;  // How many loose things it lay on after the last step, one on top of the other,
         std::uint32_t found = 0;  // and what is found of that in this one.
-        std::vector<std::uint32_t> joints; // Their numbers.
+        std::vector<std::uint32_t> joints;    // Their numbers.
+        JPH::Vec3 light = JPH::Vec3::sZero(); // Its own inverse inertia at this size, also while a joint changes it.
         float size = 1;
         JPH::RefConst<JPH::Shape> shape; // At size 1.
         Named name;
@@ -370,6 +375,9 @@ struct World::Inside
         body.SetLinearVelocity(speed - std::min(speed.Dot(away), 0.0f) * away);
         body.SetAngularVelocity(body.GetAngularVelocity() * 0.5f);
     }
+
+    // For a body with a weight, when its joints or its size changed.
+    void SetInertia(JPH::Body& body);
 
     // Once a step for each body that is awake.
     void Rests(JPH::Body& body)

@@ -232,6 +232,65 @@ TEST_CASE("a dead man falls, holds together, lies down and sleeps")
     }
 }
 
+TEST_CASE("a sword at the hip of somebody dead lies still with them")
+{
+    int fast = 0;
+    for (int run = 0; run < 24; ++run)
+    {
+        World world;
+        AddStill(world, Box({900, 900, 10}), {0, 0, -10});
+        const Man man = MakeMan(world, {{0, 0, 10}, About({0, 0, 1}, static_cast<float>(run) * 15)});
+        Joint joint;
+        joint.kind = Joint::Kind::Limb;
+        joint.others = {{0, 16, 0}, {0, 1, 0}, {0, 0, 1}};
+        joint.its = {{25, 0, 0}, {0, 1, 0}, {0, 0, 1}};
+        joint.other = man.limbs[0];
+        const Place hip = world.Read(joint.other).place;
+        const Vec aside = Rotate(hip.turn, {-25, 16, 0});
+        Body sword = Thing({Box({33, 1, 0.2f})}, {}, 15);
+        sword.place = {{hip.at.x + aside.x, hip.at.y + aside.y, hip.at.z + aside.z}, hip.turn};
+        sword.rounds = 4;
+        sword.rest.seconds = 0.5f;
+        sword.rest.way = 3;
+        joint.one = world.Add(sword);
+        joint.cone = 0.08f;
+        joint.leanLow = -0.09f;
+        joint.leanHigh = 0.03f;
+        joint.low = joint.high = 0;
+        joint.friction = 40 * 49;
+        CHECK(static_cast<bool>(world.AddJoint(joint)));
+        for (const BodyId limb : man.limbs)
+            world.SetSpeed(limb, {300, 0, 300}, {});
+        Steps(world, 60);
+        Steps(world, 240, [&] { fast += Length(world.Read(joint.one).spin) > 20; });
+    }
+    CHECK(fast < 60); // Of 5,760. It was 433.
+}
+
+TEST_CASE("a sword that comes loose from a joint turns as if it never hung there")
+{
+    Vec ends[2];
+    for (const bool tied : {false, true})
+    {
+        World world;
+        Body sword = Thing({Box({33, 1, 0.2f})}, {0, 0, 100}, 15);
+        sword.damping = sword.spinDamping = 0;
+        Joint joint;
+        joint.kind = Joint::Kind::Limb;
+        joint.one = world.Add(sword);
+        joint.others.at = sword.place.at;
+        if (tied)
+        {
+            const JointId hangs = world.AddJoint(joint);
+            CHECK(world.SetSize(joint.one, 2) && world.RemoveJoint(hangs) && world.SetSize(joint.one, 1));
+        }
+        CHECK(world.Push(joint.one, {0, 0, 30}, {0, 1, 100}));
+        ends[tied] = world.Read(joint.one).spin;
+    }
+    CHECK(Length(ends[0]) > 0.1f);
+    CHECK(Length(Less(ends[0], ends[1])) < 1e-3f * Length(ends[0]));
+}
+
 TEST_CASE("a dead man drags along with the hand, and cannot be lifted")
 {
     const struct

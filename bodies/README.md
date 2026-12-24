@@ -101,6 +101,8 @@ world.AddJoint(knee);
   a quarter of its speed in each step, which gives it its top speed; its spin is left alone.
 - **Limits of angles** are this part's own ([Turning.h](src/Turning.h)), because those of Jolt are hard and the same to both sides. Each is a spring that just does not swing, with a most that it
   can do. The points are held by Jolt.
+- **What hangs on a joint with limits** resists turning about each axis with at least a fiftieth of what it does about its heaviest. A sword at the hip does so 500 times less about
+  its length than across it. It spun at its top speed while its owner lay dead, and shook them for up to 3 seconds. When it comes loose it is itself again.
 - **Touches** are kept by pair of bodies, not by piece. Jolt also tells of what is only near; that counts when the two would meet within the half step.
 - **What does nothing costs nothing**: with nothing awake a step goes once past the search tree and is done. Whoever is put where he already is may go on sleeping.
 - **What is driven** has a search tree of its own, so that somebody who walks leaves alone the tree of the loose things, which mostly sleep. It does not look
