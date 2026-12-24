@@ -98,12 +98,12 @@ if (Meets(ray, a, b, c, true, hit))
 
 | | Each |
 |---|---|
-| A ball in sight, things all around | 1.4 ns |
-| The same, things in the view, with all six planes on | 2.1 ns |
-| A ray against a ball | 0.8 ns |
-| A ray against a triangle | 4.2 ns |
-| The rectangle of a ball on the screen | 4.3 ns |
-| Two views that share space | 160 ns |
+| A ball in sight, things all around | 1.4 to 1.6 ns |
+| The same, things in the view, with all six planes on | 2.1 to 2.5 ns |
+| A ray against a ball | 0.8 to 0.9 ns |
+| A ray against a triangle | 4.2 to 4.7 ns |
+| The rectangle of a ball on the screen | 4.3 to 4.7 ns |
+| Two views that share space | 160 to 190 ns |
 
 - Not checked: the present speed of the same questions, so whether "in sight" is as fast as now; the time on Windows and
   Linux; GCC on ARM; and anything in the game.
