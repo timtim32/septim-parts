@@ -13,8 +13,11 @@
 
 namespace JPH
 {
+class Body;
+class BodyID;
 class JobSystem;
 class PhysicsSystem;
+class SubShapeID;
 } // namespace JPH
 
 namespace septim
@@ -164,6 +167,17 @@ struct Found
     float share = 1; // Of the way that was free.
 };
 
+// What a search in World::Physics() came upon.
+struct Met
+{
+    explicit operator bool() const { return static_cast<bool>(who.body); }
+
+    Named who;
+    bool zone = false; // Then nothing is stopped by it.
+    std::uint32_t part = 0;
+    std::uint32_t material = 0;
+};
+
 // Leaves bodies out of a search.
 class Choice
 {
@@ -217,7 +231,8 @@ public:
 
     // These say no, and change nothing, when the body is not there or something is not a number.
 
-    // There at once. It goes on sleeping or keeps its speed, and is not seen on the way.
+    // There at once, also for a ray before the next step. It goes on sleeping or keeps its speed, and is not seen on
+    // the way. For people and animals, whom the walking part moves between steps.
     bool Put(BodyId body, const Place& place, Others others = Others::Wake);
     // As `Read` or `Moved` told it, from a save: its place, and its speed and spin when it was awake. Asleep it stays
     // exactly there. It wakes nobody. Give all bodies of a thing before the next step.
@@ -229,6 +244,8 @@ public:
     bool SetTopSpeed(BodyId body, float speed, float spin);
 
     bool SetSize(BodyId body, float size); // Times what its shape was made as. Its weight stays.
+    // Another shape for the same body, at the same place and size: somebody who sits down. Only of what has no weight.
+    bool SetShape(BodyId body, const Shape& shape);
 
     // Still, or let go: with the speed that it had when it was driven. To loose only what has a weight, and no mesh.
     bool SetMotion(BodyId body, Motion motion);
@@ -271,6 +288,11 @@ public:
     // For what else works on the same world, such as the walking part. Its user data and listeners belong to this part.
     JPH::PhysicsSystem& Physics();
     const JPH::PhysicsSystem& Physics() const;
+    // Who that is, for who searches there himself. Quick, takes no lock and only reads, so it may be asked from inside
+    // a search, on any thread; not during a step. Of a body of another part, nobody. The second one knows the piece
+    // too.
+    Met WhoIs(const JPH::BodyID& body) const;
+    Met WhoIs(const JPH::Body& body, const JPH::SubShapeID& piece) const;
 
 private:
     std::unique_ptr<Inside> inside;

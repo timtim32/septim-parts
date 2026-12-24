@@ -138,6 +138,41 @@ TEST_CASE("what zones cost")
     }
 }
 
+TEST_CASE("what people cost")
+{
+    for (const int people : {0, 106})
+    {
+        World world;
+        AddStill(world, Floor(1500, 60));
+        for (int i = 0; i < 2400; ++i)
+            AddStill(world, Box({10, 10, 30}),
+                     {static_cast<float>(i % 50) * 60 - 1500, static_cast<float>(i / 50) * 60 - 1450, 30});
+        std::vector<BodyId> all;
+        for (int i = 0; i < people; ++i)
+        {
+            Body person;
+            person.shape = Shape::Make({Box({20, 20, 60})}, Shape::For::Loose);
+            person.motion = Motion::Driven;
+            person.place.at = {static_cast<float>(i % 11) * 200 - 1000, static_cast<float>(i / 11) * 200 - 1000, 62};
+            all.push_back(world.Add(person));
+        }
+        Steps(world, 60);
+        const auto start = std::chrono::steady_clock::now();
+        for (int step = 0; step < STEPS; ++step)
+        {
+            for (const BodyId id : all)
+            {
+                Place place = world.Read(id).place;
+                place.at.x += 2;
+                world.Put(id, place);
+            }
+            world.Step();
+        }
+        const std::chrono::duration<double, std::milli> took = std::chrono::steady_clock::now() - start;
+        std::printf("%d people who walk among 2,400 still bodies: %.4f ms a step\n", people, took.count() / STEPS);
+    }
+}
+
 TEST_CASE("what a step costs")
 {
     const World first; // Starts Jolt.

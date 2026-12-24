@@ -63,6 +63,9 @@ The rest is feel: a player would call it the same as today.
 - What never moves, and what is driven, do not stop each other. But a person against a driven trap is told.
 - A zone stops nothing. It sees everything that the game lets it meet: people, loose things, limbs and driven things, awake or asleep, moving or not. Another
   answer of the game counts from the next step, also for who is in it already.
+- People and animals are one upright driven body each, moved by the game between steps, a little or far. A ray finds them at the new place at once. They do not
+  move loose things and do not wake them. A driven trap that touches one is told once, also when the trap stands still and he walks into it.
+- Somebody may get another shape, small when he sits, and stays the same body: no zone or trap is left or entered by that unless he no longer reaches it.
 
 ## What the game is told
 
