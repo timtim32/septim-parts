@@ -51,10 +51,10 @@ bool Outside(const World& world, const Vec& at, float up)
         const JPH::BodyLockRead lock(*world.bodies, hit.mBodyID);
         if (lock.Succeeded())
             ++(lock.GetBody()
-                               .GetWorldSpaceSurfaceNormal(hit.mSubShapeID2, ray.GetPointOnRay(hit.mFraction))
-                               .Dot(ray.mDirection) > 0
-                       ? behind
-                       : front);
+                           .GetWorldSpaceSurfaceNormal(hit.mSubShapeID2, ray.GetPointOnRay(hit.mFraction))
+                           .Dot(ray.mDirection) > 0
+                   ? behind
+                   : front);
     }
     return behind > front;
 }
