@@ -10,5 +10,4 @@ For the describing side, which answers by making its description clearer.
 6. **Two who meet in a narrow door.** Here who is held up for a second goes slowly through the other. Is there something better in the game?
 7. (Answered: a wolf gets up 28 to 36 where it comes from aside. Here it takes 30 everywhere.)
 8. **A knock upwards.** The measured ones go sideways. Must a blast also lift somebody?
-9. **Crevices.** Between steep rocks he can come to lie so that neither walking nor a jump gets him out. Here, after a second, he goes back to where he
-   last stood well as soon as he wants to go that way, straight through the rock that holds him. Does today's game do something there?
+9. (Answered: today's game does nothing for him while he plays. Bringing him back to where he last stood well is wanted.)
