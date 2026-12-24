@@ -16,6 +16,7 @@ Everything here can be used under the [MIT licence](LICENSE), in Septim or anywh
 | [core](core) | Points, matrices, turns and the other mathematics under everything, and lists | Built, not yet used by the game |
 | [pictures](pictures) | Reads picture files and says where each level is | Built, not yet used by the game |
 | [numbers](numbers) | Keeps the numbers that shaders read, and says which bytes are new | Built, not yet used by the game |
+| [draws](draws) | Checks each draw as one complete order, and says what the graphics card must be told anew | Built, not yet used by the game |
 | [walking](walking) | Moves persons through the world, on Jolt Physics | Started: walls, steps, slopes, edges and jumps; not yet used by the game |
 | common | What more than one part needs, such as the test helper | Started |
 
