@@ -1,0 +1,10 @@
+# Questions about leaves and trunks
+
+For the describing side, which answers by making its description clearer. The part does what stands behind "now".
+
+1. **The shadow of a trunk.** The page of the shadows counts trunks as solid things, which do not move; the page of the picture
+   wants one wind for trunk, leaves and both shadows. Do trunks stand still in today's shadow maps? Now there is a shader that
+   bends them along with the leaves.
+2. **Phases.** Do the phases of rocking and rustling stay small, or do they grow with the time of the game? Now they are used as
+   they come. After hours a float could have too few steps left for a smooth swing; then the program must take off whole twos.
+3. **Two cards in the same place.** They swing together now, as the phase follows from the place. Does any tree have those?

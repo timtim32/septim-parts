@@ -7,7 +7,7 @@ side does not talk to a graphics card, and its header can be read by C++14.
 - [BEHAVIOUR.md](BEHAVIOUR.md): what the part must do.
 - [QUESTIONS.md](QUESTIONS.md): what is open.
 
-Leaves are not here yet.
+Leaves are in [foliage](../foliage), with the leaves of the picture: both must move together.
 
 ## The shaders
 

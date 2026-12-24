@@ -1,0 +1,84 @@
+// Draws with any shaders on a graphics card, without a window, for tests and tools. It knows nothing of trees.
+#ifndef SEPTIM_FOLIAGE_CARD_H
+#define SEPTIM_FOLIAGE_CARD_H
+
+#include <cstdint>
+#include <memory>
+#include <string>
+#include <vector>
+
+namespace card
+{
+enum class Kind
+{
+    Bytes,  // Red, green, blue, alpha, one byte each.
+    Floats, // The same as floats. Read without smoothing.
+    Dxt1,
+    Dxt3,
+    Dxt5
+};
+
+struct Picture
+{
+    Kind kind = Kind::Bytes;
+    std::uint32_t width = 0, height = 0, levels = 1;
+    std::vector<std::uint8_t> bytes; // All levels behind each other.
+    float onEdge = 1;                // Samples for a surface seen on edge.
+};
+
+struct Value
+{
+    std::uint32_t location, floats, offset;
+};
+
+struct Mesh
+{
+    std::vector<std::uint8_t> rows;
+    std::uint32_t rowBytes = 0;
+    std::vector<Value> values;
+    std::vector<std::uint16_t> triangles;
+    bool strip = false;
+    std::uint32_t Rows() const { return static_cast<std::uint32_t>(rows.size() / rowBytes); }
+};
+
+struct Draw
+{
+    std::string vertex, pixel; // Names of compiled shaders. Without a pixel half only the depth counts.
+    const Mesh* mesh = nullptr;
+    std::vector<std::uint8_t> numbers;    // Push constants, at most 128 bytes.
+    std::vector<float> rows;              // The storage buffer of set 0.
+    std::vector<const Picture*> pictures; // The bindings of set 1.
+    bool points = false;                  // Each corner as one pixel, instead of triangles. For a "seen_" vertex half.
+};
+
+struct Rectangle
+{
+    std::int32_t x = 0, y = 0;
+    std::uint32_t width = 0, height = 0;
+};
+
+class Card
+{
+public:
+    // Nothing, with a reason, when there is no card. The folder holds the compiled shaders.
+    static std::unique_ptr<Card> Find(const std::string& folder, std::string& error);
+    virtual ~Card() = default;
+    virtual std::string Name() const = 0;
+
+    // Draws into a rectangle of an empty picture of width x height, half a pixel to the right and down, and gives that
+    // whole picture back, from the top. Depth: 1 is empty. Colour: red, green, blue as floats, -1 where nothing was
+    // drawn; without `colour` there is no colour picture at all.
+    virtual bool Render(std::uint32_t width, std::uint32_t height, const Rectangle& to, const std::vector<Draw>& draws,
+                        std::vector<float>* colour, std::vector<float>& depth, std::string& error) = 0;
+
+    // What a "seen_" vertex half wrote down: `floats` numbers for each row of the mesh.
+    virtual bool Corners(const Draw& draw, std::uint32_t floats, std::vector<float>& seen, std::string& error) = 0;
+
+    // The time on the card for one draw, in nanoseconds: many of it in one pass, less an empty pass. With colour each
+    // one is added to what is there, so that the card cannot leave out what lies behind.
+    virtual bool Time(std::uint32_t width, std::uint32_t height, const Draw& draw, bool colour, double& nanoseconds,
+                      std::string& error) = 0;
+};
+} // namespace card
+
+#endif

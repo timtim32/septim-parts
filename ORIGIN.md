@@ -202,6 +202,20 @@ One row per source file. "Contact" is any earlier contact of the author with the
 | `shadows/tests/Card.cpp` | timtim32, with Claude, session `tree-reader-9de358` | Own; the public specification of Vulkan | None |
 | `shadows/tools/ShadowsCase.cpp` | timtim32, with Claude, session `tree-reader-9de358` | Own; the layout of the recordings of the describing side | None |
 | `shadows/tools/compare_cases.py` | timtim32, with Claude, session `tree-reader-9de358` | Own; calls the `compare.py` of the describing side, nothing copied from it | None |
+| `foliage/include/septim/foliage/Foliage.h` | timtim32, with Claude, session `tree-part` | `foliage/BEHAVIOUR.md` | None |
+| `foliage/src/Foliage.cpp` | timtim32, with Claude, session `tree-part` | `foliage/BEHAVIOUR.md`; `Rows` after `BoneRows` of `shadows` | None |
+| `foliage/shaders/numbers.glsl` | timtim32, with Claude, session `tree-part` | `foliage/BEHAVIOUR.md`; the public specification of GLSL | None |
+| `foliage/shaders/to_screen.glsl` | timtim32, with Claude, session `tree-part` | As `shadows/shaders/to_screen.glsl` | None |
+| `foliage/shaders/wind.glsl` | timtim32, with Claude, session `tree-part` | `foliage/BEHAVIOUR.md`; the own wind after `tree_wind.glsl`, which is Project Septim's own work and was given with the description to be used freely | None |
+| `foliage/shaders/leaf.glsl` | timtim32, with Claude, session `tree-part` | `foliage/BEHAVIOUR.md`; the public specification of GLSL | None |
+| `foliage/shaders/leaves_shadow.vert` | timtim32, with Claude, session `tree-part` | `foliage/BEHAVIOUR.md`; the public specification of GLSL | None |
+| `foliage/shaders/leaves_shadow.frag` | timtim32, with Claude, session `tree-part` | `foliage/BEHAVIOUR.md`; the public specification of GLSL | None |
+| `foliage/tests/TestFoliage.cpp` | timtim32, with Claude, session `tree-part` | Own; what it expects follows from `foliage/BEHAVIOUR.md` | None |
+| `foliage/tests/TestCard.cpp` | timtim32, with Claude, session `tree-part` | Own; what it expects follows from `foliage/BEHAVIOUR.md` | None |
+| `foliage/tests/Card.h` | timtim32, with Claude, session `tree-part` | Own; begun as `shadows/tests/Card.h` | None |
+| `foliage/tests/Card.cpp` | timtim32, with Claude, session `tree-part` | Own; begun as `shadows/tests/Card.cpp`; the public specification of Vulkan | None |
+| `foliage/tools/FoliageCase.cpp` | timtim32, with Claude, session `tree-part` | Own, begun as `shadows/tools/ShadowsCase.cpp`; the layout of the recordings of the describing side | None |
+| `foliage/tools/compare_cases.py` | timtim32, with Claude, session `tree-part` | Own; calls the `compare.py` of the describing side, nothing copied from it | None |
 | `walking/include/septim/walking/Person.h` | timtim32, with Claude, session in `~/Projects/septim-parts` | `walking/BEHAVIOUR.md`; calls Jolt Physics (MIT), nothing copied from it | None |
 | `walking/src/Person.cpp` | timtim32, with Claude, session in `~/Projects/septim-parts` | `walking/BEHAVIOUR.md`; calls Jolt Physics (MIT), nothing copied from it. The numbers at the top were fitted to the measured tracks | None |
 | `walking/src/Queries.h` | timtim32, with Claude, session in `~/Projects/septim-parts` | `walking/BEHAVIOUR.md`; calls Jolt Physics (MIT), nothing copied from it | None |
@@ -256,4 +270,5 @@ What could only be learned from the source of a replaced library is not passed o
 | `pictures/BEHAVIOUR.md` | timtim32, with Claude, 2026-12-23: the builder, after a description by the describing side | That description, which rests on Project Septim's program and the picture files of the game |
 | `numbers/BEHAVIOUR.md` | timtim32, with Claude, 2026-12-24: the builder, after a description by the describing side | That description, which rests on Project Septim's program and on counting in the running game |
 | `shadows/BEHAVIOUR.md` | timtim32, with Claude, 2026-12-24: the builder, after a description by the describing side | That description, which rests on Project Septim's program and on draws recorded in the running game |
+| `foliage/BEHAVIOUR.md` | timtim32, with Claude, 2026-12-24: the builder, after a description by the describing side | That description, which rests on Project Septim's program and on draws recorded in the running game |
 | `walking/BEHAVIOUR.md` | timtim32, with Claude, 2026-12-24: the builder, after a description by the describing side | That description, which rests on measurements in the running game |
