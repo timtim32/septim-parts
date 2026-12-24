@@ -715,9 +715,12 @@ TEST_CASE("a program hears how much a shadow can take, and at the end how much o
     SetLamp(tree.tree, {0, 1, 0}, {0, 50, 5e5f}, 1e6f); // Three quarters of it arrive.
     tree.tree.shineLight[0] = 1;                        // Half of it by the alpha of the bump picture.
     tree.tree.shinePower = 4;
-    const Three lit[4] = {{0.8f, 0, 0}, {0.8f, 0.75f, 0.5f}, {1.3f, 0, 0}, {0, 0.75f, 0}};
-    const Three shaded[4] = {{0.2f, 0, 0}, {0.2f, 0.375f, 0.5f}, {1.3f, 0, 0}, {0, 0.75f, 0}};
-    for (std::size_t show = 0; show < 4; ++show)
+    for (auto& row : tree.numbers.toScreen) // Four away, and still in the same place.
+        for (float& x : row)
+            x *= 4;
+    const Three lit[5] = {{0.8f, 0, 0}, {0.8f, 0.75f, 0.5f}, {1.3f, 0, 0}, {0, 0.75f, 0}, {1, 4, 0}};
+    const Three shaded[5] = {{0.2f, 0, 0}, {0.2f, 0.375f, 0.5f}, {1.3f, 0, 0}, {0, 0.75f, 0}, {0.25f, 4, 0}};
+    for (std::size_t show = 0; show < 5; ++show)
     {
         const std::string pixel = "shown" + std::to_string(show + 1) + "_trunk.frag";
         card::Draw d = tree.Draw(mesh, "trunk.vert", pixel.c_str());

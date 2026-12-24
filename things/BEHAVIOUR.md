@@ -64,12 +64,18 @@ the same, so a thing must too. `[point]` A thing says whether it takes fog.
 The sun's shadow takes light and shine; light of the sky by direction comes in place of the plain one; light from below is added. `[own]` As
 in `foliage`, there is a call before everything else and one after it, and a shadow is told how much it can take. `[code]`
 
+- **Light from below,** that of lava, does not notice bumps. It goes by the way the surface faces, on the side that is seen. `[code]`
+- **The end** hears the sun's light after its shadow, all light, how much of the sun the shadow left, and how far away the pixel is. Glow counts
+  in all light. `[code]`
+- **The dark of corners** is taken off the light of the sky alone, so never off the glow. `[code]`
+- **What counts once for a pixel,** the light of the sky, that from below and the end, is not in a draw that is added on top. `[code]`
+
 ## Holes, fading and backs
 
 - **Alpha:** that of the picture times "solid", which is 1 for a normal thing and less while it fades. Neither changes the colour; the card
   mixes. The alpha of the corner colour does not count. `[point]`
 - **Holes:** a pixel counts when the alpha of the picture times 255 is above the cut-off. `[point]` "Solid" does not count for that, so a
-  thing that fades keeps its holes as they are. `[own]`
+  thing that fades keeps its holes as they are. In the game it does count, and a thing with a cut-off of 128 is gone at half. `[code]` `[own]`
 - **The back** of a triangle is the side whose corners run with the clock, turned round for every second triangle of a strip. It is only
   drawn when the draw asks for it. `[card]`
 

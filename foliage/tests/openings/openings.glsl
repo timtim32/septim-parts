@@ -1,6 +1,6 @@
 // What a program could hang in, for the tests: on one side of the tree shadows take a known share. With SHOW the picture shows
 // what an opening was given instead: 1 the sun and 2 all light at the end, 3 what a shadow of the sun can take away, 4 the same
-// for the lamp.
+// for the lamp, 5 what is left of the sun and how far away it is.
 #ifndef SHOW
 #define SHOW 0
 #endif
@@ -29,8 +29,10 @@ float LampLeft(vec3 place, vec3 lamp)
     return !begun ? 0.0 : Dark(place) ? 0.5 : 1.0;
 }
 
-void End(vec3 sun, vec3 light)
+void End(vec3 sun, vec3 light, float sunLeft, float far)
 {
+    if (SHOW == 5)
+        given = vec3(sunLeft, far, 0.0);
     if (SHOW > 0)
         colour = vec4(SHOW == 1 ? sun : SHOW == 2 ? light : given, 1.0);
 }

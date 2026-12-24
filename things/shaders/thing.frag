@@ -3,6 +3,8 @@
 // A thing or a body in the picture: light with bumps, shine, lamps, glow and fog, all in one draw. Compile it with -DHOLES for
 // a draw with a cut-off, and without for all others, so that the card can leave out early what lies behind. With -DGLOW it has
 // a glow picture. For -DLAMPS see numbers.glsl.
+// With -DADDED it is for a draw that is added on top of another one of the same thing: with more lamps, or with shine alone. It
+// leaves out all that must count once for a pixel, so the light of the sky, and fades out in the fog.
 #include "numbers.glsl"
 #include "../../common/shaders/light.glsl"
 
@@ -65,7 +67,10 @@ void main()
     Shed sun = ShedOn(s, sunWay, sunMiddle, SunLight(), Has(SHINE));
     const float left = SunLeft(spot, sun.light + sun.shine);
     sun.light *= left;
-    vec3 light = SkyOn(facingThere, spot, SkyLight()) + MoreLight(facingThere, spot) + sun.light;
+    vec3 light = sun.light;
+#ifndef ADDED
+    light += SkyOn(facingThere, spot, SkyLight()) + MoreLight(gl_FrontFacing ? facingThere : -facingThere, spot);
+#endif
     vec3 shine = sun.shine * left;
 #if LAMPS > 0
     for (int i = 0; i < LAMPS && i < LampCount(); ++i)
@@ -90,6 +95,10 @@ void main()
     light += OwnLight() * texture(glow, atAndFog.xy).rgb;
 #endif
     const vec3 all = seen.rgb * tint * light + shine; // Shine takes neither the colour nor the tint.
+#ifdef ADDED
+    colour = vec4(all * (1.0 - clamp(atAndFog.z, 0.0, 1.0)), seen.a * Solid());
+#else
     colour = vec4(InFog(all, atAndFog.z), seen.a * Solid());
-    End(sun.light, light);
+    End(sun.light, light, left, 1.0 / gl_FragCoord.w);
+#endif
 }

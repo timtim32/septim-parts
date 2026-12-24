@@ -19,4 +19,6 @@ float LampLeft(vec3 place, vec3 lamp) { return 1.0; }
 
 // Trunks only, called last of all. `sun`: the sun's light on this pixel, after its shadow and without shine; `light`: all light
 // on it, without shine. Both before the colour of the bark. An output for them, from location 1 on, is for the program to add.
-void End(vec3 sun, vec3 light) {}
+// `sunLeft`: the x that SunLeft gave; `far`: how far away the place is, straight ahead of the eye, which is the w of its place on the
+// screen. For the distance along the line of sight, stretch it by the length of the ray whose part straight ahead is 1.
+void End(vec3 sun, vec3 light, float sunLeft, float far) {}

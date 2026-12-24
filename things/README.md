@@ -31,6 +31,7 @@ lies behind something else, but not when the shader may throw pixels away.
 | `-DLAMPS=n`, 1 to 8, the same for both halves | room for so many lamps. A draw says how many there are, so 0, 1, 4 and 8 are enough |
 | `-DHOLES`, pixel half | the cut-off |
 | `-DGLOW`, pixel half | a glow picture, at binding 2 |
+| `-DADDED`, pixel half | a draw that is added on top of another one of the same thing. See "Use" |
 | `-DMATT`, the same for both halves | no shine from the lamps; the sun still shines. Quicker for a thing without shine and with many lamps |
 
 **Room for lamps costs room between the two halves:** 22 locations for 8 lamps, 88 numbers, or 14 with `-DMATT`. Every card of a normal computer has 124 or more,
@@ -78,14 +79,22 @@ unless the draw asks for both. The viewport is that of `ViewportFor` of `shadows
 **Shine that gets weaker far away:** give `shineLeft` less than 1. It counts before the shine of a light is held at 1. Where nothing is left, leave out `SHINE` and take the shaders for matt
 things.
 
-**Shine that is added on top** of a plain thing needs no shader of its own: a black picture, no sky, and adding instead of covering. With
-fog it must fade out in it, so give it black fog. **More than eight lamps** go the same way: a second draw with the other lamps, the picture
-as it is, no sky, no sun, black fog, and adding.
+**A draw that is added on top** of the first one of a thing takes the pixel half with `-DADDED`, and adding instead of covering:
+
+- **More than eight lamps:** the other lamps, the picture as it is, and a sun without light. For a thing that mixes, leave the lamps after the
+  eighth out: an added draw would not know what the mixing left over. The first lamps are those that matter most, so there is no need to
+  sort them.
+- **Shine alone:** a black picture.
+
+`-DADDED` leaves out what may count only once for a pixel: the light of the sky, `SkyOn`, `MoreLight` and `End`. In fog it fades out. So **it
+writes no marks** for later steps, but the pipeline must leave the pictures of those marks alone too: put nothing in their colour mask, or
+draw in a pass without them.
 
 ### What a program can hang in
 
 `openings.glsl` holds functions for what Septim adds itself: the shadow of the sun and of each lamp, light of the sky by direction, and more
-light, such as that of lava. `Begin` is called before everything else and `End` after it. By itself all this adds nothing. To add something,
+light, such as that of lava. `Begin` is called before everything else and `End` after it. `End` gets the light of the sun and all light, how much of the
+sun its shadow left, and how far away the pixel is. `SkyOn` has been asked by then, so it can leave there what it found. By itself all this adds nothing. To add something,
 write an `openings.glsl` of your own and name its folder first:
 
     glslc -I my/shaders -I things/shaders things/shaders/thing.frag -o thing.frag.spv

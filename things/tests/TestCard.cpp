@@ -804,12 +804,14 @@ TEST_CASE("a program hears how much a shadow can take, and at the end how much o
     s.Room(2);
     s.Shine({0, 0, 1000}, 1e6f, {0, 0, 0.25f});
     s.Shine({0, 0, 1000}, 1e6f, {0, 0, 1});
-    const Three lit[4] = {{0.8f, 0, 0}, {0.8f, 0.5f, 1.25f}, {1.2f, 0, 0}, {0, 0, 1.5f}};
-    const Three shaded[4] = {{0.2f, 0, 0}, {0.325f, 0.5f, 0.5f}, {1.2f, 0, 0}, {0, 0, 1.5f}};
-    const char* const pixels[4] = {"shown1_thing.frag", "shown2_thing.frag", "shown3_thing.frag", "shown4_thing.frag"};
-    for (std::size_t show = 0; show < 4; ++show)
+    for (auto& row : s.numbers.toScreen) // Four away, and still in the same place.
+        for (float& x : row)
+            x *= 4;
+    const Three lit[6] = {{0.8f, 0, 0}, {0.8f, 0.5f, 1.25f}, {1.2f, 0, 0}, {0, 0, 1.5f}, {1, 4, 0}, {0, 0, 1}};
+    const Three shaded[6] = {{0.2f, 0, 0}, {0.325f, 0.5f, 0.5f}, {1.2f, 0, 0}, {0, 0, 1.5f}, {0.25f, 4, 0}, {0, 0, 1}};
+    for (std::size_t show = 0; show < 6; ++show)
     {
-        s.pixel = pixels[show];
+        s.pixel = "shown" + std::to_string(show + 1) + "_thing.frag";
         CHECK(Near(Seen(*card, s, 6), lit[show][0], lit[show][1], lit[show][2]));
         CHECK(Near(Seen(*card, s, 2), shaded[show][0], shaded[show][1], shaded[show][2]));
     }
@@ -846,4 +848,47 @@ TEST_CASE("a matt thing gets the same light from its lamps, and no shine of thei
             s.Look({0, 0, 1});
             CHECK(Near(Seen(*card, s)[0], 0));
         }
+}
+
+TEST_CASE("light from below hears which side of a surface is seen")
+{
+    card::Card* card = Here();
+    if (!card)
+        return;
+    Square s;
+    s.Room(2);
+    s.pixel = "shown6_thing.frag";
+    s.backs = true;
+    CHECK(Near(Seen(*card, s, 2, 6), 0, 0, 1));
+    std::swap(s.rows[1], s.rows[2]);
+    CHECK(Near(Seen(*card, s, 2, 6), 0, 0, -1));
+}
+
+TEST_CASE("a draw that is added gives its lamps and its shine, and nothing that counts once")
+{
+    card::Card* card = Here();
+    if (!card)
+        return;
+    Square s;
+    s.Room(2);
+    s.numbers.has = SHINE | FOG;
+    SetFog(s.light, 0, 4 * std::sqrt(3.0f)); // A quarter of it at every corner, and so everywhere.
+    Set(s.light.fog, {5, 5, 5});
+    Set(s.light.sky, {5, 5, 5});
+    s.Sun({0, 0, 1}, {0, 0, 0});
+    s.colour = {0.5f, 0.5f, 0.5f, 1};
+    s.Shine({0, 0, 1000}, 1e6f, {0.8f, 0, 0});
+    s.Shine({0, 0, 1000}, 1e6f, {0, 0.4f, 0});
+    s.pixel = "thing_2_added.frag";
+    CHECK(Near(Seen(*card, s), 0.9f, 0.45f, 0, 0.01f));
+    // The shadows of its lamps are asked for, and the end is not.
+    s.pixel = "opened_added_thing.frag";
+    CHECK(Near(Seen(*card, s, 6), 0.9f, 0.45f, 0, 0.02f));
+    CHECK(Near(Seen(*card, s, 2), 0, 0.225f, 0, 0.02f));
+    // Shine alone, of the sun.
+    s.Room(0, "_added");
+    s.lamps.clear();
+    s.colour = {0, 0, 0, 1};
+    s.Sun({0, 0, 1}, {0.4f, 0.8f, 0});
+    CHECK(Near(Seen(*card, s), 0.3f, 0.6f, 0, 0.01f));
 }
