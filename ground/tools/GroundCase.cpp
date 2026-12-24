@@ -537,6 +537,24 @@ int TimeNear(card::Card& card, const char* path)
     return 0;
 }
 
+// The middle one of many measurements: other programs that use the card can make the pass slower, and the empty pass
+// that it is held against as well.
+bool Middle(card::Card& card, const std::vector<card::Draw>& draws, card::Spent& spent, std::string& error)
+{
+    std::vector<double> on, by;
+    for (int i = 0; i < 15; ++i)
+    {
+        if (!card.TimeAll(WIDE, HIGH, draws, spent, error))
+            return false;
+        on.push_back(spent.card);
+        by.push_back(spent.processor);
+    }
+    std::sort(on.begin(), on.end());
+    std::sort(by.begin(), by.end());
+    spent = {on[on.size() / 2], by[by.size() / 2]};
+    return true;
+}
+
 int TimeField(card::Card& card, const char* path)
 {
     Case from;
@@ -585,7 +603,7 @@ int TimeField(card::Card& card, const char* path)
                 }
                 card::Spent spent;
                 std::vector<float> depth;
-                if (!card.TimeAll(WIDE, HIGH, draws, spent, error) ||
+                if (!Middle(card, draws, spent, error) ||
                     !card.Render(WIDE, HIGH, {0, 0, WIDE, HIGH}, draws, nullptr, depth, error))
                     return Fail(error);
                 const auto pixels = std::count_if(depth.begin(), depth.end(), [](float z) { return z < 1; });

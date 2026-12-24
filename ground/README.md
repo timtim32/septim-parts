@@ -107,12 +107,66 @@ location 1 or later. It differs from the one of `things` in one way: `SunLeft` g
   it, and would take a wrong size of the picture along the edge of a layer.
 - **The way to the sun comes from the corners,** as with things. The ways to the lamps are worked out at each pixel, from right, up and
   facing. That costs two locations between the halves for any number of lamps, and a lamp close to the ground gives a round spot.
+- **Loops over the lamps have a fixed length,** so the compiler can write them out. See the times below.
 - **The far picture and the far ground come out of one function,** so they are the same where they meet.
 - **The far ground faces as its bump picture says** for the openings. Its mesh has few corners and knows less.
 
 ## Where it differs from the game on purpose
 
 **A layer covers the lamps and the glow of what lies below it.** In the game those of an upper layer come on top and nothing covers them. The
-recorded points have it that way, so WHAT_DIFFERS
+recordings have it that way, so they differ from what this part draws in:
 
-A test holds both numbers of the description beside each other: "a layer covers the lamps and the glow".
+- 16 of the 50 single points of `lamps`, by up to 63 % of the brightest light in the point, and 10 of the 40 of `glow`, by up to 32 %;
+- the recorded draw `ground-torch`, 5.0 % off as a whole, where 2 % is allowed. The other draws with a lamp or glow stay within the
+  limits as they are: 1.0 % at most.
+
+`tools/compare_cases.py` works out that one difference and puts it in. Then all of these points are right, and `ground-torch` is 0.2 % off. It also prints how
+far each is from the recording itself, on the lines that say "recorded". The test "a layer covers the lamps and the glow of what lies below it, like
+all other light" holds the numbers of the game and ours beside each other.
+
+## Checked
+
+On an Apple M5 Pro, through MoltenVK. `ground_card_tests` draws made-up ground and looks up what comes out in the tables of the describing side.
+`tools/compare_cases.py` draws the recorded draws of the game and lets the `compare.py` of the describing side judge them, each twice: as the card
+drew it, and worked out slowly from what the vertex half gives.
+
+    python3 -I ground/tools/compare_cases.py build/ground/ground_case FOLDER
+
+| Recorded draws: 13 of ground, 5 of far ground, as parts of the middle brightness | Allowed | Worst on the card |
+|---|---:|---:|
+| Covered pixels that differ | 1 % | 0 % |
+| The colour of the whole | 2 % | 1.0 % (`ground-torch-two`), all others 0.3 % |
+| Blocks of 8 x 8 pixels | 2.5 % | 1.0 %, all others 0.3 % |
+| Single pixels | 7 % | 1.1 %, all others 0.4 % |
+| Corners | 0.01 pixel | 0.0022 |
+
+With lamps and glow that means with the one difference above put in. All 360 single points are right: the worst is 0.4 % off, in fog, where 2 % is
+allowed.
+
+**Time on the card,** M5 Pro. One made-up piece close by that fills a picture of 1920 x 1080, so 2,073,600 pixels, with pictures of 512 x 512
+from the game. "Patches": each layer lies in patches of its own, as in most of the game. "Everywhere": every layer above the lowest
+covers half of what is below it, in every pixel, which is the worst.
+
+| Microseconds | 1 layer | 3 | 6 | 9 |
+|---|---:|---:|---:|---:|
+| Patches, no lamp | 32 | 64 | 121 | 121 |
+| Patches, 1 lamp | 58 | 103 | 168 | 163 |
+| Patches, 4 lamps | 127 | 180 | 274 | 260 |
+| Patches, 8 lamps | 221 | 311 | 409 | 402 |
+| Everywhere, no lamp | 32 | 82 | 174 | 232 |
+| Everywhere, 1 lamp | 58 | 104 | 190 | 288 |
+| Everywhere, 4 lamps | 118 | 217 | 347 | 442 |
+| Everywhere, 8 lamps | 236 | 344 | 447 | 662 |
+
+- Nine layers in patches cost no more than six: more of them lie over the lower ones, and those are not read then.
+- The loops over the lamps have a fixed length, also when a draw has fewer lamps than there is room for. A loop that stopped at the number of the draw
+  took 1.2 to 1.4 times as long with 1 lamp and 3 to 5 times as long with 8.
+
+FIELD
+
+`ground_case near` and `ground_case field` measure this with the pictures of `ground-nine`, and `ground_case time` the recorded draws: 2.7 to 19 microseconds
+each. Every one is the quickest of 15 passes, while other programs use the card too.
+
+**No recording has** the hills in the mirror of water, more than one lamp, or glow with a lamp. `ground_card_tests` has made-up ones of each.
+
+**Not checked:** in the game, on another real card, and next to the old shaders for time.

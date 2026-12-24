@@ -62,7 +62,8 @@ void Lay(texture2D colours, texture2D bumps, texture2D glow, int layer, float we
     const vec3 bySun = sun * max(dot(faces, sunWay), 0.0);
     vec3 light = around + bySun;
 #if LAMPS > 0
-    for (int i = 0; i < LAMPS && i < LampCount(); ++i)
+    // Over all that there is room for, dark ones too: a loop of a fixed length is written out, and what it reads stays at hand.
+    for (int i = 0; i < LAMPS; ++i)
         light += lamps[i] * max(dot(faces, lampWays[i]), 0.0);
 #endif
     light = max(light, 0.0); // The sky can take away in a dark place, but never more than there is.
@@ -102,8 +103,11 @@ void main()
 #endif
 
 #if LAMPS > 0
-    for (int i = 0; i < LAMPS && i < LampCount(); ++i)
+    for (int i = 0; i < LAMPS; ++i)
     {
+        lampWays[i] = lamps[i] = vec3(0.0);
+        if (i >= LampCount())
+            continue;
         const vec4 lamp = LampPlace(i);
         const vec3 way = lamp.xyz - spot;
         lampWays[i] = OneLong(vec3(dot(rightThere, way), dot(upThere, way), dot(facingThere, way)));
