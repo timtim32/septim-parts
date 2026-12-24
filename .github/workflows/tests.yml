@@ -63,7 +63,7 @@ jobs:
           "CMAKE_PREFIX_PATH=$root" >> $env:GITHUB_ENV
           "$root\bin" >> $env:GITHUB_PATH
       - name: Configure
-        run: cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
+        run: cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DSEPTIM_FETCH_JOLT=ON
       - name: Build
         run: cmake --build build --config Release --parallel
       - name: Test
@@ -106,7 +106,7 @@ jobs:
         run: tools/ci_ffmpeg.sh ~/ffmpeg-packages
       - name: Configure with address and undefined behaviour checks
         run: >
-          cmake -S . -B build -DCMAKE_BUILD_TYPE=RelWithDebInfo
+          cmake -S . -B build -DCMAKE_BUILD_TYPE=RelWithDebInfo -DSEPTIM_FETCH_JOLT=ON
           -DCMAKE_CXX_FLAGS="-fsanitize=address,undefined -fno-sanitize-recover=all -fno-omit-frame-pointer"
       - name: Build
         run: cmake --build build --parallel

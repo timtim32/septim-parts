@@ -36,3 +36,15 @@ of vendor source or GPL code was found in it.
 | The project's `nifxml` with `nif.xml`, and NifSkope | No | GPL or not looked at |
 
 Using something from it means the same as above, with its notice in `licenses/niflib.txt`.
+
+## Jolt Physics
+
+[Jolt Physics](https://github.com/jrouwe/JoltPhysics) finds out what bodies touch and moves them, in C++, under the MIT licence. Used at
+commit `cf702b3f421e90f82c8310b0d1691bbc30db87b5`.
+
+| Folder | May a building side use it? | Why |
+|---|---|---|
+| `Jolt` | Yes: `walking` is built on it | MIT |
+| Everything else | Not needed | Not looked at |
+
+No code of it is in this repository. Its notice is in `licenses/JoltPhysics.txt`, and whoever hands out a program with it must hand that on.
