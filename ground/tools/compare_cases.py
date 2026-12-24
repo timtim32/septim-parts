@@ -87,7 +87,7 @@ def shader(case, compare):
     def far(at, right, below, scale=1, move=(0, 0)):
         def look(name, times=1):
             return compare.read(pictures[name], *([(m + x * scale) * times for m, x in zip(move, p)] for p in (at, right, below)))
-        coarse = 'far ' if n['far blend'] else ''
+        coarse = 'far ' if n.get('far blend') else ''
         return far_light(n, look(coarse + 'colour'), look(coarse + 'bump'), look('noise', 20)[0])
 
     def hills(at, right, below):
