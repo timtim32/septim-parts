@@ -68,6 +68,100 @@ TEST_CASE("friction holds on 12 degrees and not on 25")
     }
 }
 
+TEST_CASE("friction may be more than 1")
+{
+    // On the 0.3 of the slope 5 becomes 1.22, and 2 becomes 0.77. At 45 degrees 1 is needed.
+    for (const float friction : {5.0f, 2.0f})
+    {
+        World world;
+        AddStill(world, Floor(2000, 20, 45));
+        Body body = Thing({Box({10, 10, 3})}, {0, 0, 4.3f});
+        body.place.turn = About({1, 0, 0}, 45);
+        body.friction = friction;
+        const BodyId id = world.Add(body);
+        Steps(world, 180);
+        const float way = Length(world.Read(id).place.at);
+        CHECK(friction > 3 ? way < 15 : way > 200);
+    }
+}
+
+TEST_CASE("things lie on the rounding of triangles, and those of a save stay there when they wake")
+{
+    constexpr float ROUND = 0.7f, HALF = 3;
+    for (const float degrees : {0.0f, 10.0f})
+        for (const float deep : {0.02f, 0.1f}) // So much less than both roundings, as in the game.
+        {
+            World world;
+            Piece floor = Floor(400, 10, degrees);
+            floor.rounding = ROUND;
+            AddStill(world, floor);
+            Piece box = Box({10, 10, HALF});
+            box.rounding = ROUND;
+            const float high = HALF + 2 * ROUND - deep, turn = degrees * 3.14159265f / 180;
+            Body body = Thing({box}, {5, -std::sin(turn) * high, std::cos(turn) * high});
+            body.place.turn = About({1, 0, 0}, degrees);
+            body.awake = false;
+            const BodyId id = world.Add(body);
+            Steps(world, 60);
+            CHECK(Far(world.Read(id).place, body.place) < 0.001f);
+
+            CHECK(world.Wake(id));
+            float furthest = 0;
+            Steps(world, 120, [&] { furthest = std::max(furthest, Far(world.Read(id).place, body.place)); });
+            CHECK(furthest < 0.12f);
+            CHECK(!world.Read(id).awake);
+        }
+}
+
+TEST_CASE("the rounding of triangles is on both sides, at their ends, and grows with the body")
+{
+    // Under each second triangle its back is up. What falls on either lies as high.
+    for (const float size : {1.0f, 2.0f})
+        for (const Vec at : {Vec{20, 10, 30}, Vec{10, 20, 30}})
+        {
+            World world;
+            Piece floor = Floor(200, 5);
+            floor.rounding = 0.7f;
+            CHECK(world.SetSize(AddStill(world, floor), size));
+            Piece ball;
+            ball.kind = Piece::Kind::Sphere;
+            ball.radius = 5;
+            const BodyId id = world.Add(Thing({ball}, at));
+            Steps(world, 240);
+            const float z = world.Read(id).place.at.z;
+            CHECK(z > 4.9f + 0.7f * size && z < 5.01f + 0.7f * size);
+        }
+
+    // Beside the end of the floor a ball goes down when it is further away than both, and not when it is nearer.
+    for (const float beside : {5.2f, 6.2f})
+    {
+        World world;
+        Piece floor = Floor(100, 2);
+        floor.rounding = 0.7f;
+        AddStill(world, floor);
+        Piece ball;
+        ball.kind = Piece::Kind::Sphere;
+        ball.radius = 5;
+        Body body = Thing({ball}, {100 + beside, 30, 20});
+        const BodyId id = world.Add(body);
+        Steps(world, 40);
+        const float x = world.Read(id).place.at.x;
+        CHECK(beside < 5.7f ? x > 105.6f : std::abs(x - 100 - beside) < 0.01f);
+    }
+
+    // What lies on triangles wakes when they go.
+    World world;
+    Piece floor = Floor(200, 5);
+    floor.rounding = 2;
+    const BodyId ground = AddStill(world, floor);
+    Body body = Thing({Box({5, 5, 5})}, {0, 0, 7});
+    body.awake = false;
+    const BodyId id = world.Add(body);
+    world.Remove(ground);
+    Steps(world, 60);
+    CHECK(world.Read(id).place.at.z < -50);
+}
+
 TEST_CASE("a flat floor has no seams for what slides over it")
 {
     World world;

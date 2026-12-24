@@ -163,6 +163,7 @@ std::string Read(std::istream& in, Scene& scene)
             {
                 item.pieces.emplace_back();
                 item.pieces.back().kind = Piece::Kind::Mesh;
+                item.pieces.back().rounding = f[1] * FILE_UNIT;
             }
             Piece& mesh = item.pieces.back();
             for (int corner = 0; corner < 3; ++corner)

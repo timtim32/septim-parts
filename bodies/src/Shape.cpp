@@ -43,6 +43,7 @@ public:
 
     std::string wrong;
     bool hasMesh = false;
+    float roundest = 0; // Of the meshes.
     std::vector<Made> made;
 
     bool Add(const Piece& piece, std::uint32_t number)
@@ -267,7 +268,7 @@ private:
             const std::uint32_t name = piece.materials.empty() ? piece.material : piece.materials[t];
             const auto found = materialPlace.emplace(name, static_cast<std::uint32_t>(materials.size()));
             if (found.second)
-                materials.push_back(new Material(name));
+                materials.push_back(new Material(name, piece.rounding * unit));
             triangles.push_back(triangle);
             materialOf.push_back(found.first->second);
         }
@@ -289,6 +290,7 @@ private:
                 return false;
         }
         hasMesh = true;
+        roundest = std::max(roundest, piece.rounding * unit);
         return true;
     }
 
@@ -357,6 +359,7 @@ Shape Shape::Make(const std::vector<Piece>& pieces, For use, std::string* wrong,
         auto data = std::make_shared<Data>();
         data->shape = maker.Whole();
         data->hasMesh = maker.hasMesh;
+        data->rounding = maker.roundest;
         if (data->shape != nullptr && !data->hasMesh)
             data->core = maker.Core();
         data->unit = unit;
