@@ -110,7 +110,8 @@ jobs:
       - name: Configure with address and undefined behaviour checks
         run: >
           cmake -S . -B build -DCMAKE_BUILD_TYPE=RelWithDebInfo -DSEPTIM_FETCH_JOLT=ON -DSEPTIM_SHADOWS_CARD=OFF
-          -DSEPTIM_FOLIAGE_CARD=OFF -DSEPTIM_THINGS_CARD=OFF
+          -DSEPTIM_FOLIAGE_CARD=OFF -DSEPTIM_THINGS_CARD=OFF -DSEPTIM_SKY_CARD=OFF
+          -DSEPTIM_OVERLAYS_CARD=OFF
           -DCMAKE_CXX_FLAGS="-fsanitize=address,undefined -fno-sanitize-recover=all -fno-omit-frame-pointer"
       - name: Build
         run: cmake --build build --parallel
