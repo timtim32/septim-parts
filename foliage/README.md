@@ -1,7 +1,7 @@
 # Foliage
 
-The shaders that draw the leaves and trunks of trees near the player, and their shadows, with numbers of our own layout, and
-what a program needs to feed them. No dependencies, no global state, no threads; the C++ side does not talk to a graphics card,
+The shaders that draw the leaves and trunks of trees near the player and their shadows, and the woods far away, with numbers of
+our own layout, and what a program needs to feed them. No dependencies, no global state, no threads; the C++ side does not talk to a graphics card,
 and its header can be read by C++14.
 
 - [BEHAVIOUR.md](BEHAVIOUR.md): what the part must do.
@@ -24,6 +24,8 @@ stands in [common/shaders](../common/shaders); they find it by themselves, as lo
 | Trunk and branches in the picture | `trunk.vert` | `trunk.frag` | place, picture place, bark values, facing, bark right and up |
 | Leaves in a shadow map | `leaves_shadow.vert` | `leaves_shadow.frag` | place, picture place, leaf values |
 | Trunk and branches in a shadow map | `trunk_shadow.vert` | none | place, bark values |
+| Far trees, each one flat picture | `far_tree.vert` | `flat_tree.frag` with `-DFAR` | place, picture place, and for each tree a `FarTree` |
+| A tree card: one tree as a flat picture | `tree_card.vert` | `flat_tree.frag` | place, picture place, facing |
 
 - **The numbers of a draw are push constants,** 88 bytes, 80 for a shadow; every card takes 128.
 - **All else stands in one storage buffer** for the whole frame, that is bound once. A draw says at which row its own begin.
@@ -37,6 +39,7 @@ stands in [common/shaders](../common/shaders); they find it by themselves, as lo
 | `Corners` | 384 | kind of tree |
 | `Light` | 48 | frame: one for leaves, one for trunks |
 | `TreeLight` | 96 | tree and frame |
+| `Woods` | 32 | picture, for all far trees |
 
 - **The rows of a mesh** stay as `geometry` makes them. Give each location of
   [Foliage.h](include/septim/foliage/Foliage.h) the offset that the layout of the mesh says; never a fixed one.
@@ -72,10 +75,31 @@ begins half a pixel to the right and down with up being up, and the scissor is t
 
 In the picture the alpha is not written: leave it out of the colour mask. No mixing.
 
+### Woods far away
+
+```cpp
+// Once, when that land is loaded: a vertex buffer that goes on by one for each tree ("instance rate").
+FarTree tree{{x, y, z}, size, brightness};
+
+// Once for a picture:
+Woods woods{};
+SetView(woods, eye, look);         // Where the camera looks, not the way to a tree.
+SetEnd(woods, 100352, 12288);      // As the game gives it. A tree goes at once; a fourth number gives it a soft end.
+FlatNumbers numbers{};             // Push constants, as large as Numbers.
+numbers.woods = rows.Put(woods);
+numbers.light = rows.Put(light);   // With SetFog, as for all around it.
+numbers.cutOff = FAR_CUT_OFF;      // And toScreen and sunWay, both from the world.
+vkCmdDrawIndexed(commands, 6, trees, 0, 0, 0);
+```
+
+A tree card is a draw of its own: `toScreen` and `sunWay` from its own space, and `CutOffFor` of a cut-off from 84, wholly there, to
+255, gone. For both the sampler of the picture stops at the edge ("clamp to edge"), and has no bias of its own: the shader already
+reads the picture a little sharper, as the game does.
+
 ### What a program can hang in
 
 `openings.glsl` holds functions for what Septim adds itself: the shadow of the sun and of a lamp, and light of the sky by direction. Beside
-those it calls `Begin` before everything else and, for trunks, `End` after it. `End` gets the light of the sun and all light, how much of the
+those it calls `Begin` before everything else and, for trunks and flat trees, `End` after it. `End` gets the light of the sun and all light, how much of the
 sun its shadow left, and how far away the pixel is; it has the same form as in `things`. By itself all this adds nothing. To add something,
 write an `openings.glsl` of your own and name its folder first:
 
@@ -93,6 +117,8 @@ such as one for what `End` is given, goes to location 1 or later.
 - **Light is worked out at the corners** of a leaf and spread over the card. The three kinds go to the pixel half as shares, one
   number each, so a shadow can still take its part there.
 
+- **A far wood is one rectangle and a list of trees,** and what is the same for a whole tree is worked out at its corners: a pixel only
+  reads the picture and takes the fog.
 - **The place of a card gives its phase.** So no number for it has to be stored, all four corners agree, and a leaf and its
   shadow swing as one.
 - **Rock and rustle stand with the wind,** and not with the leaves: then a tree has one block of numbers for all that moves.
@@ -136,8 +162,21 @@ The 80 single points of light for leaves, put through both halves on the card, a
 Of the 80 single points of light for trunks two are more than 2 % off, by 8.6 % at most. Both lie where the shine ends, which is
 smooth here; four were allowed.
 
+| Trees that are one flat picture, 13 cases, as parts of the middle brightness | Allowed | Worst |
+|---|---:|---:|
+| Covered pixels that differ | 6 %, small ones 10 % | 0.4 %, 2 of 87 pixels |
+| The colour of the whole | 2 %, small ones 3 % | 0.1 % |
+| Blocks of 8 x 8 pixels | 3 %, small ones 5 % | 0.1 % |
+| Single pixels | 8 % | 0.2 % |
+| Corners | 0.01 pixel | 0.004 |
+
+That close only with a picture that is read a little sharper: see question 6 in [QUESTIONS.md](QUESTIONS.md). Of the 200 single points
+all are right, also which trees are gone: the worst is 0.5 % off.
+
 | Time on the card for one draw | Microseconds | Corners |
 |---|---:|---:|
+| Far trees, 9 cases with 3 to 228 trees | 0.2 to 5.4 | 12 to 912 |
+| A tree card, 4 cases | about 1 at most | 4 |
 | Leaves in a shadow map, 10 cases | 2.7 to 9.6 | 200 to 1,248 |
 | Leaves in the picture, 12 cases | 3.7 to 13.9 | 968 to 2,620 |
 | Trunks in the picture, 6 cases | 1.9 to 5.2 | 369 to 2,144 |
@@ -148,4 +187,5 @@ The slowest are trees that are small on the screen, probably because all copies 
 GitHub runs the made-up draws on Linux, on a graphics card in software.
 
 **Not checked:** the shadow of a trunk against a recording, as there is none (made-up bark is tested); recorded draws with a lamp and
-fog, own light or shine at once; in the game, on another real card, and next to the old shaders for time.
+fog, own light or shine at once; the soft end of far trees next to the hard one of the game, and a flat tree with a picture of a mod;
+in the game, on another real card, and next to the old shaders for time.
