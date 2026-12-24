@@ -213,8 +213,9 @@ public:
     bool TakeOut(BodyId body, Others others = Others::Wake);
     bool PutBack(BodyId body);
 
-    // One step of a 60th of a second. With `workers` it is spread over the threads of the caller; the outcome is the
-    // same. False when there was too little room: see Settings.
+    // One step of a 60th of a second. With `workers` it is spread over the threads of the caller when enough is awake
+    // to be worth it, so they may always be given. The outcome is the same. False when there was too little room: see
+    // Settings.
     bool Step(JPH::JobSystem* workers = nullptr);
 
     // What moved, woke or fell asleep in the last step.

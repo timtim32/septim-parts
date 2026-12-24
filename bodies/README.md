@@ -35,7 +35,7 @@ const Place place = world.Between(id, time / STEP); // For the picture.
 ```
 
 - **One thread changes a world or lets it step.** Between steps any number of threads may read. A step can be spread over threads that the caller gives, as a
-  `JPH::JobSystem`; the outcome is the same to the last bit.
+  `JPH::JobSystem`; the outcome is the same to the last bit. They are used from 32 loose things awake on, because with less to do waking them takes longer than they save.
 - **Lengths are game units.** `Settings::unit` says how long one is in metres, and shapes must be made with the same one.
 - **The walking part works in the same world**: `World::Physics()` gives it what it asks for.
 - **`Step` says no** when `Settings` left too little room. Then some things did not see each other.

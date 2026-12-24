@@ -52,6 +52,9 @@ constexpr JPH::uint JOINT_ROUNDS = 4;
 constexpr float SLOW = 5.2f, SLOW_SPIN = 1.0f, SLOW_LOSES = 0.122f;
 constexpr float LIES_ON = 1.0f; // Game units: what is this close to a body lies on it.
 constexpr std::uint32_t MOST_ROUNDS = 200;
+// From this many loose things awake on, the threads of the caller are used. With less to do, waking them takes longer
+// than they save.
+constexpr std::uint32_t WORTH_THREADS = 32;
 constexpr float LARGEST = 1e7f; // Game units: no place in any game.
 
 // What the game drives has a search tree of its own, or that of the loose things, which mostly sleep, would be made

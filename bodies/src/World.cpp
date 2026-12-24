@@ -251,12 +251,19 @@ bool World::Step(JPH::JobSystem* workers)
     };
     remember(in.movedLast);
     in.awakeBefore.clear();
-    active([&](JPH::Body& body) { in.awakeBefore.push_back(body.GetID()); });
+    std::uint32_t loose = 0;
+    active(
+        [&](JPH::Body& body)
+        {
+            in.awakeBefore.push_back(body.GetID());
+            loose += body.IsDynamic() ? 1 : 0;
+        });
     remember(in.awakeBefore);
 
     in.pulls.Listen(in.system);
     const JPH::EPhysicsUpdateError error = in.system.Update(
-        STEP, PARTS, &in.temporary, workers != nullptr ? workers : static_cast<JPH::JobSystem*>(&in.alone));
+        STEP, PARTS, &in.temporary,
+        workers != nullptr && loose >= WORTH_THREADS ? workers : static_cast<JPH::JobSystem*>(&in.alone));
 
     ++in.steps;
     moved.clear();
