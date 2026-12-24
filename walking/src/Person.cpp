@@ -1167,7 +1167,7 @@ private:
     }
 
     // Down to `z`, past what is too far out to stand on. False when he does not fit there; then he stays.
-    bool Sink(float z, bool carried = false)
+    bool Sink(float z, bool groundIsNear = false)
     {
         Vec to = person.feet, out;
         to.z = z;
@@ -1184,7 +1184,7 @@ private:
             else
             {
                 room = query.PushOut(*person.body, BodyAt(to), shape.radius, out, 0, Who::Nobody);
-                if (room && !carried)
+                if (room && !groundIsNear)
                 {
                     SlidesOff();
                     return false;
