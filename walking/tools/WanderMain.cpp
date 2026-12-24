@@ -7,6 +7,7 @@
 // routes begin. TEXT: only scenes that hold it. KIND: only persons, horses or
 // ogres.
 #include "Wander.h"
+#include "septim/jolt/Start.h"
 
 #include <algorithm>
 #include <chrono>
@@ -148,7 +149,7 @@ int main(int argc, char** argv)
         if (numbers >> time >> at.x >> at.y >> at.z)
             scenes[name].push_back(at);
     }
-    scene::StartJolt();
+    septim::jolt::Start();
     scene::Report all;
     for (const auto& one : scenes)
     {
