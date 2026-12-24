@@ -271,6 +271,26 @@ One row per source file. "Contact" is any earlier contact of the author with the
 | `sky/tests/TestCard.cpp` | timtim32, with Claude, session `render-part` | Own, begun as `foliage/tests/TestCard.cpp`; what it expects follows from `sky/BEHAVIOUR.md` | None |
 | `sky/tools/SkyCase.cpp` | timtim32, with Claude, session `render-part` | Own, begun as `foliage/tools/FoliageCase.cpp`; the layout of the recordings of the describing side | None |
 | `sky/tools/compare_cases.py` | timtim32, with Claude, session `render-part` | Own, begun as `foliage/tools/compare_cases.py`; calls the `compare.py` of the describing side, nothing copied from it | None |
+| `after-effects/include/septim/after_effects/AfterEffects.h` | timtim32, with Claude, session `render-part` | `after-effects/BEHAVIOUR.md` | None |
+| `after-effects/src/AfterEffects.cpp` | timtim32, with Claude, session `render-part` | `after-effects/BEHAVIOUR.md` | None |
+| `after-effects/shaders/night_sight.frag` | timtim32, with Claude, session `render-part` | `after-effects/BEHAVIOUR.md`; the public specification of GLSL | None |
+| `after-effects/shaders/smaller.frag` | timtim32, with Claude, session `render-part` | `after-effects/BEHAVIOUR.md`; the public specification of GLSL | None |
+| `after-effects/shaders/average.frag` | timtim32, with Claude, session `render-part` | `after-effects/BEHAVIOUR.md`; the public specification of GLSL | None |
+| `after-effects/shaders/brightness.frag` | timtim32, with Claude, session `render-part` | `after-effects/BEHAVIOUR.md`; the public specification of GLSL | None |
+| `after-effects/shaders/bright_part.frag` | timtim32, with Claude, session `render-part` | `after-effects/BEHAVIOUR.md`; the public specification of GLSL | None |
+| `after-effects/shaders/blur.frag` | timtim32, with Claude, session `render-part` | `after-effects/BEHAVIOUR.md`; the public specification of GLSL | None |
+| `after-effects/shaders/older_glow.frag` | timtim32, with Claude, session `render-part` | `after-effects/BEHAVIOUR.md`; the public specification of GLSL | None |
+| `after-effects/shaders/hit.frag` | timtim32, with Claude, session `render-part` | `after-effects/BEHAVIOUR.md`; the public specification of GLSL | None |
+| `after-effects/shaders/menu.frag` | timtim32, with Claude, session `render-part` | `after-effects/BEHAVIOUR.md`; the public specification of GLSL | None |
+| `after-effects/shaders/local_map.frag` | timtim32, with Claude, session `render-part` | `after-effects/BEHAVIOUR.md`; the public specification of GLSL | None |
+| `after-effects/shaders/functions.glsl` | timtim32, with Claude, session `render-part` | `after-effects/BEHAVIOUR.md` | None |
+| `after-effects/shaders/where.glsl` | timtim32, with Claude, session `render-part` | Own | None |
+| `after-effects/shaders/whole.vert` | timtim32, with Claude, session `render-part` | Own | None |
+| `after-effects/tests/TestAfterEffects.cpp` | timtim32, with Claude, session `render-part` | Own; what it expects follows from `after-effects/BEHAVIOUR.md` | None |
+| `after-effects/tests/TestCard.cpp` | timtim32, with Claude, session `render-part` | Own, begun as `sky/tests/TestCard.cpp`; what it expects follows from `after-effects/BEHAVIOUR.md` | None |
+| `after-effects/tests/Steps.h` | timtim32, with Claude, session `render-part` | Own | None |
+| `after-effects/tools/AfterEffectsCase.cpp` | timtim32, with Claude, session `render-part` | Own, begun as `sky/tools/SkyCase.cpp`; the layout of the recordings of the describing side | None |
+| `after-effects/tools/compare_cases.py` | timtim32, with Claude, session `render-part` | Own, begun as `sky/tools/compare_cases.py`; calls the `compare.py` of the describing side, nothing copied from it | None |
 | `walking/include/septim/walking/Person.h` | timtim32, with Claude, session in `~/Projects/septim-parts` | `walking/BEHAVIOUR.md`; calls Jolt Physics (MIT), nothing copied from it | None |
 | `bodies/BEHAVIOUR.md` | timtim32, with Claude, 2026-12-24: the builder, after a description by the describing side | That description, which rests on measurements in the running game and on the model files of the game |
 | `walking/src/Person.cpp` | timtim32, with Claude, session in `~/Projects/septim-parts` | `walking/BEHAVIOUR.md`; calls Jolt Physics (MIT), nothing copied from it. The numbers at the top were fitted to the measured tracks | None |
@@ -362,4 +382,5 @@ What could only be learned from the source of a replaced library is not passed o
 | `foliage/BEHAVIOUR.md` | timtim32, with Claude, 2026-12-24: the builder, after a description by the describing side | That description, which rests on Project Septim's program and on draws recorded in the running game |
 | `things/BEHAVIOUR.md` | timtim32, with Claude, 2026-12-24: the builder, after a description by the describing side | That description, which rests on Project Septim's program and on draws recorded in the running game |
 | `sky/BEHAVIOUR.md` | timtim32, with Claude, 2026-12-24: the builder, after a description by the describing side | That description, which rests on Project Septim's program and on draws recorded in the running game |
+| `after-effects/BEHAVIOUR.md` | timtim32, with Claude, 2026-12-24: the builder, after a description by the describing side | That description, which rests on Project Septim's program and on pictures recorded in the running game |
 | `walking/BEHAVIOUR.md` | timtim32, with Claude, 2026-12-24: the builder, after a description by the describing side | That description, which rests on measurements in the running game |
