@@ -49,6 +49,8 @@ public:
             return what != Meets::GivesWay;
         case Who::GivesWay:
             return what == Meets::GivesWay;
+        case Who::Firm:
+            return what == Meets::Stands;
         case Who::Everybody:
             break;
         }
@@ -221,7 +223,7 @@ void Queries::Through(const Vec& from, const Vec& way, std::vector<Crossing>& al
     }
 }
 
-bool Queries::PushOut(const JPH::Shape& shape, const Vec& middle, float most, Vec& out, float gap) const
+bool Queries::PushOut(const JPH::Shape& shape, const Vec& middle, float most, Vec& out, float gap, Who who) const
 {
     out = {};
     for (int round = 0; round < 8; ++round)
@@ -231,9 +233,9 @@ bool Queries::PushOut(const JPH::Shape& shape, const Vec& middle, float most, Ve
         settings.mBackFaceMode = JPH::EBackFaceMode::CollideWithBackFaces;
         settings.mMaxSeparationDistance = gap / 2 * world.unit;
         JPH::ClosestHitCollisionCollector<JPH::CollideShapeCollector> hits; // The deepest.
-        world.query->CollideShape(
-            &shape, JPH::Vec3::sReplicate(1), Upright(base, turned).PreTranslated(shape.GetCenterOfMass()), settings,
-            base, hits, Or(world.broadPhase, allBroadPhase), Or(world.layers, allLayers), Counts(world, Who::Standing));
+        world.query->CollideShape(&shape, JPH::Vec3::sReplicate(1),
+                                  Upright(base, turned).PreTranslated(shape.GetCenterOfMass()), settings, base, hits,
+                                  Or(world.broadPhase, allBroadPhase), Or(world.layers, allLayers), Counts(world, who));
         if (!hits.HadHit())
             return true;
         float deep = hits.mHit.mPenetrationDepth / world.unit;

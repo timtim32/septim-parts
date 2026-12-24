@@ -203,6 +203,19 @@ private:
     float knockTime = 0, knockLeft = 0;
     float blocked = 0;    // Seconds that somebody who gives way has held him up.
     bool through = false; // So now he goes through that one.
+    // Off somebody who stands. Until he is beside that one, only things stop him.
+    struct SlidingOff
+    {
+        bool now = false;
+        Vec way, from;      // That way, or where he wants when it is nothing, from there
+        float far = 0;      // so far,
+        bool whole = false; // and no less, because he began in a gap that he fits in.
+        float time = 0;     // For so many seconds,
+        float looked = 0;   // and then he last looked for a way.
+    };
+    SlidingOff slide;
+    Vec stays;          // He did not come away from there
+    float staysFor = 0; // for so many seconds, though he wants to go.
     float heading = 0;
 
     // The shapes of Jolt, in game units times `builtFor`.
