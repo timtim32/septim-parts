@@ -1175,11 +1175,11 @@ TEST_CASE("with fine light a lamp close by is worked out at the pixel, with its 
                 CHECK(Near(Seen(*card, s, x), all, all / 2, 0));
             }
         }
-    // With the way from the corners it is as dark in the middle as there.
+    // With the way from the corners too: all of them are as far away, so between them it points at the lamp.
     Square s;
     s.Room(1);
     s.Shine({0, 0, 1}, 1e4f, {1, 0.5f, 0});
-    CHECK(Near(Seen(*card, s)[0], 1 / std::sqrt(3.0f)));
+    CHECK(Near(Seen(*card, s)[0], 1 / std::sqrt(1 + 2.0f / 81)));
 }
 
 TEST_CASE("with fine light a bent surface is not darker between its corners")
