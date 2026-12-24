@@ -1,0 +1,18 @@
+# septim_bodies: loose things that fall, slide and roll, on Jolt Physics (see common/jolt/CMakeLists.txt).
+if(NOT TARGET septim_jolt)
+    message(STATUS "bodies: left out, because neither SEPTIM_JOLT nor SEPTIM_FETCH_JOLT is set")
+    return()
+endif()
+
+add_library(septim_bodies STATIC src/Shape.cpp src/World.cpp)
+target_include_directories(septim_bodies PUBLIC include)
+target_link_libraries(septim_bodies PRIVATE septim_jolt)
+
+if(SEPTIM_PARTS_TESTS)
+    add_executable(bodies_tests tests/TestShapes.cpp tests/TestWorld.cpp)
+    add_executable(bodies_throws tests/TestThrows.cpp)
+    foreach(program bodies_tests bodies_throws)
+        target_link_libraries(${program} PRIVATE septim_bodies septim_jolt septim_test)
+        add_test(NAME ${program} COMMAND ${program})
+    endforeach()
+endif()

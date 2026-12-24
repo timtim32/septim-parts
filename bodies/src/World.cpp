@@ -1,0 +1,306 @@
+#include "septim/bodies/World.h"
+
+#include "Inside.h"
+#include "septim/jolt/Start.h"
+
+#include <Jolt/Physics/Collision/Shape/OffsetCenterOfMassShape.h>
+
+#include <algorithm>
+#include <cmath>
+
+namespace septim
+{
+namespace bodies
+{
+namespace
+{
+// Whether a body can have it: the same both ways, and more than nothing about every axis.
+bool Sensible(const float (&m)[9])
+{
+    for (const float value : m)
+        if (!std::isfinite(value))
+            return false;
+    const float most = std::max({m[0], m[4], m[8]});
+    if (std::min({m[0], m[4], m[8]}) <= most * 1e-4f)
+        return false;
+    for (const auto& pair : {std::pair<int, int>(1, 3), {2, 6}, {5, 7}})
+        if (std::abs(m[pair.first] - m[pair.second]) > most * 1e-2f)
+            return false;
+    const float two = m[0] * m[4] - m[1] * m[1];
+    const float three =
+        m[0] * (m[4] * m[8] - m[5] * m[5]) - m[1] * (m[1] * m[8] - m[5] * m[2]) + m[2] * (m[1] * m[5] - m[4] * m[2]);
+    return two > 0 && three > 0;
+}
+} // namespace
+
+World::World(const Settings& its)
+{
+    jolt::Start();
+    inside = std::make_unique<Inside>(its);
+}
+
+World::~World()
+{
+    JPH::BodyIDVector all;
+    inside->system.GetBodies(all);
+    for (const JPH::BodyID& body : all)
+    {
+        if (inside->Bodies().IsAdded(body))
+            inside->Bodies().RemoveBody(body);
+        inside->Bodies().DestroyBody(body);
+    }
+}
+
+BodyId World::Add(const Body& body, std::string* wrong)
+{
+    const auto fail = [&](const char* why)
+    {
+        if (wrong != nullptr)
+            *wrong = why;
+        return BodyId();
+    };
+    const float unit = inside->settings.unit;
+    if (!body.shape)
+        return fail("a body without a shape");
+    const Shape::Data& form = *body.shape.Inside();
+    if (form.unit != unit)
+        return fail("the shape was made for another unit");
+    if (!Sane(body.place))
+        return fail("the place is not a number");
+    if (!Sane(body.speed) || !Finite(body.spin) || !Sane(body.middle))
+        return fail("the speed, spin or middle is not a number");
+    if (!Size(body.weight) || !Size(body.friction) || !Size(body.bounce) || !Size(body.damping) ||
+        !Size(body.spinDamping) || !Size(body.topSpeed) || !Size(body.topSpin) || !Size(body.rest.seconds) ||
+        !Size(body.rest.way))
+        return fail("a weight, friction, bounce, damping, top speed or rest is not a number, or below 0");
+
+    const bool loose = body.weight > 0;
+    if (loose && form.hasMesh)
+        return fail("a body with weight needs a shape made for loose things");
+
+    JPH::RefConst<JPH::Shape> shape = form.shape;
+    JPH::BodyCreationSettings settings(shape, To(body.place.at, unit), To(body.place.turn),
+                                       loose ? JPH::EMotionType::Dynamic : JPH::EMotionType::Static,
+                                       loose ? MOVES : STILL);
+    if (loose)
+    {
+        settings.mOverrideMassProperties = JPH::EOverrideMassProperties::MassAndInertiaProvided;
+        if (Sensible(body.inertia))
+        {
+            const JPH::Vec3 offset = To(body.middle, unit) - shape->GetCenterOfMass();
+            shape = new JPH::OffsetCenterOfMassShape(shape, offset);
+            settings.SetShape(shape);
+            settings.mMassPropertiesOverride.mMass = body.weight;
+            JPH::Mat44& inertia = settings.mMassPropertiesOverride.mInertia;
+            inertia = JPH::Mat44::sIdentity();
+            for (JPH::uint row = 0; row < 3; ++row)
+                for (JPH::uint column = 0; column < 3; ++column)
+                    inertia(row, column) =
+                        (body.inertia[row * 3 + column] + body.inertia[column * 3 + row]) * 0.5f * unit * unit;
+        }
+        else
+        {
+            settings.mMassPropertiesOverride = shape->GetMassProperties();
+            if (!(settings.mMassPropertiesOverride.mMass > 0))
+                return fail("a shape without a volume needs an inertia");
+            settings.mMassPropertiesOverride.ScaleToMass(body.weight);
+        }
+        settings.mLinearDamping = body.damping;
+        settings.mAngularDamping = body.spinDamping;
+        settings.mMaxLinearVelocity = body.topSpeed * unit;
+        settings.mMaxAngularVelocity = body.topSpin * SPINS_OVER;
+        settings.mMotionQuality = JPH::EMotionQuality::LinearCast; // Looks ahead along the way of what is fast.
+        settings.mEnhancedInternalEdgeRemoval = true;              // Slides over the seams of a floor.
+        settings.mLinearVelocity = To(body.speed, unit);
+        settings.mAngularVelocity = To(body.spin);
+    }
+    settings.mFriction = body.friction;
+    settings.mRestitution = body.bounce;
+    settings.mUserData = body.user;
+
+    JPH::Body* made = inside->Bodies().CreateBody(settings);
+    if (made == nullptr)
+        return fail("there are too many bodies: see Settings::mostBodies");
+    Inside::Kept& its = inside->Of(*made);
+    its = Inside::Kept();
+    its.rest = body.rest;
+    const JPH::AABox bounds = made->GetShape()->GetLocalBounds(); // About its middle.
+    its.reach = JPH::Vec3::sMax(bounds.mMin.Abs(), bounds.mMax.Abs()).Length();
+    Inside::Remember(its, *made);
+    Inside::Settle(its, *made);
+    inside->Bodies().AddBody(made->GetID(),
+                             loose && body.awake ? JPH::EActivation::Activate : JPH::EActivation::DontActivate);
+    if (wrong != nullptr)
+        wrong->clear();
+    return Id(made->GetID());
+}
+
+void World::Remove(BodyId body, Others others)
+{
+    if (!Has(body))
+        return;
+    TakeOut(body, others);
+    inside->Bodies().DestroyBody(Id(body));
+}
+
+bool World::TakeOut(BodyId body, Others others)
+{
+    const JPH::Body* its = inside->Find(body);
+    if (its == nullptr || !its->IsInBroadPhase())
+        return false;
+    if (others == Others::Wake)
+        inside->WakeOthers(*its);
+    inside->Bodies().RemoveBody(its->GetID());
+    inside->Remember(inside->Of(*its), *its);
+    return true;
+}
+
+bool World::PutBack(BodyId body)
+{
+    const JPH::Body* its = inside->Find(body);
+    if (its == nullptr || its->IsInBroadPhase())
+        return false;
+    inside->Bodies().AddBody(its->GetID(), JPH::EActivation::DontActivate);
+    return true;
+}
+
+bool World::Step(JPH::JobSystem* workers)
+{
+    Inside& in = *inside;
+    const auto active = [&](const auto& use)
+    {
+        const JPH::BodyID* list = in.system.GetActiveBodiesUnsafe(JPH::EBodyType::RigidBody);
+        for (JPH::uint32 i = 0, count = in.system.GetNumActiveBodies(JPH::EBodyType::RigidBody); i < count; ++i)
+            use(*in.Find(list[i]));
+    };
+
+    // Everything starts this step where it is.
+    const auto remember = [&](const std::vector<JPH::BodyID>& list)
+    {
+        for (const JPH::BodyID& id : list)
+            if (const JPH::Body* body = in.Find(id))
+                Inside::Remember(in.Of(*body), *body);
+    };
+    remember(in.movedLast);
+    in.awakeBefore.clear();
+    active([&](JPH::Body& body) { in.awakeBefore.push_back(body.GetID()); });
+    remember(in.awakeBefore);
+
+    const JPH::EPhysicsUpdateError error = in.system.Update(
+        STEP, PARTS, &in.temporary, workers != nullptr ? workers : static_cast<JPH::JobSystem*>(&in.alone));
+
+    ++in.steps;
+    moved.clear();
+    in.movedLast.clear();
+    const auto tell = [&](const JPH::Body& body)
+    {
+        in.Of(body).step = in.steps;
+        in.movedLast.push_back(body.GetID());
+        moved.push_back(in.Tell(body));
+    };
+    active(
+        [&](JPH::Body& body)
+        {
+            in.Rests(body);
+            tell(body);
+        });
+    for (const JPH::BodyID& id : in.awakeBefore)
+    {
+        const JPH::Body* body = in.Find(id);
+        if (body != nullptr && in.Of(*body).step != in.steps)
+            tell(*body); // It fell asleep.
+    }
+    return error == JPH::EPhysicsUpdateError::None;
+}
+
+bool World::Has(BodyId body) const { return inside->Find(body) != nullptr; }
+
+State World::Read(BodyId body) const
+{
+    const JPH::Body* its = inside->Find(body);
+    return its != nullptr ? inside->Tell(*its) : State();
+}
+
+Place World::Between(BodyId body, float share) const
+{
+    const JPH::Body* its = inside->Find(body);
+    if (its == nullptr)
+        return {};
+    const Inside::Kept& before = inside->Of(*its);
+    const float part = std::isfinite(share) ? std::clamp(share, 0.0f, 1.0f) : 1.0f;
+    if (its->IsStatic() || part == 1.0f)
+        return {From(its->GetPosition(), inside->settings.unit), From(its->GetRotation())};
+    // The middle goes straight on while the rest turns about it.
+    const JPH::Quat turn = before.turn.SLERP(its->GetRotation(), part).Normalized();
+    const JPH::Vec3 middle = before.middle + part * (its->GetCenterOfMassPosition() - before.middle);
+    return {From(middle - turn * its->GetShape()->GetCenterOfMass(), inside->settings.unit), From(turn)};
+}
+
+bool World::Put(BodyId body, const Place& place, Others others)
+{
+    JPH::Body* its = inside->Find(body);
+    if (its == nullptr || !Sane(place))
+        return false;
+    if (others == Others::Wake && its->IsInBroadPhase())
+        inside->WakeOthers(*its);
+    inside->Bodies().SetPositionAndRotation(its->GetID(), To(place.at, inside->settings.unit), To(place.turn),
+                                            JPH::EActivation::DontActivate);
+    Inside::Remember(inside->Of(*its), *its);
+    Inside::Settle(inside->Of(*its), *its);
+    return true;
+}
+
+bool World::SetSpeed(BodyId body, const Vec& speed, const Vec& spin)
+{
+    JPH::Body* its = inside->Find(body);
+    if (its == nullptr || its->IsStatic() || !Sane(speed) || !Finite(spin))
+        return false;
+    const JPH::Vec3 way = To(speed, inside->settings.unit), round = To(spin);
+    if (way != JPH::Vec3::sZero() || round != JPH::Vec3::sZero())
+        Wake(body);
+    its->SetLinearVelocityClamped(way);
+    its->SetAngularVelocityClamped(round);
+    return true;
+}
+
+bool World::Wake(BodyId body)
+{
+    JPH::Body* its = inside->Find(body);
+    if (its == nullptr || its->IsStatic() || !its->IsInBroadPhase())
+        return false;
+    inside->WakeIt(*its);
+    return true;
+}
+
+bool World::Sleep(BodyId body)
+{
+    const JPH::Body* its = inside->Find(body);
+    if (its == nullptr || its->IsStatic())
+        return false;
+    inside->Bodies().DeactivateBody(its->GetID());
+    return true;
+}
+
+bool World::SetWeight(BodyId body, float weight)
+{
+    JPH::Body* its = inside->Find(body);
+    if (its == nullptr || !its->IsDynamic() || !std::isfinite(weight) || weight <= 0)
+        return false;
+    its->GetMotionProperties()->ScaleToMass(weight);
+    return true;
+}
+
+bool World::SetTopSpeed(BodyId body, float speed, float spin)
+{
+    JPH::Body* its = inside->Find(body);
+    if (its == nullptr || its->IsStatic() || !Size(speed) || !Size(spin))
+        return false;
+    its->GetMotionProperties()->SetMaxLinearVelocity(speed * inside->settings.unit);
+    its->GetMotionProperties()->SetMaxAngularVelocity(spin * SPINS_OVER);
+    return true;
+}
+
+JPH::PhysicsSystem& World::Physics() { return inside->system; }
+const JPH::PhysicsSystem& World::Physics() const { return inside->system; }
+} // namespace bodies
+} // namespace septim

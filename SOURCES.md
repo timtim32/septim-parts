@@ -44,7 +44,7 @@ commit `cf702b3f421e90f82c8310b0d1691bbc30db87b5`.
 
 | Folder | May a building side use it? | Why |
 |---|---|---|
-| `Jolt` | Yes: `walking` is built on it | MIT |
+| `Jolt` | Yes: `walking` and `bodies` are built on it | MIT |
 | Everything else | Not needed | Not looked at |
 
 No code of it is in this repository. Its notice is in `licenses/JoltPhysics.txt`, and whoever hands out a program with it must hand that on.

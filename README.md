@@ -20,9 +20,8 @@ Everything here can be used under the [MIT licence](LICENSE), in Septim or anywh
 | [shadows](shadows) | Shaders that draw shadow maps, and what feeds them | Built: solid things, holes and bodies; leaves are in foliage; not yet used by the game |
 | [foliage](foliage) | Shaders that draw trunks and leaves of trees and their shadows, and what feeds them | Built; not yet used by the game |
 | [walking](walking) | Moves persons through the world, on Jolt Physics | Built, not yet used by the game |
+| [bodies](bodies) | Loose things that fall, slide and roll, on Jolt Physics | Started: loose bodies of every shape; not yet used by the game |
 | common | What more than one part needs, such as the test helper | Started |
-
-More parts may follow: physics.
 
 ## How a part is made
 
