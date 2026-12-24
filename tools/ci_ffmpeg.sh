@@ -13,7 +13,9 @@ fetched=${FETCHED:-/var/cache/apt/archives}
 mkdir -p "$folder"
 
 if ls "$folder"/*.deb > /dev/null 2>&1; then
-    if sudo apt-get install -y --no-install-recommends --no-download "$folder"/*.deb; then
+    # --no-download would refuse these files too. A server that is not there only stops what would come from outside.
+    if sudo apt-get -o Acquire::http::Proxy=http://127.0.0.1:1 -o Acquire::Retries=0 install -y --no-install-recommends \
+        "$folder"/*.deb; then
         echo "FFmpeg: from the packages that were kept"
         exit 0
     fi
