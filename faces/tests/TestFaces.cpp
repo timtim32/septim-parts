@@ -111,18 +111,20 @@ TEST_CASE("movements: one asks for no memory, nor does anything else here")
     std::vector<float> points = moves.places, face(50, 0.5f), head(std::size_t{shape.points} * 3);
     std::vector<std::uint8_t> picture(std::size_t{colour.rows} * colour.columns * 4);
     std::mt19937 chance(1);
-    MemoryAsked();
+    CHECK(MemoryAsked().times > 0); // Reading did ask, so the count works. It begins anew here.
     for (std::size_t i = 0; i < moves.differences.size(); ++i)
         AddDifference(moves, i, 1, points.data(), moves.points);
     for (std::size_t i = 0; i < moves.positions.size(); ++i)
         AddPosition(moves, i, 1, moves.places.data(), moves.places.size() / 3, points.data(), moves.points);
-    CHECK_EQ(MemoryAsked().times, 0u);
+    const Asked moving = MemoryAsked(); // Not inside CHECK_EQ: that looks twice, and asks for memory itself.
     const bool made = MoveToShape(&shape, RowOf(face), RowOf(face), head.data(), shape.points) &&
                       MakeColours(&colour, RowOf(face), 0, picture.data(), picture.size());
     SetSlider(control.shape, 0, 1, face.data(), face.size());
     SetTraits(control.shapeTraits, 40, 0, face.data(), face.size());
     AddChance({Next, &chance}, 0.5f, face.data(), face.size());
-    CHECK_EQ(MemoryAsked().times, 0u);
+    const Asked others = MemoryAsked();
+    CHECK_EQ(moving.times, 0u);
+    CHECK_EQ(others.times, 0u);
     CHECK(made);
     CHECK(points != moves.places);
 }
