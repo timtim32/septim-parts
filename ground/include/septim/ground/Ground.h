@@ -106,6 +106,30 @@ struct Hills
 };
 static_assert(sizeof(Hills) == 48, "the shaders count on this");
 
+// ---- Grass, see Grass.h ----
+
+struct GrassNumbers
+{
+    float toScreen[4][4];
+    std::uint32_t light; // For grass, the light of the sun times the number that the weather has for it.
+    std::uint32_t grass; // From Rows::Put.
+    std::uint32_t has;   // FOG.
+    float cutOff;        // From common::CutOffFor.
+};
+static_assert(sizeof(GrassNumbers) == 80, "the shaders count on this");
+
+// One for all copies of a tuft.
+struct Grass
+{
+    float sunWay[3];
+    float moment; // Of the wind: 1 for each time that it goes to and fro. Only what lies behind the point counts.
+    float eye[3];
+    float windStrength;                         // How far the tip goes, in units.
+    float nearStart, nearRise, farEnd, farRise; // From SetFade.
+    float windWay[2], unused[2];                // 1 long.
+};
+static_assert(sizeof(Grass) == 64, "the shaders count on this");
+
 class Rows : public common::Rows
 {
 public:
@@ -113,6 +137,7 @@ public:
 
     using common::Rows::Put; // Light.
     std::uint32_t Put(const Hills& hills) noexcept { return PutBytes(&hills, sizeof(hills)); }
+    std::uint32_t Put(const Grass& grass) noexcept { return PutBytes(&grass, sizeof(grass)); }
     // A piece and the lamps that shine on it, at most MOST_LAMPS. NONE, with nothing written, with more.
     std::uint32_t Put(const Piece& piece, const Lamp* lamps = nullptr, std::uint32_t count = 0) noexcept
     {

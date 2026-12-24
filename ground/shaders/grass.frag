@@ -1,0 +1,28 @@
+#version 450
+#extension GL_GOOGLE_include_directive : require
+// Grass: a picture with holes, the light of the sky and of the sun, and fog. What comes out is mixed over what is there.
+#include "grass_numbers.glsl"
+#include "../../common/shaders/light.glsl"
+
+layout(set = 1, binding = 0) uniform sampler2D picture;
+
+layout(location = 0) in vec4 atAndFade;
+layout(location = 1) in vec3 bySun;
+layout(location = 2) in vec3 spot;
+layout(location = 0) out vec4 colour;
+#include <openings.glsl>
+
+void main()
+{
+    Begin();
+    const vec4 seen = texture(picture, atAndFade.xy);
+    if (!(seen.a > cutOff))
+        discard;
+    const vec3 left = SunLeft(spot, bySun);
+    const vec3 sun = bySun * left;
+    // The part of the sky takes neither the corner colour nor the brightness of the tuft.
+    const vec3 light = max(SkyLight() + sun, 0.0);
+    // Solid as far as the picture goes: only a tuft that comes or goes lets something through.
+    colour = vec4(InFog(seen.rgb * light, atAndFade.w), atAndFade.z);
+    End(sun, light, left, 1.0 / gl_FragCoord.w);
+}

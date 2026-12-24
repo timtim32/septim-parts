@@ -22,6 +22,7 @@ macro(shader_vertex source name count values)
     file(READ ${from}/${source}.vert text)
     string(REPLACE "void main()" "void Given()" text "${text}")
     string(APPEND text "
+layout(constant_id = 0) const int CORNERS = 0; // How many rows one copy has.
 layout(std430, set = 2, binding = 0) writeonly buffer Seen
 {
     float seen[];
@@ -32,7 +33,7 @@ void main()
     Given();
     const float all[] = float[](gl_Position.x, gl_Position.y, gl_Position.z, gl_Position.w, ${values});
     for (int i = 0; i < ${count} + 4; ++i)
-        seen[gl_VertexIndex * (${count} + 4) + i] = all[i];
+        seen[(gl_InstanceIndex * CORNERS + gl_VertexIndex) * (${count} + 4) + i] = all[i];
     gl_PointSize = 1.0;
 }
 ")

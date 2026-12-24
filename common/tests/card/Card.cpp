@@ -149,7 +149,8 @@ public:
                        Draw d = draw;
                        d.points = true;
                        d.pixel.clear();
-                       const std::size_t count = std::size_t{d.mesh->Rows()} * floats;
+                       const std::size_t count =
+                           std::size_t{d.mesh->Rows()} * (d.copies ? d.copies->Rows() : 1) * floats;
                        Buffer out;
                        const Step step = Prepare(d, false, Laid::Covers, count * 4, &out);
                        const Target t = MakeTarget(4, 4, false);
@@ -617,10 +618,17 @@ private:
         std::string key = d.vertex + " " + d.pixel;
         for (const std::uint32_t x :
              {std::uint32_t{colour}, static_cast<std::uint32_t>(laid), std::uint32_t{d.backs}, std::uint32_t{d.points},
-              std::uint32_t{d.mesh->strip}, std::uint32_t{d.oneSampler}, d.mesh->rowBytes})
+              std::uint32_t{d.mesh->strip}, std::uint32_t{d.oneSampler}})
             key += " " + std::to_string(x);
-        for (const Value& v : d.mesh->values)
-            key += " " + std::to_string(v.location) + ":" + std::to_string(v.floats) + ":" + std::to_string(v.offset);
+        for (const Mesh* m : {d.mesh, d.copies})
+        {
+            key += m ? " of " + std::to_string(m->rowBytes) : " none";
+            for (const Value& v : m ? m->values : std::vector<Value>())
+                key +=
+                    " " + std::to_string(v.location) + ":" + std::to_string(v.floats) + ":" + std::to_string(v.offset);
+        }
+        if (d.points)
+            key += " " + std::to_string(d.mesh->Rows());
         return Once(pipelines, key, [&] { return MakePipeline(d, colour, laid); });
     }
 
@@ -631,6 +639,12 @@ private:
         stages[0].stage = VK_SHADER_STAGE_VERTEX_BIT;
         stages[0].module = Shader(d.vertex);
         stages[0].pName = "main";
+        // A "seen_" vertex half wants to know how many rows one copy has.
+        const std::uint32_t corners = d.mesh->Rows();
+        const VkSpecializationMapEntry entry{0, 0, sizeof(corners)};
+        const VkSpecializationInfo told{1, &entry, sizeof(corners), &corners};
+        if (d.points)
+            stages[0].pSpecializationInfo = &told;
         if (!d.pixel.empty())
         {
             stages[1].stage = VK_SHADER_STAGE_FRAGMENT_BIT;
@@ -638,15 +652,21 @@ private:
             stages[1].pName = "main";
         }
 
-        static const VkFormat floats[] = {VK_FORMAT_R32_SFLOAT, VK_FORMAT_R32G32_SFLOAT, VK_FORMAT_R32G32B32_SFLOAT,
-                                          VK_FORMAT_R32G32B32A32_SFLOAT};
-        const VkVertexInputBindingDescription row{0, d.mesh->rowBytes, VK_VERTEX_INPUT_RATE_VERTEX};
+        static const VkFormat floats[] = {VK_FORMAT_R32_SFLOAT,         VK_FORMAT_R32G32_SFLOAT,
+                                          VK_FORMAT_R32G32B32_SFLOAT,   VK_FORMAT_R32G32B32A32_SFLOAT,
+                                          VK_FORMAT_R16G16B16A16_SNORM, VK_FORMAT_R16G16B16A16_UNORM,
+                                          VK_FORMAT_R8G8B8A8_SNORM};
+        std::vector<VkVertexInputBindingDescription> rows{{0, d.mesh->rowBytes, VK_VERTEX_INPUT_RATE_VERTEX}};
+        if (d.copies)
+            rows.push_back({1, d.copies->rowBytes, VK_VERTEX_INPUT_RATE_INSTANCE});
         std::vector<VkVertexInputAttributeDescription> values;
-        for (const Value& v : d.mesh->values)
-            values.push_back({v.location, 0, v.floats > 0 ? floats[v.floats - 1] : VK_FORMAT_R8G8B8A8_UINT, v.offset});
+        for (const VkVertexInputBindingDescription& row : rows)
+            for (const Value& v : (row.binding == 0 ? d.mesh : d.copies)->values)
+                values.push_back(
+                    {v.location, row.binding, v.floats > 0 ? floats[v.floats - 1] : VK_FORMAT_R8G8B8A8_UINT, v.offset});
         VkPipelineVertexInputStateCreateInfo input{VK_STRUCTURE_TYPE_PIPELINE_VERTEX_INPUT_STATE_CREATE_INFO};
-        input.vertexBindingDescriptionCount = 1;
-        input.pVertexBindingDescriptions = &row;
+        input.vertexBindingDescriptionCount = static_cast<std::uint32_t>(rows.size());
+        input.pVertexBindingDescriptions = rows.data();
         input.vertexAttributeDescriptionCount = static_cast<std::uint32_t>(values.size());
         input.pVertexAttributeDescriptions = values.data();
         VkPipelineInputAssemblyStateCreateInfo assembly{VK_STRUCTURE_TYPE_PIPELINE_INPUT_ASSEMBLY_STATE_CREATE_INFO};
@@ -769,14 +789,20 @@ private:
             throw std::runtime_error("this card cannot write from a vertex shader");
         const VkPipeline pipeline = Pipeline(d, colour, laid);
         const Mesh& m = *d.mesh;
-        const std::array<Buffer, 2> mesh =
-            Once(meshes, d.mesh,
-                 [&]
-                 {
-                     return std::array<Buffer, 2>{
-                         MakeBuffer(m.rows.size(), VK_BUFFER_USAGE_VERTEX_BUFFER_BIT, m.rows.data()),
-                         MakeBuffer(m.triangles.size() * 2, VK_BUFFER_USAGE_INDEX_BUFFER_BIT, m.triangles.data())};
-                 });
+        const auto load = [&](const Mesh& what)
+        {
+            return Once(
+                meshes, &what,
+                [&]
+                {
+                    return std::array<Buffer, 2>{
+                        MakeBuffer(what.rows.size(), VK_BUFFER_USAGE_VERTEX_BUFFER_BIT, what.rows.data()),
+                        MakeBuffer(what.triangles.size() * 2, VK_BUFFER_USAGE_INDEX_BUFFER_BIT, what.triangles.data())};
+                });
+        };
+        const std::array<Buffer, 2> mesh = load(m);
+        const VkBuffer copies = d.copies ? load(*d.copies)[0].buffer : VK_NULL_HANDLE;
+        const std::uint32_t times = d.copies ? d.copies->Rows() : 1;
         const VkDescriptorPoolSize sizes[] = {{VK_DESCRIPTOR_TYPE_STORAGE_BUFFER, 2},
                                               {VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER, MOST_PICTURES},
                                               {VK_DESCRIPTOR_TYPE_SAMPLER, 1},
@@ -819,7 +845,7 @@ private:
         {
             // At least room for what any "seen_" vertex half writes.
             const Buffer written =
-                MakeBuffer(std::max(seen, std::size_t{m.Rows()} * 128), VK_BUFFER_USAGE_STORAGE_BUFFER_BIT);
+                MakeBuffer(std::max(seen, std::size_t{m.Rows()} * times * 128), VK_BUFFER_USAGE_STORAGE_BUFFER_BIT);
             const VkDescriptorBufferInfo to{written.buffer, 0, VK_WHOLE_SIZE};
             give(SEEN_SET, 0, &to, nullptr);
             if (out)
@@ -859,13 +885,15 @@ private:
             vkCmdPushConstants(c, layout, BOTH, 0, static_cast<std::uint32_t>(push.size()), push.data());
             const VkDeviceSize zero = 0;
             vkCmdBindVertexBuffers(c, 0, 1, &mesh[0].buffer, &zero);
+            if (copies)
+                vkCmdBindVertexBuffers(c, 1, 1, &copies, &zero);
             if (points)
             {
-                vkCmdDraw(c, corners, 1, 0, 0);
+                vkCmdDraw(c, corners, times, 0, 0);
                 return;
             }
             vkCmdBindIndexBuffer(c, mesh[1].buffer, 0, VK_INDEX_TYPE_UINT16);
-            vkCmdDrawIndexed(c, count, 1, 0, 0, 0);
+            vkCmdDrawIndexed(c, count, times, 0, 0, 0);
         };
     }
 
