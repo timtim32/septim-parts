@@ -68,6 +68,9 @@ foliage_vertex(trunk 16
 foliage_vertex(trunk_shadow 1 "0.0")
 foliage_compile(${from}/trunk.frag trunk.frag)
 foliage_compile(${from}/trunk.frag opened_trunk.frag -I ${CMAKE_CURRENT_SOURCE_DIR}/tests/openings)
+foreach(show 1 2 3 4)
+    foliage_compile(${from}/trunk.frag shown${show}_trunk.frag -DSHOW=${show} -I ${CMAKE_CURRENT_SOURCE_DIR}/tests/openings)
+endforeach()
 add_custom_target(foliage_shaders DEPENDS ${outputs})
 
 add_library(foliage_card STATIC tests/Card.cpp)
