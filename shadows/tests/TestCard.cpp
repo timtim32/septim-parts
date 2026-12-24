@@ -1,37 +1,18 @@
 // The shaders on a graphics card, with made-up things. Without a card everything passes, unless SEPTIM_CARD is set.
-#include "Card.h"
-#include "Check.h"
+#include "CardTest.h"
+#include "Drawing.h"
 
 #include <algorithm>
 #include <cmath>
 #include <cstddef>
-#include <cstdio>
-#include <cstdlib>
 #include <cstring>
 #include <random>
 
-using namespace septim::shadows;
+using namespace drawing;
+using namespace made;
 
 namespace
 {
-card::Card* Here()
-{
-    static std::string error;
-    static const std::unique_ptr<card::Card> found = card::Card::Find(error);
-    static const bool told = []
-    {
-        std::printf("%s\n", found ? found->Name().c_str() : ("skipped: " + error).c_str());
-        return true;
-    }();
-    static_cast<void>(told);
-    if (!found)
-    {
-        const char* must = std::getenv("SEPTIM_CARD");
-        CHECK(!must || !*must);
-    }
-    return found.get();
-}
-
 struct Corner
 {
     float place[3];
@@ -42,23 +23,21 @@ struct Corner
 
 card::Mesh MeshOf(const std::vector<Corner>& corners, const std::vector<std::uint16_t>& triangles)
 {
-    card::Mesh m;
-    m.rowBytes = sizeof(Corner);
-    m.at[PLACE] = offsetof(Corner, place);
-    m.at[PICTURE_PLACE] = offsetof(Corner, picture);
-    m.at[WEIGHTS] = offsetof(Corner, weights);
-    m.at[BONE_NUMBERS] = offsetof(Corner, bones);
-    m.rows.resize(corners.size() * sizeof(Corner));
-    std::memcpy(m.rows.data(), corners.data(), m.rows.size());
+    card::Mesh m = made::MeshOf(corners, {{PLACE, 3, offsetof(Corner, place)},
+                                          {PICTURE_PLACE, 2, offsetof(Corner, picture)},
+                                          {WEIGHTS, 3, offsetof(Corner, weights)},
+                                          {BONE_NUMBERS, card::WHOLE_BYTES, offsetof(Corner, bones)}});
     m.triangles = triangles;
     return m;
 }
 
 // "To screen" for places in pixels of a map: across, down, and depth as it is.
-void Pixels(Numbers& n, float width, float height)
+Numbers Pixels(float width, float height)
 {
+    Numbers n{};
     const float rows[4][4] = {{2 / width, 0, 0, -1}, {0, -2 / height, 0, 1}, {0, 0, 1, 0}, {0, 0, 0, 1}};
     std::memcpy(n.toScreen, rows, sizeof(rows));
+    return n;
 }
 
 // A flat piece from x0, y0 to x1, y1 that gets further away to the right. The picture lies once over it.
@@ -71,25 +50,27 @@ card::Mesh Flat(float x0, float y0, float x1, float y1, float z0 = 0.5f, float z
                   {0, 1, 2, 2, 1, 3});
 }
 
-card::Picture Alpha(std::uint32_t width, std::uint32_t height, const std::vector<std::uint8_t>& bytes)
+// A picture of which only the alpha counts.
+card::Picture Alpha(std::uint32_t width, std::uint32_t height, const std::vector<std::uint8_t>& alphas)
 {
     card::Picture p;
     p.width = width;
     p.height = height;
-    p.bytes = bytes;
+    for (const std::uint8_t a : alphas)
+        for (const std::uint8_t part : {std::uint8_t{0}, std::uint8_t{0}, std::uint8_t{0}, a})
+            p.bytes.push_back(part);
     return p;
 }
 
-// A number from 0 to 1 in 16 bits: five for the power of two, ten for the share.
-std::uint16_t Half(float number)
+// The same alpha everywhere. As a float, so that it can also lie between two whole steps.
+card::Picture Everywhere(float alpha) { return OneDot({0, 0, 0, alpha}); }
+
+// The depth alone.
+bool Depth(card::Card& card, std::uint32_t width, std::uint32_t height, const card::Rectangle& to,
+           const std::vector<card::Draw>& draws, std::vector<float>& depth)
 {
-    if (!(number > 0))
-        return 0;
-    int power = 0;
-    const float share = std::frexp(number, &power); // From 0.5 to 1, times 2 to that power.
-    const int small = std::max(0, -13 - power);     // Below 2 to the power -14 the numbers lie evenly.
-    const int steps = static_cast<int>(std::lround(std::ldexp(share, 11 - small)));
-    return static_cast<std::uint16_t>(small > 0 ? steps : steps + ((power + 13) << 10));
+    std::string error;
+    return Good(card.Render(width, height, to, draws, nullptr, depth, error), error);
 }
 
 std::size_t Drawn(const std::vector<float>& depth)
@@ -109,12 +90,8 @@ TEST_CASE("a pixel holds the depth at exactly its column and row")
     if (!card)
         return;
     const card::Mesh mesh = Flat(1.75f, 3.75f, 5.25f, 9.25f, 0.175f, 0.525f); // Depth is a tenth of x.
-    card::Draw draw;
-    draw.mesh = &mesh;
-    Pixels(draw.numbers, 16, 12);
     std::vector<float> depth;
-    std::string error;
-    REQUIRE(card->Depth(16, 12, {0, 0, 16, 12}, {draw}, depth, error));
+    REQUIRE(Depth(*card, 16, 12, {0, 0, 16, 12}, {DrawOf(Shape::Solid, mesh, Pixels(16, 12))}, depth));
     for (int y = 0; y < 12; ++y)
         for (int x = 0; x < 16; ++x)
         {
@@ -130,12 +107,8 @@ TEST_CASE("a rectangle of a larger picture is filled, and nothing beside it")
     if (!card)
         return;
     const card::Mesh mesh = Flat(-50, -50, 90, 90);
-    card::Draw draw;
-    draw.mesh = &mesh;
-    Pixels(draw.numbers, 20, 9);
     std::vector<float> depth;
-    std::string error;
-    REQUIRE(card->Depth(64, 40, {13, 7, 20, 9}, {draw}, depth, error));
+    REQUIRE(Depth(*card, 64, 40, {13, 7, 20, 9}, {DrawOf(Shape::Solid, mesh, Pixels(20, 9))}, depth));
     for (int y = 0; y < 40; ++y)
         for (int x = 0; x < 64; ++x)
             CHECK_EQ(depth[static_cast<std::size_t>(y * 64 + x)], x >= 13 && x < 33 && y >= 7 && y < 16 ? 0.5f : 1.0f);
@@ -149,17 +122,13 @@ TEST_CASE("the nearest wins, and a triangle has two sides")
     const card::Mesh near = Flat(1, 1, 7, 7, 0.25f, 0.25f), far = Flat(0, 0, 8, 8, 0.75f, 0.75f);
     card::Mesh turned = near;
     turned.triangles = {0, 2, 1, 2, 3, 1};
-    card::Draw a, b;
-    a.mesh = &near;
-    b.mesh = &far;
-    Pixels(a.numbers, 8, 8);
-    Pixels(b.numbers, 8, 8);
+    card::Draw a = DrawOf(Shape::Solid, near, Pixels(8, 8));
+    const card::Draw b = DrawOf(Shape::Solid, far, Pixels(8, 8));
     std::vector<float> first, second, third;
-    std::string error;
-    REQUIRE(card->Depth(8, 8, {0, 0, 8, 8}, {a, b}, first, error));
-    REQUIRE(card->Depth(8, 8, {0, 0, 8, 8}, {b, a}, second, error));
+    REQUIRE(Depth(*card, 8, 8, {0, 0, 8, 8}, {a, b}, first));
+    REQUIRE(Depth(*card, 8, 8, {0, 0, 8, 8}, {b, a}, second));
     a.mesh = &turned;
-    REQUIRE(card->Depth(8, 8, {0, 0, 8, 8}, {b, a}, third, error));
+    REQUIRE(Depth(*card, 8, 8, {0, 0, 8, 8}, {b, a}, third));
     CHECK_EQ(first[3 * 8 + 3], 0.25f);
     CHECK_EQ(first[0], 0.75f);
     CHECK(first == second);
@@ -179,15 +148,10 @@ TEST_CASE("holes are where the alpha says, and the picture repeats")
     corners[1].picture[0] = corners[3].picture[0] = 3;
     std::memcpy(mesh.rows.data(), corners, sizeof(corners));
     const card::Picture picture = Alpha(8, 1, {255, 255, 255, 255, 0, 0, 0, 0});
-    card::Draw draw;
-    draw.shape = Shape::Holes;
-    draw.mesh = &mesh;
-    draw.picture = &picture;
-    Pixels(draw.numbers, 32, 8);
-    draw.numbers.cutOff = CutOffFor(Test::Above, 100).number;
+    Numbers numbers = Pixels(32, 8);
+    numbers.cutOff = CutOffFor(Test::Above, 100).number;
     std::vector<float> depth;
-    std::string error;
-    REQUIRE(card->Depth(32, 8, {0, 0, 32, 8}, {draw}, depth, error));
+    REQUIRE(Depth(*card, 32, 8, {0, 0, 32, 8}, {DrawOf(Shape::Holes, mesh, numbers, &picture)}, depth));
     for (std::size_t x = 0; x < 32; ++x)
         if (x % 4 != 0) // There the smooth edge lies.
             CHECK_EQ(depth[3 * 32 + x] < 1, x % 8 < 4);
@@ -206,31 +170,18 @@ TEST_CASE("an alpha beside the border is judged right, with every test")
             if (alpha < 0 || alpha > 255)
                 continue;
             const int whole = static_cast<int>(alpha + 0.5f);
-            card::Picture picture;
-            picture.kind = card::Kind::AlphaHalf;
-            picture.width = picture.height = 3;
-            for (int i = 0; i < 9; ++i)
-            {
-                const std::uint16_t half = Half(alpha / 255); // At most 0.07 of a step off.
-                picture.bytes.push_back(static_cast<std::uint8_t>(half & 255));
-                picture.bytes.push_back(static_cast<std::uint8_t>(half >> 8));
-            }
+            const card::Picture picture = Everywhere(alpha / 255);
             for (const Test test :
                  {Test::Above, Test::AtOrAbove, Test::Same, Test::NotSame, Test::Below, Test::AtOrBelow})
             {
                 const CutOff off = CutOffFor(test, static_cast<std::uint8_t>(cut));
                 if (off.kept == Kept::Nothing || off.kept == Kept::Everything)
                     continue; // Nothing is drawn with holes then.
-                card::Draw draw;
-                draw.shape = Shape::Holes;
-                draw.test = TestNumber(off.kept);
-                draw.mesh = &mesh;
-                draw.picture = &picture;
-                Pixels(draw.numbers, 4, 4);
-                draw.numbers.cutOff = off.number;
+                Numbers numbers = Pixels(4, 4);
+                numbers.cutOff = off.number;
                 std::vector<float> depth;
-                std::string error;
-                REQUIRE(card->Depth(4, 4, {0, 0, 4, 4}, {draw}, depth, error));
+                REQUIRE(
+                    Depth(*card, 4, 4, {0, 0, 4, 4}, {DrawOf(Shape::Holes, mesh, numbers, &picture, off.kept)}, depth));
                 const bool stays = test == Test::Above       ? whole > cut
                                    : test == Test::AtOrAbove ? whole >= cut
                                    : test == Test::Same      ? whole == cut
@@ -265,26 +216,25 @@ TEST_CASE("corners land where a slow calculation puts them, in every shape")
                 bone = static_cast<std::uint8_t>(random() % MOST_BONES);
         }
         const card::Mesh mesh = MeshOf(corners, {0, 1, 2});
-        card::Draw draw;
-        draw.mesh = &mesh;
+        Numbers numbers{};
         for (int r = 0; r < 4; ++r)
             for (int k = 0; k < 4; ++k)
-                draw.numbers.toScreen[r][k] =
-                    round % 2 && r == 3 ? (k == 3 ? 1.0f : 0.0f) : some(k == 3 ? 100.0f : 1.0f);
+                numbers.toScreen[r][k] = round % 2 && r == 3 ? (k == 3 ? 1.0f : 0.0f) : some(k == 3 ? 100.0f : 1.0f);
         std::vector<float> bones(MOST_BONES * 12);
         for (std::size_t i = 0; i < bones.size(); ++i)
             bones[i] = some(i % 4 == 3 ? 500.0f : 1.0f);
-        draw.boneRows.assign(100 * 12, 1e9f);
-        BoneRows rows(draw.boneRows.data(), draw.boneRows.size() * 4);
+        std::vector<float> all(100 * 12, 1e9f);
+        BoneRows rows(all.data(), all.size() * 4);
         for (int i = 0; i <= round % 3; ++i)
-            draw.numbers.firstBoneRow = rows.Put(bones.data(), MOST_BONES);
+            numbers.firstBoneRow = rows.Put(bones.data(), MOST_BONES);
 
         std::vector<std::array<float, 4>> got[4];
         std::string error;
         for (int shape = 0; shape < 4; ++shape)
         {
-            draw.shape = static_cast<Shape>(shape);
-            REQUIRE(card->Corners(draw, got[shape], error));
+            card::Draw draw = DrawOf(static_cast<Shape>(shape), mesh, numbers);
+            draw.rows = all;
+            REQUIRE(Corners(*card, draw, got[shape], error));
             double worst = 0;
             for (std::size_t i = 0; i < corners.size(); ++i)
             {
@@ -306,8 +256,8 @@ TEST_CASE("corners land where a slow calculation puts them, in every shape")
                     double want = 0, size = 1;
                     for (int k = 0; k < 4; ++k)
                     {
-                        want += draw.numbers.toScreen[r][k] * p[k];
-                        size += std::fabs(draw.numbers.toScreen[r][k] * p[k]);
+                        want += numbers.toScreen[r][k] * p[k];
+                        size += std::fabs(numbers.toScreen[r][k] * p[k]);
                     }
                     worst = std::max(worst, std::fabs(got[shape][i][static_cast<std::size_t>(r)] - want) / size);
                 }
@@ -327,22 +277,22 @@ TEST_CASE("a body moves with its bones, and can have holes")
         return;
     const card::Mesh mesh = Flat(1.6f, 1.6f, 5.4f, 5.4f);
     const card::Picture half = Alpha(2, 1, {255, 0});
-    card::Draw draw;
-    draw.shape = Shape::Body;
-    draw.mesh = &mesh;
-    draw.picture = &half;
-    Pixels(draw.numbers, 16, 8);
-    draw.boneRows = REST;
-    draw.boneRows.insert(draw.boneRows.end(), REST.begin(), REST.end());
-    draw.boneRows[12 + 3] = 8; // The second body: to the right.
+    std::vector<float> bones = REST;
+    bones.insert(bones.end(), REST.begin(), REST.end());
+    bones[12 + 3] = 8; // The second body: to the right.
+    Numbers numbers = Pixels(16, 8);
+    numbers.cutOff = CutOffFor(Test::Above, 128).number;
     std::vector<float> rest, moved, holes;
-    std::string error;
-    REQUIRE(card->Depth(16, 8, {0, 0, 16, 8}, {draw}, rest, error));
-    draw.numbers.firstBoneRow = 3;
-    REQUIRE(card->Depth(16, 8, {0, 0, 16, 8}, {draw}, moved, error));
-    draw.shape = Shape::BodyHoles;
-    draw.numbers.cutOff = CutOffFor(Test::Above, 128).number;
-    REQUIRE(card->Depth(16, 8, {0, 0, 16, 8}, {draw}, holes, error));
+    const auto draw = [&](Shape shape, std::uint32_t firstBoneRow, std::vector<float>& depth)
+    {
+        numbers.firstBoneRow = firstBoneRow;
+        card::Draw d = DrawOf(shape, mesh, numbers, &half);
+        d.rows = bones;
+        return Depth(*card, 16, 8, {0, 0, 16, 8}, {d}, depth);
+    };
+    REQUIRE(draw(Shape::Body, 0, rest));
+    REQUIRE(draw(Shape::Body, 3, moved));
+    REQUIRE(draw(Shape::BodyHoles, 3, holes));
     CHECK_EQ(Drawn(rest), std::size_t{16});
     CHECK_EQ(Drawn(moved), std::size_t{16});
     for (std::size_t y = 0; y < 8; ++y)

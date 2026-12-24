@@ -10,6 +10,7 @@
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
+#include <limits>
 #include <memory>
 #include <optional>
 #include <vector>
@@ -47,6 +48,7 @@ struct Force
     double decay = 0;          // Of a pull by the unit of length; of a push a distance.
     double range = 0, end = 0; // Of a drag.
     double kick = 0;           // Of the turbulence: speed in a step of 1/60 s, at most.
+    Vec3 adds;                 // To the speed, in the step or part of a step that is being worked out.
 };
 
 struct Wall
@@ -56,15 +58,12 @@ struct Wall
     float halfWidth = 0, halfHeight = 0;
 };
 
+// A room full of candles is many systems with a few particles each, and other work has put them out of the nearest
+// memory since the last step. So what every step needs stands first and together, and what only a change needs behind
+// it.
 struct System
 {
     const SystemDescription* about = nullptr;
-
-    SystemNow now;
-    std::shared_ptr<const Timeline> births;
-    double moment = 0;
-    std::uint64_t seed = 0, number = 0; // `number`: of the next particle.
-    Random chance{0, 0};                // For what is not about one particle from its birth.
 
     // The particles, in the order of their births. Their places are in the world, seen from `anchor`, or in the space
     // of the system.
@@ -74,12 +73,46 @@ struct System
     float *x = nullptr, *y = nullptr, *z = nullptr, *vx = nullptr, *vy = nullptr, *vz = nullptr;
     float *age = nullptr, *life = nullptr, *size = nullptr, *angle = nullptr, *turning = nullptr;
     std::uint8_t* generation = nullptr;
-    std::unique_ptr<float[]> rows;
-    std::vector<double> ends; // Working memory: when in this step a place comes free. The first `waiting` count.
-    std::size_t waiting = 0;
+    float* rulesBefore = nullptr; // Two for each rule, in the same piece: its strength, and 1 when it was on.
+
+    std::shared_ptr<const Timeline> births;
+    double moment = 0;
+    // How many are born in the round until a moment: the next step begins where the last one ended.
+    double countedAt = std::numeric_limits<double>::quiet_NaN(), counted = 0;
+
+    // Whether the last step changed no place and no rule. While the game changes nothing, the next one has the same.
+    bool settled = false;
+    bool placed = false; // Whether there was a step at all, so that everything below about the last one is filled.
+    bool nodes = false;  // Whether any rule has a node.
+    // Which rules are on in this step. The last of a kind counts, except for those that change the speed: these add up.
+    bool dies = false, moves = false;
+    bool fine = false; // Whether a long step must be taken in pieces.
+    float unit = 1;    // A unit of the model in the space the particles are kept in.
+    const Turn* turn = nullptr;
+    const GrowAndShrink* grow = nullptr;
+    const ColourOverLife* colours = nullptr;
+    const LeaveOthers* others = nullptr;
+    std::vector<Force> forces;
+    std::vector<Wall> walls;
+    Vec3 steady;  // Speed per second that is the same everywhere: the wind.
+    Vec3 carried; // Speed that comes from the carrier.
 
     double anchor[3] = {0, 0, 0};
     Place world; // Of the system, after the last step.
+    std::optional<Bounds> box;
+
+    SystemNow now;
+    // As they were in the last step: the model in the world, the system and the source in the model, and the wind.
+    Place modelBefore, placeBefore, sourceBefore;
+    Vec3 windBefore;
+
+    // For births.
+    std::uint64_t seed = 0, number = 0; // `number`: of the next particle.
+    Random chance{0, 0};                // For what is not about one particle from its birth.
+    Moving source, model;
+    std::vector<double> ends; // Working memory: when in this step a place comes free. The first `waiting` count.
+    std::size_t waiting = 0;
+
     // After the last step: the source, the model, and the node of each rule that has one. In the world or in the
     // system, and what they were worked out from: what did not change is not worked out again.
     struct Node
@@ -87,25 +120,9 @@ struct System
         Place inModel, place;
     };
     std::vector<Node> before;
-    Place modelBefore, placeBefore; // Of the model in the world and of the system in the model.
-    std::vector<Line> linesBefore;  // In the model.
-    bool placed = false;            // Whether the last four are filled.
-    std::optional<Bounds> box;
-
-    // Which rules are on in this step. The last of a kind counts, except for those that change the speed: these add up.
-    bool dies = false, moves = false;
-    const Turn* turn = nullptr;
-    const GrowAndShrink* grow = nullptr;
-    const ColourOverLife* colours = nullptr;
-    const LeaveOthers* others = nullptr;
-    std::vector<float> fades; // For each drag among the rules, how fast the speed fades at full strength.
-    std::vector<Force> forces;
-    std::vector<Wall> walls;
-    Vec3 steady;  // Speed per second that is the same everywhere: the wind.
-    Vec3 carried; // Speed that comes from the carrier.
-    Moving source, model;
-    float unit = 1;    // A unit of the model in the space the particles are kept in.
-    bool fine = false; // Whether a long step must be taken in pieces.
+    std::vector<Line> linesBefore; // In the model.
+    std::vector<float> fades;      // For each drag among the rules, how fast the speed fades at full strength.
+    std::unique_ptr<float[]> rows;
 
     void Prepare(const SystemDescription& description, std::shared_ptr<const Timeline> timeline, std::uint64_t mixed);
     void Step(const StepInput& input);
@@ -117,7 +134,9 @@ struct System
     Particle Look(std::size_t i) const;
 
     // Before a step.
+    bool SameAsBefore(const StepInput& input) const;
     void Repair();
+    void RepairPlaces();
     void Ready(const StepInput& input, double seconds);
     Moving Next(std::size_t node, const Place& inModel, const Place& whole, bool parentsStand);
     void MoveAnchor(const Place& to);
@@ -126,6 +145,7 @@ struct System
 
     // Movement, in Forces.cpp. `from` is the moment in the step where it begins, and `whole` how long the step is.
     void Advance(std::size_t first, std::size_t last, double from, double seconds, double whole);
+    void Glide(std::size_t first, std::size_t last, double from, double seconds, double whole);
     void Drift(std::size_t first, std::size_t last, float seconds, double part);
     void Hit(std::size_t i, float seconds, double part);
     void Push(const Force& force, std::size_t first, std::size_t last, double seconds, double part);

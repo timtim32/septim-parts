@@ -139,7 +139,7 @@ BodyId World::Add(const Body& body, std::string* wrong)
     if (canFall || motion == Motion::Driven)
     {
         settings.mAllowDynamicOrKinematic = true;
-        settings.mCollideKinematicVsNonDynamic = true; // A person in a zone, or against a trap that moves.
+        settings.mCollideKinematicVsNonDynamic = true; // A person against a trap that moves.
     }
     settings.mIsSensor = body.zone;
     settings.mNumVelocityStepsOverride = body.rounds;
@@ -160,14 +160,17 @@ BodyId World::Add(const Body& body, std::string* wrong)
     its.shape = shape;
     its.name = {Id(made->GetID()), body.user, body.layer};
     made->SetCollisionGroup(JPH::CollisionGroup(inside->asking, made->GetID().GetIndex(), 0));
-    const JPH::AABox bounds = made->GetShape()->GetLocalBounds(); // About its middle.
-    its.reach = JPH::Vec3::sMax(bounds.mMin.Abs(), bounds.mMax.Abs()).Length();
+    its.reach = Inside::Reach(*made->GetShape());
     its.rounding = form.rounding;
+    inside->roundest = std::max(inside->roundest, its.rounding);
+    if (its.zone)
+        inside->zones.push_back(made->GetID());
     its.core = form.core - made->GetShape()->GetCenterOfMass();
     Inside::Remember(its, *made);
     Inside::Settle(its, *made);
     inside->Bodies().AddBody(made->GetID(),
                              loose && body.awake ? JPH::EActivation::Activate : JPH::EActivation::DontActivate);
+    inside->Stir(*made);
     if (wrong != nullptr)
         wrong->clear();
     return Id(made->GetID());
@@ -182,6 +185,7 @@ void World::Remove(BodyId body, Others others)
     while (!inside->Of(*inside->Find(body)).joints.empty())
         RemoveJoint({inside->Of(*inside->Find(body)).joints.back()});
     inside->Of(*inside->Find(body)).shape = nullptr;
+    inside->zones.erase(std::remove(inside->zones.begin(), inside->zones.end(), Id(body)), inside->zones.end());
     inside->Bodies().DestroyBody(Id(body));
 }
 
@@ -200,11 +204,12 @@ bool World::TakeOut(BodyId body, Others others)
 
 bool World::PutBack(BodyId body)
 {
-    const JPH::Body* its = inside->Find(body);
+    JPH::Body* its = inside->Find(body);
     if (its == nullptr || its->IsInBroadPhase())
         return false;
     inside->Bodies().AddBody(its->GetID(), JPH::EActivation::DontActivate);
     inside->EnableAll(*its);
+    inside->Stir(*its);
     return true;
 }
 
@@ -269,6 +274,7 @@ bool World::Step(JPH::JobSystem* workers)
         in.TurnBack(*body);
         tell(*body); // It fell asleep.
     }
+    in.touching.Watch();
     in.touching.Tell(touches);
     return error == JPH::EPhysicsUpdateError::None;
 }
@@ -309,6 +315,8 @@ bool World::Put(BodyId body, const Place& place, Others others)
                                             JPH::EActivation::DontActivate);
     Inside::Remember(inside->Of(*its), *its);
     Inside::Settle(inside->Of(*its), *its);
+    if (others == Others::Wake)
+        inside->Stir(*its);
     return true;
 }
 
@@ -401,6 +409,7 @@ bool World::SetSize(BodyId body, float size)
     }
     kept.reach *= grown;
     kept.rounding *= grown;
+    inside->roundest = std::max(inside->roundest, kept.rounding);
     kept.core *= grown;
     kept.size = size;
     for (const std::uint32_t number : kept.joints)
@@ -408,6 +417,41 @@ bool World::SetSize(BodyId body, float size)
     Inside::Remember(kept, *its);
     if (its->IsDynamic())
         inside->WakeIt(*its);
+    inside->Stir(*its);
+    return true;
+}
+
+bool World::SetShape(BodyId body, const Shape& shape)
+{
+    JPH::Body* its = inside->Find(body);
+    if (its == nullptr || !shape || shape.Inside()->unit != inside->settings.unit)
+        return false;
+    Inside::Kept& kept = inside->Of(*its);
+    if (kept.canFall)
+        return false;
+    const Shape::Data& form = *shape.Inside();
+    JPH::RefConst<JPH::Shape> made = form.shape;
+    if (kept.size != 1)
+    {
+        const JPH::Shape::ShapeResult scaled = form.shape->ScaleShape(JPH::Vec3::sReplicate(kept.size));
+        if (scaled.HasError())
+            return false;
+        made = scaled.Get();
+    }
+    if (its->IsInBroadPhase() && !kept.zone)
+        inside->WakeOthers(*its);
+    // The place stays, and the middle need not.
+    kept.middle += kept.turn * (made->GetCenterOfMass() - its->GetShape()->GetCenterOfMass());
+    inside->Bodies().SetShape(its->GetID(), made, false, JPH::EActivation::DontActivate);
+    kept.shape = form.shape;
+    kept.reach = Inside::Reach(*made);
+    kept.rounding = form.rounding * kept.size;
+    inside->roundest = std::max(inside->roundest, kept.rounding);
+    kept.core = form.core * kept.size - made->GetCenterOfMass();
+    Inside::Settle(kept, *its);
+    for (const std::uint32_t number : kept.joints)
+        inside->Tie(number, inside->joints.at(number));
+    inside->Stir(*its);
     return true;
 }
 
@@ -446,5 +490,25 @@ bool World::Drive(BodyId body, const Place& place)
 
 JPH::PhysicsSystem& World::Physics() { return inside->system; }
 const JPH::PhysicsSystem& World::Physics() const { return inside->system; }
+
+Met World::WhoIs(const JPH::BodyID& body) const
+{
+    const JPH::Body* its = inside->Find(body);
+    Met met;
+    if (its != nullptr && inside->Mine(*its))
+    {
+        met.who = inside->Of(*its).name;
+        met.zone = inside->Of(*its).zone;
+    }
+    return met;
+}
+
+Met World::WhoIs(const JPH::Body& body, const JPH::SubShapeID& piece) const
+{
+    Met met = WhoIs(body.GetID());
+    if (met)
+        Inside::Describe(body, piece, met.part, met.material);
+    return met;
+}
 } // namespace bodies
 } // namespace septim

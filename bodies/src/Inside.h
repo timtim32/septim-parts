@@ -35,8 +35,20 @@ constexpr float SLACK = 0.001f;      // Metres that things may stay in each othe
 // Metres and radians that two bodies may move while Jolt uses their old touches again. Its own 0.001 and 0.035 make
 // everything round roll on for ever, and with 0 a high stack slides apart.
 constexpr float SAME_PLACE = 2e-5f, SAME_TURN = 3.5e-3f;
-constexpr JPH::uint ROUNDS = 20; // Of the solver. With the 10 of Jolt a stack of ten things wanders and falls.
-constexpr float LIES_ON = 1.0f;  // Game units: what is this close to a body lies on it.
+// Metres that a touch is seen before it comes: for what does not turn, and at most. The ends of a long thing that turns
+// fast come down far quicker than its middle.
+constexpr float LOOKS_AHEAD = 0.02f, LOOKS_FURTHEST = 0.05f;
+// What moves more than this share of its thickness in a part of a step is looked ahead for along its whole way, and how
+// far it may sink in then, as such a share too. With Jolt's own 0.75 a sword that hits with one end goes 0.3 units into
+// the floor with the other, that swings down in the same step.
+constexpr float LOOKS_FROM = 0.4f, SINKS = 0.05f;
+// Of the solver. With the 10 of Jolt a stack of ten things wanders and falls, with 20 it goes up to 1.2 units aside.
+constexpr JPH::uint ROUNDS = 50;
+// Of what puts joints back in their place. With the 2 of Jolt an arm of a dead man that is dragged opens up to 3 units.
+constexpr JPH::uint JOINT_ROUNDS = 4;
+// What is slower than this, in game units and radians a second, loses this share of both in each step. [measured]
+constexpr float SLOW = 5.2f, SLOW_SPIN = 1.0f, SLOW_LOSES = 0.122f;
+constexpr float LIES_ON = 1.0f; // Game units: what is this close to a body lies on it.
 constexpr std::uint32_t MOST_ROUNDS = 200;
 constexpr float LARGEST = 1e7f; // Game units: no place in any game.
 
@@ -77,15 +89,19 @@ public:
     }
 };
 
+// The loose things that a body meets.
 class OnlyLoose final : public JPH::BodyFilter
 {
 public:
-    explicit OnlyLoose(JPH::BodyID itself) : body(itself) {}
-    bool ShouldCollide(const JPH::BodyID& other) const override { return other != body; }
-    bool ShouldCollideLocked(const JPH::Body& other) const override { return other.IsDynamic(); }
+    explicit OnlyLoose(const JPH::Body& itself) : body(itself) {}
+    bool ShouldCollide(const JPH::BodyID& other) const override { return other != body.GetID(); }
+    bool ShouldCollideLocked(const JPH::Body& other) const override
+    {
+        return other.IsDynamic() && body.GetCollisionGroup().CanCollide(other.GetCollisionGroup());
+    }
 
 private:
-    JPH::BodyID body;
+    const JPH::Body& body;
 };
 
 // What a body may not pass: no zone, and nothing that it does not meet.
@@ -182,6 +198,8 @@ struct World::Inside
             [this](const JPH::Body& a, const JPH::Body& b, JPH::Mat44Arg placeA, JPH::Mat44Arg placeB,
                    JPH::CollideShapeSettings& how, JPH::CollideShapeCollector& found, const JPH::ShapeFilter& filter)
             {
+                if (!a.IsSensor() && !b.IsSensor())
+                    how.mMaxSeparationDistance = std::min(LOOKS_AHEAD + Turns(a) + Turns(b), LOOKS_FURTHEST);
                 if (a.IsSensor() || b.IsSensor() || !Mine(b) || !(Of(b).rounding > 0))
                     return JPH::PhysicsSystem::sDefaultSimCollideBodyVsBody(a, b, placeA, placeB, how, found, filter);
                 Rounding rounded(found, *b.GetShape(), Of(b).size, how.mMaxSeparationDistance);
@@ -192,6 +210,9 @@ struct World::Inside
         physics.mMinVelocityForRestitution = LEAST_BOUNCE;
         physics.mNumVelocitySteps = ROUNDS;
         physics.mPenetrationSlop = SLACK;
+        physics.mSpeculativeContactDistance = LOOKS_FURTHEST;
+        physics.mLinearCastThreshold = LOOKS_FROM;
+        physics.mLinearCastMaxPenetration = SINKS;
         physics.mBodyPairCacheMaxDeltaPositionSq = SAME_PLACE * SAME_PLACE;
         physics.mBodyPairCacheCosMaxDeltaRotationDiv2 = std::cos(SAME_TURN / 2);
         // This part says itself what lies still, for each body in its own time, and holds back the timer of Jolt until
@@ -217,6 +238,8 @@ struct World::Inside
     std::vector<Kept> kept;
     std::vector<JPH::BodyID> movedLast, awakeBefore; // The last step.
     std::vector<JPH::BodyID> drivenLast, drivenNext;
+    std::vector<JPH::BodyID> zones;
+    float roundest = 0; // The largest rounding of triangles that any body had, in metres.
     std::uint32_t steps = 0;
 
     JPH::Body* Find(BodyId body) const
@@ -243,6 +266,13 @@ struct World::Inside
     void Enable(const Tied& tied);
     void EnableAll(const JPH::Body& body);
     void Forget(const JPH::Body& body); // How hard its joints pulled in the last step, for it is elsewhere now.
+
+    // From its middle to its furthest corner, in metres.
+    static float Reach(const JPH::Shape& shape)
+    {
+        const JPH::AABox bounds = shape.GetLocalBounds(); // About its middle.
+        return JPH::Vec3::sMax(bounds.mMin.Abs(), bounds.mMax.Abs()).Length();
+    }
 
     static void Settle(Kept& its, const JPH::Body& body)
     {
@@ -316,6 +346,12 @@ struct World::Inside
     void Rests(JPH::Body& body)
     {
         Kept& its = Of(body);
+        if (body.IsDynamic() && !its.awake && body.GetLinearVelocity().Length() < SLOW * settings.unit &&
+            body.GetAngularVelocity().Length() < SLOW_SPIN)
+        {
+            body.SetLinearVelocity(body.GetLinearVelocity() * (1 - SLOW_LOSES));
+            body.SetAngularVelocity(body.GetAngularVelocity() * (1 - SLOW_LOSES));
+        }
         const float turned = 2 * (its.restTurn.Conjugated() * body.GetRotation()).GetXYZ().Length();
         const float way = (body.GetCenterOfMassPosition() - its.restMiddle).Length() + turned * its.reach;
         if (way > its.rest.way * settings.unit)
@@ -343,6 +379,12 @@ struct World::Inside
         return its != nullptr && its->IsDynamic() && its->IsInBroadPhase() ? its : nullptr;
     }
 
+    // How far its furthest corner goes round in one part of a step, in metres.
+    float Turns(const JPH::Body& body) const
+    {
+        return body.IsStatic() || !Mine(body) ? 0 : body.GetAngularVelocity().Length() * Of(body).reach * STEP / PARTS;
+    }
+
     // Another part may have put bodies of its own into the world, of which nothing is kept here.
     bool Mine(const JPH::Body& body) const { return Of(body).name.body == Id(body.GetID()); }
 
@@ -351,6 +393,12 @@ struct World::Inside
         // Every piece was given both: see Shape.cpp.
         part = static_cast<std::uint32_t>(body.GetShape()->GetSubShapeUserData(where));
         material = static_cast<const Material*>(body.GetShape()->GetMaterial(where))->number;
+    }
+
+    // In metres, and 0 for all but triangles.
+    float RoundingOf(const JPH::Body& body, JPH::SubShapeID where) const
+    {
+        return static_cast<const Material*>(body.GetShape()->GetMaterial(where))->rounding * Of(body).size;
     }
 
     State Tell(const JPH::Body& body) const
@@ -378,9 +426,16 @@ struct World::Inside
         system.GetNarrowPhaseQueryNoLock().CollideShape(
             body.GetShape(), JPH::Vec3::sOne(), body.GetCenterOfMassTransform(), close, body.GetPosition(), found,
             JPH::SpecifiedBroadPhaseLayerFilter(JPH::BroadPhaseLayer(MOVES)), JPH::SpecifiedObjectLayerFilter(MOVES),
-            OnlyLoose(body.GetID()));
+            OnlyLoose(body));
         for (const JPH::CollideShapeResult& hit : found.mHits)
             WakeIt(*Find(hit.mBodyID2));
+    }
+
+    // Two driven bodies that both stand touch nobody new. So who was put somewhere else counts as moving for a moment.
+    void Stir(JPH::Body& body)
+    {
+        if (body.IsKinematic())
+            WakeIt(body);
     }
 
     void WakeIt(JPH::Body& body)

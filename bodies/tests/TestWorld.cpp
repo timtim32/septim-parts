@@ -1,5 +1,5 @@
 // Loose things in made-up places.
-#include "Places.h"
+#include "Man.h"
 
 #include <Jolt/Jolt.h>
 
@@ -160,6 +160,29 @@ TEST_CASE("the rounding of triangles is on both sides, at their ends, and grows 
     world.Remove(ground);
     Steps(world, 60);
     CHECK(world.Read(id).place.at.z < -50);
+}
+
+TEST_CASE("a sword that turns does not go into the floor with its point")
+{
+    for (int i = 0; i < 24; ++i)
+    {
+        World world;
+        AddStill(world, Box({400, 400, 10}), {0, 0, -10});
+        Body body = Thing({Bone({-10, 0, 0}, {65, 0, 0}, 2.5f)}, {0, 0, 80 + 1.3f * static_cast<float>(i)}, 10);
+        body.speed = {0, 0, -120};
+        body.spin = {0, i % 2 ? 9.5f : -9.5f, 0};
+        const BodyId id = world.Add(body);
+        float lowest = 1e9f;
+        Steps(world, 120,
+              [&]
+              {
+                  const Place place = world.Read(id).place;
+                  for (const float end : {-10.0f, 65.0f})
+                      lowest = std::min(lowest, place.at.z + Rotate(place.turn, {end, 0, 0}).z - 2.5f);
+              });
+        CHECK(lowest > -0.3f);
+        CHECK(lowest < 0.1f);
+    }
 }
 
 TEST_CASE("a flat floor has no seams for what slides over it")
@@ -337,6 +360,41 @@ TEST_CASE("a stack stays up")
     }
 }
 
+// One start says little: with the same things a hair further one stack stood and the next one fell.
+TEST_CASE("a stack stays up, however it begins")
+{
+    Piece hull;
+    hull.kind = Piece::Kind::Hull;
+    for (int corner = 0; corner < 8; ++corner) // As large as the box, with the skin that every hull gets.
+        hull.points.push_back(
+            {corner & 1 ? 7.95f : -7.95f, corner & 2 ? 10.95f : -10.95f, corner & 4 ? 1.95f : -1.95f});
+    for (const Piece& piece : {Box({8, 11, 2}), hull})
+    {
+        std::mt19937 dice(7);
+        const auto hair = [&] { return static_cast<float>(dice() % 2001) * 1e-5f - 0.01f; };
+        for (int run = 0; run < 12; ++run)
+        {
+            World world;
+            AddStill(world, Box({500, 500, 10}), {0, 0, -10});
+            std::vector<BodyId> stack;
+            for (int i = 0; i < 10; ++i)
+            {
+                const float x = hair(), y = hair(), z = hair();
+                stack.push_back(
+                    world.Add(Thing({piece}, {x, y, 2.3f + static_cast<float>(i) * 4.3f + z}, i % 2 ? 1.0f : 4.0f)));
+                CHECK(stack.back());
+            }
+            Steps(world, 200);
+            for (const BodyId body : stack)
+            {
+                const State now = world.Read(body);
+                CHECK(!now.awake);
+                CHECK(std::abs(now.place.at.x) + std::abs(now.place.at.y) < 0.5f);
+            }
+        }
+    }
+}
+
 TEST_CASE("top speeds and another weight")
 {
     World world;
@@ -481,7 +539,7 @@ TEST_CASE("what creeps falls asleep, and what rolls on does not")
 
 TEST_CASE("what rolls slowly does not speed up by itself, and comes to rest")
 {
-    for (const float speed : {0.5f, 4.0f})
+    for (const float speed : {0.5f, 4.0f, 12.0f})
     {
         World world;
         AddStill(world, Box({400, 400, 10}), {0, 0, -10});
@@ -498,6 +556,25 @@ TEST_CASE("what rolls slowly does not speed up by itself, and comes to rest")
         Steps(world, 300, [&] { fastest = std::max(fastest, world.Read(id).speed.x); });
         CHECK(fastest < speed * 1.1f);
         CHECK(world.Read(id).speed.x < speed * 0.8f);
-        CHECK_EQ(world.Read(id).awake, speed > 1);
+        CHECK_EQ(world.Read(id).awake, speed > 5);
+    }
+}
+
+TEST_CASE("slow things lose their speed fast, and faster ones do not")
+{
+    for (const float speed : {5.0f, 8.0f})
+    {
+        World world;
+        AddStill(world, Box({400, 400, 10}), {0, 0, -10});
+        Piece ball;
+        ball.kind = Piece::Kind::Sphere;
+        ball.radius = 10;
+        Body body = Thing({ball}, {0, 0, 9.93f}, 5);
+        body.speed = {speed, 0, 0};
+        body.spin = {0, speed / 10, 0};
+        const BodyId id = world.Add(body);
+        Steps(world, 20);
+        const float left = world.Read(id).speed.x / speed;
+        CHECK(speed > 6 ? left > 0.9f : left < 0.1f);
     }
 }

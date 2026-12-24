@@ -44,7 +44,7 @@ int Time(Maker& maker)
 int main(int count, char** words)
 {
     std::string error;
-    const std::unique_ptr<card::Card> card = card::Card::Find(WATER_COMPILED, error);
+    const std::unique_ptr<card::Card> card = card::Card::Find(SHADERS_COMPILED, error);
     if (!card)
         return recording::Fail(error);
     Maker maker(*card);

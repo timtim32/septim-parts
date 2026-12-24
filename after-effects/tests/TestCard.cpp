@@ -1,39 +1,18 @@
 // The steps on a graphics card, with made-up pictures. Without a card everything passes, unless SEPTIM_CARD is set.
-#include "Check.h"
+#include "CardTest.h"
 #include "Steps.h"
 
 #include <algorithm>
 #include <array>
-#include <cmath>
 #include <cstdio>
-#include <cstdlib>
 #include <limits>
 
 using namespace septim::after_effects;
+using namespace made;
 using steps::Step;
 
 namespace
 {
-card::Card* Here()
-{
-    static std::string error;
-    static const std::unique_ptr<card::Card> found = card::Card::Find(AFTER_EFFECTS_COMPILED, error);
-    static const bool told = []
-    {
-        std::printf("%s\n", found ? found->Name().c_str() : ("skipped: " + error).c_str());
-        return true;
-    }();
-    static_cast<void>(told);
-    if (!found)
-    {
-        const char* must = std::getenv("SEPTIM_CARD");
-        CHECK(!must || !*must);
-    }
-    return found.get();
-}
-
-using Four = std::array<float, 4>;
-
 // All of one colour.
 card::Picture Plain(std::uint32_t width, std::uint32_t height, Four colour)
 {
@@ -70,10 +49,9 @@ Seen Draw(card::Card& card, std::uint32_t width, std::uint32_t height, const cha
     return seen;
 }
 
-bool Near(float a, float b, float room = 0.002f) { return std::fabs(a - b) <= room; }
-bool Near(const Four& a, const std::array<float, 3>& b, float room = 0.002f)
+bool Close(const Four& a, const Three& b, float room = 0.002f)
 {
-    return Near(a[0], b[0], room) && Near(a[1], b[1], room) && Near(a[2], b[2], room);
+    return made::Close(a[0], b[0], room) && made::Close(a[1], b[1], room) && made::Close(a[2], b[2], room);
 }
 } // namespace
 
@@ -95,8 +73,8 @@ TEST_CASE("Night sight adds the colours up, and is cut at 1")
         const card::Picture p = Plain(4, 4, t.from);
         const Seen s = Draw(*card, 4, 4, "night_sight.frag", Where(4, 4), {&p});
         REQUIRE(s.good);
-        CHECK(Near(s.At(0, 0), t.to));
-        CHECK(Near(s.At(3, 3), t.to));
+        CHECK(Close(s.At(0, 0), t.to));
+        CHECK(Close(s.At(3, 3), t.to));
     }
 }
 
@@ -138,10 +116,10 @@ TEST_CASE(
                         parts += a * b;
                     }
                 const Four got = s.At(x, y);
-                CHECK(Near(got[0], static_cast<float>(want[0] / parts), 0.006f));
+                CHECK(Close(got[0], static_cast<float>(want[0] / parts), 0.006f));
                 // One very bright pixel: it is not lost, and it counts once.
-                CHECK(Near(got[1], static_cast<float>(want[1] / parts), 0.006f * 1000 / static_cast<float>(parts)));
-                CHECK(Near(got[2], 1));
+                CHECK(Close(got[1], static_cast<float>(want[1] / parts), 0.006f * 1000 / static_cast<float>(parts)));
+                CHECK(Close(got[2], 1));
             }
     }
 }
@@ -172,7 +150,7 @@ TEST_CASE("The average moves, is held between 0.01 and 1, and never keeps what i
         numbers.left = t.left;
         const Seen s = Draw(*card, 1, 1, "average.frag", numbers, {&now, &was});
         REQUIRE(s.good);
-        CHECK(Near(s.At(0, 0), t.to, 0.001f));
+        CHECK(Close(s.At(0, 0), t.to, 0.001f));
     }
 }
 
@@ -195,8 +173,8 @@ TEST_CASE("Brightness makes a picture darker, never brighter, and the glow comes
         const Seen without = Draw(*card, 4, 4, "brightness.frag", numbers, {&picture, &average}),
                    with = Draw(*card, 4, 4, "brightness_glow.frag", numbers, {&picture, &average, &glow});
         REQUIRE(without.good && with.good);
-        CHECK(Near(without.At(1, 2), {0.5f * t.factor, t.factor, 1}));
-        CHECK(Near(with.At(1, 2), {0.5f * t.factor + 0.25f / std::max(3 * t.grey, t.upTo), t.factor, 1}));
+        CHECK(Close(without.At(1, 2), {0.5f * t.factor, t.factor, 1}));
+        CHECK(Close(with.At(1, 2), {0.5f * t.factor + 0.25f / std::max(3 * t.grey, t.upTo), t.factor, 1}));
     }
 }
 
@@ -213,8 +191,8 @@ TEST_CASE("The bright parts of both glows")
     SetBrightPart(numbers, INSIDE);
     const Seen inside = Draw(*card, 2, 2, "bright_part.frag", numbers, {&picture});
     REQUIRE(outside.good && inside.good);
-    CHECK(Near(outside.At(1, 1), {0, 0.225f, 5.475f}));
-    CHECK(Near(inside.At(1, 1), {0.169f, 0.619f, 8.494f}));
+    CHECK(Close(outside.At(1, 1), {0, 0.225f, 5.475f}));
+    CHECK(Close(inside.At(1, 1), {0.169f, 0.619f, 8.494f}));
 
     const struct
     {
@@ -229,7 +207,7 @@ TEST_CASE("The bright parts of both glows")
         older.more = t.more;
         const Seen s = Draw(*card, 2, 2, "older_bright_part.frag", older, {&grey});
         REQUIRE(s.good);
-        CHECK(Near(s.At(0, 0), {t.to, t.to, t.to}));
+        CHECK(Close(s.At(0, 0), {t.to, t.to, t.to}));
     }
 }
 
@@ -254,8 +232,8 @@ TEST_CASE("A blur goes one way at a time, and holds on to the edge")
         {
             const std::uint32_t x = back ? 20 - far : 20 + far, y = back ? 30 - far : 30 + far;
             const float bell[] = {1, 0.94f, 0.77f, 0, 0, 0.18f, 0, 0, 0.01f};
-            CHECK(Near(across.At(x, 30)[0], blur.middle * bell[far], 0.0015f));
-            CHECK(Near(down.At(20, y)[0], blur.middle * bell[far], 0.0015f));
+            CHECK(Close(across.At(x, 30)[0], blur.middle * bell[far], 0.0015f));
+            CHECK(Close(down.At(20, y)[0], blur.middle * bell[far], 0.0015f));
         }
     CHECK_EQ(across.At(20, 31)[0], 0.0f);
     CHECK_EQ(down.At(21, 30)[0], 0.0f);
@@ -263,8 +241,8 @@ TEST_CASE("A blur goes one way at a time, and holds on to the edge")
     SetOlderBlur(blur);
     const Seen edge = Draw(*card, 64, 64, "blur.frag", blur.Across(), {&white});
     REQUIRE(edge.good);
-    CHECK(Near(edge.At(0, 0), {0.9f, 0.9f, 0.9f}));
-    CHECK(Near(edge.At(63, 63), {0.9f, 0.9f, 0.9f}));
+    CHECK(Close(edge.At(0, 0), {0.9f, 0.9f, 0.9f}));
+    CHECK(Close(edge.At(63, 63), {0.9f, 0.9f, 0.9f}));
 }
 
 TEST_CASE("After a hit the picture is double, and blurred toward the edges")
@@ -290,10 +268,10 @@ TEST_CASE("After a hit the picture is double, and blurred toward the edges")
     const Seen down = Draw(*card, WIDE, HIGH, "hit.frag", numbers, {&picture, &blurred});
     REQUIRE(across.good && down.good);
     for (const std::uint32_t x : {35u, 36u, 40u, 44u, 45u})
-        CHECK(Near(across.At(x, 20)[0], x == 36 || x == 44 ? 0.5f : 0));
+        CHECK(Close(across.At(x, 20)[0], x == 36 || x == 44 ? 0.5f : 0));
     for (const std::uint32_t y : {5u, 6u, 10u, 14u, 15u})
-        CHECK(Near(down.At(20, y)[1], y == 6 || y == 14 ? 0.5f : 0));
-    CHECK(Near(across.At(0, 0)[2], 0));
+        CHECK(Close(down.At(20, y)[1], y == 6 || y == 14 ? 0.5f : 0));
+    CHECK(Close(across.At(0, 0)[2], 0));
 
     // By the distance to the middle, whatever the shape of the picture.
     hit.shift = 0;
@@ -303,10 +281,10 @@ TEST_CASE("After a hit the picture is double, and blurred toward the edges")
         SetHit(numbers, hit, 0);
         const Seen s = Draw(*card, WIDE, HIGH, "hit.frag", numbers, {&picture, &blurred});
         REQUIRE(s.good);
-        CHECK(Near(s.At(32, 16)[2], 0, 0.03f));
-        CHECK(Near(s.At(63, 16)[2], blur / 2, 0.02f));
-        CHECK(Near(s.At(32, 31)[2], blur / 2, 0.03f));
-        CHECK(Near(s.At(63, 31)[2], std::min(0.7071f * blur, 1.0f), 0.03f));
+        CHECK(Close(s.At(32, 16)[2], 0, 0.03f));
+        CHECK(Close(s.At(63, 16)[2], blur / 2, 0.02f));
+        CHECK(Close(s.At(32, 31)[2], blur / 2, 0.03f));
+        CHECK(Close(s.At(63, 31)[2], std::min(0.7071f * blur, 1.0f), 0.03f));
     }
 }
 
@@ -318,7 +296,7 @@ TEST_CASE("The older glow is added, and the world behind a menu turns brown")
     const card::Picture picture = Plain(4, 4, {0.25f, 0.5f, 0.9f, 1}), glow = Plain(2, 2, {0.1f, 0, 0.3f, 1});
     const Seen added = Draw(*card, 4, 4, "older_glow.frag", Where(4, 4), {&picture, &glow});
     REQUIRE(added.good);
-    CHECK(Near(added.At(2, 2), {0.35f, 0.5f, 1}));
+    CHECK(Close(added.At(2, 2), {0.35f, 0.5f, 1}));
 
     const card::Picture black = Plain(4, 4, {0, 0, 0, 1}), white = Plain(4, 4, {1, 1, 1, 1});
     MenuNumbers numbers;
@@ -330,11 +308,11 @@ TEST_CASE("The older glow is added, and the world behind a menu turns brown")
     numbers.share = 0;
     const Seen none = Draw(*card, 4, 4, "menu.frag", numbers, {&picture});
     REQUIRE(dark.good && light.good && half.good && none.good);
-    CHECK(Near(dark.At(1, 1), {0.22f, 0.136f, 0}));
-    CHECK(Near(light.At(1, 1), {1, 1, 0.95f}));
+    CHECK(Close(dark.At(1, 1), {0.22f, 0.136f, 0}));
+    CHECK(Close(light.At(1, 1), {1, 1, 0.95f}));
     const float grey = 0.299f * 0.25f + 0.587f * 0.5f + 0.114f * 0.9f;
-    CHECK(Near(half.At(1, 1), {(0.25f + grey + 0.22f) / 2, (0.5f + grey + 0.136f) / 2, (0.9f + grey - 0.05f) / 2}));
-    CHECK(Near(none.At(1, 1), {0.25f, 0.5f, 0.9f}));
+    CHECK(Close(half.At(1, 1), {(0.25f + grey + 0.22f) / 2, (0.5f + grey + 0.136f) / 2, (0.9f + grey - 0.05f) / 2}));
+    CHECK(Close(none.At(1, 1), {0.25f, 0.5f, 0.9f}));
 }
 
 TEST_CASE("The local map: ground on paper, with brown lines where the picture jumps")
@@ -370,8 +348,8 @@ TEST_CASE("The local map: ground on paper, with brown lines where the picture ju
         for (std::size_t k = 0; k < 3; ++k)
             want[k] = ground[k] * (1 - t.solid) + brown[k] * t.solid;
         for (const std::uint32_t at : {3u, 4u})
-            CHECK(Near(t.down ? s.At(6, at) : s.At(at, 6), want));
+            CHECK(Close(t.down ? s.At(6, at) : s.At(at, 6), want));
         for (const std::uint32_t at : {0u, 2u, 5u, 7u}) // The edge of the picture is no line.
-            CHECK(Near(t.down ? s.At(0, at) : s.At(at, 0), ground));
+            CHECK(Close(t.down ? s.At(0, at) : s.At(at, 0), ground));
     }
 }

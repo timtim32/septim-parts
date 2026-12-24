@@ -1,33 +1,13 @@
 // The shaders on a graphics card. Without a card everything passes, unless SEPTIM_CARD is set. The numbers that are
 // expected stand in the tables of water/BEHAVIOUR.md.
-#include "Check.h"
+#include "CardTest.h"
 #include "Making.h"
 
-#include <cstdlib>
-#include <memory>
-
 using namespace making;
+using made::Here;
 
 namespace
 {
-card::Card* Here()
-{
-    static std::string error;
-    static const std::unique_ptr<card::Card> found = card::Card::Find(WATER_COMPILED, error);
-    static const bool told = []
-    {
-        std::printf("%s\n", found ? found->Name().c_str() : ("skipped: " + error).c_str());
-        return true;
-    }();
-    static_cast<void>(told);
-    if (!found)
-    {
-        const char* must = std::getenv("SEPTIM_CARD");
-        CHECK(!must || !*must);
-    }
-    return found.get();
-}
-
 float Part(const Dots& dots, std::size_t i, std::size_t axis) { return 2 * dots[i][axis] - 1; }
 
 struct Seen

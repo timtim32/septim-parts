@@ -4,52 +4,19 @@ pictures. The recordings come from the game and are not in this repository.
 
 Here a layer covers the lamps and the glow of what lies below it. In the recordings it does not. So points and draws with lamps or with glow
 are judged twice: as they were recorded ("recorded", which does not count), and with that one difference worked out and put in."""
-import concurrent.futures
-import glob
-import importlib.util
 import json
 import math
 import os
 import struct
-import subprocess
 import sys
 import tempfile
 
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '../../common/tools'))
+import comparing
+from comparing import cut, dot, dots, held, read, run, unit
+
 GROUPS = ('ground', 'layers', 'lamps', 'glow', 'to-far', 'fog', 'far-ground')
 LEAST = 1 / 510
-
-
-def run(program, *words):
-    done = subprocess.run([program, *words], capture_output=True, text=True)
-    if done.returncode:
-        sys.exit('%s: %s' % (words[1], done.stderr.strip()))
-
-
-def floats(path, each):
-    with open(path, 'rb') as f:
-        data = f.read()
-    values = struct.unpack('<%df' % (len(data) // 4), data)
-    return [values[i:i + each] for i in range(0, len(values), each)]
-
-
-def load(folder):
-    spec = importlib.util.spec_from_file_location('compare', os.path.join(folder, 'compare.py'))
-    module = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(module)
-    return module
-
-
-def dot(a, b):
-    return sum(x * y for x, y in zip(a, b))
-
-
-def unit(a):
-    length = math.sqrt(max(dot(a, a), 1e-12))
-    return [x / length for x in a]
-
-
-def clamp(x):
-    return min(max(x, 0), 1)
 
 
 def faces(bump):
@@ -92,7 +59,7 @@ def shader(case, compare, game=False):
         return far_light(n, look(coarse + 'colour'), look(coarse + 'bump'), look('noise', 20)[0])
 
     def hills(at, right, below):
-        return tuple(in_fog(n, far(at[:2], right[:2], below[:2]), clamp(at[2])))
+        return tuple(in_fog(n, far(at[:2], right[:2], below[:2]), held(at[2])))
 
     def ground(at, right, below):
         places = [p[:2] for p in (at, right, below)]
@@ -115,30 +82,23 @@ def shader(case, compare, game=False):
         out = [a + b for a, b in zip(out, more)]
         blend = n['far blend']
         if blend:
-            share = clamp((math.dist(spot[:2], blend['centre']) - blend['begins']) / (blend['full'] - blend['begins']))
+            share = held((math.dist(spot[:2], blend['centre']) - blend['begins']) / (blend['full'] - blend['begins']))
             if share > 0:
                 over = far(*places, blend['per picture place'], blend['picture place'])
                 out = [a * (1 - share) + b * share for a, b in zip(out, over)]
-        return tuple(in_fog(n, out, clamp(at[2])))
+        return tuple(in_fog(n, out, held(at[2])))
     return hills if case['kind'] == 'far ground' else ground
 
 
 def seen(program, folder, path):
-    compare = load(folder)
-    with open(path, encoding='utf-8') as f:
-        case = json.load(f)
+    compare = comparing.load(folder)
+    case, colours, places, values, _ = comparing.draw(program, path)
     data, each = bytes.fromhex(case['rows']), case['row_bytes'] // 4
     rows = [struct.unpack_from('<%df' % each, data, i) for i in range(0, len(data), 4 * each)]
-    with tempfile.TemporaryDirectory() as temporary:
-        out = [os.path.join(temporary, n) for n in ('result', 'seen')]
-        run(program, 'draw', path, *out)
-        colours, corners = floats(out[0], 3), floats(out[1], os.path.getsize(out[1]) // 4 // len(rows))
-    width = case['colours']['width']
-    places, values = [c[:4] for c in corners], [c[4:] for c in corners]
     if case['kind'] == 'ground':
         values = [[*v, *value(case, r, 'right'), *value(case, r, 'up'),
                    *(value(case, r, 'weights') if 'weights' in case['values'] else ())] for v, r in zip(values, rows)]
-    card = {(i % width, i // width): c for i, c in enumerate(colours) if c[0] >= 0}
+    card = dots(case, colours)
     slow = compare.draw(case, places, values, shader(case, compare))
     corners = ('corners', *compare.corners(case, places))
     if not case['numbers'].get('lamps') and not any(k.endswith('glow') for k in case['pictures']):
@@ -167,14 +127,9 @@ def covering(point):
 
 
 def points(program, folder, path):
-    compare = load(folder)
-    with open(path, encoding='utf-8') as f:
-        every = json.load(f)
-    judged, first = [], 0
+    compare, every = comparing.load(folder), read(path)
+    judged, first, results = [], 0, cut(run(program, 'light', path)[0], 3)
     with tempfile.TemporaryDirectory() as temporary:
-        out = os.path.join(temporary, 'light')
-        run(program, 'light', path, out)
-        results = floats(out, 3)
         covered = {}
         for group in GROUPS:
             covered[group] = [dict(p) for p in every[group]]
@@ -197,26 +152,10 @@ def points(program, folder, path):
 
 
 def main(program, folder):
-    cases = [(points, os.path.join(folder, 'light.json'))]
-    for path in sorted(glob.glob(os.path.join(folder, 'cases', '*.json'))):
-        if not os.path.basename(path).startswith('grass'):
-            cases.append((seen, path))
-    bad = 0
-    with concurrent.futures.ProcessPoolExecutor(3) as pool:
-        for results in pool.map(call, [(f, program, folder, p) for f, p in cases]):
-            for what, good, text in results:
-                differs = what == 'recorded'  # On purpose, so it does not count.
-                bad += not good and not differs
-                print('good ' if good else 'other' if differs else 'WRONG', '%-10s' % what, text, flush=True)
-    print('%d draws and light.json, %d wrong' % (len(cases) - 1, bad))
-    return 1 if bad or len(cases) < 2 else 0
-
-
-def call(work):
-    return work[0](*work[1:])
+    draws = [p for p in comparing.cases(folder) if not os.path.basename(p).startswith('grass')]
+    return comparing.judge([(points, program, folder, os.path.join(folder, 'light.json'))] + [(seen, program, folder, p) for p in draws],
+                           '%d draws and light.json' % len(draws))
 
 
 if __name__ == '__main__':
-    if len(sys.argv) != 3:
-        sys.exit(__doc__)
-    sys.exit(main(*(os.path.abspath(a) for a in sys.argv[1:])))
+    sys.exit(main(*comparing.words(__doc__)))

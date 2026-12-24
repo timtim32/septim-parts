@@ -2,42 +2,29 @@
 single points of light.json through the shaders, and lets the compare.py there judge them. PROGRAM is after_effects_case, FOLDER the one with
 compare.py, light.json and cases. The recordings come from the game and are not in this repository."""
 import array
-import glob
-import importlib.util
 import json
 import math
 import os
-import subprocess
 import sys
 import tempfile
+
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '../../common/tools'))
+import comparing
+from comparing import cut, read, run
 
 # In the order in which after_effects_case gives them.
 GROUPS = ('night sight', 'average', 'bright part', 'mix', 'older bright part', 'hit', 'hit, after a while', 'menu',
           'local map')
 
 
-def load(folder):
-    spec = importlib.util.spec_from_file_location('after_effects', os.path.join(folder, 'compare.py'))
-    module = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(module)
-    return module
-
-
-def run(program, *words):
-    done = subprocess.run([program, *words], capture_output=True, text=True)
-    if done.returncode:
-        sys.exit('%s: %s' % (words[1], done.stderr.strip()))
-
-
-def floats(path):
-    values = array.array('f')
-    with open(path, 'rb') as f:
-        values.frombytes(f.read())
-    return values
-
-
-def draw(program, compare, case, folder):
+def draw(program, folder, path):
     """The whole picture is drawn, with the recorded piece in its own place and its edge going on around it."""
+    compare, case = comparing.load(folder), read(path)
+    with tempfile.TemporaryDirectory() as temporary:
+        return [('step', *compare.judge(case, made(program, compare, case, temporary)))]
+
+
+def made(program, compare, case, folder):
     beside, begin = case['beside'], [0, 0]
     if case['effect'].startswith('blur'):  # All that is read lies beside its spot by the same: then the place itself does.
         begin = beside['picture']
@@ -57,26 +44,21 @@ def draw(program, compare, case, folder):
         with open(path, 'wb') as f:
             out.tofile(f)
         pictures[name] = {'width': width, 'height': height, 'file': path}
-    given, result = os.path.join(folder, 'given'), os.path.join(folder, 'result')
-    made = case['made']
+    given, piece = os.path.join(folder, 'given'), case['made']
     with open(given, 'w', encoding='utf-8') as f:
-        json.dump({'effect': case['effect'], 'numbers': case['numbers'], 'made': made['whole'], 'begin': begin,
+        json.dump({'effect': case['effect'], 'numbers': case['numbers'], 'made': piece['whole'], 'begin': begin,
                    'pictures': pictures}, f)
-    run(program, 'draw', given, result)
-    values, wide = floats(result), made['whole'][0]
+    values, wide = run(program, 'draw', given)[0], piece['whole'][0]
     got = {}
-    for y in range(made['y'], made['y'] + made['height']):
-        for x in range(made['x'], made['x'] + made['width']):
+    for y in range(piece['y'], piece['y'] + piece['height']):
+        for x in range(piece['x'], piece['x'] + piece['width']):
             at = 4 * (y * wide + x)
             got[x, y] = tuple(values[at:at + 3])
-    return compare.judge(case, got)
+    return got
 
 
-def points(program, compare, path, folder):
-    result = os.path.join(folder, 'points')
-    run(program, 'points', path, result)
-    values = floats(result)
-    each = iter([tuple(values[i:i + 4]) for i in range(0, len(values), 4)])
+def points(program, folder, path):
+    compare, each = comparing.load(folder), iter(cut(run(program, 'points', path)[0], 4))
 
     def one(point):
         v = next(each)
@@ -93,26 +75,14 @@ def points(program, compare, path, folder):
                 got[name] = [min(max(a + side * point['shift'] * b, 0), 1)
                              for a, b in zip(point['place'], (math.sin(way), math.cos(way)))]
         return got
-    return [compare.light(group, one) for group in GROUPS]
+    return [('points', *compare.light(group, one)) for group in GROUPS]
 
 
 def main(program, folder):
-    compare, draws = load(folder), 0
-    with tempfile.TemporaryDirectory() as temporary:
-        results = points(program, compare, os.path.join(folder, 'light.json'), temporary)
-        for path in sorted(glob.glob(os.path.join(folder, 'cases', '*.json'))):
-            with open(path, encoding='utf-8') as f:
-                results.append(draw(program, compare, json.load(f), temporary))
-            draws += 1
-    bad = 0
-    for good, text in results:
-        bad += not good
-        print('good ' if good else 'WRONG', text)
-    print('%d cases and light.json, %d wrong' % (draws, bad))
-    return 1 if bad or not draws else 0
+    steps = comparing.cases(folder)
+    return comparing.judge([(points, program, folder, os.path.join(folder, 'light.json'))] + [(draw, program, folder, p) for p in steps],
+                           '%d cases and light.json' % len(steps))
 
 
 if __name__ == '__main__':
-    if len(sys.argv) != 3:
-        sys.exit(__doc__)
-    sys.exit(main(*(os.path.abspath(a) for a in sys.argv[1:])))
+    sys.exit(main(*comparing.words(__doc__)))

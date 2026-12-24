@@ -23,7 +23,7 @@ RATES = (30, 60, 144)
 AT_ONCE = 3
 UNIT = 6.99904  # Game units in one of the scenes.
 CASES = ("plate", "sword", "plateslope", "swordslope", "barrel", "stack", "dropped", "bookarrow", "bookblade", "bookspell",
-         "clotharrow", "clothblade", "clothspell",
+         "clotharrow", "clothblade", "clothspell", "rollslow",
          "hand", "handthrow", "handsword")
 # Their scene begins before the blow, which is not in it.
 STRUCK_LATER = ("clotharrow",)

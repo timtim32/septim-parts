@@ -3,9 +3,10 @@
 #ifndef SEPTIM_RECORDING_H
 #define SEPTIM_RECORDING_H
 
-#include "Card.h"
 #include "Json.h"
+#include "Made.h"
 
+#include <cmath>
 #include <cstdio>
 #include <cstring>
 #include <fstream>
@@ -14,6 +15,8 @@
 
 namespace recording
 {
+using namespace made;
+
 inline std::string Load(const std::string& path)
 {
     std::ifstream file(path, std::ios::binary);
@@ -37,6 +40,17 @@ template <std::size_t N> void Fill(float (&to)[N], const json::Value& from)
 {
     for (std::size_t i = 0; i < N && i < from.list.size(); ++i)
         to[i] = from.list[i].Float();
+}
+inline void Fill(Four& to, const json::Value& from)
+{
+    for (std::size_t i = 0; i < 4 && i < from.list.size(); ++i)
+        to[i] = from.list[i].Float();
+}
+// Rows of a matrix. They must be there.
+template <std::size_t R, std::size_t N> void FillRows(float (&to)[R][N], const json::Value& from)
+{
+    for (std::size_t r = 0; r < R; ++r)
+        Fill(to[r], from.list.at(r));
 }
 
 // A float of 16 bits, which is never a very small one here.
@@ -88,8 +102,7 @@ inline bool LoadPicture(const std::string& path, card::Picture& p)
         for (std::size_t i = 0; i < count; ++i)
             values[i] = FromHalf(static_cast<std::uint8_t>(file[128 + 2 * i]) |
                                  static_cast<std::uint32_t>(static_cast<std::uint8_t>(file[129 + 2 * i])) << 8);
-        p.bytes = std::vector<std::uint8_t>(count * 4);
-        std::memcpy(p.bytes.data(), values.data(), p.bytes.size());
+        p.bytes = BytesOf(values);
     }
     else // One byte of grey for each dot.
     {
@@ -119,23 +132,106 @@ inline int Fail(const std::string& why)
     return 1;
 }
 
-// Four floats as a picture of one dot.
-inline card::Picture OneDot(const float (&four)[4])
+// What every recorded draw has. Its numbers and pictures each part reads in its own way.
+struct Recorded
 {
-    card::Picture p;
-    p.kind = card::Kind::Floats;
-    p.width = p.height = 1;
-    p.bytes.resize(sizeof(four));
-    std::memcpy(p.bytes.data(), four, sizeof(four));
-    return p;
+    json::Value c;
+    card::Mesh mesh;
+    card::Draw draw;
+    std::uint32_t width = 0, height = 0; // Of the whole picture.
+
+    // All but the values of the corners, which `Add` names.
+    bool Open(const std::string& path, std::string& error)
+    {
+        if (!json::Reader::Read(Load(path), c))
+        {
+            error = "no case: " + path;
+            return false;
+        }
+        const bool map = c["side"].kind == json::Value::Kind::Number;
+        width = map ? Whole(c["side"]) : Whole(c["screen"].list.at(0));
+        height = map ? width : Whole(c["screen"].list.at(1));
+        mesh.rows = FromHex(c["rows"].text);
+        mesh.rowBytes = Whole(c["row_bytes"]);
+        mesh.strip = c["strip"].number != 0;
+        for (const json::Value& t : c["triangles"].list)
+            mesh.triangles.push_back(static_cast<std::uint16_t>(t.number));
+        draw.mesh = &mesh;
+        const std::size_t slash = path.find_last_of("/\\");
+        folder = (slash == std::string::npos ? "" : path.substr(0, slash + 1)) + "../pictures/";
+        return true;
+    }
+
+    bool Has(const char* name) const { return !c["values"][name].list.empty(); }
+    std::uint32_t At(const char* name) const { return Whole(c["values"][name].list.at(0)); }
+    // A value of the corners, when they have it.
+    void Add(const char* name, std::uint32_t location, std::uint32_t floats)
+    {
+        if (Has(name))
+            mesh.values.push_back({location, floats, At(name)});
+    }
+    bool Take(const std::string& file, card::Picture& picture, std::string& error) const
+    {
+        if (LoadPicture(folder + file, picture))
+            return true;
+        error = "no picture " + file;
+        return false;
+    }
+    // The bones, twelve numbers each.
+    std::vector<float> Bones() const
+    {
+        std::vector<float> bones;
+        for (const json::Value& bone : c["numbers"]["bones"].list)
+            for (const json::Value& row : bone.list)
+                for (const json::Value& x : row.list)
+                    bones.push_back(x.Float());
+        return bones;
+    }
+    // The dots that the case names in `piece`, out of the whole picture, with `each` numbers for a dot.
+    std::vector<float> Cut(const json::Value& piece, const std::vector<float>& whole, std::size_t each) const
+    {
+        const std::size_t every = piece["every"].number > 0 ? Whole(piece["every"]) : 1;
+        std::vector<float> cut;
+        for (std::size_t y = 0; y < Whole(piece["height"]); ++y)
+            for (std::size_t x = 0; x < Whole(piece["width"]); ++x)
+            {
+                const std::size_t at = (Whole(piece["y"]) + y * every) * width + Whole(piece["x"]) + x * every;
+                for (std::size_t k = 0; k < each; ++k)
+                    cut.push_back(whole.at(at * each + k));
+            }
+        return cut;
+    }
+
+private:
+    std::string folder;
+};
+
+// Puts a corner on dot `i` of a picture that is one dot high, as far away for the fog as `own`, its own "to screen",
+// puts it. Without one, 1.
+inline void LandOn(float (&toScreen)[4][4], std::size_t i, std::uint32_t width, const json::Value& own,
+                   const float (&place)[3])
+{
+    double far = 0;
+    for (const std::size_t r : {std::size_t{0}, std::size_t{1}, std::size_t{3}})
+    {
+        float row[4] = {0, 0, 0, 1};
+        if (!own.list.empty())
+            Fill(row, own.list.at(r));
+        const double x = double{row[0]} * place[0] + double{row[1]} * place[1] + double{row[2]} * place[2] + row[3];
+        far += x * x;
+    }
+    const double across = 2 * static_cast<double>(i) / width - 1, w = std::sqrt(far / (across * across + 2));
+    toScreen[0][3] = static_cast<float>(across * w);
+    toScreen[1][3] = toScreen[3][3] = static_cast<float>(w);
 }
 
-// The numbers of a draw as bytes.
-template <class T> std::vector<std::uint8_t> BytesOf(const T& numbers)
+// How many dots of a depth picture were drawn.
+inline std::size_t Drawn(const std::vector<float>& depth)
 {
-    std::vector<std::uint8_t> bytes(sizeof(numbers));
-    std::memcpy(bytes.data(), &numbers, sizeof(numbers));
-    return bytes;
+    std::size_t drawn = 0;
+    for (const float z : depth)
+        drawn += z < 1;
+    return drawn;
 }
 } // namespace recording
 

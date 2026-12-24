@@ -8,6 +8,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <cstring>
+#include <functional>
 #include <limits>
 #include <memory>
 #include <optional>
@@ -522,6 +523,24 @@ TEST_CASE("particles: from the start, stopping, and another timeline")
     CHECK(copy->Living(0) == 100 || copy->Living(0) == 99);
 }
 
+TEST_CASE("particles: a flash at the very end of its round shows both of its particles, at any frame rate")
+{
+    SystemDescription flash = Plain();
+    flash.births = Births();
+    flash.births.aSecond = {{0, 0}, {5.30000019f, 0}, {5.33333349f, 120}};
+    flash.births.end = 5.33333349f;
+    flash.births.once = true;
+    for (const int rate : {24, 30, 60, 144})
+    {
+        auto copy = CopyOf({flash});
+        REQUIRE(copy);
+        Run(*copy, 5.25, rate);
+        CHECK_EQ(copy->Living(0), 0U);
+        Run(*copy, 0.25, rate);
+        CHECK_EQ(copy->Living(0), 2U);
+    }
+}
+
 TEST_CASE("particles: how long an effect lasts")
 {
     std::string error;
@@ -630,6 +649,120 @@ TEST_CASE("particles: the same seed gives the same bits, on every computer and a
     Run(*a, 1, 60);
     Run(*b, 1, 60);
     CHECK(Digest(All(*a)) != Digest(All(*b)));
+}
+
+// A step works out anew only what the game changed. One copy here is told of a wind that no rule asks for, another one
+// in every step, so it works out everything each time. Whatever the game does, both must give the same.
+TEST_CASE("particles: what stands still is not worked out again, and that never shows")
+{
+    SystemDescription carried = Lively();
+    Rule drag{Drag{{0, 0, 1}, 0.1f, 50, 200}, {}};
+    Rule along{Pull{{1, 0, 0}, 0}, {}};
+    along.start.strength = 20;
+    carried.rules.insert(carried.rules.end() - 1, {drag, along, {SpeedOfCarrier{0.5f}, {}}});
+    SystemDescription inside = carried;
+    inside.staysInWorld = false;
+    SystemDescription few = Plain(); // Empty now and then.
+    few.births.aSecond = {{0, 1}};
+    few.births.end = 3;
+    few.source.numbers.life = 0.5f;
+    few.rules.push_back(along);
+    SystemDescription lines = Plain();
+    lines.source.shape = Lines{{{{0, 0, 0}, {50, 0, 0}}, {{0, 9, 0}, {0, 9, 80}}}};
+    const std::vector<SystemDescription> all{carried, inside, few, lines, Plain()};
+    auto quick = CopyOf(all, 5), whole = CopyOf(all, 5), left = CopyOf(all, 5);
+    REQUIRE(quick && whole && left);
+
+    // What a game may do, each at a step of its own, with rest before and after it.
+    const std::vector<std::function<void(Copy&, StepInput&)>> changes{
+        [](Copy&, StepInput& input) { input.model.at[0] += 40; },
+        [](Copy&, StepInput& input) { input.model.at[1] += 9000; },
+        [](Copy&, StepInput& input) { input.model.scale = 1.5f; },
+        [](Copy& c, StepInput&) { c.Now(0).place.at[2] += 30; },
+        [](Copy& c, StepInput&) { c.Now(1).place.at[2] += 30; },
+        [](Copy& c, StepInput&) { c.Now(2).sourcePlace.at[1] -= 12; },
+        [](Copy& c, StepInput&) { c.Now(0).rules[4].place.at[0] += 70; },
+        [](Copy& c, StepInput&) { c.Now(1).rules[4].strength = -50; },
+        [](Copy& c, StepInput&) { c.Now(0).rules[5].on = false; },
+        [](Copy& c, StepInput&) { c.Now(2).rules.back().on = false; },
+        [](Copy& c, StepInput&) { c.Now(2).rules.back().strength = std::numeric_limits<float>::quiet_NaN(); },
+        [](Copy& c, StepInput&) { c.Now(0).rules[5].on = true; },
+        [](Copy& c, StepInput&) { c.Now(0).rules.resize(3); },
+        [](Copy& c, StepInput&) { c.Now(3).lines[1].to.x += 25; },
+        [](Copy& c, StepInput&) { c.Now(4).source.speed = 10; },
+        [](Copy& c, StepInput&) { c.Now(4).sizeScale = 3; },
+        [](Copy& c, StepInput&) { c.Reset(); },
+        [](Copy& c, StepInput&) { c.Play(4, nullptr, 0); },
+        [](Copy& c, StepInput&)
+        {
+            Births births;
+            births.aSecond = {{0, 60}};
+            std::string error;
+            c.Play(4, Timeline::Make(births, error), 0.25);
+        },
+        [](Copy&, StepInput& input) { input.model.at[2] = std::numeric_limits<double>::quiet_NaN(); },
+        [](Copy&, StepInput& input) { input.model = Place(); }};
+    StepInput inputs[3];
+    const auto step = [&](Copy& copy, StepInput& input, int i)
+    {
+        const std::size_t change = static_cast<std::size_t>(i / 40);
+        if (i % 40 == 20 && &copy != &*left)
+            changes[change](copy, input);
+        input.seconds = i % 40 == 5 ? 0.3 : i % 40 == 10 ? 0 : i % 400 == 15 ? -0.1 : 1.0 / 60;
+        if (&copy == &*whole)
+            input.wind.x = i % 2 ? 0.5f : 0.25f;
+        copy.Step(input);
+    };
+    int apart = 0;
+    for (int i = 0; i < 40 * static_cast<int>(changes.size()); ++i)
+    {
+        step(*quick, inputs[0], i);
+        step(*whole, inputs[1], i);
+        step(*left, inputs[2], i);
+        for (std::size_t s = 0; s < all.size(); ++s)
+        {
+            const std::uint64_t one = Digest(All(*quick, s));
+            apart += one != Digest(All(*whole, s)) ? 1 : 0;
+            // Each of the changes shows, so this test would see one that is missed. The last places and scales stay.
+            if (i == 30 && s == 0)
+                CHECK(one != Digest(All(*left, s)));
+        }
+    }
+    CHECK_EQ(apart, 0);
+}
+
+TEST_CASE("particles: another timeline from the very moment of the last one counts its own births")
+{
+    SystemDescription many = Plain();
+    many.births.aSecond = {{0, 600}};
+    auto copy = CopyOf({many});
+    Births births;
+    births.aSecond = {{0, 60}};
+    births.once = true;
+    std::string error;
+    const auto calm = Timeline::Make(births, error);
+    REQUIRE(copy && calm);
+    double moment = 0;
+    for (int i = 0; i < 30; ++i, moment += 1.0 / 60)
+        copy->Step(For(1.0 / 60));
+    copy->Reset();
+    copy->Play(0, calm, moment);
+    Run(*copy, 1, 60);
+    CHECK_EQ(copy->Living(0), 30U);
+}
+
+TEST_CASE("particles: a rule by which nobody leaves others changes nothing")
+{
+    SystemDescription with = Lively();
+    with.rules.insert(with.rules.begin() + 1, {LeaveOthers{0, 1, 1, 1, 0, 0, 1, 0}, {}});
+    auto a = CopyOf({Lively()}, 3), b = CopyOf({with}, 3);
+    REQUIRE(a && b);
+    for (int i = 0; i < 300; ++i)
+    {
+        a->Step(For(i % 40 == 7 ? 0.4 : 1.0 / 60));
+        b->Step(For(i % 40 == 7 ? 0.4 : 1.0 / 60));
+        CHECK_EQ(Digest(All(*a)), Digest(All(*b)));
+    }
 }
 
 TEST_CASE("particles: stepping and writing ask for no memory")

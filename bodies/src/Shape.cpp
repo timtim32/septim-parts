@@ -26,6 +26,10 @@ namespace
 constexpr float THIN = 0.05f;       // In game units: nothing is thinner than this to all sides.
 constexpr float LARGEST = 1e7f;     // In game units: larger numbers come from a broken file.
 constexpr float MOST_ROUND = 0.05f; // In metres, for the inside of Jolt. The outside stays as it is.
+// In game units: the skin that everything has on its inside, also without a rounding. As long as two things are no
+// deeper in each other than their skins, Jolt knows the way out for sure. Without a skin two flat faces that just touch
+// were now and then pushed 8 units sideways in one step, and high stacks fell.
+constexpr float SKIN = 0.2f;
 
 using Triangle = std::array<std::uint32_t, 3>;
 
@@ -67,7 +71,7 @@ public:
                 return Fail("the size of a box is not a size");
             const JPH::Vec3 half = JPH::Vec3::sMax(To(piece.half, unit) + JPH::Vec3::sReplicate(rounding),
                                                    JPH::Vec3::sReplicate(THIN * unit));
-            const float round = std::min({rounding, MOST_ROUND, half.ReduceMin() * 0.5f});
+            const float round = std::min({std::max(rounding, SKIN * unit), MOST_ROUND, half.ReduceMin() * 0.5f});
             return Keep(JPH::BoxShapeSettings(half, round, material), piece, number);
         }
         case Piece::Kind::Capsule:
@@ -168,7 +172,8 @@ private:
         }
         const float rounding = piece.rounding * unit;
         const float half = std::max(length * 0.5f + rounding, THIN * unit);
-        const float round = std::min({rounding, MOST_ROUND, half * 0.5f});
+        const float round =
+            std::min({std::max(rounding, SKIN * unit), MOST_ROUND, half * 0.5f, (radius + rounding) * 0.5f});
         return Keep(JPH::CylinderShapeSettings(half, radius + rounding, round, material), piece, number, middle, turn);
     }
 
@@ -192,8 +197,9 @@ private:
         // Jolt rounds a hull inside the size given, so the skin goes on first: every face is moved out.
         JPH::ConvexHullShapeSettings settings;
         settings.mMaterial = material;
-        settings.mMaxConvexRadius = std::min(skin, MOST_ROUND);
-        settings.mHullTolerance = tolerance;
+        settings.mMaxConvexRadius = std::min(std::max(skin, SKIN * unit), MOST_ROUND);
+        // Finer than the skin, or the flat sides come out aslant, and nothing stays lying on them.
+        settings.mHullTolerance = std::min(tolerance, skin * 0.2f);
         JPH::ConvexHullBuilder builder(points);
         const char* error = nullptr;
         const auto result = builder.Initialize(256, tolerance, error);
@@ -219,6 +225,13 @@ private:
                                                                     corner & 2 ? 1.0f : -1.0f,
                                                                     corner & 4 ? 1.0f : -1.0f));
         }
+        settings.SetEmbedded();
+        settings.mUserData = number;
+        if (settings.Create().HasError()) // Jolt cannot make every hull that finely.
+        {
+            settings.ClearCachedResult();
+            settings.mHullTolerance = tolerance;
+        }
         return Keep(std::move(settings), piece, number);
     }
 
@@ -231,6 +244,8 @@ private:
             return Fail("a mesh without triangles");
         if (!piece.materials.empty() && piece.materials.size() != piece.corners.size() / 3)
             return Fail("a mesh needs a material for each triangle");
+        if (!piece.fronts.empty() && piece.fronts.size() != piece.corners.size() / 3)
+            return Fail("a mesh needs a front for each triangle");
 
         // Points at the same place become one.
         std::map<std::array<float, 3>, std::uint32_t> known;
@@ -251,7 +266,8 @@ private:
         std::vector<std::uint32_t> materialOf;
         JPH::PhysicsMaterialList materials;
         std::map<std::uint32_t, std::uint32_t> materialPlace;
-        std::map<Triangle, bool> seen;
+        std::vector<JPH::Vec3> fronts; // Of length 1 or 0, in the body.
+        std::map<Triangle, size_t> seen;
         for (size_t t = 0; t < piece.corners.size() / 3; ++t)
         {
             Triangle triangle{};
@@ -263,13 +279,29 @@ private:
             }
             Triangle sorted = triangle;
             std::sort(sorted.begin(), sorted.end());
-            if (sorted[0] == sorted[1] || sorted[1] == sorted[2] || !seen.emplace(sorted, true).second)
+            if (sorted[0] == sorted[1] || sorted[1] == sorted[2])
                 continue;
+            JPH::Vec3 front = JPH::Vec3::sZero();
+            if (!piece.fronts.empty())
+            {
+                if (!Sane(piece.fronts[t]))
+                    return Fail("the front of a triangle is not a number");
+                front = To(piece.place.turn) * To(piece.fronts[t]).NormalizedOr(JPH::Vec3::sZero());
+            }
+            const auto twice = seen.emplace(sorted, triangles.size());
+            if (!twice.second) // The same one again. Facing the other way it makes both sides stop rays.
+            {
+                JPH::Vec3& first = fronts[twice.first->second];
+                if (first.Dot(front) <= 0)
+                    first = JPH::Vec3::sZero();
+                continue;
+            }
             const std::uint32_t name = piece.materials.empty() ? piece.material : piece.materials[t];
             const auto found = materialPlace.emplace(name, static_cast<std::uint32_t>(materials.size()));
             if (found.second)
                 materials.push_back(new Material(name, piece.rounding * unit));
             triangles.push_back(triangle);
+            fronts.push_back(front);
             materialOf.push_back(found.first->second);
         }
         FaceTogether(triangles);
@@ -280,10 +312,12 @@ private:
             for (size_t t = 0; t < triangles.size(); ++t)
             {
                 const Triangle& c = triangles[t];
-                list.push_back(back ? JPH::IndexedTriangle(c[0], c[2], c[1], materialOf[t])
-                                    : JPH::IndexedTriangle(c[0], c[1], c[2], materialOf[t]));
+                const std::uint32_t front = fronts[t] == JPH::Vec3::sZero() ? 0 : Pack(fronts[t]);
+                list.push_back(back ? JPH::IndexedTriangle(c[0], c[2], c[1], materialOf[t], front)
+                                    : JPH::IndexedTriangle(c[0], c[1], c[2], materialOf[t], front));
             }
             JPH::MeshShapeSettings settings(points, list, materials);
+            settings.mPerTriangleUserData = !piece.fronts.empty();
             if (settings.mIndexedTriangles.empty())
                 return Fail("a mesh of which no triangle has a size");
             if (!Keep(std::move(settings), piece, number))

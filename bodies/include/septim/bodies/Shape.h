@@ -39,7 +39,7 @@ struct Piece
         Capsule,
         Cylinder,
         Hull, // The smallest thing without hollows around some points.
-        Mesh, // Triangles. They stop things from both sides, whichever way they face.
+        Mesh, // Triangles. They stop things from both sides, whichever way they face; for rays see `fronts`.
     };
 
     Kind kind = Kind::Box;
@@ -53,6 +53,9 @@ struct Piece
     std::vector<Vec> points;              // Hull, mesh.
     std::vector<std::uint32_t> corners;   // Mesh: three numbers of points for each triangle.
     std::vector<std::uint32_t> materials; // Mesh: one for each triangle, at most 32 different ones; empty: `material`.
+    // Mesh: one direction for each triangle. A ray meets it only when it runs against that direction, whatever the
+    // order of the corners; all else is stopped from both sides. A direction of 0, or none at all: rays too.
+    std::vector<Vec> fronts;
 };
 
 class Shape

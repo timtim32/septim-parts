@@ -1,44 +1,20 @@
 // The shaders on a graphics card, with made-up ground. Without a card everything passes, unless SEPTIM_CARD is set. The
 // numbers that are expected stand in the tables of ground/BEHAVIOUR.md, or follow from what it says.
-#include "Card.h"
-#include "Check.h"
+#include "CardTest.h"
 #include "septim/ground/Ground.h"
 
-#include <array>
 #include <cmath>
 #include <cstddef>
 #include <cstdio>
-#include <cstdlib>
 #include <cstring>
-#include <memory>
 #include <string>
 #include <vector>
 
 using namespace septim::ground;
+using namespace made;
 
 namespace
 {
-card::Card* Here()
-{
-    static std::string error;
-    static const std::unique_ptr<card::Card> found = card::Card::Find(GROUND_COMPILED, error);
-    static const bool told = []
-    {
-        std::printf("%s\n", found ? found->Name().c_str() : ("skipped: " + error).c_str());
-        return true;
-    }();
-    static_cast<void>(told);
-    if (!found)
-    {
-        const char* must = std::getenv("SEPTIM_CARD");
-        CHECK(!must || !*must);
-    }
-    return found.get();
-}
-
-using Three = std::array<float, 3>;
-using Four = std::array<float, 4>;
-
 constexpr std::uint32_t SIDE = 9;
 constexpr float DEGREE = 3.14159265f / 180;
 constexpr Four FLAT{0.5f, 0.5f, 1, 1};
@@ -49,18 +25,6 @@ Three East(float degrees) { return {std::sin(degrees * DEGREE), 0, std::cos(degr
 Three North(float degrees) { return {0, std::sin(degrees * DEGREE), std::cos(degrees * DEGREE)}; }
 // The bump that faces such a way.
 Four Bump(const Three& way) { return {(way[0] + 1) / 2, (way[1] + 1) / 2, (way[2] + 1) / 2, 1}; }
-
-void Set(float (&to)[3], const Three& from) { std::memcpy(to, from.data(), sizeof(to)); }
-
-card::Picture OneDot(const Four& four)
-{
-    card::Picture p;
-    p.kind = card::Kind::Floats;
-    p.width = p.height = 1;
-    p.bytes.resize(sizeof(four));
-    std::memcpy(p.bytes.data(), four.data(), sizeof(four));
-    return p;
-}
 
 struct Row
 {
@@ -155,15 +119,14 @@ struct Square
             for (std::size_t k = 1; k < layers.size(); ++k)
                 if (layers[k].weight >= 0) // Else a test has given each corner its own.
                     row.weights[k - 1] = layers[k].weight;
-        mesh.rowBytes = sizeof(Row);
-        mesh.rows.resize(sizeof(rows));
-        std::memcpy(mesh.rows.data(), rows, sizeof(rows));
-        mesh.values = {{PLACE, 3, offsetof(Row, place)},     {PICTURE_PLACE, 2, offsetof(Row, picture)},
-                       {FACING, 3, offsetof(Row, facing)},   {RIGHT, 3, offsetof(Row, right)},
-                       {UP, 3, offsetof(Row, up)},           {CORNER_COLOUR, 3, offsetof(Row, colour)},
-                       {WEIGHTS, 4, offsetof(Row, weights)}, {MORE_WEIGHTS, 4, offsetof(Row, weights) + 16}};
-        mesh.triangles = {0, 1, 2, 3};
-        mesh.strip = true;
+        mesh = SquareOf(rows, {{PLACE, 3, offsetof(Row, place)},
+                               {PICTURE_PLACE, 2, offsetof(Row, picture)},
+                               {FACING, 3, offsetof(Row, facing)},
+                               {RIGHT, 3, offsetof(Row, right)},
+                               {UP, 3, offsetof(Row, up)},
+                               {CORNER_COLOUR, 3, offsetof(Row, colour)},
+                               {WEIGHTS, 4, offsetof(Row, weights)},
+                               {MORE_WEIGHTS, 4, offsetof(Row, weights) + 16}});
 
         draw.rows.assign(400, 1e9f);
         Rows to(draw.rows.data(), draw.rows.size() * 4);
@@ -175,8 +138,7 @@ struct Square
         numbers.layers = 0;
         for (std::uint32_t k = 0; k < layers.size(); ++k)
             numbers.layers |= (layers[k].there ? HasLayer(k) : 0) | (layers[k].glow != BLACK && !bare ? HasGlow(k) : 0);
-        draw.numbers.resize(sizeof(numbers));
-        std::memcpy(draw.numbers.data(), &numbers, sizeof(numbers));
+        draw.numbers = BytesOf(numbers);
         draw.vertex = isHills ? "hills.vert" : Name() + ".vert";
         draw.pixel = !pixel.empty() ? pixel
                      : isHills      ? "hills.frag"
@@ -230,54 +192,9 @@ Three Seen(card::Card& card, Square square, std::size_t x = SIDE / 2, std::size_
     card::Draw draw;
     CHECK(square.Give(mesh, draw));
     const Pictures pictures(square, draw);
-    std::vector<float> seen, depth, alpha;
-    std::string error;
-    if (!card.Render(SIDE, SIDE, {0, 0, SIDE, SIDE}, {draw}, &seen, depth, error, &alpha))
-    {
-        std::printf("%s\n", error.c_str());
-        CHECK(false);
-        return {-2, -2, -2};
-    }
-    const std::size_t at = y * SIDE + x;
-    if (deep)
-        *deep = depth[at];
-    if (!(depth[at] < 1))
-        return {-1, -1, -1};
-    CHECK(alpha[at] == 1);
-    return {seen[3 * at], seen[3 * at + 1], seen[3 * at + 2]};
-}
-
-bool Near(float a, float b, float room = 0.006f)
-{
-    const bool good = std::fabs(a - b) <= room;
-    if (!good)
-        std::printf("  got %g, not %g\n", static_cast<double>(a), static_cast<double>(b));
-    return good;
-}
-bool Near(const Three& a, float r, float g, float b, float room = 0.006f)
-{
-    const bool red = Near(a[0], r, room), green = Near(a[1], g, room), blue = Near(a[2], b, room);
-    return red && green && blue;
-}
-bool Near(const Three& a, float all) { return Near(a, all, all, all); }
-
-// Red grows to the right and green down, in a picture that is smoothed. Of floats, because a card may smooth a picture
-// of bytes in whole steps of a byte.
-card::Picture Places(std::uint32_t side = 64)
-{
-    card::Picture p;
-    p.kind = card::Kind::Floats;
-    p.smooth = true;
-    p.width = p.height = side;
-    std::vector<float> dots;
-    for (std::uint32_t y = 0; y < side; ++y)
-        for (std::uint32_t x = 0; x < side; ++x)
-            for (const float part : {static_cast<float>(x) / static_cast<float>(side),
-                                     static_cast<float>(y) / static_cast<float>(side), 0.0f, 1.0f})
-                dots.push_back(part);
-    p.bytes.resize(dots.size() * 4);
-    std::memcpy(p.bytes.data(), dots.data(), p.bytes.size());
-    return p;
+    const Four seen = Pixel(card, draw, SIDE, x, y, deep);
+    CHECK(seen[3] == 1 || seen[3] == -1);
+    return {seen[0], seen[1], seen[2]};
 }
 } // namespace
 

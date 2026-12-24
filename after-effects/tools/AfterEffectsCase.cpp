@@ -47,7 +47,7 @@ card::Picture DrawStep(Drawing& draw, const std::string& effect, const json::Val
         return draw("night_sight.frag", where, {&picture});
     if (effect == "brightness")
     {
-        float average[4] = {0, 0, 0, 1};
+        Four average = {0, 0, 0, 1};
         Fill(average, n["average"]);
         const card::Picture used = OneDot(average);
         return draw("brightness_glow.frag", BrightnessNumbers{where, EyeOf(n).upTo}, {&picture, &used, &p["glow"]});
@@ -130,7 +130,7 @@ int AllPoints(card::Card& card, const char* from, const char* to)
         {
             const auto dot = [&](const char* of)
             {
-                float four[4] = {0, 0, 0, 1};
+                Four four = {0, 0, 0, 1};
                 Fill(four, p[of]);
                 if (group == "older bright part")
                     four[3] = p["alpha"].Float();
@@ -171,7 +171,8 @@ int AllPoints(card::Card& card, const char* from, const char* to)
             else if (group == "hit")
             {
                 // Which places it reads, the cases tell. Here both have been read, and only their mean is left to see.
-                float one[4] = {0, 0, 0, 1}, other[4] = {}, at[2] = {};
+                Four one = {0, 0, 0, 1}, other = {};
+                float at[2] = {};
                 Fill(one, p["first picture"]);
                 Fill(other, p["second picture"]);
                 for (std::size_t k = 0; k < 3; ++k)
@@ -252,7 +253,7 @@ int main(int count, char** words)
 {
     const std::string what = count == 4 ? words[1] : "";
     std::string error;
-    const auto card = card::Card::Find(AFTER_EFFECTS_COMPILED, error);
+    const auto card = card::Card::Find(SHADERS_COMPILED, error);
     if (!card)
         return Fail(error);
     if (what == "draw")

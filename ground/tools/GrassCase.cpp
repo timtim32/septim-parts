@@ -9,8 +9,6 @@
 //                                       and the alpha
 //   grass_case time CASE...             microseconds on the card for one draw
 //   grass_case field CASE               178 draws of 228 tufts each, all around the eye, in one pass
-#include "Card.h"
-#include "Json.h"
 #include "Recording.h"
 #include "septim/ground/Grass.h"
 
@@ -20,10 +18,8 @@
 #include <cstddef>
 #include <cstdio>
 #include <map>
-#include <memory>
 #include <random>
 #include <string>
-#include <tuple>
 #include <utility>
 #include <vector>
 
@@ -36,15 +32,10 @@ constexpr std::uint32_t WRITTEN = 14; // Numbers that a "seen_" vertex half give
 
 card::Mesh MeshOf(const std::vector<Copy>& copies)
 {
-    card::Mesh mesh;
-    mesh.rowBytes = sizeof(Copy);
-    mesh.rows.resize(copies.size() * sizeof(Copy));
-    std::memcpy(mesh.rows.data(), copies.data(), mesh.rows.size());
-    mesh.values = {{COPY_PLACE, 3, offsetof(Copy, place)},
-                   {COPY_TURN, card::SIGNED_16, offsetof(Copy, turn)},
-                   {COPY_SIZE, card::PARTS_16, offsetof(Copy, size)},
-                   {COPY_LIGHT, card::SIGNED_8, offsetof(Copy, slope)}};
-    return mesh;
+    return made::MeshOf(copies, {{COPY_PLACE, 3, offsetof(Copy, place)},
+                                 {COPY_TURN, card::SIGNED_16, offsetof(Copy, turn)},
+                                 {COPY_SIZE, card::PARTS_16, offsetof(Copy, size)},
+                                 {COPY_LIGHT, card::SIGNED_8, offsetof(Copy, slope)}});
 }
 
 Copy CopyOf(const json::Value& from)
@@ -110,32 +101,30 @@ void FindEye(const GrassNumbers& numbers, float (&eye)[3])
     eye[2] = static_cast<float>(of(0, 1, 3) / whole);
 }
 
-struct Case
+struct Case : Recorded
 {
-    json::Value c;
-    card::Mesh mesh, copies;
+    card::Mesh copies;
     card::Picture picture;
-    card::Draw draw;
     GrassNumbers numbers{};
     Grass grass{};
     std::vector<std::size_t> corners; // For each corner of the case, where the vertex half writes it down.
-    std::uint32_t width = 0, height = 0;
 
     bool Read(const std::string& path, std::string& error)
     {
-        if (!json::Reader::Read(Load(path), c) || c["kind"].text != "grass")
+        if (!Open(path, error))
+            return false;
+        if (c["kind"].text != "grass")
         {
             error = "no case of grass: " + path;
             return false;
         }
-        width = Whole(c["screen"].list.at(0));
-        height = Whole(c["screen"].list.at(1));
         const json::Value& n = c["numbers"];
 
         // The case repeats the tuft for each copy. Here it is there once: what differs in the number of the copy alone
         // is one corner.
-        const std::vector<std::uint8_t> bytes = FromHex(c["rows"].text);
-        const std::size_t rowBytes = Whole(c["row_bytes"]), copyAt = Whole(c["values"]["copy"].list.at(0));
+        const std::vector<std::uint8_t> bytes = std::exchange(mesh.rows, {});
+        const std::vector<std::uint16_t> triangles = std::exchange(mesh.triangles, {});
+        const std::size_t rowBytes = mesh.rowBytes, copyAt = At("copy");
         if (copyAt + 4 != rowBytes)
         {
             error = "the number of the copy is not the last of a row";
@@ -160,26 +149,23 @@ struct Case
         for (std::size_t i = 0; i < tuft.size(); ++i)
             corners.push_back(of[i] * once.size() + tuft[i]);
         std::map<std::array<std::uint16_t, 3>, bool> known;
-        const std::vector<json::Value>& triangles = c["triangles"].list;
         for (std::size_t i = 0; i + 2 < triangles.size(); i += 3)
         {
             std::array<std::uint16_t, 3> t;
             for (std::size_t k = 0; k < 3; ++k)
-                t[k] = tuft.at(Whole(triangles[i + k]));
+                t[k] = tuft.at(triangles[i + k]);
             if (known.emplace(t, true).second)
                 mesh.triangles.insert(mesh.triangles.end(), t.begin(), t.end());
         }
-        for (const auto& [name, location, floats] : {std::tuple{"place", PLACE, 3u},
-                                                     {"picture place", PICTURE_PLACE, 2u},
-                                                     {"corner colour", CORNER_COLOUR, 4u}})
-            mesh.values.push_back({location, floats, Whole(c["values"][name].list.at(0))});
+        Add("place", PLACE, 3);
+        Add("picture place", PICTURE_PLACE, 2);
+        Add("corner colour", CORNER_COLOUR, 4);
         std::vector<Copy> all;
         for (const json::Value& copy : n["copies"].list)
             all.push_back(CopyOf(copy));
         copies = MeshOf(all);
 
-        for (std::size_t r = 0; r < 4; ++r)
-            Fill(numbers.toScreen[r], n["to screen"].list.at(r));
+        FillRows(numbers.toScreen, n["to screen"]);
         numbers.cutOff = septim::common::CutOffFor(static_cast<std::uint8_t>(std::lround(c["cut-off"].number * 255)));
         draw.rows.assign(100, 0.0f);
         Rows rows(draw.rows.data(), draw.rows.size() * 4);
@@ -189,16 +175,10 @@ struct Case
         numbers.grass = rows.Put(grass);
         draw.numbers = BytesOf(numbers);
 
-        const std::size_t slash = path.find_last_of("/\\");
-        const std::string folder = slash == std::string::npos ? "" : path.substr(0, slash + 1);
-        if (!LoadPicture(folder + "../pictures/" + c["pictures"]["colour"].text, picture))
-        {
-            error = "no picture";
+        if (!Take(c["pictures"]["colour"].text, picture, error))
             return false;
-        }
         picture.repeats = false;
         draw.pictures = {&picture};
-        draw.mesh = &mesh;
         draw.copies = &copies;
         draw.vertex = "grass.vert";
         draw.pixel = "grass.frag";
@@ -213,7 +193,7 @@ int DrawOne(card::Card& card, char** words)
     std::string error;
     if (!one.Read(words[0], error))
         return Fail(error);
-    std::vector<float> depth, colour, piece, seen, all;
+    std::vector<float> depth, colour, seen, all;
     card::Draw corners = one.draw;
     corners.vertex = "seen_grass.vert";
     if (!card.Render(one.width, one.height, {0, 0, one.width, one.height}, {one.draw}, &colour, depth, error) ||
@@ -222,11 +202,7 @@ int DrawOne(card::Card& card, char** words)
     for (const std::size_t at : one.corners)
         seen.insert(seen.end(), all.begin() + static_cast<std::ptrdiff_t>(at * WRITTEN),
                     all.begin() + static_cast<std::ptrdiff_t>((at + 1) * WRITTEN));
-    const json::Value& d = one.c["colours"];
-    for (std::uint32_t y = 0; y < Whole(d["height"]); ++y)
-        for (std::uint32_t x = 0; x < 3 * Whole(d["width"]); ++x)
-            piece.push_back(colour.at((std::size_t{Whole(d["y"]) + y} * one.width + Whole(d["x"])) * 3 + x));
-    return Save(words[1], piece) && Save(words[2], seen) ? 0 : Fail("cannot write");
+    return Save(words[1], one.Cut(one.c["colours"], colour, 3)) && Save(words[2], seen) ? 0 : Fail("cannot write");
 }
 
 struct Row
@@ -236,15 +212,10 @@ struct Row
 
 card::Mesh MeshOf(const std::vector<Row>& rows)
 {
-    card::Mesh mesh;
-    mesh.rowBytes = sizeof(Row);
-    mesh.rows.resize(rows.size() * sizeof(Row));
-    std::memcpy(mesh.rows.data(), rows.data(), mesh.rows.size());
-    mesh.values = {{PLACE, 3, offsetof(Row, place)},
-                   {PICTURE_PLACE, 2, offsetof(Row, picture)},
-                   {FACING, 3, offsetof(Row, facing)},
-                   {CORNER_COLOUR, 4, offsetof(Row, colour)}};
-    return mesh;
+    return made::MeshOf(rows, {{PLACE, 3, offsetof(Row, place)},
+                               {PICTURE_PLACE, 2, offsetof(Row, picture)},
+                               {FACING, 3, offsetof(Row, facing)},
+                               {CORNER_COLOUR, 4, offsetof(Row, colour)}});
 }
 
 int LightAll(card::Card& card, const char* from, const char* to)
@@ -272,7 +243,7 @@ int LightAll(card::Card& card, const char* from, const char* to)
         meshes[i].triangles = {0, 0, 0};
         const Copy copy = CopyOf(p["copy"]);
         copies[i] = MeshOf(std::vector<Copy>{copy});
-        float dot[4] = {0, 0, 0, 1};
+        Four dot = {0, 0, 0, 1};
         Fill(dot, p["colour"]);
         pictures[i] = OneDot(dot);
 
@@ -301,8 +272,7 @@ int LightAll(card::Card& card, const char* from, const char* to)
 
         // Where it lands, with its own camera.
         GrassNumbers own = numbers;
-        for (std::size_t r = 0; r < 4; ++r)
-            Fill(own.toScreen[r], p["to screen"].list.at(r));
+        FillRows(own.toScreen, p["to screen"]);
         own.grass = whole;
         card::Draw place = draw;
         place.numbers = BytesOf(own);
@@ -447,7 +417,7 @@ int main(int count, char** words)
 {
     const std::string what = count > 1 ? words[1] : "";
     std::string error;
-    const auto card = card::Card::Find(GROUND_COMPILED, error);
+    const auto card = card::Card::Find(SHADERS_COMPILED, error);
     if (!card)
         return Fail(error);
     if (what == "draw" && count == 5)

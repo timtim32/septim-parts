@@ -38,6 +38,9 @@ The rest is feel: a player would call it the same as today.
 - Loose things made of triangles are the hull around their corners; no hollow matters. Nearly flat ones have their rounding as thickness.
 - After a fall of 100 a plate or sword lies still in 1 to 2 seconds, dropped from the hand in half a second.
 - A roll of cloth pushed at 80 rolls 415 far, at 150 it rolls 771; pushed along its length at 100 it slides 44, at 250 it slides 178.
+- Slow things are braked: a roll that comes below 5.2 units and one radian a second loses 12% of both in every step: 3.5 after a tenth of a
+  second, 1.4 after two, 0.55 after three, and then it lies still. Faster it loses 8% in a second.
+- Nothing lands inside the floor, not even a sword that turns and lands on its point: in the game never more than a hair.
 - A stack stays up and settles within half a second.
 - Things at rest lie in each other by a tenth of a unit at most.
 - The top spin in the files is 31.4 radians a second, and things pass it: up to 75 after a hit.
@@ -58,17 +61,27 @@ The rest is feel: a player would call it the same as today.
 
 - The game answers for each two bodies. The answer may change at any time.
 - What never moves, and what is driven, do not stop each other. But a person against a driven trap is told.
-- A zone stops nothing.
+- A zone stops nothing. It sees everything that the game lets it meet: people, loose things, limbs and driven things, awake or asleep, moving or not. Another
+  answer of the game counts from the next step, also for who is in it already.
+- People and animals are one upright driven body each, moved by the game between steps, a little or far. A ray finds them at the new place at once. They do not
+  move loose things and do not wake them. A driven trap that touches one is told once, also when the trap stands still and he walks into it.
+- Somebody may get another shape, small when he sits, and stays the same body: no zone or trap is left or entered by that unless he no longer reaches it.
 
 ## What the game is told
 
 - **A touch, once**, when it begins: both bodies, which piece of each and its material, the point, the direction of the surface, how fast each went there, and how
   fast they came together. That is for the sound and for the harm that a trap does; a second time would hurt twice. Lying, sliding and rolling on are not new touches.
 - **When it ends.** Falling asleep is no end.
-- The same for coming into a zone and leaving it.
+- The same for coming into a zone and leaving it. Who is in it when it appears, moves or grows comes in, in the first step. Lying still or falling
+  asleep in it is no going out; being taken out of the world is. What counts is where both are after a step.
 - What came close and passed is not told.
 - Always in the same order.
-- **What a line hits first, or a shape moved along a line**: body, piece, material, point, direction of the surface. Zones are not found.
+- **What a line hits first, or a shape moved along a line**: body, piece, material, point, direction of the surface. Zones are found only by who asks for them.
+- **Triangles stop rays from their front only.** The game gives the front as a direction, which often leans and need not fit the order of the corners. Without
+  one, rays are stopped from both sides, as everything else always is. The direction told is that of the triangle itself, towards where the ray came from.
+- A ray that begins inside a box, ball, capsule, cylinder or hull does not meet that piece, and finds the next thing.
+- A moved shape that touches something at its start is stopped by it only when it goes further in, not when it leaves or slides along.
+- **Everything on the way** can be asked too, from near to far: each piece once, where it is met first.
 
 ## Joints
 

@@ -10,7 +10,6 @@
 //         the first two. For stains there is one for each stain. For small things and blood on a body nothing new.
 //     overlays_case time CASE...
 //         The time on the card for one draw of each.
-#include "Card.h"
 #include "Recording.h"
 #include "septim/overlays/Overlays.h"
 
@@ -73,8 +72,7 @@ Glow GlowOf(const json::Value& n)
 Mirror MirrorOf(const json::Value& n)
 {
     Mirror mirror{};
-    for (std::size_t r = 0; r < 3; ++r)
-        Fill(mirror.toWorld[r], n["to world"].list.at(r));
+    FillRows(mirror.toWorld, n["to world"]);
     Fill(mirror.eye, n["eye in world"]);
     mirror.strength = n["strength"].Float();
     return mirror;
@@ -100,29 +98,15 @@ Light FogOf(const json::Value& n)
     return light;
 }
 
-struct Case
+struct Case : Recorded
 {
-    json::Value c;
-    card::Mesh mesh;
-    card::Draw draw;
-    std::uint32_t width = 0, height = 0; // Of the whole picture.
-    std::uint32_t seenFloats = 0;        // What the vertex half gives for a corner.
-    bool overThing = false;              // The thing itself comes first, and leaves its depth.
+    std::uint32_t seenFloats = 0; // What the vertex half gives for a corner.
+    bool overThing = false;       // The thing itself comes first, and leaves its depth.
 
     bool Read(const std::string& path, std::string& error)
     {
-        if (!json::Reader::Read(Load(path), c))
-        {
-            error = "no case: " + path;
+        if (!Open(path, error))
             return false;
-        }
-        width = Whole(c["screen"].list.at(0));
-        height = Whole(c["screen"].list.at(1));
-        mesh.rows = FromHex(c["rows"].text);
-        mesh.rowBytes = Whole(c["row_bytes"]);
-        mesh.strip = c["strip"].number != 0;
-        for (const json::Value& t : c["triangles"].list)
-            mesh.triangles.push_back(static_cast<std::uint16_t>(t.number));
         const std::string laid = c["laid"].text;
         draw.laid = laid == "adds"        ? card::Laid::AddsByAlpha
                     : laid == "adds all"  ? card::Laid::Adds
@@ -132,9 +116,6 @@ struct Case
                                           : card::Laid::Covers;
         draw.backs = c["sides"].text != "front";
         draw.writesDepth = c["nearest only"].number != 0;
-        draw.mesh = &mesh;
-        const std::size_t slash = path.find_last_of("/\\");
-        folder = (slash == std::string::npos ? "" : path.substr(0, slash + 1)) + "../pictures/";
         const std::string kind = c["kind"].text;
         if (kind == "small thing")
             return ReadSmall(error);
@@ -144,7 +125,6 @@ struct Case
     }
 
 private:
-    std::string folder;
     card::Picture pictures[2];
 
     bool ReadSmall(std::string& error)
@@ -158,8 +138,7 @@ private:
                        {FACING, 3, At(facing ? "facing" : "place")},
                        {CORNER_COLOUR, 4, colours ? mesh.rowBytes - 16 : 0}};
         SmallNumbers numbers{};
-        for (std::size_t r = 0; r < 4; ++r)
-            Fill(numbers.toScreen[r], n["to screen"].list.at(r));
+        FillRows(numbers.toScreen, n["to screen"]);
         const bool holes = c["cut-off"].kind == json::Value::Kind::Number;
         numbers.cutOff = CutOffFor(static_cast<std::uint8_t>(c["cut-off"].number));
         GiveSmall(draw, numbers, n, colours, facing);
@@ -177,11 +156,10 @@ private:
                        {WEIGHTS, 3, At("bone weights")},
                        {BONES, 0, At("bone numbers")}};
         BloodNumbers numbers{};
-        for (std::size_t r = 0; r < 4; ++r)
-            Fill(numbers.toScreen[r], n["to screen"].list.at(r));
+        FillRows(numbers.toScreen, n["to screen"]);
         draw.rows.assign(4 * 3 * septim::common::MOST_BONES, 0.0f);
         Rows rows(draw.rows.data(), draw.rows.size() * 4);
-        numbers.firstBone = Bones(rows);
+        numbers.firstBone = PutBones(rows);
         numbers.strength = n["strength"].Float();
         numbers.quarter = Whole(n["quarter"]);
         draw.numbers = BytesOf(numbers);
@@ -211,12 +189,11 @@ private:
             add("bone numbers", BONES, 0);
         }
         ThingNumbers numbers{};
-        for (std::size_t r = 0; r < 4; ++r)
-            Fill(numbers.toScreen[r], n["to screen"].list.at(r));
+        FillRows(numbers.toScreen, n["to screen"]);
         draw.rows.assign(4 * 3 * septim::common::MOST_BONES + 400, 0.0f);
         Rows rows(draw.rows.data(), draw.rows.size() * 4);
         if (body)
-            numbers.firstBone = Bones(rows);
+            numbers.firstBone = PutBones(rows);
         numbers.has = (n["has corner colours"].number != 0 ? septim::things::CORNER_COLOURS : 0) |
                       (n["has fog"].number != 0 ? septim::things::FOG : 0);
         numbers.light = rows.Put(FogOf(n));
@@ -253,13 +230,9 @@ private:
         return true;
     }
 
-    std::uint32_t Bones(Rows& rows) const
+    std::uint32_t PutBones(Rows& rows) const
     {
-        std::vector<float> bones;
-        for (const json::Value& bone : c["numbers"]["bones"].list)
-            for (const json::Value& row : bone.list)
-                for (const json::Value& x : row.list)
-                    bones.push_back(x.Float());
+        const std::vector<float> bones = Bones();
         return rows.PutBones(bones.data(), static_cast<std::uint32_t>(bones.size() / 12));
     }
 
@@ -269,11 +242,8 @@ private:
         const std::string file = c["pictures"][name].text;
         if (file.empty())
             picture = OneDot({1, 1, 1, 1});
-        else if (!LoadPicture(folder + file, picture))
-        {
-            error = "no picture " + file;
+        else if (!Take(file, picture, error))
             return false;
-        }
         else
             picture.repeats = c["repeats"][name].number != 0;
         if (draw.pictures.size() <= binding)
@@ -281,9 +251,6 @@ private:
         draw.pictures[binding] = &picture;
         return true;
     }
-
-    bool Has(const char* name) const { return !c["values"][name].list.empty(); }
-    std::uint32_t At(const char* name) const { return Whole(c["values"][name].list.at(0)); }
 
     // The colours have a byte for blue, green, red and alpha. The test card only knows floats: they come behind each
     // row.
@@ -353,8 +320,7 @@ card::Picture Places()
         for (std::uint32_t x = 0; x < WIDE; ++x)
             dots.insert(dots.end(),
                         {(static_cast<float>(x) + 0.5f) / WIDE, (static_cast<float>(y) + 0.5f) / WIDE, 0, 1});
-    p.bytes.resize(dots.size() * 4);
-    std::memcpy(p.bytes.data(), dots.data(), p.bytes.size());
+    p.bytes = BytesOf(dots);
     return p;
 }
 
@@ -427,7 +393,7 @@ struct Point
 private:
     void Dot(std::uint32_t binding, const json::Value& colour)
     {
-        float four[4] = {0, 0, 0, 1};
+        Four four = {0, 0, 0, 1};
         recording::Fill(four, colour);
         pictures[binding] = OneDot(four);
         draw.pictures[binding] = &pictures[binding];
@@ -547,7 +513,7 @@ private:
         else if (group == "mirror")
         {
             Mirror mirror = MirrorOf(p);
-            float bump[4] = {};
+            Four bump = {};
             recording::Fill(bump, p["bump"]);
             if (places)
                 mirror.strength = bump[3] = 1;
@@ -682,7 +648,7 @@ int main(int count, char** words)
 {
     const std::string what = count > 1 ? words[1] : "";
     std::string error;
-    const auto card = card::Card::Find(OVERLAYS_COMPILED, error);
+    const auto card = card::Card::Find(SHADERS_COMPILED, error);
     if (!card)
         return Fail(error);
     if (what == "draw" && count == 5)
