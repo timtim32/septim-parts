@@ -172,6 +172,7 @@ One row per source file. "Contact" is any earlier contact of the author with the
 | `picture-store/src/Store.cpp` | timtim32, with Claude, session `render-part` | `picture-store/BEHAVIOUR.md` | None |
 | `picture-store/tests/Table.h` | timtim32, with Claude, session `render-part` | Own; what it watches follows from `picture-store/BEHAVIOUR.md` | None |
 | `picture-store/tests/TestStore.cpp` | timtim32, with Claude, session `render-part` | Own; what it expects follows from `picture-store/BEHAVIOUR.md` | None |
+| `picture-store/tools/StoreReplay.cpp` | timtim32, with Claude, session `render-part` | Own; the layout of the recordings of the describing side | None |
 | `numbers/include/septim/numbers/Numbers.h` | timtim32, with Claude, session in `~/Projects/septim-parts` | `numbers/BEHAVIOUR.md` | None |
 | `numbers/src/Numbers.cpp` | timtim32, with Claude, session in `~/Projects/septim-parts` | `numbers/BEHAVIOUR.md` | None |
 | `numbers/tests/TestNumbers.cpp` | timtim32, with Claude, session in `~/Projects/septim-parts` | Own; what it expects follows from `numbers/BEHAVIOUR.md` | None |

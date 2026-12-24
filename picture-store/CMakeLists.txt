@@ -3,6 +3,12 @@ add_library(septim_picture_store STATIC src/Store.cpp)
 target_include_directories(septim_picture_store PUBLIC include)
 set_target_properties(septim_picture_store PROPERTIES CXX_STANDARD 14)
 
+if(PROJECT_IS_TOP_LEVEL)
+    add_executable(store_replay tools/StoreReplay.cpp)
+    target_link_libraries(store_replay PRIVATE septim_picture_store)
+    target_include_directories(store_replay PRIVATE tests ../common/tests)
+endif()
+
 if(SEPTIM_PARTS_TESTS)
     find_package(Threads REQUIRED)
     add_executable(picture_store_tests tests/TestStore.cpp)
