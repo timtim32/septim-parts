@@ -9,9 +9,11 @@
 #include <Jolt/Core/JobSystemSingleThreaded.h>
 #include <Jolt/Core/TempAllocator.h>
 #include <Jolt/Physics/Body/BodyCreationSettings.h>
+#include <Jolt/Physics/Collision/CastResult.h>
 #include <Jolt/Physics/Collision/CollideShape.h>
 #include <Jolt/Physics/Collision/CollisionCollectorImpl.h>
 #include <Jolt/Physics/Collision/NarrowPhaseQuery.h>
+#include <Jolt/Physics/Collision/RayCast.h>
 #include <Jolt/Physics/PhysicsSystem.h>
 
 #include <algorithm>
@@ -103,8 +105,10 @@ struct World::Inside
         JPH::Quat restTurn = JPH::Quat::sIdentity();
         float restFor = 0;
         Rest rest;
-        float reach = 0;        // From its middle to its furthest corner, in metres.
-        std::uint32_t step = 0; // The last one that told of it.
+        float reach = 0;                     // From its middle to its furthest corner, in metres.
+        JPH::Vec3 core = JPH::Vec3::sZero(); // A place inside it, from its middle, in metres.
+        std::uint32_t back = 0;              // The last one in which it was turned back.
+        std::uint32_t step = 0;              // The last one that told of it.
     };
 
     explicit Inside(const Settings& its) : settings(its), temporary(16 * 1024 * 1024), alone(JPH::cMaxPhysicsJobs)
@@ -159,6 +163,61 @@ struct World::Inside
     {
         its.middle = body.GetCenterOfMassPosition();
         its.turn = body.GetRotation();
+    }
+
+    // Jolt looks ahead along the way of a body, but not along its turning: the end of a long thin thing that spins fast
+    // can come out below a floor, and then the floor pushes it further down. So the core of a body may never pass a
+    // surface that stands still. When it did, the body goes back to where it was before the step.
+    void TurnBack(JPH::Body& body)
+    {
+        if (!body.IsDynamic())
+            return;
+        Kept& its = Of(body);
+        const JPH::Vec3 from = its.middle + its.turn * its.core;
+        const JPH::Vec3 way = body.GetCenterOfMassPosition() + body.GetRotation() * its.core - from;
+        if (way.LengthSq() < 1e-10f)
+            return;
+        JPH::RayCastSettings settings;
+        settings.mBackFaceModeConvex = JPH::EBackFaceMode::IgnoreBackFaces; // What is inside something may leave it.
+        settings.mTreatConvexAsSolid = false;
+        JPH::ClosestHitCollisionCollector<JPH::CastRayCollector> first;
+        const JPH::RRayCast ray(from, way);
+        system.GetNarrowPhaseQueryNoLock().CastRay(ray, settings, first,
+                                                   JPH::SpecifiedBroadPhaseLayerFilter(JPH::BroadPhaseLayer(STILL)),
+                                                   JPH::SpecifiedObjectLayerFilter(STILL));
+        if (!first.HadHit())
+            return;
+        // No longer towards the surface, and slower round, or the next step does the same.
+        const JPH::Vec3 out =
+            Find(first.mHit.mBodyID)
+                ->GetWorldSpaceSurfaceNormal(first.mHit.mSubShapeID2, ray.GetPointOnRay(first.mHit.mFraction));
+        const JPH::Vec3 away = out.Dot(way) > 0 ? -out : out;
+
+        // Again so soon: it sticks in the surface, which pushes it down each time. Then it is lifted out of it, as far
+        // as there is room.
+        JPH::Vec3 lift = JPH::Vec3::sZero();
+        if (its.back != 0 && steps - its.back < 5)
+        {
+            const JPH::AABox box = body.GetShape()->GetLocalBounds(); // About its middle.
+            const JPH::Vec3 across = its.turn.Conjugated() * away;
+            const float deepest = (its.middle - ray.GetPointOnRay(first.mHit.mFraction)).Dot(away) +
+                                  box.GetCenter().Dot(across) - box.GetExtent().Dot(across.Abs());
+            lift = std::max(-deepest, 0.0f) * away;
+            JPH::ClosestHitCollisionCollector<JPH::CastRayCollector> above;
+            if (lift.LengthSq() > 0)
+                system.GetNarrowPhaseQueryNoLock().CastRay(
+                    JPH::RRayCast(from, lift), settings, above,
+                    JPH::SpecifiedBroadPhaseLayerFilter(JPH::BroadPhaseLayer(STILL)),
+                    JPH::SpecifiedObjectLayerFilter(STILL));
+            if (above.HadHit())
+                lift *= above.mHit.mFraction * 0.5f;
+        }
+        its.back = steps;
+        Bodies().SetPositionAndRotation(body.GetID(), its.middle + lift - its.turn * body.GetShape()->GetCenterOfMass(),
+                                        its.turn, JPH::EActivation::DontActivate);
+        const JPH::Vec3 speed = body.GetLinearVelocity();
+        body.SetLinearVelocity(speed - std::min(speed.Dot(away), 0.0f) * away);
+        body.SetAngularVelocity(body.GetAngularVelocity() * 0.5f);
     }
 
     // Once a step for each body that is awake.

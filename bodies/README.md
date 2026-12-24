@@ -44,6 +44,9 @@ const Place place = world.Between(id, time / STEP); // For the picture.
 ## How it works
 
 - **Two half steps** of Jolt in each step, and every loose body looks ahead along its way. Without both, thin floors do not hold what falls fast.
+- **A guard against falling through**: Jolt does not look ahead along the turning of a body, so the end of a long thing that spins fast could come out below a floor.
+  When the core of a body passed a still surface in a step, the body goes back to where it was, without its speed towards that surface. When it sticks there, it is
+  lifted out.
 - **Triangles are kept twice**, once for each side, because Jolt stops things at the front of a triangle only. First neighbours are made to face the same way,
   or things would catch on the seams of a flat floor.
 - **The rounding** goes around a hull by moving each of its faces out.

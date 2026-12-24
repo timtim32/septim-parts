@@ -126,6 +126,7 @@ BodyId World::Add(const Body& body, std::string* wrong)
     its.rest = body.rest;
     const JPH::AABox bounds = made->GetShape()->GetLocalBounds(); // About its middle.
     its.reach = JPH::Vec3::sMax(bounds.mMin.Abs(), bounds.mMax.Abs()).Length();
+    its.core = form.core - made->GetShape()->GetCenterOfMass();
     Inside::Remember(its, *made);
     Inside::Settle(its, *made);
     inside->Bodies().AddBody(made->GetID(),
@@ -201,14 +202,17 @@ bool World::Step(JPH::JobSystem* workers)
     active(
         [&](JPH::Body& body)
         {
+            in.TurnBack(body);
             in.Rests(body);
             tell(body);
         });
     for (const JPH::BodyID& id : in.awakeBefore)
     {
-        const JPH::Body* body = in.Find(id);
-        if (body != nullptr && in.Of(*body).step != in.steps)
-            tell(*body); // It fell asleep.
+        JPH::Body* body = in.Find(id);
+        if (body == nullptr || in.Of(*body).step == in.steps)
+            continue;
+        in.TurnBack(*body);
+        tell(*body); // It fell asleep.
     }
     return error == JPH::EPhysicsUpdateError::None;
 }

@@ -45,7 +45,8 @@ public:
 
 struct Shape::Data
 {
-    JPH::RefConst<JPH::Shape> shape; // The user data of each piece is its number.
+    JPH::RefConst<JPH::Shape> shape;     // The user data of each piece is its number.
+    JPH::Vec3 core = JPH::Vec3::sZero(); // The middle of its largest piece, in metres: a place that is inside.
     bool hasMesh = false;
     float unit = 1;
 };

@@ -110,6 +110,15 @@ public:
         return result.Get();
     }
 
+    JPH::Vec3 Core() const
+    {
+        const Made* largest = &made.front();
+        for (const Made& one : made)
+            if (one.shape->GetVolume() > largest->shape->GetVolume())
+                largest = &one;
+        return largest->at + largest->turn * largest->shape->GetCenterOfMass();
+    }
+
 private:
     const float unit;
     const Shape::For use;
@@ -348,6 +357,8 @@ Shape Shape::Make(const std::vector<Piece>& pieces, For use, std::string* wrong,
         auto data = std::make_shared<Data>();
         data->shape = maker.Whole();
         data->hasMesh = maker.hasMesh;
+        if (data->shape != nullptr && !data->hasMesh)
+            data->core = maker.Core();
         data->unit = unit;
         if (data->shape != nullptr)
             shape.data = std::move(data);
