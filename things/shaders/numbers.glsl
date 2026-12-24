@@ -5,15 +5,17 @@
 #define LAMPS 0
 #endif
 // With -DMATT, for both halves too, no shine comes from the lamps, and less has to go from one half to the other.
-#if defined(MATT) || defined(SKIN)
+#if defined(MATT) || (defined(SKIN) && !defined(SHINY))
 const int WAYS = 1;
 #else
+#define LAMPS_SHINE
 const int WAYS = 2;
 #endif
 // With -DDEPTH, for both halves too, it is stone with depth: the alpha of its picture is a height.
 // With -DFINE, not together with -DMATT, for both halves too, the ways of the light are worked out at each pixel instead of at the corners.
 // With -DHAIR, for the pixel half alone, it is hair; its vertex half is one with -DFINE.
 // With -DSKIN, for both halves too, it is skin: light along its edges, two pictures more, and no shine.
+// With -DSHINY beside -DSKIN, for both halves too, that skin can shine as any other thing.
 #ifdef HAIR
 #define FINE
 #endif
@@ -35,7 +37,7 @@ layout(push_constant, row_major) uniform Numbers
 const uint CORNER_COLOURS = 1u, FOG = 2u, SHINE = 4u;
 bool Has(uint what) { return (has & what) != 0u; }
 
-#ifdef SKIN
+#if defined(SKIN) && !defined(SHINY)
 bool Shines() { return false; }
 #else
 bool Shines() { return Has(SHINE); }

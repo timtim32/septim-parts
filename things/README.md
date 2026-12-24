@@ -35,11 +35,12 @@ lies behind something else, but not when the shader may throw pixels away.
 | `-DADDED`, pixel half | a draw that is added on top of another one of the same thing. See "Use" |
 | `-DDEPTH`, the same for both halves | stone with depth: the alpha of the picture is a height. Not with `-DHOLES`. It always needs the eye |
 | `-DFINE`, the same for both halves | the ways of the light worked out at each pixel. For what the game draws with all lamps at once; see below. Not with `-DMATT` |
-| `-DSKIN`, the same for both halves | skin: light along its edges, and two pictures more. Never shine. Not with `-DDEPTH` |
+| `-DSKIN`, the same for both halves | skin: light along its edges, and two pictures more. No shine. Not with `-DDEPTH` |
+| `-DSHINY`, beside `-DSKIN`, the same for both halves | skin that shines when the draw says `SHINE`. Not with `-DMATT` |
 | `-DHAIR`, pixel half | hair, with two pictures more. Its vertex half is one with `-DFINE`. Goes with `-DLAMPS`, `-DHOLES` and `-DADDED` only |
 | `-DMATT`, the same for both halves | no shine from the lamps; the sun still shines. Quicker for a thing without shine and with many lamps |
 
-**Room for lamps costs room between the two halves:** 22 locations for 8 lamps, 88 numbers, or 14 with `-DMATT` or `-DSKIN`; `-DDEPTH` and `-DSKIN` take one more.
+**Room for lamps costs room between the two halves:** 22 locations for 8 lamps, 88 numbers, or 14 with `-DMATT` or with `-DSKIN` alone; `-DDEPTH` and `-DSKIN` take one more.
 Every card of a normal computer has 124 or more, but Vulkan only promises 64, enough for 5, and with `-DMATT` for 8: look at
 `maxVertexOutputComponents` and `maxFragmentInputComponents`.
 
@@ -105,6 +106,9 @@ draw in a pass without them.
 
 `FACE_TONE` and `FACE_DETAIL` in [Things.h](include/septim/things/Things.h) are the bindings of its two pictures more. A body part without one
 takes a picture of one dot: 0.5 for the tone, 0.25 for the detail. All lamps go in the one draw, with the colour.
+
+Skin that shines takes the shaders with `-DSHINY` as well, `SHINE` in its numbers and a `shinePower`. Without `-DSHINY` the shader does not look
+at `SHINE`, and has less to do. Skin always needs the eye, for the light along its edges.
 
 ### Hair
 
@@ -216,6 +220,7 @@ ends; 20 % is allowed there.
 | Skin of a body (`body-market`) | 3.8 | 1,275 | 11,060 |
 | Skin of a head (`head`) | 2.2 | 742 | 1,283 |
 | Skin with two lamps (`light-ruin`) | 5.8 | 1,275 | 25,241 |
+| Skin with two lamps, `-DSHINY`, without `SHINE` and with it | 5.5 and 7.5 | 1,275 | 25,241 |
 | Hair in the sun (`hair-2`) | 7.4 | 1,283 | 14,411 |
 | Hair with three lamps (`hair-lamps`) | 8.6 | 1,659 | 26,372 |
 | The mirror over an eye (`eye`) | 0.9 | 186 | 1,553 |
@@ -257,7 +262,10 @@ in one pass and take the quickest of the passes, while other programs use the ca
 **No recording has** a stone with depth that is a body, has a lamp without shine, more than one lamp, or glow; and none has three lamps or
 more, glow with a lamp or on a body, or shine alone on a body. `things_card_tests` has made-up ones of each, except a stone with glow: they
 follow the rules of the description, not a picture of the game. Of skin there is no recording in fog, with corner colours, with colour and more than one lamp,
-or of a face close by; the first two have single points. Of hair there is none of the thin second part, and the one with
+or of a face close by; the first two have single points. Of skin that shines there is no recording and no single point
+yet: the tests hold its shine beside that of a plain thing with the same numbers, and the rest beside skin without shine. On the meshes of nine
+recorded things with shine, drawn black, it was at most 0.0000015 off from the plain shader; one of the nine is all dark then. With `-DSHINY` but without `SHINE`, ten
+recorded draws of skin came out as with `-DSKIN` alone, but for the rounding of the card, and in one of them 0.012 in some 16 pixels. Of hair there is none of the thin second part, and the one with
 three lamps was worked out and not drawn by a card.
 
 **Not checked:** in the game, on another real card, and next to the old shaders for time.

@@ -119,6 +119,7 @@ struct Square
         draw.vertex = (bones.empty() ? "thing_" : "body_") + std::to_string(slots) +
                       (pixel.find("_fine") != std::string::npos ? "_fine" : "") +
                       (pixel.find("_skin") != std::string::npos ? "_skin" : "") +
+                      (pixel.find("_shiny") != std::string::npos ? "_shiny" : "") +
                       (pixel.find("_depth") != std::string::npos ? "_depth" : "") +
                       (pixel.find("_matt") != std::string::npos ? "_matt.vert" : ".vert");
         draw.pixel = pixel;
@@ -377,7 +378,7 @@ TEST_CASE("between the corners the sun gets weaker, and a lamp does not")
         s.numbers.toScreen[1][3] = 1.0f / SIDE;
         return s;
     };
-    for (const char* kind : {"", "_matt", "_depth", "_skin", "_fine"})
+    for (const char* kind : {"", "_matt", "_depth", "_skin", "_skin_shiny", "_fine"})
         for (const int slots : {1, 4})
         {
             // A lamp 100 above the middle, and corners so far away from there.
@@ -827,6 +828,8 @@ TEST_CASE("every shader puts a corner on the same spot to the last bit")
             look("", room, 22 + 6 * lamps);
             s.Room(room, "_skin");
             look("", room, 25 + 3 * lamps);
+            s.Room(room, "_skin_shiny");
+            look("", room, 25 + 6 * lamps);
         }
         s.Room(0, "_fine");
         look("", 0, 22);
@@ -1327,7 +1330,7 @@ TEST_CASE("the face tone is added and the face detail multiplies, before the cor
     // The tone first: (0.5 + 0.2) x 2, and not 0.5 x 2 + 0.2. Never below 0, also when something comes on top.
     s.tone = {0.6f, 0.1f, 0.5f, 1};
     s.detail = {0.5f, 0.5f, 0.5f, 1};
-    s.numbers.has = CORNER_COLOURS | SHINE; // Shine it never has.
+    s.numbers.has = CORNER_COLOURS | SHINE; // Without SHINY it has no shine.
     s.bump = {0.5f, 0.5f, 1, 1};
     for (Row& r : s.rows)
         r.colour = {0.5f, 1, 0.25f};
@@ -1335,6 +1338,110 @@ TEST_CASE("the face tone is added and the face detail multiplies, before the cor
     const Four seen = Seen(*card, s);
     CHECK(Near(seen, 0.7f, 0, 0.25f));
     CHECK(Near(seen[3], 0.3f));
+}
+
+TEST_CASE("skin that shines has the shine of a plain thing, on top of the skin as it was")
+{
+    card::Card* card = Here();
+    if (!card)
+        return;
+    const Four black{0, 0, 0, 1};
+    for (const int room : {0, 1, 2, 4, 8})
+        for (const bool fine : {false, true})
+            for (const bool body : {false, true})
+                for (const int lamps : {0, room / 2, room})
+                {
+                    if (fine && room != 4)
+                        continue;
+                    // A bent surface in slanting light, with an eye and lamps so close by that every spot sees them in
+                    // another way. Some of the lights are above 1, where the shine is held.
+                    Square s;
+                    if (body)
+                        s.bones = {0.96f, -0.28f, 0, 0.03f, 0.28f, 0.96f, 0, -0.02f, 0, 0, 1, 0.1f};
+                    for (Row& row : s.rows)
+                    {
+                        row.facing = {0.4f * row.place[0], 0.3f * row.place[1], 0.85f};
+                        row.colour = {0.5f, 1, 0.25f};
+                    }
+                    s.Sun({0.36f, 0.48f, 0.8f}, {1.8f, 0.9f, 0.3f});
+                    Set(s.thing.eye, {-1, 0.5f, 2.5f});
+                    s.thing.shinePower = 6;
+                    s.thing.shineLeft = 0.8f;
+                    for (int i = 0; i < lamps; ++i)
+                    {
+                        const float to = static_cast<float>(i);
+                        s.Shine({2 - to, 0.6f * to - 1, 1.5f + 0.2f * to}, 6 + to, {0.3f, 0.2f * to, 2.0f / (to + 1)});
+                    }
+                    s.bump = {0.6f, 0.45f, 0.95f, 0.9f};
+                    s.colour = {0.5f, 0.4f, 0.3f, 1};
+                    s.tone = {0.55f, 0.45f, 0.5f, 1};
+                    s.detail = {0.3f, 0.2f, 0.25f, 1};
+                    Set(s.light.sky, {0.1f, 0.2f, 0.3f});
+                    const auto seen = [&](const char* kind, std::uint32_t has, bool dark, std::size_t x, std::size_t y)
+                    {
+                        Square other = s;
+                        other.Room(room, kind);
+                        other.numbers.has = CORNER_COLOURS | has;
+                        if (dark) // Then its shine is all that is left.
+                        {
+                            other.colour = black;
+                            other.tone = {0.5f, 0.5f, 0.5f, 1};
+                        }
+                        return Seen(*card, other, x, y);
+                    };
+                    const char *const plain = fine ? "_fine" : "", *const skin = fine ? "_fine_skin" : "_skin",
+                                      *const shiny = fine ? "_fine_skin_shiny" : "_skin_shiny";
+                    for (const std::size_t x : {SIDE / 4, SIDE / 2, SIDE - 2})
+                    {
+                        const std::size_t y = SIDE - 1 - x / 2;
+                        const Four shine = seen(plain, SHINE, true, x, y), without = seen(skin, 0, false, x, y);
+                        CHECK(shine[0] > 0.05f);
+                        CHECK(Near(seen(shiny, SHINE, true, x, y), shine[0], shine[1], shine[2], 1e-5f));
+                        CHECK(Near(seen(shiny, SHINE, false, x, y), without[0] + shine[0], without[1] + shine[1],
+                                   without[2] + shine[2], 1e-5f));
+                        // Without shine it is the skin that cannot shine, but for the rounding of the card. That one
+                        // never does.
+                        CHECK(Near(seen(shiny, 0, false, x, y), without[0], without[1], without[2], 1e-6f));
+                        CHECK(seen(skin, SHINE, false, x, y) == without);
+                    }
+                }
+}
+
+TEST_CASE("the light along the edge of skin gives no shine, and fog goes over the shine")
+{
+    card::Card* card = Here();
+    if (!card)
+        return;
+    for (const char* kind : {"_skin_shiny", "_fine_skin_shiny"})
+        for (const bool lamp : {false, true})
+        {
+            Square s;
+            s.Room(4, kind);
+            s.numbers.has = SHINE;
+            s.thing.shinePower = 0; // Mirrors every way alike.
+            const auto light = [&](const Three& way, const Three& strength)
+            {
+                s.lamps.clear();
+                s.Sun(way, lamp ? Three{0, 0, 0} : strength);
+                if (lamp)
+                    s.Shine({way[0] * 1e4f, way[1] * 1e4f, way[2] * 1e4f}, 1e7f, strength);
+            };
+            // From behind only the light along the edge is left, with an eye that looks along the surface.
+            s.Look(Right(90));
+            light(Right(130), {1, 0.5f, 0});
+            CHECK(Near(Seen(*card, s), 0.5f, 0.25f, 0));
+            // Straight above: the light, a half of it along the edge, and shine up to 1.
+            light({0, 0, 1}, {2, 0.5f, 0});
+            CHECK(Near(Seen(*card, s), 4, 1.25f, 0));
+            // Holds for black skin as well, whatever the pictures of the face multiply.
+            s.colour = {0, 0, 0, 1};
+            s.detail = {0.5f, 0, 1, 1};
+            CHECK(Near(Seen(*card, s), 1, 0.5f, 0));
+            s.numbers.has = SHINE | FOG;
+            SetFog(s.light, 0, 4 * std::sqrt(3.0f)); // A quarter of it at every corner, and so everywhere.
+            Set(s.light.fog, {0, 0, 1});
+            CHECK(Near(Seen(*card, s), 0.75f, 0.375f, 0.25f, 0.01f));
+        }
 }
 
 TEST_CASE("skin with lamps takes the fog as everything does")

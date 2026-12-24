@@ -83,7 +83,7 @@ Walls and paving whose holes seem deep. The alpha of the colour picture is a hei
 
 ## Skin
 
-A plain thing, with a soft light along its edges and two pictures that make each face its own. It has no shine. `[point]`
+A plain thing, with a soft light along its edges and two pictures that make each face its own. `[point]` Some of it shines. `[code]`
 
 - **Light along the edge:** the sun, and every lamp by its distance, gives half of its light more times the third power of 1 less the cosine between the
   way a spot faces and the way to the eye. So 0.06 at 60 degrees, 0.14 at 70 and 0.5 at 90 and beyond. Bumps count. It does not matter
@@ -91,6 +91,9 @@ A plain thing, with a soft light along its edges and two pictures that make each
 - **Face tone** is added to the colour, or taken away: twice the picture less 1. Nothing changes at 0.5, and no colour goes below 0. `[point]`
 - **Face detail** multiplies: four times the picture. Nothing changes at 0.25. `[point]`
 - The tone comes first, then the detail, the corner colour, the light and the fog. Alpha is that of the colour picture times "solid". `[point]`
+- **Shine** is there when the program says so, as with any other thing: for a head when its bump picture has an alpha. It is that of a plain thing by
+  all the rules under "Shine", from the sun and from every lamp. It comes on top of the finished skin: face tone, face detail, colour and corner
+  colour do not count for it. The light along the edge stays as it is and gives none. Fog goes over all of it. `[code]`
 - All lamps are in one draw with the colour, where the game lays down the light first and the colour in a later draw. `[own]`
 - The ways of the light and to the eye come from the corners. At each pixel is as good. `[own]`
 
