@@ -25,14 +25,23 @@ jobs:
       - name: Origin
         if: runner.os == 'Linux'
         run: python3 -I tools/check_origin.py
-      # The movie part links to FFmpeg, and its tests make small movies with the ffmpeg program.
+      # The movie part links to FFmpeg, and its tests make small movies with the ffmpeg program. On Linux the packages are kept
+      # until GitHub renews the machine, because its package server is sometimes too slow.
+      - name: Which machine this is
+        if: runner.os == 'Linux'
+        id: machine
+        shell: bash
+        run: echo "version=$ImageVersion" >> "$GITHUB_OUTPUT"
+      - name: FFmpeg packages of an earlier run
+        if: runner.os == 'Linux'
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/ffmpeg-packages
+          key: ffmpeg-ubuntu-24.04-${{ steps.machine.outputs.version }}-${{ hashFiles('tools/ci_ffmpeg.sh') }}
       - name: FFmpeg (Linux)
         if: runner.os == 'Linux'
-        timeout-minutes: 6
-        run: |
-          printf 'Acquire::Retries "3";\nAcquire::http::Timeout "20";\n' | sudo tee /etc/apt/apt.conf.d/80-retry
-          sudo apt-get update
-          sudo apt-get install -y --no-install-recommends ffmpeg libavformat-dev libavcodec-dev libswscale-dev
+        timeout-minutes: 8
+        run: tools/ci_ffmpeg.sh ~/ffmpeg-packages
       - name: FFmpeg (macOS)
         if: runner.os == 'macOS'
         run: brew install ffmpeg
@@ -80,15 +89,21 @@ jobs:
 
   sanitizers:
     runs-on: ubuntu-24.04
-    timeout-minutes: 15
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Which machine this is
+        id: machine
+        shell: bash
+        run: echo "version=$ImageVersion" >> "$GITHUB_OUTPUT"
+      - name: FFmpeg packages of an earlier run
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/ffmpeg-packages
+          key: ffmpeg-ubuntu-24.04-${{ steps.machine.outputs.version }}-${{ hashFiles('tools/ci_ffmpeg.sh') }}
       - name: FFmpeg for the movie part
-        timeout-minutes: 6
-        run: |
-          printf 'Acquire::Retries "3";\nAcquire::http::Timeout "20";\n' | sudo tee /etc/apt/apt.conf.d/80-retry
-          sudo apt-get update
-          sudo apt-get install -y --no-install-recommends ffmpeg libavformat-dev libavcodec-dev libswscale-dev
+        timeout-minutes: 8
+        run: tools/ci_ffmpeg.sh ~/ffmpeg-packages
       - name: Configure with address and undefined behaviour checks
         run: >
           cmake -S . -B build -DCMAKE_BUILD_TYPE=RelWithDebInfo
