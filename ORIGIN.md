@@ -215,8 +215,7 @@ One row per source file. "Contact" is any earlier contact of the author with the
 | `shadows/shaders/holes.frag` | timtim32, with Claude, session `render-part` | `shadows/BEHAVIOUR.md`; the public specification of GLSL | None |
 | `shadows/tests/TestShadows.cpp` | timtim32, with Claude, session `render-part` | Own; what it expects follows from `shadows/BEHAVIOUR.md` | None |
 | `shadows/tests/TestCard.cpp` | timtim32, with Claude, session `render-part` | Own; what it expects follows from `shadows/BEHAVIOUR.md` | None |
-| `shadows/tests/Card.h` | timtim32, with Claude, session `render-part` | Own | None |
-| `shadows/tests/Card.cpp` | timtim32, with Claude, session `render-part` | Own; the public specification of Vulkan | None |
+| `shadows/tests/Drawing.h` | timtim32, with Claude, session `render-part` | Own | None |
 | `shadows/tools/ShadowsCase.cpp` | timtim32, with Claude, session `render-part` | Own; the layout of the recordings of the describing side | None |
 | `shadows/tools/compare_cases.py` | timtim32, with Claude, session `render-part` | Own; calls the `compare.py` of the describing side, nothing copied from it | None |
 | `foliage/include/septim/foliage/Foliage.h` | timtim32, with Claude, session `tree-part` | `foliage/BEHAVIOUR.md` | None |
