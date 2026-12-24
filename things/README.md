@@ -188,6 +188,9 @@ differently between the sizes of it. All 100 single points are right.
 single pixels. The two small pieces with a lamp, of 313 and 517 pixels, are 2.9 % and 2.1 % off as a whole, where 5 % and 3.5 % are allowed. The mirror over an eye is 1.8 % off as
 a whole and 7.3 % in single pixels, where 10 % is allowed. All 210 single points are right.
 
+**Hair,** 5 recorded draws: all right on the card, 0.4 % off or less as a whole for the three that are close by. `hair-1`, of 2,612 pixels, is 1.8 % off as a whole and 3.1 %
+in single pixels. `hair-shop`, a head far away of 109 pixels, is 8.3 % off as a whole, where its wider limits allow 15 %. All 135 single points are right.
+
 The 340 single points of light of plain things, put through both halves on the card, are all right. The worst are 6.3 % off, where the shine
 ends; 20 % is allowed there.
 
@@ -205,6 +208,8 @@ ends; 20 % is allowed there.
 | Skin of a body (`body-market`) | 3.8 | 1,275 | 11,060 |
 | Skin of a head (`head`) | 2.2 | 742 | 1,283 |
 | Skin with two lamps (`light-ruin`) | 5.8 | 1,275 | 25,241 |
+| Hair in the sun (`hair-2`) | 7.4 | 1,283 | 14,411 |
+| Hair with three lamps (`hair-lamps`) | 8.6 | 1,659 | 26,372 |
 | The mirror over an eye (`eye`) | 0.9 | 186 | 1,553 |
 
 | Microseconds, by the number of lamps that reach the whole thing | 0 | 1 | 2 | 4 | 8 |
@@ -241,6 +246,7 @@ in one pass and take the quickest of the passes, while other programs use the ca
 **No recording has** a stone with depth that is a body, has a lamp without shine, more than one lamp, or glow; and none has three lamps or
 more, glow with a lamp or on a body, or shine alone on a body. `things_card_tests` has made-up ones of each, except a stone with glow: they
 follow the rules of the description, not a picture of the game. Of skin there is no recording in fog, with corner colours, with colour and more than one lamp,
-or of a face close by; the first two have single points.
+or of a face close by; the first two have single points. Of hair there is none of the thin second part, and the one with
+three lamps was worked out and not drawn by a card.
 
 **Not checked:** in the game, on another real card, and next to the old shaders for time.
