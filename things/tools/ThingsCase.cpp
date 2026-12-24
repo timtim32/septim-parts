@@ -8,12 +8,19 @@
 //     things_case lamps CASE...
 //         The same without lamps and with 1, 2, 4 and 8 of them, that all reach the whole thing, and once more with
 //         the shaders for MATT.
+//     things_case many CASE...
+//         The time for 500 things in one pass, made of these cases in turn and spread over a picture of 1920 x 1080:
+//         without lamps, half of them with 4 lamps, and all with 4; with one room for all or the smallest that is
+//         enough; in a random order and sorted by shader.
 #include "Card.h"
 #include "Recording.h"
 #include "septim/things/Things.h"
 
+#include <algorithm>
+#include <array>
 #include <cmath>
 #include <cstddef>
+#include <random>
 
 using namespace septim::things;
 using namespace recording;
@@ -108,21 +115,10 @@ struct Case
             Add("bone numbers", BONES, 0);
         }
 
-        Numbers numbers{};
-        for (std::size_t r = 0; r < 4; ++r)
-            Fill(numbers.toScreen[r], n["to screen"].list.at(r));
         draw.rows.assign(400, 0.0f);
         Rows rows(draw.rows.data(), draw.rows.size() * 4);
-        slots = Give(n, numbers, rows, lamps);
-        std::vector<float> bones;
-        for (const json::Value& bone : n["bones"].list)
-            for (const json::Value& row : bone.list)
-                for (const json::Value& x : row.list)
-                    bones.push_back(x.Float());
-        numbers.firstBone = rows.PutBones(bones.data(), static_cast<std::uint32_t>(bones.size() / 12));
+        draw.numbers = BytesOf(PutIn(rows, lamps));
         const bool holes = c["cut-off"].kind == json::Value::Kind::Number;
-        numbers.cutOff = holes ? CutOffFor(static_cast<std::uint8_t>(c["cut-off"].number)) : 0;
-        draw.numbers = BytesOf(numbers);
         draw.mesh = &mesh;
         const std::string with = "_" + std::to_string(slots);
         const bool glows = !c["pictures"]["glow"].text.empty();
@@ -151,6 +147,25 @@ struct Case
             draw.pictures.push_back(&pictures[i]);
         }
         return true;
+    }
+
+    // All that it needs in the rows of a frame. With `lamps` in place of its own.
+    Numbers PutIn(Rows& rows, const std::vector<Lamp>* lamps)
+    {
+        const json::Value& n = c["numbers"];
+        Numbers numbers{};
+        for (std::size_t r = 0; r < 4; ++r)
+            Fill(numbers.toScreen[r], n["to screen"].list.at(r));
+        slots = Give(n, numbers, rows, lamps);
+        std::vector<float> bones;
+        for (const json::Value& bone : n["bones"].list)
+            for (const json::Value& row : bone.list)
+                for (const json::Value& x : row.list)
+                    bones.push_back(x.Float());
+        numbers.firstBone = rows.PutBones(bones.data(), static_cast<std::uint32_t>(bones.size() / 12));
+        if (c["cut-off"].kind == json::Value::Kind::Number)
+            numbers.cutOff = CutOffFor(static_cast<std::uint8_t>(c["cut-off"].number));
+        return numbers;
     }
 
 private:
@@ -279,24 +294,173 @@ int TimeOne(card::Card& card, const char* path, const std::vector<Lamp>* lamps =
     return 0;
 }
 
+// So many lamps that reach the whole thing.
+std::vector<Lamp> LampsAround(int count)
+{
+    std::vector<Lamp> lamps;
+    for (int i = 0; i < count; ++i)
+    {
+        Lamp lamp{};
+        const float turn = static_cast<float>(i) * 0.8f;
+        lamp.place[0] = 500 * std::cos(turn);
+        lamp.place[1] = 500 * std::sin(turn);
+        lamp.place[2] = 200;
+        lamp.fade = LampFade(1e5f);
+        lamp.light[0] = lamp.light[1] = lamp.light[2] = 0.5f;
+        lamps.push_back(lamp);
+    }
+    return lamps;
+}
+
 int TimeLamps(card::Card& card, const char* path)
 {
     for (const int count : {0, 1, 2, 4, 8})
     {
-        std::vector<Lamp> lamps;
-        for (int i = 0; i < count; ++i)
-        {
-            Lamp lamp{};
-            const float turn = static_cast<float>(i) * 0.8f;
-            lamp.place[0] = 500 * std::cos(turn);
-            lamp.place[1] = 500 * std::sin(turn);
-            lamp.place[2] = 200;
-            lamp.fade = LampFade(1e5f);
-            lamp.light[0] = lamp.light[1] = lamp.light[2] = 0.5f;
-            lamps.push_back(lamp);
-        }
+        const std::vector<Lamp> lamps = LampsAround(count);
         if (TimeOne(card, path, &lamps) || (count > 0 && TimeOne(card, path, &lamps, true)))
             return 1;
+    }
+    return 0;
+}
+
+int TimeMany(card::Card& card, char** paths, std::size_t count)
+{
+    constexpr std::uint32_t WIDE = 1920, HIGH = 1080;
+    constexpr std::size_t MANY = 500;
+    std::string error;
+    std::vector<float> depth, colour, first, firstDepth;
+    std::vector<Case> cases(count);
+    std::vector<std::array<float, 2>> middles(count); // Of the pixels that it covers, from -1 to 1.
+    for (std::size_t i = 0; i < count; ++i)
+    {
+        Case& one = cases[i];
+        if (!one.Read(paths[i], error) ||
+            !card.Render(one.width, one.height, {0, 0, one.width, one.height}, {one.draw}, nullptr, depth, error))
+            return Fail(error);
+        if (one.draw.pixel.find("_holes") != std::string::npos || one.draw.pixel.find("_glow") != std::string::npos ||
+            one.draw.laid != card::Laid::Covers || one.c["numbers"]["has shine"].number != 0)
+            return Fail("only for plain things without holes, shine, glow and mixing");
+        double x = 0, y = 0, pixels = 0;
+        for (std::uint32_t at = 0; at < depth.size(); ++at)
+            if (depth[at] < 1)
+            {
+                x += at % one.width;
+                y += at / one.width;
+                ++pixels;
+            }
+        middles[i] = {static_cast<float>(2 * x / pixels / one.width - 1),
+                      static_cast<float>(1 - 2 * y / pixels / one.height)};
+        std::printf("%-20s %5u corners %7.0f pixels\n", one.c["name"].text.c_str(), one.mesh.Rows(), pixels);
+    }
+
+    struct Room
+    {
+        const char* name;
+        std::uint32_t slots; // 0: the smallest that is enough.
+        bool matt;
+    };
+    const Room rooms[] = {{"room for 8", 8, false},
+                          {"room for 4", 4, false},
+                          {"the smallest", 0, false},
+                          {"the smallest, matt", 0, true}};
+    const std::vector<Lamp> none, four = LampsAround(4);
+    for (const std::uint32_t outOf4 : {0u, 2u, 4u})
+    {
+        std::printf("%u %% with 4 lamps\n", 25 * outOf4);
+        first.clear();
+        // The same places and order each time.
+        std::mt19937 chance(1);
+        const auto between = [&](float low, float high)
+        { return low + (high - low) * (static_cast<float>(chance() >> 8) / 16777216.0f); };
+        std::vector<float> all(MANY * 300);
+        Rows rows(all.data(), all.size() * 4);
+        std::vector<card::Draw> things;
+        std::vector<std::uint32_t> needs;
+        for (std::size_t i = 0; i < MANY; ++i)
+        {
+            Case& one = cases[i % count];
+            const bool lit = chance() % 4 < outOf4;
+            Numbers numbers = one.PutIn(rows, lit ? &four : &none);
+            // As large as in the case, somewhere else in the picture, and at a depth of its own.
+            const float scale[2] = {static_cast<float>(one.width) / WIDE, static_cast<float>(one.height) / HIGH};
+            const float nearer = between(0.5f, 1);
+            for (std::size_t axis = 0; axis < 2; ++axis)
+            {
+                const float move = between(-1, 1) - scale[axis] * middles[i % count][axis];
+                for (std::size_t k = 0; k < 4; ++k)
+                    numbers.toScreen[axis][k] = scale[axis] * numbers.toScreen[axis][k] + move * numbers.toScreen[3][k];
+            }
+            for (float& x : numbers.toScreen[2])
+                x *= nearer;
+            card::Draw draw = one.draw;
+            draw.rows.clear();
+            draw.sharedRows = &all;
+            draw.numbers = BytesOf(numbers);
+            things.push_back(draw);
+            needs.push_back(one.slots);
+        }
+        if (rows.Put(Light{}) == NONE)
+            return Fail("too many rows");
+        std::vector<std::size_t> order(MANY);
+        for (std::size_t i = 0; i < MANY; ++i)
+            order[i] = i;
+        for (std::size_t i = MANY - 1; i > 0; --i)
+            std::swap(order[i], order[chance() % (i + 1)]);
+
+        for (const Room& room : rooms)
+        {
+            if (room.matt && outOf4 == 0)
+                continue;
+            std::vector<card::Draw> draws;
+            for (const std::size_t i : order)
+            {
+                card::Draw draw = things[i];
+                const std::uint32_t slots = room.slots > 0 ? room.slots : needs[i];
+                const std::string with = "_" + std::to_string(slots) + (room.matt && slots > 0 ? "_matt" : "");
+                draw.vertex = draw.vertex.substr(0, draw.vertex.find('_')) + with + ".vert";
+                draw.pixel = "thing" + with + ".frag";
+                draws.push_back(draw);
+            }
+            for (const bool sorted : {false, true})
+            {
+                if (sorted)
+                    std::stable_sort(draws.begin(), draws.end(),
+                                     [](const card::Draw& a, const card::Draw& b) { return a.vertex < b.vertex; });
+                std::size_t changes = 0;
+                for (std::size_t i = 1; i < draws.size(); ++i)
+                    changes += draws[i].vertex != draws[i - 1].vertex;
+                card::Spent spent;
+                if (!card.TimeAll(WIDE, HIGH, draws, spent, error) ||
+                    !card.Render(WIDE, HIGH, {0, 0, WIDE, HIGH}, draws, &colour, depth, error))
+                    return Fail(error);
+                if (first.empty())
+                {
+                    first = colour;
+                    firstDepth = depth;
+                }
+                // Whatever the shader, the picture must be the same.
+                std::size_t moved = 0, other = 0;
+                float worst = 0;
+                for (std::size_t i = 0; i < depth.size(); ++i)
+                {
+                    float off = 0;
+                    for (std::size_t k = 3 * i; k < 3 * i + 3; ++k)
+                        off = std::max(off, std::abs(colour[k] - first[k]));
+                    if (depth[i] != firstDepth[i])
+                        ++moved;
+                    else
+                    {
+                        other += off > 1e-3f;
+                        worst = std::max(worst, off);
+                    }
+                }
+                std::printf(
+                    "  %-20s %-8s %4zu changes  card %7.0f  processor %7.0f microseconds  other depth %zu, other "
+                    "colour %zu, at most %.5f\n",
+                    room.name, sorted ? "sorted" : "random", changes, spent.card / 1000, spent.processor / 1000, moved,
+                    other, static_cast<double>(worst));
+            }
+        }
     }
     return 0;
 }
@@ -320,6 +484,8 @@ int main(int count, char** words)
                 return 1;
         return 0;
     }
-    return Fail("things_case draw CASE RESULT SEEN, things_case light LIGHT RESULT, or things_case time or lamps "
-                "CASE...");
+    if (what == "many" && count > 2)
+        return TimeMany(*card, words + 2, static_cast<std::size_t>(count - 2));
+    return Fail("things_case draw CASE RESULT SEEN, things_case light LIGHT RESULT, or things_case time, lamps or "
+                "many CASE...");
 }

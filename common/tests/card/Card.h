@@ -54,9 +54,10 @@ struct Draw
 {
     std::string vertex, pixel; // Names of compiled shaders. Without a pixel half only the depth counts.
     const Mesh* mesh = nullptr;
-    std::vector<std::uint8_t> numbers;    // Push constants, at most 128 bytes.
-    std::vector<float> rows;              // The storage buffer of set 0.
-    std::vector<const Picture*> pictures; // The bindings of set 1.
+    std::vector<std::uint8_t> numbers;              // Push constants, at most 128 bytes.
+    std::vector<float> rows;                        // The storage buffer of set 0.
+    const std::vector<float>* sharedRows = nullptr; // Instead of `rows`: one buffer for all draws that name the same.
+    std::vector<const Picture*> pictures;           // The bindings of set 1.
     Laid laid = Laid::Covers;
     bool backs = true;   // Triangles whose corners run with the clock are drawn too.
     bool points = false; // Each corner as one pixel, instead of triangles. For a "seen_" vertex half.
@@ -66,6 +67,13 @@ struct Rectangle
 {
     std::int32_t x = 0, y = 0;
     std::uint32_t width = 0, height = 0;
+};
+
+// Nanoseconds.
+struct Spent
+{
+    double card = 0;
+    double processor = 0; // To write the commands down and hand them over.
 };
 
 class Card
@@ -91,6 +99,11 @@ public:
     // one is added to what is there, so that the card cannot leave out what lies behind.
     virtual bool Time(std::uint32_t width, std::uint32_t height, const Draw& draw, bool colour, double& nanoseconds,
                       std::string& error) = 0;
+
+    // The time for all these draws together in one pass, with colour, less an empty pass. They are laid as they say,
+    // and a pipeline is only set when it is another one than that of the draw before.
+    virtual bool TimeAll(std::uint32_t width, std::uint32_t height, const std::vector<Draw>& draws, Spent& spent,
+                         std::string& error) = 0;
 };
 } // namespace card
 

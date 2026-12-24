@@ -4,10 +4,12 @@
 
 #include <algorithm>
 #include <array>
+#include <chrono>
 #include <cstring>
 #include <fstream>
 #include <functional>
 #include <iterator>
+#include <map>
 #include <stdexcept>
 
 namespace card
@@ -25,7 +27,14 @@ void Must(VkResult result, const char* what)
         throw std::runtime_error(std::string(what) + ": Vulkan says " + std::to_string(result));
 }
 
-using Step = std::function<void(VkCommandBuffer)>;
+// What the last draw of a pass left set.
+struct Bound
+{
+    VkPipeline pipeline = VK_NULL_HANDLE;
+    VkBuffer rows = VK_NULL_HANDLE;
+};
+
+using Step = std::function<void(VkCommandBuffer, Bound&)>;
 
 struct Buffer
 {
@@ -155,48 +164,73 @@ public:
         return Try(error,
                    [&]
                    {
-                       if (!clock)
-                           throw std::runtime_error("this card has no clock");
                        const Target t = MakeTarget(width, height, colour);
                        const Step step = Prepare(draw, colour, Laid::Adds, 0);
-                       VkQueryPoolCreateInfo info{VK_STRUCTURE_TYPE_QUERY_POOL_CREATE_INFO};
-                       info.queryType = VK_QUERY_TYPE_TIMESTAMP;
-                       info.queryCount = 2;
-                       VkQueryPool pool;
-                       Must(vkCreateQueryPool(device, &info, nullptr, &pool), "a clock");
-                       Later([=] { vkDestroyQueryPool(device, pool, nullptr); });
-                       const auto once = [&](std::uint32_t times)
-                       {
-                           Run(
-                               [&](VkCommandBuffer c)
-                               {
-                                   vkCmdResetQueryPool(c, pool, 0, 2);
-                                   vkCmdWriteTimestamp(c, VK_PIPELINE_STAGE_TOP_OF_PIPE_BIT, pool, 0);
-                                   Pass(c, t, {0, 0, width, height}, {step}, times);
-                                   vkCmdWriteTimestamp(c, VK_PIPELINE_STAGE_BOTTOM_OF_PIPE_BIT, pool, 1);
-                               });
-                           std::uint64_t at[2] = {};
-                           Must(vkGetQueryPoolResults(device, pool, 0, 2, sizeof(at), at, 8,
-                                                      VK_QUERY_RESULT_64_BIT | VK_QUERY_RESULT_WAIT_BIT),
-                                "a clock");
-                           return static_cast<double>(at[1] - at[0]) *
-                                  static_cast<double>(properties.limits.timestampPeriod);
-                       };
-                       // Other programs use the card too, and can only make it slower: so the quickest of many counts.
-                       const auto quickest = [&](std::uint32_t times)
-                       {
-                           double best = 1e30;
-                           for (int i = 0; i < 15; ++i)
-                               best = std::min(best, once(times));
-                           return best;
-                       };
                        constexpr std::uint32_t TIMES = 200;
-                       once(TIMES);
-                       nanoseconds = (quickest(TIMES) - quickest(0)) / TIMES;
+                       nanoseconds = Measure(t, {step}, TIMES).card / TIMES;
+                   });
+    }
+
+    bool TimeAll(std::uint32_t width, std::uint32_t height, const std::vector<Draw>& draws, Spent& spent,
+                 std::string& error) override
+    {
+        return Try(error,
+                   [&]
+                   {
+                       const Target t = MakeTarget(width, height, true);
+                       std::vector<Step> steps;
+                       for (const Draw& d : draws)
+                           steps.push_back(Prepare(d, true, d.laid, 0));
+                       spent = Measure(t, steps, 1);
                    });
     }
 
 private:
+    // For all steps, so many times in one pass, less an empty pass.
+    Spent Measure(const Target& t, const std::vector<Step>& steps, std::uint32_t times)
+    {
+        if (!clock)
+            throw std::runtime_error("this card has no clock");
+        VkQueryPoolCreateInfo info{VK_STRUCTURE_TYPE_QUERY_POOL_CREATE_INFO};
+        info.queryType = VK_QUERY_TYPE_TIMESTAMP;
+        info.queryCount = 2;
+        VkQueryPool pool;
+        Must(vkCreateQueryPool(device, &info, nullptr, &pool), "a clock");
+        Later([=] { vkDestroyQueryPool(device, pool, nullptr); });
+        const auto once = [&](std::uint32_t so)
+        {
+            Spent spent;
+            spent.processor = Run(
+                [&](VkCommandBuffer c)
+                {
+                    vkCmdResetQueryPool(c, pool, 0, 2);
+                    vkCmdWriteTimestamp(c, VK_PIPELINE_STAGE_TOP_OF_PIPE_BIT, pool, 0);
+                    Pass(c, t, {0, 0, t.width, t.height}, steps, so);
+                    vkCmdWriteTimestamp(c, VK_PIPELINE_STAGE_BOTTOM_OF_PIPE_BIT, pool, 1);
+                });
+            std::uint64_t at[2] = {};
+            Must(vkGetQueryPoolResults(device, pool, 0, 2, sizeof(at), at, 8,
+                                       VK_QUERY_RESULT_64_BIT | VK_QUERY_RESULT_WAIT_BIT),
+                 "a clock");
+            spent.card = static_cast<double>(at[1] - at[0]) * static_cast<double>(properties.limits.timestampPeriod);
+            return spent;
+        };
+        // Other programs use the card too, and can only make it slower: so the quickest of many counts.
+        const auto quickest = [&](std::uint32_t so)
+        {
+            Spent best{1e30, 1e30};
+            for (int i = 0; i < 15; ++i)
+            {
+                const Spent now = once(so);
+                best = {std::min(best.card, now.card), std::min(best.processor, now.processor)};
+            }
+            return best;
+        };
+        once(times);
+        const Spent full = quickest(times), empty = quickest(0);
+        return {full.card - empty.card, full.processor - empty.processor};
+    }
+
     void Start()
     {
         std::uint32_t count = 0;
@@ -353,6 +387,10 @@ private:
             tidy.back()();
             tidy.pop_back();
         }
+        pipelines.clear();
+        meshes.clear();
+        loaded.clear();
+        shared.clear();
     }
     template <class F> bool Try(std::string& error, F f)
     {
@@ -483,9 +521,10 @@ private:
         const VkRect2D scissor{{to.x, to.y}, {to.width, to.height}};
         vkCmdSetViewport(c, 0, 1, &viewport);
         vkCmdSetScissor(c, 0, 1, &scissor);
+        Bound bound;
         for (std::uint32_t i = 0; i < times; ++i)
             for (const Step& step : steps)
-                step(c);
+                step(c, bound);
         vkCmdEndRenderPass(c);
     }
 
@@ -498,7 +537,8 @@ private:
         vkCmdCopyImageToBuffer(c, from.image, VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL, to.buffer, 1, &copy);
     }
 
-    template <class F> void Run(F f)
+    // Gives how long the processor was busy with it, in nanoseconds.
+    template <class F> double Run(F f)
     {
         VkCommandBufferAllocateInfo info{VK_STRUCTURE_TYPE_COMMAND_BUFFER_ALLOCATE_INFO};
         info.commandPool = commands;
@@ -508,6 +548,7 @@ private:
         Must(vkAllocateCommandBuffers(device, &info, &c), "commands");
         Later([=] { vkFreeCommandBuffers(device, commands, 1, &c); });
         VkCommandBufferBeginInfo begin{VK_STRUCTURE_TYPE_COMMAND_BUFFER_BEGIN_INFO};
+        const auto start = std::chrono::steady_clock::now();
         Must(vkBeginCommandBuffer(c, &begin), "commands");
         f(c);
         VkMemoryBarrier seen{VK_STRUCTURE_TYPE_MEMORY_BARRIER};
@@ -520,7 +561,9 @@ private:
         submit.commandBufferCount = 1;
         submit.pCommandBuffers = &c;
         Must(vkQueueSubmit(queue, 1, &submit, VK_NULL_HANDLE), "drawing");
+        const std::chrono::duration<double, std::nano> busy = std::chrono::steady_clock::now() - start;
         Must(vkQueueWaitIdle(queue), "drawing");
+        return busy.count();
     }
 
     VkShaderModule Shader(const std::string& name)
@@ -540,7 +583,25 @@ private:
         return module;
     }
 
+    // What draws of one call have in common is made once.
+    template <class K, class V, class F> static const V& Once(std::map<K, V>& made, const K& key, F make)
+    {
+        const auto found = made.find(key);
+        return found != made.end() ? found->second : made.emplace(key, make()).first->second;
+    }
+
     VkPipeline Pipeline(const Draw& d, bool colour, Laid laid)
+    {
+        std::string key = d.vertex + " " + d.pixel;
+        for (const std::uint32_t x : {std::uint32_t{colour}, static_cast<std::uint32_t>(laid), std::uint32_t{d.backs},
+                                      std::uint32_t{d.points}, std::uint32_t{d.mesh->strip}, d.mesh->rowBytes})
+            key += " " + std::to_string(x);
+        for (const Value& v : d.mesh->values)
+            key += " " + std::to_string(v.location) + ":" + std::to_string(v.floats) + ":" + std::to_string(v.offset);
+        return Once(pipelines, key, [&] { return MakePipeline(d, colour, laid); });
+    }
+
+    VkPipeline MakePipeline(const Draw& d, bool colour, Laid laid)
     {
         VkPipelineShaderStageCreateInfo stages[2] = {{VK_STRUCTURE_TYPE_PIPELINE_SHADER_STAGE_CREATE_INFO},
                                                      {VK_STRUCTURE_TYPE_PIPELINE_SHADER_STAGE_CREATE_INFO}};
@@ -683,9 +744,14 @@ private:
             throw std::runtime_error("this card cannot write from a vertex shader");
         const VkPipeline pipeline = Pipeline(d, colour, laid);
         const Mesh& m = *d.mesh;
-        const Buffer rows = MakeBuffer(m.rows.size(), VK_BUFFER_USAGE_VERTEX_BUFFER_BIT, m.rows.data());
-        const Buffer triangles =
-            MakeBuffer(m.triangles.size() * 2, VK_BUFFER_USAGE_INDEX_BUFFER_BIT, m.triangles.data());
+        const std::array<Buffer, 2> mesh =
+            Once(meshes, d.mesh,
+                 [&]
+                 {
+                     return std::array<Buffer, 2>{
+                         MakeBuffer(m.rows.size(), VK_BUFFER_USAGE_VERTEX_BUFFER_BIT, m.rows.data()),
+                         MakeBuffer(m.triangles.size() * 2, VK_BUFFER_USAGE_INDEX_BUFFER_BIT, m.triangles.data())};
+                 });
         const VkDescriptorPoolSize sizes[] = {{VK_DESCRIPTOR_TYPE_STORAGE_BUFFER, 2},
                                               {VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER, MOST_PICTURES}};
         VkDescriptorPoolCreateInfo poolInfo{VK_STRUCTURE_TYPE_DESCRIPTOR_POOL_CREATE_INFO};
@@ -715,39 +781,52 @@ private:
             write.pImageInfo = image;
             vkUpdateDescriptorSets(device, 1, &write, 0, nullptr);
         };
-        const Buffer numbers = MakeBuffer(d.rows.size() * 4, VK_BUFFER_USAGE_STORAGE_BUFFER_BIT, d.rows.data());
-        // At least room for what any "seen_" vertex half writes.
-        const Buffer written =
-            MakeBuffer(std::max(seen, d.points ? std::size_t{m.Rows()} * 128 : 0), VK_BUFFER_USAGE_STORAGE_BUFFER_BIT);
-        const VkDescriptorBufferInfo from{numbers.buffer, 0, VK_WHOLE_SIZE}, to{written.buffer, 0, VK_WHOLE_SIZE};
+        const auto fill = [&](const std::vector<float>& with)
+        { return MakeBuffer(with.size() * 4, VK_BUFFER_USAGE_STORAGE_BUFFER_BIT, with.data()); };
+        const Buffer numbers =
+            d.sharedRows ? Once(shared, d.sharedRows, [&] { return fill(*d.sharedRows); }) : fill(d.rows);
+        const VkDescriptorBufferInfo from{numbers.buffer, 0, VK_WHOLE_SIZE};
         give(ROWS_SET, 0, &from, nullptr);
-        give(SEEN_SET, 0, &to, nullptr);
+        if (d.points)
+        {
+            // At least room for what any "seen_" vertex half writes.
+            const Buffer written =
+                MakeBuffer(std::max(seen, std::size_t{m.Rows()} * 128), VK_BUFFER_USAGE_STORAGE_BUFFER_BIT);
+            const VkDescriptorBufferInfo to{written.buffer, 0, VK_WHOLE_SIZE};
+            give(SEEN_SET, 0, &to, nullptr);
+            if (out)
+                *out = written;
+        }
         if (d.pictures.size() > MOST_PICTURES)
             throw std::runtime_error("too many pictures");
         for (std::uint32_t i = 0; i < d.pictures.size(); ++i)
         {
-            const VkDescriptorImageInfo image = Load(*d.pictures[i]);
+            const VkDescriptorImageInfo image = Once(loaded, d.pictures[i], [&] { return Load(*d.pictures[i]); });
             give(PICTURES_SET, i, nullptr, &image);
         }
-        if (out)
-            *out = written;
 
         const std::vector<std::uint8_t> push = d.numbers;
         const std::uint32_t count = static_cast<std::uint32_t>(m.triangles.size()), corners = m.Rows();
         const bool points = d.points;
-        return [=](VkCommandBuffer c)
+        return [=](VkCommandBuffer c, Bound& bound)
         {
-            vkCmdBindPipeline(c, VK_PIPELINE_BIND_POINT_GRAPHICS, pipeline);
-            vkCmdBindDescriptorSets(c, VK_PIPELINE_BIND_POINT_GRAPHICS, layout, 0, 3, given.data(), 0, nullptr);
+            if (bound.pipeline != pipeline)
+                vkCmdBindPipeline(c, VK_PIPELINE_BIND_POINT_GRAPHICS, pipeline);
+            if (bound.rows != numbers.buffer)
+                vkCmdBindDescriptorSets(c, VK_PIPELINE_BIND_POINT_GRAPHICS, layout, ROWS_SET, 1, &given[ROWS_SET], 0,
+                                        nullptr);
+            bound = {pipeline, numbers.buffer};
+            vkCmdBindDescriptorSets(c, VK_PIPELINE_BIND_POINT_GRAPHICS, layout, PICTURES_SET, points ? 2 : 1,
+                                    &given[PICTURES_SET], 0, nullptr);
             vkCmdPushConstants(c, layout, BOTH, 0, static_cast<std::uint32_t>(push.size()), push.data());
             const VkDeviceSize zero = 0;
-            vkCmdBindVertexBuffers(c, 0, 1, &rows.buffer, &zero);
+            vkCmdBindVertexBuffers(c, 0, 1, &mesh[0].buffer, &zero);
             if (points)
             {
                 vkCmdDraw(c, corners, 1, 0, 0);
                 return;
             }
-            vkCmdBindIndexBuffer(c, triangles.buffer, 0, VK_INDEX_TYPE_UINT16);
+            vkCmdBindIndexBuffer(c, mesh[1].buffer, 0, VK_INDEX_TYPE_UINT16);
             vkCmdDrawIndexed(c, count, 1, 0, 0, 0);
         };
     }
@@ -765,6 +844,10 @@ private:
     VkPipelineLayout layout = VK_NULL_HANDLE;
     bool writes = false, clock = false, anisotropy = false, blocks = false;
     std::vector<std::function<void()>> tidy;
+    std::map<std::string, VkPipeline> pipelines;
+    std::map<const Mesh*, std::array<Buffer, 2>> meshes;
+    std::map<const Picture*, VkDescriptorImageInfo> loaded;
+    std::map<const std::vector<float>*, Buffer> shared;
 };
 } // namespace
 
