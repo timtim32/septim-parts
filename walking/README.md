@@ -80,10 +80,10 @@ It is made for commit `cf702b3f421e90f82c8310b0d1691bbc30db87b5`.
 
 - The tests use places made up in the test. Each is walked through at 30, 60 and 144 frames a second and at uneven frames from a 240th to a
   tenth of a second.
-- `tools/compare.py` walks 338 measured routes again, each at three rates, and compares them with today's game. The measurements are not in
+- `tools/compare.py` walks 336 measured routes again, each at three rates, and compares them with today's game. The measurements are not in
   this repository.
 
-What the comparison says now of 1014 tracks. "Same" means within the difference that today's game has with itself, and a little:
+What the comparison says now of 1008 tracks. "Same" means within the difference that today's game has with itself, and a little:
 
 | | Tracks | Same | Differ | Reach something else |
 |---|---|---|---|---|
