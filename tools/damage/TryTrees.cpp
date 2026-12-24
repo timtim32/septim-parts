@@ -67,9 +67,11 @@ void Try(const std::string&, const std::uint8_t* bytes, std::size_t size, Chance
     bool good = true;
     for (const Mesh& mesh : tree->branchLevels)
         for (const MeshPoint& p : mesh.points)
-            good = good && Finite(p.position) && Finite(p.normal);
+            good = good && Finite(p.position) && Finite(p.normal) && std::isfinite(p.across) &&
+                   std::isfinite(p.along) && std::isfinite(p.windWeight);
     for (const Leaf& leaf : tree->leaves)
-        good = good && Finite(leaf.centre) && Finite(leaf.normal) && leaf.card < tree->cards.size();
+        good = good && Finite(leaf.centre) && Finite(leaf.normal) && std::isfinite(leaf.windWeight) &&
+               leaf.card < tree->cards.size();
     if (!good)
         answer.Wrong("a tree with a number that is not finite, or a leaf without a card");
     for (const float nearness : {0.0f, 0.3f, 1.0f})

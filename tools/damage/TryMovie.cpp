@@ -22,7 +22,6 @@ using namespace septim::movie;
 
 std::vector<Good> Files()
 {
-    av_log_set_level(AV_LOG_QUIET);
     std::vector<Good> files;
     for (const char* name : {"stereo.avi", "mono.avi", "ac3.avi", "silent.avi"})
     {
@@ -154,6 +153,7 @@ void Play(std::unique_ptr<Source> source, bool loop, Answer& answer)
 
 void Try(const std::string&, const std::uint8_t* bytes, std::size_t size, Chance& chance, Answer& answer)
 {
+    av_log_set_level(AV_LOG_QUIET);
     const std::filesystem::path path = std::filesystem::u8path(SEPTIM_TEST_MEDIA) / "damaged.avi";
     std::ofstream(path, std::ios::binary)
         .write(reinterpret_cast<const char*>(bytes), static_cast<std::streamsize>(size));

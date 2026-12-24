@@ -3,19 +3,53 @@
 // them along, and a form that is left out would neither be counted nor belong to the `delete` below.
 #include "CountMemory.h"
 
+#include <algorithm>
 #include <atomic>
 #include <cstdlib>
 #include <new>
+#ifdef __APPLE__
+#include <malloc/malloc.h>
+#else
+#include <malloc.h>
+#endif
 
 namespace
 {
-std::atomic<std::size_t> bytes{0};
+// They can go below zero for a moment: what was taken before the begin may be given back after it.
+std::atomic<long long> held{0}, atBegin{0}, most{0};
+
+long long SizeOf(void* p)
+{
+#if defined(_WIN32)
+    return static_cast<long long>(_msize(p));
+#elif defined(__APPLE__)
+    return static_cast<long long>(malloc_size(p));
+#else
+    return static_cast<long long>(malloc_usable_size(p));
+#endif
+}
+void Raise(long long to)
+{
+    for (long long old = most; old < to && !most.compare_exchange_weak(old, to);)
+    {
+    }
+}
 
 void* Take(std::size_t size) noexcept
 {
-    bytes += size;
     // Who asks for this much is wrong, and need not bring the computer down.
-    return size <= std::size_t{1} << 30 ? std::malloc(size > 0 ? size : 1) : nullptr;
+    void* const p = size <= std::size_t{1} << 30 ? std::malloc(size > 0 ? size : 1) : nullptr;
+    if (p)
+        Raise(held += SizeOf(p));
+    else
+        Raise(held + static_cast<long long>(std::min(size, std::size_t{1} << 60)));
+    return p;
+}
+void Give(void* p) noexcept
+{
+    if (p)
+        held -= SizeOf(p);
+    std::free(p);
 }
 void* TakeOrThrow(std::size_t size)
 {
@@ -25,15 +59,21 @@ void* TakeOrThrow(std::size_t size)
 }
 } // namespace
 
-std::size_t damage::MemoryAsked() { return bytes.exchange(0); }
+void damage::BeginMemory()
+{
+    const long long now = held;
+    atBegin = now;
+    most = now;
+}
+std::size_t damage::MostMemory() { return static_cast<std::size_t>(most - atBegin); }
 
 void* operator new(std::size_t size) { return TakeOrThrow(size); }
 void* operator new[](std::size_t size) { return TakeOrThrow(size); }
 void* operator new(std::size_t size, const std::nothrow_t&) noexcept { return Take(size); }
 void* operator new[](std::size_t size, const std::nothrow_t&) noexcept { return Take(size); }
-void operator delete(void* p) noexcept { std::free(p); }
-void operator delete[](void* p) noexcept { std::free(p); }
-void operator delete(void* p, std::size_t) noexcept { std::free(p); }
-void operator delete[](void* p, std::size_t) noexcept { std::free(p); }
-void operator delete(void* p, const std::nothrow_t&) noexcept { std::free(p); }
-void operator delete[](void* p, const std::nothrow_t&) noexcept { std::free(p); }
+void operator delete(void* p) noexcept { Give(p); }
+void operator delete[](void* p) noexcept { Give(p); }
+void operator delete(void* p, std::size_t) noexcept { Give(p); }
+void operator delete[](void* p, std::size_t) noexcept { Give(p); }
+void operator delete(void* p, const std::nothrow_t&) noexcept { Give(p); }
+void operator delete[](void* p, const std::nothrow_t&) noexcept { Give(p); }

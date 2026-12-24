@@ -12,7 +12,7 @@ It asks of each reader:
 
 - no crash, and no byte read outside the file: build it with the sanitizers for that, see below;
 - an answer in time;
-- no more memory asked for than some times the size of the file (`least` and `times` in the reader's `Try….cpp`),
+- no more memory held at one moment than some times the size of the file (`least` and `times` in the reader's `Try….cpp`),
   and no more than 1 GB for what is done with it afterwards;
 - a file that is refused has a reason in words, and one that is read has none;
 - what was read can be used, and gives numbers that are finite;

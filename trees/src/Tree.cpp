@@ -17,8 +17,8 @@ constexpr std::uint32_t MOST_DETAIL = 8; // Levels of detail. The game's files h
 // The part of the leaves that a coarser level keeps, before what the file takes off. [own], from the numbers of leaves
 // that were measured.
 constexpr double KEPT_LEAVES = 0.63;
-// What one mesh of the game can hold: it counts points and triangles in 16 bits, and a leaf has 4 points. [code] A level
-// with more is thinned out; no tree of the game comes near.
+// What one mesh of the game can hold: it counts points and triangles in 16 bits, and a leaf has 4 points. [code] A
+// level with more is thinned out; no tree of the game comes near.
 constexpr std::size_t MOST_SHOWN = 65535, MOST_SHOWN_LEAVES = 16383;
 
 Vec3 ToVec3(const Place& p) { return {static_cast<float>(p.x), static_cast<float>(p.y), static_cast<float>(p.z)}; }
@@ -136,6 +136,22 @@ void MakeBranches(const TreeFile& file, const Trunk& trunk, const Growth& growth
         for (MeshPoint& p : mesh.points)
             p.shade = static_cast<float>(1 - dimming * Part(p.shade));
     }
+}
+
+// The rings were checked, but the bulges of a trunk, the wind and the places in the picture have numbers of their own.
+bool GoodNumbers(const Tree& tree)
+{
+    for (const Leaf& leaf : tree.leaves)
+        if (!std::isfinite(leaf.windWeight))
+            return false;
+    for (const Mesh& mesh : tree.branchLevels)
+        for (const MeshPoint& p : mesh.points)
+        {
+            const float far = std::fabs(p.position.x) + std::fabs(p.position.y) + std::fabs(p.position.z);
+            if (!(far < 1e10f) || !std::isfinite(p.across) || !std::isfinite(p.along) || !std::isfinite(p.windWeight))
+                return false;
+        }
+    return true;
 }
 
 void MakeCards(const TreeFile& file, Tree& tree)
@@ -327,6 +343,12 @@ std::optional<Tree> Grow(const TreeFile& file, std::uint32_t seed, const GrowSet
         }
     MakeLeaves(file, *trunk, *growth, wind, crown,
                file.leaves.darkened != 0 ? dimming(settings.leafDimming, Part(file.leaves.dimming)) : 0, tree);
+    if (!GoodNumbers(tree))
+    {
+        error = "a point of the trunk or of a branch is too far away, or its wind or picture has numbers that are too "
+                "large";
+        return std::nullopt;
+    }
     tree.fade = file.section9000.fade;
     Measure(tree);
     tree.trunkHeight = static_cast<float>(trunk->height);
