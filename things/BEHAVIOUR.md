@@ -12,7 +12,7 @@ Marks: `[code]` found in the present program by the describing side, `[counted]`
 Walls, houses, stones, furniture, weapons, animals, people and what they wear: most of what is drawn. One pair of shaders does
 all of it, in one draw for a thing. `[own]`
 
-Not its work: trunks and leaves (`foliage`), shadow maps (`shadows`), the rows of a mesh (`geometry`), ground, water and hair, and what reads the shadow maps.
+Not its work: trunks and leaves (`foliage`), shadow maps (`shadows`), the rows of a mesh (`geometry`), ground and water, and what reads the shadow maps.
 
 ## Light
 
@@ -88,6 +88,21 @@ A plain thing, with a soft light along its edges and two pictures that make each
 - The tone comes first, then the detail, the corner colour, the light and the fog. Alpha is that of the colour picture times "solid". `[point]`
 - All lamps are in one draw with the colour, where the game lays down the light first and the colour in a later draw. `[own]`
 - The ways of the light and to the eye come from the corners. At each pixel is as good. `[own]`
+
+## Hair
+
+A plain thing in the light of the sun, the sky and the lamps, with the ways of the light worked out at each pixel. `[code]`
+
+- **Colour:** a layer lies over the colour picture, by the alpha of the layer. Then times two times the hair colour of the person: 0.5 changes nothing. `[point]`
+- **The green of the corner colour** says how much a corner is hair: at 0 the hair colour does nothing, and there are no bands, as on a ribbon. Red and blue
+  do not count. `[point]`
+- **Bands of shine** come on top and do not take the colour. For them the hair is smoother than its bumps: the way the bump faces, with 2 added straight out,
+  made 1 long again. `[point]` Two numbers count, never below 0: how much that way looks to the light, and how much to the middle between light and eye.
+- **The sun gives two bands,** read from the alpha of a fixed picture of the game, the first number across and the second down. The first band is 0.7 of
+  it, in the colour of the sun. The second faces 3 degrees further from the right, is all of it, and takes the hair colour as well. `[point]`
+- **A lamp gives one:** 0.7 times the thirtieth power of 1 less the difference of the two numbers, in the colour of the lamp. `[point]`
+- All bands go by how much the surface without bumps looks to the light, by the alpha of the bump picture and by the green of the corner. They are not held at 1. `[point]`
+- **Alpha** is that of the colour picture times "solid", not that of the layer. Hair mixes. Fog goes over all of it. `[point]`
 
 ## Eyes
 

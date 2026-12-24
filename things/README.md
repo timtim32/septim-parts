@@ -36,6 +36,7 @@ lies behind something else, but not when the shader may throw pixels away.
 | `-DDEPTH`, the same for both halves | stone with depth: the alpha of the picture is a height. Not with `-DHOLES`. It always needs the eye |
 | `-DFINE`, the same for both halves | the ways of the light worked out at each pixel. For what the game draws with all lamps at once; see below. Not with `-DMATT` |
 | `-DSKIN`, the same for both halves | skin: light along its edges, and two pictures more. Never shine. Not with `-DDEPTH` |
+| `-DHAIR`, pixel half | hair, with two pictures more. Its vertex half is one with `-DFINE`. Goes with `-DLAMPS`, `-DHOLES` and `-DADDED` only |
 | `-DMATT`, the same for both halves | no shine from the lamps; the sun still shines. Quicker for a thing without shine and with many lamps |
 
 **Room for lamps costs room between the two halves:** 22 locations for 8 lamps, 88 numbers, or 14 with `-DMATT` or `-DSKIN`; `-DDEPTH` and `-DSKIN` take one more.
@@ -105,6 +106,15 @@ draw in a pass without them.
 `FACE_TONE` and `FACE_DETAIL` in [Things.h](include/septim/things/Things.h) are the bindings of its two pictures more. A body part without one
 takes a picture of one dot: 0.5 for the tone, 0.25 for the detail. All lamps go in the one draw, with the colour.
 
+### Hair
+
+`LAYER` and `BAND` are the bindings of its two pictures more. The band picture is one for all hair, the file `aniso.dds` among the effects of the
+game; the program loads it once. The hair colour goes into `Thing::ownLight`, as hair never glows. Hair always has its shine, so `SHINE`
+and `shinePower` do not count, but `shineLeft` does. It always needs the eye.
+
+Hair mixes, and has layers that lie over each other. Draw it in two parts, as everything that mixes and writes its depth: first with `-DHOLES` and a
+cut-off of 127, then the thinner rest without writing depth.
+
 ### Eyes
 
 The eye itself is a plain thing. On top of it comes a draw of the same mesh with `mirror.vert` and `mirror.frag`, that is added and writes no
@@ -140,6 +150,8 @@ own, such as one for what `End` is given, goes to location 1 or later.
 - **With `-DFINE` the corners give how the surface lies,** its right, up and facing, and each is made 1 long again at the pixel before the ways
   are measured against them.
 - **Depth is one read of the picture more,** and no search along the way to the eye, as in the game.
+- **The bands of hair are read from the largest size** of their picture. It is a table and not something that is seen, so the smaller sizes, which
+  spread the bands out, are not wanted.
 - **The mirror of an eye is worked out in the world** and at the corners, so its dots stay where they are when a head turns.
 - **A smooth end of the shine** where the light goes down, in place of a step.
 - **`precise` and `invariant` places.** Every shader puts a corner on the same spot to the last bit, so a second draw of a thing with other
