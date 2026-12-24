@@ -16,7 +16,7 @@ endif()
 
 if(SEPTIM_PARTS_TESTS)
     find_package(Threads REQUIRED)
-    add_executable(core_tests tests/TestBits.cpp tests/TestCore.cpp tests/TestLists.cpp)
+    add_executable(core_tests tests/TestBits.cpp tests/TestCore.cpp tests/TestLists.cpp tests/TestTables.cpp)
     target_link_libraries(core_tests PRIVATE septim_core septim_test Threads::Threads)
     add_test(NAME core COMMAND core_tests)
 endif()
