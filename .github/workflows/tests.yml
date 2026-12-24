@@ -111,7 +111,7 @@ jobs:
       # themselves find what goes out of bounds, and the other jobs keep the warning.
       - name: Configure with address and undefined behaviour checks
         run: >
-          cmake -S . -B build -DCMAKE_BUILD_TYPE=RelWithDebInfo -DSEPTIM_FETCH_JOLT=ON -DSEPTIM_SHADOWS_CARD=OFF
+          cmake -S . -B build -DCMAKE_BUILD_TYPE=RelWithDebInfo -DSEPTIM_FETCH_JOLT=ON
           -DCMAKE_CXX_FLAGS="-fsanitize=address,undefined -fno-sanitize-recover=all -fno-omit-frame-pointer -Wno-array-bounds -Wno-stringop-overread -Wno-stringop-overflow"
       - name: Build
         run: cmake --build build --parallel
