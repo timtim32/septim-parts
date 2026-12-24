@@ -2,6 +2,7 @@
 #include "septim/movie/OpenFile.h"
 
 #include "Colours.h"
+#include "PossibleFacts.h"
 
 #ifdef _MSC_VER
 #pragma warning(push)
@@ -37,6 +38,15 @@ constexpr AVRational kNanoseconds{1, 1'000'000'000};
 
 // Packets wait here when the file has the sound far from its pictures. A good movie needs a few megabytes at most.
 constexpr std::size_t kMaxWaiting = std::size_t{256} << 20;
+
+// A hole in the pictures or in the sound that is longer than kSmallHole must end within the movie, and none is longer than
+// kMaxHole. Otherwise the time in the file is damaged, and what comes next follows at once.
+constexpr Time kSmallHole = std::chrono::seconds(1);
+constexpr Time kMaxHole = std::chrono::minutes(10);
+
+// So that a sum with a time never leaves its type.
+constexpr std::int64_t kMaxPts = std::int64_t{1} << 61;
+bool GoodPts(std::int64_t pts) { return pts > -kMaxPts && pts < kMaxPts; } // AV_NOPTS_VALUE is not
 
 struct Free
 {
@@ -168,6 +178,7 @@ private:
     int NextPacket(Track& track);
     Read BreakOff(const std::string& why);
     void SoundFrameRead();
+    bool GoodHole(Time from, Time to) const;
 
     // First, so that it is closed last: the tracks point to streams in it.
     Ptr<AVFormatContext> file_;
@@ -184,6 +195,7 @@ private:
     std::int64_t firstPts_ = AV_NOPTS_VALUE;
     std::int64_t passPictures_ = 0;
     Time period_{};
+    Time length_{}; // by what the file says, or 0
     Time previous_{};
 
     Colours colours_;
@@ -206,6 +218,7 @@ bool FfmpegSource::OpenDecoder(Track& track)
     if (!track.decoder || avcodec_parameters_to_context(track.decoder.get(), track.stream->codecpar) < 0)
         return false;
     track.decoder->pkt_timebase = track.stream->time_base;
+    track.decoder->max_pixels = std::int64_t{kMaxSide} * kMaxSide;
     track.decoder->thread_count = 1; // the movie has a thread of its own already
     return avcodec_open2(track.decoder.get(), codec, nullptr) >= 0;
 }
@@ -274,7 +287,13 @@ bool FfmpegSource::Open(const std::filesystem::path& file, std::string& error)
         facts_.frames = av_rescale_q(s.duration, s.time_base, av_inv_q(rate));
         framesExact_ = av_cmp_q(s.time_base, av_inv_q(rate)) == 0;
     }
+    if (!PossibleFacts(facts_))
+    {
+        error = kImpossible;
+        return false;
+    }
     period_ = Time(av_rescale_q(1, av_inv_q(rate), kNanoseconds));
+    length_ = LengthByFacts(facts_);
 
     if (sound_.stream)
     {
@@ -414,15 +433,15 @@ Read FfmpegSource::ReadPicture(Time& time)
 
     std::swap(incoming_, picture_);
     const std::int64_t pts = picture_->best_effort_timestamp;
-    if (firstPts_ == AV_NOPTS_VALUE)
+    if (firstPts_ == AV_NOPTS_VALUE && GoodPts(pts))
         firstPts_ = pts;
     const bool first = passPictures_++ == 0;
     time = Time(-1);
-    if (pts != AV_NOPTS_VALUE)
+    if (GoodPts(pts))
         time = Time(av_rescale_q(pts - firstPts_, pictures_.stream->time_base, kNanoseconds));
     if (first)
-        time = std::max(time, Time(0));
-    else if (time <= previous_)
+        time = GoodHole(Time(0), time) ? std::max(time, Time(0)) : Time(0);
+    else if (time <= previous_ || !GoodHole(previous_, time))
         time = previous_ + period_;
     previous_ = time;
     return Read::Got;
@@ -550,19 +569,34 @@ Read FfmpegSource::ReadSound(std::int16_t* samples, std::size_t room, std::size_
     return Read::Again;
 }
 
+bool FfmpegSource::GoodHole(Time from, Time to) const
+{
+    if (to <= from) // Also what FFmpeg says when a time is too large for it.
+        return false;
+    const Time hole = to - from;
+    return hole <= kSmallHole || (hole <= kMaxHole && (length_ == Time(0) || to <= length_ + kSmallHole));
+}
+
 // Keeps the sound at its own time: silence for a hole, and nothing from before the first picture.
 void FfmpegSource::SoundFrameRead()
 {
     const std::int64_t pts = samples_->best_effort_timestamp;
-    if (pts == AV_NOPTS_VALUE)
+    if (!GoodPts(pts))
         return;
     const AVRational tick{1, facts_.soundRate};
     const std::int64_t first =
         firstPts_ == AV_NOPTS_VALUE ? 0 : av_rescale_q(firstPts_, pictures_.stream->time_base, tick);
-    const std::int64_t off = av_rescale_q(pts, sound_.stream->time_base, tick) - first - soundGiven_;
+    const std::int64_t due = av_rescale_q(pts, sound_.stream->time_base, tick);
+    if (!GoodPts(due) || !GoodPts(first))
+        return;
+    const std::int64_t off = due - first - soundGiven_;
     const std::int64_t allowed = facts_.soundRate / 50; // less than any packet, more than a rounded time is off
     if (off > allowed)
-        silence_ = off;
+    {
+        const auto timeOf = [&](std::int64_t frames) { return Time(av_rescale_q(frames, tick, kNanoseconds)); };
+        if (GoodHole(timeOf(soundGiven_), timeOf(due - first)))
+            silence_ = off;
+    }
     else if (off < -allowed)
         samplesUsed_ = static_cast<int>(std::min<std::int64_t>(-off, samples_->nb_samples));
 }

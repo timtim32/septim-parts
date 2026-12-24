@@ -2,7 +2,9 @@
 #include "Check.h"
 #include "Fakes.h"
 #include "Playback.h"
+#include "PossibleFacts.h"
 
+#include <cstdint>
 #include <cstdlib>
 
 using namespace septim::movie;
@@ -552,6 +554,23 @@ TEST_CASE("playback: a loop that breaks off starts again")
         CHECK_EQ(r.playback->Problem(), std::string("breaks off")); // said once
         CHECK(!r.spun);
     }
+}
+
+TEST_CASE("playback: how long the movie takes by what the file says")
+{
+    Facts facts;
+    facts.width = 64;
+    facts.height = 48;
+    facts.rateNum = 2997;
+    facts.rateDen = 100;
+    CHECK(PossibleFacts(facts) && LengthByFacts(facts) == Time(0));
+    facts.frames = 2997;
+    CHECK(LengthByFacts(facts) == 100s);
+    // The largest number a file can hold, with the slowest pictures: more than a Time can.
+    facts.frames = INT64_MAX;
+    facts.rateNum = 1;
+    facts.rateDen = 10;
+    CHECK(PossibleFacts(facts) && LengthByFacts(facts) == Time(1'000'000'000'000'000'000));
 }
 
 TEST_CASE("playback: a file without a good picture")

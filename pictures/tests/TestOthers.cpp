@@ -10,54 +10,6 @@ using namespace made;
 
 namespace
 {
-void PutShort(Bytes& to, std::size_t at, std::uint32_t number)
-{
-    to[at] = static_cast<std::uint8_t>(number);
-    to[at + 1] = static_cast<std::uint8_t>(number >> 8);
-}
-// Not `insert`: GCC 12 warns there of something that does not happen.
-void Append(Bytes& to, const Bytes& more)
-{
-    for (const std::uint8_t b : more)
-        to.push_back(b);
-}
-Bytes Bmp(std::uint32_t width, std::uint32_t height, std::uint32_t bits, const Bytes& palette, const Bytes& rows)
-{
-    Bytes b(54);
-    b[0] = 'B';
-    b[1] = 'M';
-    Put(b, 10, static_cast<std::uint32_t>(54 + palette.size()));
-    Put(b, 14, 40);
-    Put(b, 18, width);
-    Put(b, 22, height);
-    PutShort(b, 26, 1);
-    PutShort(b, 28, bits);
-    Append(b, palette);
-    Append(b, rows);
-    return b;
-}
-Bytes Tga(std::uint32_t kind, std::uint32_t width, std::uint32_t height, std::uint32_t bits, std::uint32_t order,
-          const Bytes& points, const Bytes& palette = {}, std::uint32_t colourBits = 0, std::uint32_t firstColour = 0)
-{
-    Bytes b(18);
-    b[0] = 3; // A name of three letters, which is skipped.
-    b[2] = static_cast<std::uint8_t>(kind);
-    if (colourBits)
-    {
-        b[1] = 1;
-        PutShort(b, 3, firstColour);
-        PutShort(b, 5, static_cast<std::uint32_t>(palette.size()) / ((colourBits + 7) / 8));
-        b[7] = static_cast<std::uint8_t>(colourBits);
-    }
-    PutShort(b, 12, width);
-    PutShort(b, 14, height);
-    b[16] = static_cast<std::uint8_t>(bits);
-    b[17] = static_cast<std::uint8_t>(order);
-    Append(b, {'a', 'b', 'c'});
-    Append(b, palette);
-    Append(b, points);
-    return b;
-}
 // The first level, blue first, or nothing.
 Bytes First(const Bytes& file, const char* name = "made.tga")
 {

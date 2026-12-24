@@ -4,6 +4,7 @@
 #include "Check.h"
 #include "Exact.h"
 #include "Fields.h"
+#include "Made.h"
 #include "Random.h"
 #include "septim/trees/Tree.h"
 
@@ -15,75 +16,11 @@
 
 using namespace septim::trees;
 using namespace septim::trees::detail;
+using namespace septim::trees::made;
 
 namespace
 {
 bool Near(double a, double b, double most) { return std::fabs(a - b) <= most; }
-
-Curve Flat(float value, float variation = 0)
-{
-    return {value, value, variation, {{0, 1, 1, 0, 0.1f}, {1, 1, 1, 0, 0.1f}}};
-}
-Curve Line(float from, float to, float variation = 0)
-{
-    return {from, to, variation, {{0, 0, 0.70710678f, 0.70710678f, 0}, {1, 1, 0.70710678f, 0.70710678f, 0}}};
-}
-
-BranchLevel Level(float length, float radius, float startAngle, std::uint32_t segments, float children)
-{
-    BranchLevel l;
-    l.bend = Line(0, 1, 10);
-    l.straightenStrength = Flat(0.3f);
-    l.wind = Flat(0.4f);
-    l.windAlong = Line(0, 1);
-    l.length = Flat(length);
-    l.radius = Flat(radius);
-    l.radiusAlong = Line(1, 0);
-    l.startAngle = Flat(startAngle);
-    l.straighten = Flat(0.6f);
-    l.sides = 5;
-    l.segments = segments;
-    l.children = children;
-    l.childrenTo = 1;
-    l.repeatAcross = l.repeatAlong = 1;
-    return l;
-}
-
-LeafKind Kind(float width, float height)
-{
-    LeafKind k;
-    k.colour = {1, 1, 1};
-    k.middle = {0.25f, 0.4f, 0};
-    k.relativeSize = {width, height, 0};
-    return k;
-}
-
-// 1000 units large, with a trunk of 500, 15 branches, and 5 smaller ones with leaves on each of those.
-TreeFile Made()
-{
-    TreeFile f;
-    f.general.size = 100;
-    f.general.levels = {Level(0.5f, 0.02f, -90, 10, 30), Level(0.2f, 0.01f, 60, 4, 25),
-                        Level(0.08f, 0.004f, 45, 3, 150), Level(0.03f, 0, 90, 1, 0)};
-    f.general.levels[0].childrenFrom = 0.3f;
-    f.levels15000.resize(4);
-    f.levels16000.resize(4);
-    for (Level16000& l : f.levels16000)
-        l.ringPower = 1;
-    f.leaves.kinds = {Kind(0.1f, 0.05f), Kind(0.06f, 0.08f)};
-    f.leaves.spacing = 0.3f;
-    f.leaves.spacingWithin = 2;
-    f.leaves.darkened = 1;
-    f.leaves.dimming = 0.6f;
-    f.section9000.branchLevels = 2;
-    f.section9000.leafLevels = 3;
-    f.section9000.fineBranches = 0.6f;
-    f.section9000.coarseBranches = 0.1f;
-    f.section9000.leafGrowth = 0.25f;
-    f.section9000.fade = 0.05f;
-    f.ending = Ending{0.5f, 0.75f, 0};
-    return f;
-}
 
 Tree Grown(const TreeFile& file, std::uint32_t seed, const GrowSettings& settings = {})
 {

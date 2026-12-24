@@ -183,6 +183,37 @@ TEST_CASE("decoder: a bad sound packet gives silence for that moment")
     CHECK(off < 20); // at its own time; this decoder adds a little noise. The tone goes up to 4096.
 }
 
+TEST_CASE("decoder: a time that is far too late does not stop the movie")
+{
+    const auto source = OpenGood(kMedia / "late.mkv");
+    REQUIRE(source);
+    for (int round = 0; round < 2; ++round)
+    {
+        Time last(0);
+        int pictures = 0;
+        for (Read r = Read::Again; r == Read::Again || r == Read::Got;)
+        {
+            Time time{};
+            r = source->ReadPicture(time);
+            if (r != Read::Got)
+                continue;
+            CHECK(pictures == 0 || (time > last && time - last < std::chrono::milliseconds(40)));
+            last = time;
+            ++pictures;
+        }
+        CHECK_EQ(pictures, kPictures);
+        const std::size_t samples = ReadSounds(*source).size();
+        CHECK(samples > 88200 - 2000 && samples < 88200 + 2000);
+    }
+}
+
+TEST_CASE("decoder: a picture that is too large is refused at once")
+{
+    std::string error;
+    CHECK(!OpenFile(kMedia / "wide.avi", error));
+    CHECK_EQ(error, std::string("impossible size or frame rate"));
+}
+
 TEST_CASE("decoder: a file without sound")
 {
     const auto source = OpenGood(kMedia / "silent.avi");

@@ -91,6 +91,8 @@ a background movie while another plays on top of it, and tells co-op guests abou
 - **Decoding that is too slow all the time:** at least two pictures a second are shown. `[own]`
 - **An error in the middle of a file** ends it there, like a file that breaks off. An error in the sound gives silence
   for that moment. `[own]`
+- **A time that makes no sense:** a picture or sound that comes more than a second after the one before it, and after the
+  end of the movie or more than ten minutes later, follows at once. `[own]`
 - **Four pictures** means those that the part itself keeps. What FFmpeg keeps inside does not count. `[own]`
 - **More than two channels:** the first two are played. `[own]`
 
