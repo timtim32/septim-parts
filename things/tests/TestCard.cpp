@@ -788,6 +788,74 @@ TEST_CASE("every shader puts a corner on the same spot to the last bit")
     }
 }
 
+TEST_CASE("a second draw with other shaders hits the same pixels at the same depth")
+{
+    card::Card* card = Here();
+    if (!card)
+        return;
+    std::uint32_t chance = 1;
+    const auto between = [&](float low, float high)
+    {
+        chance = chance * 1664525 + 1013904223;
+        return low + (high - low) * static_cast<float>(chance >> 8) / 16777216.0f;
+    };
+    for (const bool body : {false, true})
+    {
+        Square s;
+        s.numbers.has = SHINE | FOG;
+        const float some[4][4] = {{0.0171f, 0.0034f, -0.0019f, 0.137f},
+                                  {0.0031f, -0.0133f, 0.0115f, -0.054f},
+                                  {-0.0035f, -0.0081f, -0.0047f, 1.522f},
+                                  {-0.00353f, -0.00807f, -0.00473f, 1.532f}};
+        std::memcpy(s.numbers.toScreen, some, sizeof(some));
+        if (body)
+            s.bones = {0.9f, 0.1f, 0.3f, 7.7f, -0.2f, 1.1f, 0.13f, 3.1f, 0.31f, 0.07f, 0.93f, -1.9f,
+                       0.7f, 0.3f, 0.5f, 1.3f, 0.21f, 0.9f, 0.17f, 0.7f, 0.11f, 0.23f, 1.07f, 2.3f};
+        std::vector<Row> corners(300, s.rows[0]);
+        for (Row& row : corners)
+        {
+            row.place = {between(-40, 40), between(-40, 40), between(-40, 40)};
+            row.weights = {between(0, 0.3f), between(0, 0.3f), between(0, 0.3f)};
+            row.bones[1] = row.bones[3] = 1;
+        }
+        std::vector<float> first;
+        for (const char* kind : {"", "_matt"})
+            for (const int room : {0, 1, 2, 4, 8})
+            {
+                if (room == 0 && *kind)
+                    continue;
+                s.Room(room, kind);
+                s.lamps.clear();
+                for (int i = 0; i < room; ++i)
+                    s.Shine({5, 6, 7}, 100, {1, 1, 1});
+                card::Mesh mesh;
+                card::Draw draw;
+                REQUIRE(s.Give(mesh, draw));
+                mesh.rows.resize(corners.size() * sizeof(Row));
+                std::memcpy(mesh.rows.data(), corners.data(), mesh.rows.size());
+                mesh.triangles.clear();
+                for (std::uint16_t i = 0; i < 300; ++i)
+                    mesh.triangles.push_back(i);
+                mesh.strip = false;
+                const card::Picture white = OneDot({1, 1, 1, 1}), flat = OneDot({0.5f, 0.5f, 1, 1});
+                draw.pictures = {&white, &flat};
+                std::vector<float> depth, colour;
+                std::string error;
+                REQUIRE(card->Render(256, 256, {0, 0, 256, 256}, {draw}, &colour, depth, error));
+                if (first.empty())
+                    first = depth;
+                std::size_t covered = 0, other = 0;
+                for (std::size_t i = 0; i < depth.size(); ++i)
+                {
+                    covered += depth[i] < 1;
+                    other += depth[i] != first[i];
+                }
+                CHECK(covered > 10000);
+                CHECK_EQ(other, std::size_t{0});
+            }
+    }
+}
+
 TEST_CASE("a program hears how much a shadow can take, and at the end how much of the light was sun")
 {
     card::Card* card = Here();

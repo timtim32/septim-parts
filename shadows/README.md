@@ -62,7 +62,7 @@ with its constant 0 set to what `TestNumber` says: 1 the same, 2 below, 3 not th
 
 - **No matrix is taken apart.** "To screen" comes ready from the game; places in the world are so large that single
   floats would lose the last bits.
-- **One function for "to screen"** in all shapes, marked `precise`, so that a compiler does not work it out in two ways.
+- **One function for "to screen"** in all shapes, marked `precise` and `invariant`, so that a compiler does not work it out in two ways.
 - **The sun needs only three rows,** 48 bytes. The fourth goes along all the same: then lamps use the same shaders.
 - **Nothing is rounded in the shader.** An alpha counts as its nearest whole step, and the cut-off that the shader gets
   lies halfway between two of those: then a plain comparison says the same. `foliage` and `things` take that number from
