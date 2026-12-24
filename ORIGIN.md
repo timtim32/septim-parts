@@ -239,7 +239,7 @@ One row per source file. "Contact" is any earlier contact of the author with the
 | `foliage/tests/TestFoliage.cpp` | timtim32, with Claude, session `tree-part` | Own; what it expects follows from `foliage/BEHAVIOUR.md` | None |
 | `foliage/tests/TestCard.cpp` | timtim32, with Claude, session `tree-part` | Own; what it expects follows from `foliage/BEHAVIOUR.md` | None |
 | `foliage/tools/FoliageCase.cpp` | timtim32, with Claude, session `tree-part` | Own, begun as `shadows/tools/ShadowsCase.cpp`; the layout of the recordings of the describing side | None |
-| `foliage/tools/compare_cases.py` | timtim32, with Claude, session `tree-part` | Own; calls the `compare.py` of the describing side, nothing copied from it | None |
+| `foliage/tools/compare_cases.py` | timtim32, with Claude, session `tree-part`, then `render-part` | Own; calls the `compare.py` of the describing side, nothing copied from it | None |
 | `things/include/septim/things/Things.h` | timtim32, with Claude, session `tree-part` | `things/BEHAVIOUR.md` | None |
 | `ground/BEHAVIOUR.md` | None |
 | `things/shaders/numbers.glsl` | timtim32, with Claude, session `tree-part` | `things/BEHAVIOUR.md`; the public specification of GLSL | None |
@@ -254,7 +254,7 @@ One row per source file. "Contact" is any earlier contact of the author with the
 | `things/tests/openings/openings.glsl` | timtim32, with Claude, session `tree-part` | Own | None |
 | `things/tests/TestCard.cpp` | timtim32, with Claude, session `tree-part` | Own; what it expects follows from `things/BEHAVIOUR.md` | None |
 | `things/tools/ThingsCase.cpp` | timtim32, with Claude, session `tree-part` | Own, begun as `foliage/tools/FoliageCase.cpp`; the layout of the recordings of the describing side | None |
-| `things/tools/compare_cases.py` | timtim32, with Claude, session `tree-part` | Own, begun as `foliage/tools/compare_cases.py`; calls the `compare.py` of the describing side, nothing copied from it | None |
+| `things/tools/compare_cases.py` | timtim32, with Claude, session `tree-part`, then `render-part` | Own, begun as `foliage/tools/compare_cases.py`; calls the `compare.py` of the describing side, nothing copied from it | None |
 | `ground/include/septim/ground/Ground.h` | timtim32, with Claude, session `tree-part` | `ground/BEHAVIOUR.md`; begun as `things/include/septim/things/Things.h` | None |
 | `ground/shaders/numbers.glsl` | timtim32, with Claude, session `tree-part` | `ground/BEHAVIOUR.md`; the public specification of GLSL | None |
 | `ground/shaders/pictures.glsl` | timtim32, with Claude, session `tree-part` | `ground/BEHAVIOUR.md`; the public specification of GLSL | None |
@@ -267,7 +267,7 @@ One row per source file. "Contact" is any earlier contact of the author with the
 | `ground/tests/openings/openings.glsl` | timtim32, with Claude, session `tree-part` | Own, begun as `things/tests/openings/openings.glsl` | None |
 | `ground/tests/TestCard.cpp` | timtim32, with Claude, session `tree-part` | Own; what it expects follows from `ground/BEHAVIOUR.md` | None |
 | `ground/tools/GroundCase.cpp` | timtim32, with Claude, session `tree-part` | Own, begun as `things/tools/ThingsCase.cpp`; the layout of the recordings of the describing side | None |
-| `ground/tools/compare_cases.py` | timtim32, with Claude, session `tree-part` | Own, begun as `things/tools/compare_cases.py`; calls the `compare.py` of the describing side, nothing copied from it | None |
+| `ground/tools/compare_cases.py` | timtim32, with Claude, session `tree-part`, then `render-part` | Own, begun as `things/tools/compare_cases.py`; calls the `compare.py` of the describing side, nothing copied from it | None |
 | `ground/include/septim/ground/Grass.h` | timtim32, with Claude, session `tree-part` | `ground/BEHAVIOUR.md`; how a turn is written as four numbers is common mathematics | None |
 | `ground/shaders/grass_numbers.glsl` | timtim32, with Claude, session `tree-part` | `ground/BEHAVIOUR.md`; the public specification of GLSL | None |
 | `ground/shaders/grass_wind.glsl` | timtim32, with Claude, session `tree-part` | `ground/BEHAVIOUR.md`; the public specification of GLSL | None |
@@ -275,7 +275,7 @@ One row per source file. "Contact" is any earlier contact of the author with the
 | `ground/shaders/grass.frag` | timtim32, with Claude, session `tree-part` | `ground/BEHAVIOUR.md`; the public specification of GLSL | None |
 | `ground/tests/TestGrass.cpp` | timtim32, with Claude, session `tree-part` | Own; what it expects follows from `ground/BEHAVIOUR.md` | None |
 | `ground/tools/GrassCase.cpp` | timtim32, with Claude, session `tree-part` | Own; the layout of the recordings of the describing side | None |
-| `ground/tools/compare_grass.py` | timtim32, with Claude, session `tree-part` | Own, begun as `ground/tools/compare_cases.py`; calls the `compare.py` of the describing side, nothing copied from it | None |
+| `ground/tools/compare_grass.py` | timtim32, with Claude, session `tree-part`, then `render-part` | Own, begun as `ground/tools/compare_cases.py`; calls the `compare.py` of the describing side, nothing copied from it | None |
 | `sky/include/septim/sky/Sky.h` | timtim32, with Claude, session `render-part` | `sky/BEHAVIOUR.md` | None |
 | `sky/src/Sky.cpp` | timtim32, with Claude, session `render-part` | `sky/BEHAVIOUR.md` | None |
 | `sky/shaders/at_far_end.glsl` | timtim32, with Claude, session `render-part` | `sky/BEHAVIOUR.md`; the public specification of GLSL | None |
@@ -352,6 +352,7 @@ One row per source file. "Contact" is any earlier contact of the author with the
 | `common/jolt/include/septim/jolt/Start.h` | timtim32, with Claude (session `bodies-part`) | Own; calls Jolt Physics (MIT), nothing copied from it | None |
 | `common/jolt/src/Start.cpp` | timtim32, with Claude (session `bodies-part`) | Own; calls Jolt Physics (MIT), nothing copied from it | None |
 | `common/jolt/tests/TestTogether.cpp` | timtim32, with Claude (session `bodies-part`) | Own; calls Jolt Physics (MIT), nothing copied from it | None |
+| `common/tools/comparing.py` | timtim32, with Claude, session `render-part` | Own, begun as what the `compare_cases.py` of the parts had in common | None |
 | `bodies/include/septim/bodies/Shape.h` | timtim32, with Claude (session `bodies-part`) | The describing side's page on loose things, and `bodies/BEHAVIOUR.md` | None |
 | `bodies/include/septim/bodies/Joint.h` | timtim32, with Claude (session `bodies-part`) | The describing side's page on loose things: what the joints of the files allow | None |
 | `bodies/include/septim/bodies/World.h` | timtim32, with Claude (session `bodies-part`) | The describing side's page on loose things, and `bodies/BEHAVIOUR.md` | None |
@@ -404,7 +405,7 @@ One row per source file. "Contact" is any earlier contact of the author with the
 | `water/tests/TestSurface.cpp` | timtim32, with Claude, session in `~/Projects/septim-parts` | Own; what it expects follows from `water/SURFACE.md` | None |
 | `water/tests/TestSurfaceCard.cpp` | timtim32, with Claude, session in `~/Projects/septim-parts` | Own, its beginning as in `things/tests/TestCard.cpp`; what it expects follows from the tables of the describing side's page | None |
 | `water/tools/SurfaceCase.cpp` | timtim32, with Claude, session in `~/Projects/septim-parts` | Own, begun as `things/tools/ThingsCase.cpp`; the layout of the recordings of the describing side | None |
-| `water/tools/compare_surface.py` | timtim32, with Claude, session in `~/Projects/septim-parts` | Own, begun as `things/tools/compare_cases.py`; calls the `compare.py` of the describing side, nothing copied from it | None |
+| `water/tools/compare_surface.py` | timtim32, with Claude, session in `~/Projects/septim-parts`, then `render-part` | Own, begun as `things/tools/compare_cases.py`; calls the `compare.py` of the describing side, nothing copied from it | None |
 
 **ByroRedux and the tree files.** `trees/` rests on the notes and the tag table in `crates/spt` of
 [ByroRedux](https://github.com/matiaszanolli/ByroRedux), as they were on 2026-11-18, commit

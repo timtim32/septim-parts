@@ -1,50 +1,20 @@
 """python3 -I water/tools/compare_surface.py PROGRAM FOLDER: draws the recorded water and lava of the describing side on the graphics card
 and works them out once more by hand, and lets its compare.py judge both. PROGRAM is surface_case, FOLDER the one of the page, with
 compare.py, water.json, cases and pictures. The recordings come from the game and are not in this repository."""
-import concurrent.futures
-import glob
-import importlib.util
-import json
 import math
 import os
 import struct
-import subprocess
 import sys
-import tempfile
+
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '../../common/tools'))
+import comparing
+from comparing import cut, dot, dots, held, read, run
 
 GROUPS = ('near', 'shore', 'wading', 'far', 'near without mirror', 'inside', 'inside without mirror', 'under', 'lava')
 
 
-def run(program, *words):
-    done = subprocess.run([program, *words], capture_output=True, text=True)
-    if done.returncode:
-        sys.exit('%s: %s' % (words[1], done.stderr.strip()))
-
-
-def floats(path, each):
-    with open(path, 'rb') as f:
-        data = f.read()
-    values = struct.unpack('<%df' % (len(data) // 4), data)
-    return [values[i:i + each] for i in range(0, len(values), each)]
-
-
-def load(folder):
-    spec = importlib.util.spec_from_file_location('compare', os.path.join(folder, 'compare.py'))
-    module = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(module)
-    return module
-
-
-def dot(a, b):
-    return sum(x * y for x, y in zip(a, b))
-
-
 def mix(a, b, t):
     return [x + (y - x) * t for x, y in zip(a, b)]
-
-
-def held(x):
-    return min(max(x, 0), 1)
 
 
 def lean(picture):
@@ -143,31 +113,18 @@ def shader(case, compare):
 
 
 def drawn(program, folder, path):
-    compare = load(folder)
-    with open(path, encoding='utf-8') as f:
-        case = json.load(f)
-    with tempfile.TemporaryDirectory() as temporary:
-        out = [os.path.join(temporary, n) for n in ('result', 'seen')]
-        run(program, 'draw', path, *out)
-        colours, corners = floats(out[0], 4), floats(out[1], 10)
-    width = case['colours']['width']
+    compare = comparing.load(folder)
+    case, colours, places, values, _ = comparing.draw(program, path, 4)
     rows, at = bytes.fromhex(case['rows']), case['values']['picture place'][0]
-    places = [c[:4] for c in corners]
-    values = [[*c[4:], *struct.unpack_from('<2f', rows, i * case['row_bytes'] + at)] for i, c in enumerate(corners)]
-    return [('card', *compare.judge(case, {(i % width, i // width): c for i, c in enumerate(colours) if c[0] >= 0})),
+    values = [[*v, *struct.unpack_from('<2f', rows, i * case['row_bytes'] + at)] for i, v in enumerate(values)]
+    return [('card', *compare.judge(case, dots(case, colours))),
             ('by hand', *compare.judge(case, compare.draw(case, places, values, shader(case, compare)))),
             ('corners', *compare.corners(case, places))]
 
 
 def points(program, folder, path):
-    compare = load(folder)
-    with open(path, encoding='utf-8') as f:
-        every = json.load(f)
-    with tempfile.TemporaryDirectory() as temporary:
-        out = os.path.join(temporary, 'points')
-        run(program, 'points', path, out)
-        results = floats(out, 10)
-    judged, first = [], 0
+    compare, every = comparing.load(folder), read(path)
+    judged, first, results = [], 0, cut(run(program, 'points', path)[0], 10)
     for group in GROUPS:
         rest = iter(results[first:first + len(every[group])])
         first += len(every[group])
@@ -188,24 +145,10 @@ def points(program, folder, path):
 
 
 def main(program, folder):
-    cases = [(points, os.path.join(folder, 'water.json'))]
-    for path in sorted(glob.glob(os.path.join(folder, 'cases', '*.json'))):
-        cases.append((drawn, path))
-    bad = 0
-    with concurrent.futures.ProcessPoolExecutor(3) as pool:
-        for results in pool.map(call, [(f, program, folder, p) for f, p in cases]):
-            for what, good, text in results:
-                bad += not good
-                print('good ' if good else 'WRONG', '%-8s' % what, text, flush=True)
-    print('%d draws and water.json, %d wrong' % (len(cases) - 1, bad))
-    return 1 if bad or len(cases) < 2 else 0
-
-
-def call(work):
-    return work[0](*work[1:])
+    draws = comparing.cases(folder)
+    return comparing.judge([(points, program, folder, os.path.join(folder, 'water.json'))] + [(drawn, program, folder, p) for p in draws],
+                           '%d draws and water.json' % len(draws))
 
 
 if __name__ == '__main__':
-    if len(sys.argv) != 3:
-        sys.exit(__doc__)
-    sys.exit(main(*(os.path.abspath(a) for a in sys.argv[1:])))
+    sys.exit(main(*comparing.words(__doc__)))
