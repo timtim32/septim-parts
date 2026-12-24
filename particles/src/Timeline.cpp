@@ -53,14 +53,20 @@ double RateOn(const std::vector<TimedValue>& values, double lineFrom, double mom
     return rate;
 }
 
+// Half of the last digit that a 32-bit number has just below this one.
+double HalfDigit(double v)
+{
+    const auto number = std::fabs(static_cast<float>(v));
+    return (static_cast<double>(number) - static_cast<double>(std::nextafter(number, 0.0f))) / 2;
+}
+
 // The number in a round is rounded down: 8.9999991 is 8. But below a whole number, less than half of the last digit of
-// a 32-bit number there does not count: 29.9999995 is 30. The files hold many of both.
-double Whole(double born)
+// a 32-bit number there does not count: 29.9999995 is 30. The files hold many of both. `unsure`: how many births more
+// there may be because the moments of a line are rounded.
+double Whole(double born, double unsure)
 {
     const double above = std::ceil(born);
-    const auto number = static_cast<float>(above);
-    const double digit = static_cast<double>(number) - static_cast<double>(std::nextafter(number, 0.0f));
-    return (above - born) * 2 < digit ? above : std::floor(born);
+    return above - born < std::max(HalfDigit(above), unsure) ? above : std::floor(born);
 }
 
 bool IsOn(const std::vector<TimedValue>& values, double moment)
@@ -106,7 +112,7 @@ std::shared_ptr<const Timeline> Timeline::Make(const Births& births, std::string
 
         const double most =
             births.mostASecond > 0 ? std::min(MOST_A_SECOND, static_cast<double>(births.mostASecond)) : MOST_A_SECOND;
-        double born = 0, secondsOn = 0;
+        double born = 0, secondsOn = 0, unsure = 0;
         for (std::size_t i = 0; i + 1 < moments.size(); ++i)
         {
             const double from = moments[i];
@@ -134,11 +140,16 @@ std::shared_ptr<const Timeline> Timeline::Make(const Births& births, std::string
                     continue;
                 line->stretches.push_back({cuts[k], length, a, (b - a) / length, born});
                 born += (a + b) / 2 * length;
+                // Moments in a file are 32-bit numbers. A burst that climbs to its last moment late in a long round
+                // asks for 1.999998 births and means 2. Births that do not change are counted without this, as
+                // measured.
+                if (a != b)
+                    unsure += (a + b) / 2 * (HalfDigit(from) + HalfDigit(to));
             }
         }
         // The seconds count as the nearest 32-bit number.
         if (secondsOn > 0)
-            line->total = Whole(born * (static_cast<double>(static_cast<float>(secondsOn)) / secondsOn));
+            line->total = Whole(born * (static_cast<double>(static_cast<float>(secondsOn)) / secondsOn), unsure);
         return line;
     }
     catch (...)

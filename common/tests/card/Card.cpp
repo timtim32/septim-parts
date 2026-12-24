@@ -632,7 +632,7 @@ private:
         std::string key = d.vertex + " " + d.pixel;
         for (const std::uint32_t x : {std::uint32_t{colour}, static_cast<std::uint32_t>(laid), std::uint32_t{d.backs},
                                       std::uint32_t{d.writesDepth}, std::uint32_t{d.points},
-                                      std::uint32_t{d.mesh->strip}, std::uint32_t{d.oneSampler}})
+                                      std::uint32_t{d.mesh->strip}, std::uint32_t{d.oneSampler}, d.constant})
             key += " " + std::to_string(x);
         for (const Mesh* m : {d.mesh, d.copies})
         {
@@ -659,11 +659,13 @@ private:
         const VkSpecializationInfo told{1, &entry, sizeof(corners), &corners};
         if (d.points)
             stages[0].pSpecializationInfo = &told;
+        const VkSpecializationInfo constant{1, &entry, sizeof(d.constant), &d.constant};
         if (!d.pixel.empty())
         {
             stages[1].stage = VK_SHADER_STAGE_FRAGMENT_BIT;
             stages[1].module = Shader(d.pixel);
             stages[1].pName = "main";
+            stages[1].pSpecializationInfo = &constant;
         }
 
         static const VkFormat floats[] = {VK_FORMAT_R32_SFLOAT,         VK_FORMAT_R32G32_SFLOAT,

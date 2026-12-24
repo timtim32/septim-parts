@@ -63,7 +63,8 @@ enum class Laid
 
 struct Draw
 {
-    std::string vertex, pixel; // Names of compiled shaders. Without a pixel half only the depth counts.
+    std::string vertex, pixel;  // Names of compiled shaders. Without a pixel half only the depth counts.
+    std::uint32_t constant = 0; // For constant 0 of the pixel half, when it has one.
     const Mesh* mesh = nullptr;
     const Mesh* copies = nullptr;      // Draws the mesh once for each row of this one, that has no triangles.
     std::vector<std::uint8_t> numbers; // Push constants, at most 128 bytes.
