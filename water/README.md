@@ -204,7 +204,7 @@ and lets the `compare.py` of the describing side judge them, each twice: as the 
 | Water that fills most of the picture, with a shore (`day-steep`) | 29 | 873,505 |
 | The same in a cave (`cave-steep`) | 21 | 921,600 |
 | Far water (`day-far`) | 2.6 | 89,392 |
-| A patch of who wades, close by (`wading-near`) | 32 to 44 | 740,565 |
+| A patch of who wades, close by (`wading-near`) | 29 to 44 | 740,565 |
 | Lava (`lava-steep`) | 17 | 827,182 |
 | From below (`under`) | 12 | 575,911 |
 
