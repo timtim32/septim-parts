@@ -26,9 +26,9 @@ struct Hit
     Vec normal;     // From the thing to him.
     JPH::BodyID body;
     JPH::SubShapeID id;
-    float deep = 0;     // How far it was in there from the start.
+    float deep = 0;      // How far it was in there from the start.
     bool behind = false; // Of a ray: it met the surface from behind.
-    JPH::BodyID within; // Something that his middle is in. It does not count as a hit.
+    JPH::BodyID within;  // Something that his middle is in. It does not count as a hit.
 };
 
 // A surface that a line goes through.

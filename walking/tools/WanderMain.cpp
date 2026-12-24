@@ -171,11 +171,13 @@ int main(int argc, char** argv)
                 const std::size_t count = sets.lettingOut.size();
                 return count == 0 ? 0 : sets.lettingOut[static_cast<std::size_t>(of * static_cast<double>(count - 1))];
             };
-            std::printf("%s: %ld inside: %d out, %d fell, %d left, %d out of sight; %ld stood well, %d moved\n",
-                        one.first.c_str(), sets.inside, sets.out, sets.fell, sets.left, sets.behind, sets.well, sets.moved);
-            std::printf("  microseconds to let out: %.0f in the middle, %.0f in the slowest of a hundred, %.0f at most; %.1f "
-                        "a step after it\n",
-                        part(0.5), part(0.99), part(1), sets.later / static_cast<double>(std::max(1L, sets.steps)));
+            std::printf("%s: %ld inside: %d out, %d fell, %d left, %d outside; %ld stood well, %d moved\n",
+                        one.first.c_str(), sets.inside, sets.out, sets.fell, sets.left, sets.outside, sets.well,
+                        sets.moved);
+            std::printf(
+                "  microseconds to let out: %.0f in the middle, %.0f in the slowest of a hundred, %.0f at most; %.1f "
+                "a step after it\n",
+                part(0.5), part(0.99), part(1), sets.later / static_cast<double>(std::max(1L, sets.steps)));
             for (const std::string& what : sets.first)
                 std::printf("  %s\n", what.c_str());
             continue;

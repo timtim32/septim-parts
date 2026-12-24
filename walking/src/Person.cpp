@@ -50,7 +50,7 @@ constexpr float STAIRS = 2.1f;  // How steep stairs may be: he runs up 24 high a
 constexpr float INSIDE = 2.0f;  // Who is less deep in something has room there: the next step pushes him out.
 constexpr float SEES = 2000.0f; // Who is in a rock sees it from behind on every side, when it is not bigger than this.
 constexpr float OUT = 400.0f;   // As far as he is let out of something at most,
-constexpr float AGAIN = 5.0f;      // and this many seconds later once more, when there was no room.
+constexpr float AGAIN = 5.0f;   // and this many seconds later once more, when there was no room.
 constexpr float DEEPEST = 2000.0f; // There must be ground under that place, at most so far.
 constexpr float LEAN = 0.1f;       // Seconds until a third of a new lean is left.
 
@@ -509,10 +509,10 @@ public:
         return person.inWater && person.feet.z - shape.sink + shape.swims > ask.surface - RAISED;
     }
 
-    // Who is inside something goes to the nearest place where there is room. Not to the other side of anything else: from
-    // his middle the way there goes only through what his middle is in, and out of that once. So it opens no way through
-    // a wall or a floor. Only who was just set down, and has no such place, may have been behind a wall or under the
-    // ground: he comes back through that from behind.
+    // Who is inside something goes to the nearest place where there is room. Not to the other side of anything else:
+    // from his middle the way there goes only through what his middle is in, and out of that once. So it opens no way
+    // through a wall or a floor. Only who was just set down, and has no such place, may have been behind a wall or
+    // under the ground: he comes back through that from behind.
     bool LetOut(bool wasSetDown)
     {
         const Vec middle = BodyAt(person.feet);
@@ -532,7 +532,8 @@ public:
             Line line{way, isOut() ? 0 : OUT, OUT, 0};
             for (const Crossing& c : crossings)
             {
-                const auto holder = std::find_if(in.begin(), in.end(), [&c](const Holder& h) { return h.body == c.body; });
+                const auto holder =
+                    std::find_if(in.begin(), in.end(), [&c](const Holder& h) { return h.body == c.body; });
                 if (holder == in.end() || holder->times == 0)
                 {
                     line.to = c.part * OUT;
@@ -545,7 +546,8 @@ public:
             Add(straight, line, deep);
             for (std::size_t i = 0; wasSetDown && i < crossings.size(); ++i)
                 if (crossings[i].leaves)
-                    Add(back, {way, crossings[i].part * OUT, i + 1 < crossings.size() ? crossings[i + 1].part * OUT : OUT, 0},
+                    Add(back,
+                        {way, crossings[i].part * OUT, i + 1 < crossings.size() ? crossings[i + 1].part * OUT : OUT, 0},
                         deep);
         };
         for (const float up : {0.0f, 0.5f, 0.87f, -0.7f})
@@ -562,7 +564,9 @@ public:
         look({0, 0, -1});
 
         const Vec before = person.feet;
-        if (Search(before, straight, true) || Search(before, back, true) || Search(before, straight, false))
+        const bool behind = holders.empty() && !IsOpen(middle);
+        if (Search(before, behind ? back : straight, true) || Search(before, behind ? straight : back, true) ||
+            Search(before, straight, false))
         {
             Settle();
             return true;
@@ -637,8 +641,8 @@ private:
     {
         while (!lines.empty())
         {
-            const auto line =
-                std::min_element(lines.begin(), lines.end(), [](const Line& a, const Line& b) { return a.next < b.next; });
+            const auto line = std::min_element(lines.begin(), lines.end(),
+                                               [](const Line& a, const Line& b) { return a.next < b.next; });
             const float more = Lacks(from + line->way * line->next, mustBeOpen);
             if (more <= 0)
                 return true;

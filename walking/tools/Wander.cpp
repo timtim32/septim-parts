@@ -1,5 +1,7 @@
 #include "Wander.h"
 
+#include <Jolt/Physics/Body/Body.h>
+#include <Jolt/Physics/Body/BodyLock.h>
 #include <Jolt/Physics/Collision/CastResult.h>
 #include <Jolt/Physics/Collision/RayCast.h>
 
@@ -29,6 +31,32 @@ bool Between(const World& world, Vec a, Vec b, float up)
         return false;
     JPH::RayCastResult hit;
     return world.query->CastRay(JPH::RRayCast(from, JPH::Vec3(to - from)), hit);
+}
+
+// Are most surfaces around it seen from behind?
+bool Outside(const World& world, const Vec& at, float up)
+{
+    const float u = world.unit;
+    int front = 0, behind = 0;
+    for (int i = 0; i < 60; ++i)
+    {
+        // Evenly over all directions.
+        const float z = 1 - (static_cast<float>(i) + 0.5f) / 30, flat = std::sqrt(1 - z * z);
+        const float turn = static_cast<float>(i) * 2.3999632f;
+        const JPH::RRayCast ray(JPH::RVec3(at.x * u, at.y * u, (at.z + up) * u),
+                                JPH::Vec3(flat * std::sin(turn), flat * std::cos(turn), z) * (3000 * u));
+        JPH::RayCastResult hit;
+        if (!world.query->CastRay(ray, hit))
+            continue;
+        const JPH::BodyLockRead lock(*world.bodies, hit.mBodyID);
+        if (lock.Succeeded())
+            ++(lock.GetBody()
+                               .GetWorldSpaceSurfaceNormal(hit.mSubShapeID2, ray.GetPointOnRay(hit.mFraction))
+                               .Dot(ray.mDirection) > 0
+                       ? behind
+                       : front);
+    }
+    return behind > front;
 }
 
 // Does any way lead on from here? Also with a jump, if he can, and also when he turns to it first.
@@ -212,11 +240,16 @@ void SetDown(const Scene& place, const std::vector<Vec>& starts, const Settings&
         person.Step(world, {}, 1.0f / 60);
     const std::chrono::duration<double, std::micro> one = after - begin, rest = std::chrono::steady_clock::now() - next;
     report.lettingOut.push_back(one.count());
-    if (room && Between(world, here, there, high))
-        ++report.behind;
+    if (room && Outside(world, there, high))
+    {
+        ++report.outside;
+        tell("outside", at, there);
+    }
     report.later += rest.count();
     report.steps += 60;
-    if (person.Now().state == State::Air && person.Now().place.z < at.z - 200)
+    for (int frame = 0; frame < 300 && person.Now().state == State::Air; ++frame)
+        person.Step(world, {}, 1.0f / 60);
+    if (person.Now().state == State::Air)
         ++report.fell;
     else if (room && GetsAway(world, person, {}, 69))
         ++report.out;

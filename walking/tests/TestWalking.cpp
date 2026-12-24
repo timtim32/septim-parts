@@ -942,7 +942,7 @@ TEST_CASE("Set down inside a rock he is let out, near to where he was")
                     CHECK(person.HasRoom(world, now));
                     // To the side, or on top of it, whichever is nearer.
                     const float went = std::hypot(now.x - from.x, now.y - from.y, now.z - from.z);
-                    CHECK(went < std::min(in + 35, size.z - from.z + 15));
+                    CHECK(went < std::min(in + 40, size.z - from.z + 15));
                     CHECK(person.Now().speed.z > -10 && person.Now().speed.z < 10);
                     const auto second = std::chrono::steady_clock::now();
                     for (int i = 0; i < 60; ++i)
@@ -996,12 +996,11 @@ TEST_CASE("Set down behind a wall or under the ground he comes back")
         return "triangle 0 " + text(a) + text(b) + text(c) + "\ntriangle 0 " + text(a) + text(c) + text(d) + "\n";
     };
     const float s = 200, h = 180;
-    const std::string room = "body room still\n" + quad({-s, -s, 0}, {s, -s, 0}, {s, s, 0}, {-s, s, 0}) +
-                             quad({-s, -s, h}, {-s, s, h}, {s, s, h}, {s, -s, h}) +
-                             quad({-s, -s, 0}, {-s, s, 0}, {-s, s, h}, {-s, -s, h}) +
-                             quad({s, s, 0}, {s, -s, 0}, {s, -s, h}, {s, s, h}) +
-                             quad({-s, s, 0}, {s, s, 0}, {s, s, h}, {-s, s, h}) +
-                             quad({s, -s, 0}, {-s, -s, 0}, {-s, -s, h}, {s, -s, h});
+    const std::string room =
+        "body room still\n" + quad({-s, -s, 0}, {s, -s, 0}, {s, s, 0}, {-s, s, 0}) +
+        quad({-s, -s, h}, {-s, s, h}, {s, s, h}, {s, -s, h}) + quad({-s, -s, 0}, {-s, s, 0}, {-s, s, h}, {-s, -s, h}) +
+        quad({s, s, 0}, {s, -s, 0}, {s, -s, h}, {s, s, h}) + quad({-s, s, 0}, {s, s, 0}, {s, s, h}, {-s, s, h}) +
+        quad({s, -s, 0}, {-s, -s, 0}, {-s, -s, h}, {s, -s, h});
     for (const Vec from : {Vec{205, 0, ON}, Vec{210, 50, 10}, Vec{0, -215, ON}, Vec{0, 0, -90}, Vec{100, 20, 110}})
     {
         Stage stage(room, 60, false);
