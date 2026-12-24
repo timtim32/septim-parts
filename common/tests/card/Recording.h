@@ -39,6 +39,15 @@ template <std::size_t N> void Fill(float (&to)[N], const json::Value& from)
         to[i] = from.list[i].Float();
 }
 
+// A float of 16 bits, which is never a very small one here.
+inline float FromHalf(std::uint32_t half)
+{
+    const std::uint32_t rest = half & 0x7FFF, whole = (half & 0x8000) << 16 | (rest < 0x400 ? 0 : (rest << 13) + 0x38000000);
+    float value;
+    std::memcpy(&value, &whole, 4);
+    return value;
+}
+
 inline bool LoadPicture(const std::string& path, card::Picture& p)
 {
     const std::string file = Load(path);
@@ -65,6 +74,21 @@ inline bool LoadPicture(const std::string& path, card::Picture& p)
         p.bytes.assign(file.begin() + 128, file.end());
         for (std::size_t i = 0; i + 3 < p.bytes.size(); i += 4)
             std::swap(p.bytes[i], p.bytes[i + 2]);
+    }
+    else if (number(84) == 113) // Four floats of 16 bits.
+    {
+        p.kind = card::Kind::Floats;
+        p.smooth = true;
+        p.levels = 1;
+        const std::size_t count = std::size_t{p.width} * p.height * 4;
+        if (file.size() < 128 + 2 * count)
+            return false;
+        std::vector<float> values(count);
+        for (std::size_t i = 0; i < count; ++i)
+            values[i] = FromHalf(static_cast<std::uint8_t>(file[128 + 2 * i]) |
+                                 static_cast<std::uint32_t>(static_cast<std::uint8_t>(file[129 + 2 * i])) << 8);
+        p.bytes = std::vector<std::uint8_t>(count * 4);
+        std::memcpy(p.bytes.data(), values.data(), p.bytes.size());
     }
     else // One byte of grey for each dot.
     {
