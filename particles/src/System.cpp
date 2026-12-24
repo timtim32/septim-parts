@@ -42,6 +42,7 @@ double Fade(float part)
 
 // To the bit, so that what is worked out from it is the same to the bit.
 bool Same(const Place& a, const Place& b) { return std::memcmp(&a, &b, sizeof(Place)) == 0; }
+bool Same(const Vec3& a, const Vec3& b) { return std::memcmp(&a, &b, sizeof(Vec3)) == 0; }
 
 // The others stand nowhere: their place does nothing.
 bool HasNode(const RuleKind& kind)
@@ -84,6 +85,7 @@ void System::Prepare(const SystemDescription& description, std::shared_ptr<const
         now.rules.push_back(r.start);
         const Drag* drag = std::get_if<Drag>(&r.kind);
         fades.push_back(drag ? static_cast<float>(Fade(drag->part)) : 0);
+        nodes = nodes || HasNode(r.kind);
         bounces += std::holds_alternative<Bounce>(r.kind) ? 1U : 0U;
     }
     if (const Lines* lines = std::get_if<Lines>(&description.source.shape))
@@ -92,9 +94,10 @@ void System::Prepare(const SystemDescription& description, std::shared_ptr<const
     walls.reserve(bounces);
     before.resize(2 + description.rules.size());
     room = static_cast<std::size_t>(std::max(0, description.room));
-    // Eleven rows of numbers, and behind them a byte for each particle.
-    rows = std::make_unique<float[]>(11 * room + (room + 3) / 4);
-    float* next = rows.get();
+    // What the rules were, eleven rows of numbers, and behind them a byte for each particle.
+    rows = std::make_unique<float[]>(2 * description.rules.size() + 11 * room + (room + 3) / 4);
+    rulesBefore = rows.get();
+    float* next = rulesBefore + 2 * description.rules.size();
     for (float** row : {&x, &y, &z, &vx, &vy, &vz, &age, &life, &size, &angle, &turning})
     {
         *row = next;
@@ -104,18 +107,50 @@ void System::Prepare(const SystemDescription& description, std::shared_ptr<const
     ends.resize(room);
 }
 
+// Whether Ready would find exactly what it found in the last step. Then all that it filled still holds.
+bool System::SameAsBefore(const StepInput& input) const
+{
+    if (!settled || now.rules.size() != about->rules.size() || !Same(input.model, modelBefore) ||
+        !Same(now.place, placeBefore) || !Same(now.sourcePlace, sourceBefore) || !Same(input.wind, windBefore))
+        return false;
+    // Without particles the point they are seen from goes to where the system is.
+    if (about->staysInWorld && living == 0 && std::memcmp(anchor, world.at, sizeof(anchor)) != 0)
+        return false;
+    for (std::size_t i = 0; i < now.rules.size(); ++i)
+    {
+        const RuleNow& rule = now.rules[i];
+        if (std::memcmp(&rule.strength, &rulesBefore[2 * i], sizeof(float)) != 0 ||
+            rule.on != (rulesBefore[2 * i + 1] != 0) ||
+            (nodes && HasNode(about->rules[i].kind) && !Same(rule.place, before[2 + i].inModel)))
+            return false;
+    }
+    return true;
+}
+
 // What the game set to something that is no number goes back to what the description says.
 void System::Repair()
 {
-    if (!Usable(now.place))
-        now.place = about->place;
-    if (!Usable(now.sourcePlace))
-        now.sourcePlace = about->source.place;
     if (!Usable(now.source))
         now.source = about->source.numbers;
     for (float* scale : {&now.speedScale, &now.sizeScale, &now.lifeScale})
         if (!Usable(*scale))
             *scale = 1;
+    const Lines* lines = std::get_if<Lines>(&about->source.shape);
+    if (!lines)
+        return;
+    now.lines.resize(lines->start.size());
+    for (std::size_t i = 0; i < now.lines.size(); ++i)
+        if (!Usable(now.lines[i].from) || !Usable(now.lines[i].to))
+            now.lines[i] = lines->start[i];
+}
+
+// The same for what does not change in most steps.
+void System::RepairPlaces()
+{
+    if (!Usable(now.place))
+        now.place = about->place;
+    if (!Usable(now.sourcePlace))
+        now.sourcePlace = about->source.place;
     now.rules.resize(about->rules.size());
     for (std::size_t i = 0; i < now.rules.size(); ++i)
     {
@@ -124,11 +159,6 @@ void System::Repair()
         if (HasNode(about->rules[i].kind) && !Usable(now.rules[i].place))
             now.rules[i].place = about->rules[i].start.place;
     }
-    const Lines* lines = std::get_if<Lines>(&about->source.shape);
-    now.lines.resize(lines ? lines->start.size() : 0);
-    for (std::size_t i = 0; i < now.lines.size(); ++i)
-        if (!Usable(now.lines[i].from) || !Usable(now.lines[i].to))
-            now.lines[i] = lines->start[i];
 }
 
 void System::MoveAnchor(const Place& to)
@@ -157,6 +187,7 @@ Moving System::Next(std::size_t node, const Place& inModel, const Place& whole, 
     {
         m.to = about->staysInWorld ? Within(whole, inModel) : SeenFrom(now.place, inModel);
         m.from = placed ? last.place : m.to;
+        settled = settled && placed && Same(m.from, m.to);
         last = {inModel, m.to};
     }
     for (int k = 0; about->staysInWorld && k < 3; ++k)
@@ -170,6 +201,7 @@ Moving System::Next(std::size_t node, const Place& inModel, const Place& whole, 
 // Works out where everything is and which rules count in this step.
 void System::Ready(const StepInput& input, double seconds)
 {
+    RepairPlaces();
     const Place whole = Usable(input.model) ? input.model : Place();
     const bool stays = about->staysInWorld;
     const Place previous = world;
@@ -177,8 +209,11 @@ void System::Ready(const StepInput& input, double seconds)
     const bool parentsStand = stays ? modelStands : systemStands;
     if (!modelStands || !systemStands)
         world = Within(whole, now.place);
+    settled = true; // Unless a node turns out to have moved, or the carrier has a speed.
     modelBefore = whole;
     placeBefore = now.place;
+    sourceBefore = now.sourcePlace;
+    windBefore = input.wind;
     unit = stays ? world.scale : 1;
     if (stays)
         MoveAnchor(placed ? previous : world);
@@ -200,6 +235,8 @@ void System::Ready(const StepInput& input, double seconds)
     for (std::size_t i = 0; i < now.rules.size(); ++i)
     {
         const RuleKind& kind = about->rules[i].kind;
+        rulesBefore[2 * i] = now.rules[i].strength;
+        rulesBefore[2 * i + 1] = now.rules[i].on ? 1.0f : 0.0f;
         if (HasNode(kind))
         {
             // Also while the rule is off, so that it knows where it came from.
@@ -232,6 +269,7 @@ void System::Ready(const StepInput& input, double seconds)
     fine = !walls.empty();
     for (const Force& f : forces)
         fine = fine || f.kind != Force::Kind::Along || f.decay != 0 || f.kick != 0;
+    settled = settled && carried.x == 0 && carried.y == 0 && carried.z == 0;
     placed = true;
 }
 
@@ -320,14 +358,16 @@ void System::Step(const StepInput& input)
             moment = births->Wrap(moment + std::max(input.seconds, -LONGEST_STEP));
     }
     const double seconds = input.seconds > 0 ? std::min(input.seconds, LONGEST_STEP) : 0;
-    Ready(input, seconds);
+    if (!SameAsBefore(input))
+        Ready(input, seconds);
     const double longest = LongestLife(now.source, now.lifeScale);
     // Out of view for longer than a life: a flame is as it was, so it is never empty when the player looks back.
     const bool gap = births && births->Repeats() && dies && seconds > SHORTEST_GAP &&
                      seconds > static_cast<double>(now.source.life) * now.lifeScale;
     if (seconds > 0 && !gap)
         Bear(seconds, longest);
-    linesBefore = now.lines;
+    if (!linesBefore.empty())
+        linesBefore = now.lines;
     Measure();
 }
 
@@ -383,12 +423,8 @@ void System::Measure()
     box.reset();
     if (living == 0)
         return;
-    Bounds b;
-    for (int k = 0; k < 3; ++k)
-    {
-        b.least[k] = std::numeric_limits<double>::infinity();
-        b.most[k] = -std::numeric_limits<double>::infinity();
-    }
+    constexpr double FAR = std::numeric_limits<double>::infinity();
+    double least[3] = {FAR, FAR, FAR}, most[3] = {-FAR, -FAR, -FAR};
     for (std::size_t i = 0; i < living; ++i)
     {
         double place[3];
@@ -396,10 +432,10 @@ void System::Measure()
         const double reach = std::fabs(HalfSide(i)) * 1.41421356237309505; // To a corner.
         for (int k = 0; k < 3; ++k)
         {
-            b.least[k] = std::min(b.least[k], place[k] - reach);
-            b.most[k] = std::max(b.most[k], place[k] + reach);
+            least[k] = std::min(least[k], place[k] - reach);
+            most[k] = std::max(most[k], place[k] + reach);
         }
     }
-    box = b;
+    box = Bounds{{least[0], least[1], least[2]}, {most[0], most[1], most[2]}};
 }
 } // namespace septim::particles::detail

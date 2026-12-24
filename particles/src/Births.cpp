@@ -336,8 +336,15 @@ void System::Bear(double seconds, double longest)
     {
         const double round = births->End() - births->Begin();
         const bool inRound = births->Once() || moment + seconds <= births->End();
-        most = inRound ? births->BornUntil(moment + seconds) - births->BornUntil(moment)
-                       : births->BornInRound() * (std::floor(seconds / round) + 2);
+        if (inRound)
+        {
+            const double before = moment == countedAt ? counted : births->BornUntil(moment);
+            countedAt = moment + seconds;
+            counted = births->BornUntil(countedAt);
+            most = counted - before;
+        }
+        else
+            most = births->BornInRound() * (std::floor(seconds / round) + 2);
     }
     // With room for all there is no need to know when each place comes free.
     const bool tight = alive + most > static_cast<double>(room);
@@ -351,7 +358,12 @@ void System::Bear(double seconds, double longest)
         }
         std::make_heap(ends.begin(), ends.begin() + static_cast<std::ptrdiff_t>(waiting), std::greater<double>());
     }
-    if (dies && others)
+    // Without generations nobody leaves others, and then all can move at once, unless the order of the particles shows:
+    // in the kicks of a turbulence, or in who has hit a wall.
+    bool alone = others && (others->generations > 0 || !walls.empty());
+    for (const Force& f : forces)
+        alone = alone || (others && f.kick > 0);
+    if (dies && alone)
         EndAndLeave(seconds);
     else
     {
