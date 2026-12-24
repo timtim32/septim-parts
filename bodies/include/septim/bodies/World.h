@@ -216,6 +216,9 @@ public:
 
     // There at once. It goes on sleeping or keeps its speed, and is not seen on the way.
     bool Put(BodyId body, const Place& place, Others others = Others::Wake);
+    // As `Read` or `Moved` told it, from a save: its place, and its speed and spin when it was awake. Asleep it stays
+    // exactly there. It wakes nobody. Give all bodies of a thing before the next step.
+    bool Load(const State& state);
     bool SetSpeed(BodyId body, const Vec& speed, const Vec& spin); // Wakes it, unless both are 0.
     bool Wake(BodyId body);
     bool Sleep(BodyId body);

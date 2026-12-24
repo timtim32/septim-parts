@@ -15,8 +15,10 @@ if(PROJECT_IS_TOP_LEVEL)
 endif()
 
 if(SEPTIM_PARTS_TESTS)
-    add_executable(bodies_tests tests/TestJoints.cpp tests/TestPulls.cpp tests/TestShapes.cpp tests/TestTouches.cpp tests/TestWorld.cpp)
+    add_executable(bodies_tests tests/TestJoints.cpp tests/TestPulls.cpp tests/TestSaves.cpp tests/TestShapes.cpp tests/TestTouches.cpp tests/TestWorld.cpp)
     add_executable(bodies_throws tests/TestThrows.cpp)
+    add_executable(bodies_cost tests/Cost.cpp) # No test: it only measures.
+    target_link_libraries(bodies_cost PRIVATE septim_bodies septim_jolt septim_test)
     foreach(program bodies_tests bodies_throws)
         target_link_libraries(${program} PRIVATE septim_bodies septim_jolt septim_test)
         add_test(NAME ${program} COMMAND ${program})

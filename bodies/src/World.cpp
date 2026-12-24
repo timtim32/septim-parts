@@ -303,10 +303,29 @@ bool World::Put(BodyId body, const Place& place, Others others)
     if (others == Others::Wake && its->IsInBroadPhase() && !its->IsSensor())
         inside->WakeOthers(*its);
     ++inside->Of(*its).puts;
+    inside->Forget(*its);
     inside->Bodies().SetPositionAndRotation(its->GetID(), To(place.at, inside->settings.unit), To(place.turn),
                                             JPH::EActivation::DontActivate);
     Inside::Remember(inside->Of(*its), *its);
     Inside::Settle(inside->Of(*its), *its);
+    return true;
+}
+
+bool World::Load(const State& state)
+{
+    JPH::Body* its = inside->Find(state.body);
+    if (its == nullptr || !Sane(state.place) || !Sane(state.speed) || !Finite(state.spin))
+        return false;
+    Put(state.body, state.place, Others::Sleep);
+    if (!its->IsDynamic())
+        return true;
+    if (state.awake && its->IsInBroadPhase())
+        inside->WakeIt(*its);
+    else
+        inside->Bodies().DeactivateBody(its->GetID());
+    const float share = state.awake ? 1.0f : 0.0f;
+    its->SetLinearVelocityClamped(To(state.speed, inside->settings.unit) * share);
+    its->SetAngularVelocityClamped(To(state.spin) * share);
     return true;
 }
 

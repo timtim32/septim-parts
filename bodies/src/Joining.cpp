@@ -174,6 +174,17 @@ void World::Inside::EnableAll(const JPH::Body& body)
         Enable(joints.at(number));
 }
 
+void World::Inside::Forget(const JPH::Body& body)
+{
+    for (const std::uint32_t number : Of(body).joints)
+    {
+        const Tied& tied = joints.at(number);
+        for (const JPH::Ref<JPH::Constraint>& part : {tied.holds, tied.turning, tied.lock})
+            if (part != nullptr)
+                part->ResetWarmStart();
+    }
+}
+
 JointId World::AddJoint(const Joint& joint, std::string* wrong)
 {
     const auto fail = [&](const char* why)

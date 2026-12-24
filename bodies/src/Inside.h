@@ -224,6 +224,7 @@ struct World::Inside
     void Untie(Tied& tied);
     void Enable(const Tied& tied);
     void EnableAll(const JPH::Body& body);
+    void Forget(const JPH::Body& body); // How hard its joints pulled in the last step, for it is elsewhere now.
 
     static void Settle(Kept& its, const JPH::Body& body)
     {

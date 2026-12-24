@@ -1,0 +1,82 @@
+// What a step costs with many things that all move. bodies_cost is no test: it only prints.
+#include "Man.h"
+
+#include <Jolt/Jolt.h>
+
+#include <Jolt/Core/JobSystemThreadPool.h>
+#include <Jolt/Physics/PhysicsSettings.h>
+
+#include <chrono>
+#include <cstdio>
+#include <memory>
+#include <random>
+
+using namespace places;
+
+namespace
+{
+constexpr int STEPS = 180;
+
+// Shelves of things, or dead men. Every sixth of a second everything gets a little push, so that nothing sleeps.
+void Measure(const char* name, int things, int men, bool shaken, JPH::JobSystem* workers)
+{
+    std::mt19937 random(2);
+    std::uniform_real_distribution<float> any(-1, 1);
+    World world;
+    AddStill(world, Floor(1500, 60)); // 7,200 triangles.
+    std::vector<BodyId> all;
+    for (int i = 0; i < things; ++i)
+    {
+        Piece piece = Box({6 + 4 * any(random), 6 + 4 * any(random), 3 + 2 * any(random)});
+        if (i % 4 == 1)
+        {
+            piece.kind = Piece::Kind::Hull;
+            for (int p = 0; p < 16; ++p)
+                piece.points.push_back({any(random) * 8, any(random) * 8, any(random) * 4});
+        }
+        const Vec at = {static_cast<float>(i % 14) * 24, static_cast<float>(i / 14 % 8) * 24,
+                        6 + static_cast<float>(i / 112) * 12};
+        all.push_back(world.Add(Thing({piece}, at)));
+    }
+    for (int i = 0; i < men; ++i)
+        for (const BodyId limb : MakeMan(world, {{-300 - 90 * static_cast<float>(i), 0, 3}, {}}).limbs)
+            all.push_back(limb);
+    Steps(world, 120);
+    double sum = 0, most = 0;
+    size_t awake = 0;
+    for (int step = 0; step < STEPS; ++step)
+    {
+        if (shaken && step % 10 == 0)
+            for (const BodyId id : all)
+                world.AddSpeed(id, {any(random) * 40, any(random) * 40, 40}, {any(random), any(random), any(random)});
+        if (!shaken && step == 0)
+            Steps(world, 600);
+        const auto start = std::chrono::steady_clock::now();
+        world.Step(workers);
+        const double took = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - start).count();
+        sum += took;
+        most = std::max(most, took);
+        awake += world.Moved().size();
+    }
+    std::printf("| %s | %zu | %zu | %.3f | %.3f |\n", name, all.size(), awake / STEPS, sum / STEPS, most);
+}
+} // namespace
+
+TEST_CASE("what a step costs")
+{
+    const World first; // Starts Jolt.
+    for (const int threads : {0, 3})
+    {
+        std::unique_ptr<JPH::JobSystemThreadPool> pool;
+        if (threads > 0)
+            pool = std::make_unique<JPH::JobSystemThreadPool>(JPH::cMaxPhysicsJobs, JPH::cMaxPhysicsBarriers, threads);
+        std::printf("With %d more threads:\n| What | Bodies | Awake | ms a step | at most |\n|---|---|---|---|---|\n",
+                    threads);
+        Measure("the fullest room", 448, 0, true, pool.get());
+        Measure("a full room", 216, 0, true, pool.get());
+        Measure("a full room at rest", 216, 0, false, pool.get());
+        Measure("one dead man", 0, 1, true, pool.get());
+        Measure("ten dead men", 0, 10, true, pool.get());
+        Measure("thirty dead men", 0, 30, true, pool.get());
+    }
+}

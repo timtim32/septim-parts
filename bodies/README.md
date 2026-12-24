@@ -5,7 +5,7 @@ Loose things that fall, slide and roll through the world, on [Jolt Physics](http
 - [BEHAVIOUR.md](BEHAVIOUR.md): what it must do.
 - [QUESTIONS.md](QUESTIONS.md): what is open.
 
-Built so far: the world with loose bodies, what the game does to them, what may meet and what the game is told of it, joints and the dead. Saves come next.
+Built so far: the world with loose bodies, what the game does to them, what may meet and what the game is told of it, joints and the dead, and saves.
 
 ## Use
 
@@ -66,6 +66,8 @@ knee.high = 2.09f;
 world.AddJoint(knee);
 ```
 
+- **A save** keeps what `Read` tells of each body, and `Load` takes it back. How hard joints and touches pulled is not kept, so what was falling goes on nearly, but not to the last bit, as it
+  would have.
 - **Somebody dies**: his limbs are `Driven` along the animation, and `SetMotion(limb, Motion::Loose)` lets each go with the speed it had. Give the limbs of the dead
   `rounds = 4`, `rest.seconds = 0.5` and `rest.way = 3`: they stir a little for long. In the hand every limb is pulled equally hard,
   whatever it weighs: `Grip::most = 225000 / weight`.

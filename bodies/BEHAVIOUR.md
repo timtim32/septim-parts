@@ -89,6 +89,9 @@ All angles are in radians, as the files have them [measured: a shoulder with 1.0
 - Held in the hand by one limb he drags along, and cannot be lifted. Trunk, head and foot come along about as far (26 to 48 units), though the one weighs over three times the
   other. A pull that is the same for each limb gives that; it is less than his whole weight.
 
-## Still to be built, and described when it is
+## Saves
 
-Saves.
+- For each body, in the order of the model: its place in game units, its turning as four numbers, whether it is awake, and if so its speed and spin. The files of the game have the
+  speed in physics units: 6.99904 game units each. The game reads and writes them; the part takes and gives game units.
+- What was saved asleep is asleep after loading and does not move first. What was awake goes on with its speed.
+- Loading wakes nobody, and a place that is saved and loaded a hundred times stays where it is.
