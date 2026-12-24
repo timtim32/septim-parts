@@ -145,7 +145,7 @@ public:
     // The last place, empty or not. Gives what was there.
     T RemoveEnd() noexcept { return size > 0 ? RemoveAt(size - 1) : T(); }
 
-    // The room stays.
+    // The room stays. The first goes first, here and in SetRoom.
     void RemoveAll() noexcept { CutTo(0); }
 
     // Lets go of what does not fit.
@@ -206,14 +206,19 @@ private:
         return old;
     }
 
-    // One by one from the end, so that the array is right at any moment: letting go of one may lead back here.
+    // From the first to the last. Each leaves a hole before it goes, so that the array is right at any moment: letting go
+    // of one may lead back here, and even put something in.
     void CutTo(std::uint32_t most)
     {
         while (size > most)
         {
-            const T old = TakeOut(size - 1);
-            --size;
-            static_cast<void>(old); // It goes here.
+            for (std::uint32_t place = most; place < size; ++place)
+            {
+                const T old = TakeOut(place);
+                static_cast<void>(old); // It goes here.
+            }
+            while (size > most && IsEmpty(places[size - 1]))
+                --size;
         }
     }
 

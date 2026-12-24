@@ -44,8 +44,9 @@ ARM also on what stands in one expression. So:
   out, and three with numbers so large that the present cross product goes beyond the largest float.
 - The meaning of every function, on numbers of our own, in the tests.
 - The speed, by the describing side: as fast as the present functions or much faster, but for the direction of a cross product
-  and the matrix from an angle and an axis. Since then the first takes 0.8 of its time on ARM and 0.3 on x86_64, and the
-  second 0.4 on both; not held against the present functions again.
+  and the matrix from an angle and an axis. The second takes 0.4 of its time since then, not held against the present functions
+  again. The first was 2.0 times as slow on ARM and takes 0.8 of that now, with the same bits for 30 million pairs. It stays slower,
+  about 1.5 times: it counts in doubles, and floats give other bits, and a wrong direction for two that are nearly parallel.
 - Not checked: GCC on ARM, and the sine and cosine of Windows and Linux.
 
 `core_compare FOLDER [FUNCTION]` shows for each function how far it is off, and for one function each case that is wrong.
