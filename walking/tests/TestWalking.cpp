@@ -748,7 +748,7 @@ TEST_CASE("A narrow pit lets him out, and a cliff with notches does not let him 
             {
                 const float frame = stage.Frame();
                 const Vec now =
-                    person.Step(stage.scene.World(), Asks({0, 200, 0}, person.Now().mayJump ? 69 : 0), frame).place;
+                    person.Step(stage.scene.World(), Asks({0, 200, 0}, person.Now().mayJump ? 69.0f : 0.0f), frame).place;
                 if (now.z > highest.z)
                     highest = now;
             }
