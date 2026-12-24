@@ -1,12 +1,13 @@
 # Core
 
 Points, matrices, turns, placements, colours, balls and planes: the mathematics under everything in the game, with what a
-camera sees and what a ray hits. And the lists that hold everything: array, set, list, table and pool. Plain data, no
+camera sees and what a ray hits. The lists that hold everything: array, set, list, table and pool. And files. Plain data, no
 dependencies, no global state. The headers can be read by C++14, and everything short is inline.
 
 - [BEHAVIOUR.md](BEHAVIOUR.md): what the mathematics must do.
 - [SIGHT.md](SIGHT.md): the same for sight, camera, ray and box.
 - [LISTS.md](LISTS.md): what the lists must do.
+- [FILES.md](FILES.md): what the files must do.
 - [QUESTIONS.md](QUESTIONS.md): what is open.
 
 ## Use
@@ -187,3 +188,34 @@ messages.GiveBack(message);
 - A table with few rows and very many items is slow, as now: it looks at all items of a row. Its number cannot change, because the
   order depends on it.
 - Not checked: in the game, and with the memory of the game.
+
+## Files
+
+```cpp
+#include "septim/core/Files.h"
+
+DiskFile model("meshes/sword.nif");               // Good or bad: ask once, after opening.
+if (!model.Good())
+    return;
+std::uint32_t count = 0;
+model.Read(&count, 4);                            // Gives how many bytes came.
+model.Go(-8, From::End);
+
+DiskFile save(name, OpenTo::Write);
+save.Write(bytes, size);
+if (!save.Close())                                // Bytes were lost: the disk is full, for example.
+    Warn();
+
+const DiskFile archive("Meshes.bsa");
+archive.ReadAt(place, bytes, size);               // From several threads at once; nothing moves.
+
+MemoryFile made;                                  // Used like the others, by way of `File&`.
+made.PutText("from here");
+```
+
+- **`Close` tells whether all bytes got there.** The end of the object closes the file as well, but tells nobody.
+- **`Close` means that the system has the bytes.** `ToDisk` waits until the disk itself has them.
+- **`ReadAt` gives fewer bytes than asked** at the end, and when the disk refuses. Hold the place against `Size` to know which.
+- **`Opener`** opens a file by its name. A game that also looks in archives fills in two functions of its own.
+- On Windows several threads may use `ReadAt` on one file, but the system lets them in one after another.
+- Reading ahead takes 64 KB for each file, unless the file is smaller or is read in one go.

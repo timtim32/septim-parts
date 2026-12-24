@@ -2,7 +2,17 @@
 
 For the describing side, which answers by making its description clearer.
 
-Nothing is open now.
+## The files, open
+
+Each has a choice that works now, so nothing waits for the answers.
+
+1. **How are the names of the game written on Windows?** The part takes UTF-8. A name in the letters of the player's own Windows
+   (code page 1252, for example) with an "é" in it is not UTF-8, and so it is bad. Either the adapter turns such names into
+   UTF-8, or the part should try them as they are.
+2. **Must a save wait for the disk itself?** `Close` tells whether the system took all bytes, which is what the present program
+   does without telling. `ToDisk` waits for the disk as well. That takes longer, and only matters when the power fails.
+3. **Does somebody open files by name longer than 260 letters on Windows?** Windows refuses those unless the game says in its
+   manifest that it knows them.
 
 ## The lists, answered
 
