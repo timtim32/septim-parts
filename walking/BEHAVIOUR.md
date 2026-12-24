@@ -29,14 +29,14 @@ Sneaking makes him no lower. Planning a way uses the same height of a step.
 
 ## In and out
 
-Once a frame, with the time of that frame: the speed wanted in the world, and the height of a jump in one frame only. Later also a knock, and
-whether he swims.
+Once a frame, with the time of that frame: the speed wanted in the world, the height of a jump in one frame only, a knock, what others push him with,
+whether he swims and how high the water stands, and the gravity and the speed from which a fall is hard.
 
 | Out | |
 |---|---|
 | Place and real speed | |
-| State | ground, a jump begins, air. A jump shows "a jump begins" for one frame, then air, then ground. Each change from air to ground is heard as a landing, so the state must not go to and fro |
-| May jump | not in the air, and not on ground of 48 degrees or more. **The last is still being measured** |
+| State | ground, a jump begins, air, water. A jump shows "a jump begins" for one frame, then air, then ground. Each change from air to ground is heard as a landing, so the state must not go to and fro |
+| May jump | not in the air or the water, and not on ground of 48 degrees or more |
 | Time in the air | since he left the ground |
 | Fell hard | only in the frame of a landing: how many seconds he fell faster than 600, or what else the game set |
 | Stands on | the body and the part of it |
@@ -54,6 +54,7 @@ What there is in the world, and who stops whom, the game says.
 - **Going over an edge** he is still "on the ground" until his middle is some 25 (running) to 30 (walking) past it, while he sinks already.
 - **In the air** his speed goes towards what is asked: a third of the difference is left after 0.1 s, or after 0.8 s when he went over
   an edge without a jump. A ceiling stops the rising at once.
+- **Holes.** At a run he gets over 112 always, and never over 128. At a walk he falls into 64.
 - When he comes near enough to the top of a ledge, he goes up it as up a step.
 - A jump rises 0.965 of the height asked, and there is no top to the speed of a fall.
 
@@ -61,6 +62,48 @@ What there is in the world, and who stops whom, the game says.
 
 These need not be the same: the hop of 5 to 10 at the top of a step, and trembling in corners and under low ceilings.
 
-## Not yet written here
+## Lifts and doors
 
-Lifts, doors, water, persons, animals and knocks.
+- What carries him takes him along, up, down, sideways and round, in the same frame. His height over it does not change. A jump from it begins
+  with his own speed only.
+- A door pushes him aside. He never ends on its other side, and it never lifts him.
+
+## Water
+
+- The game says when he swims: when the water stands about 100 over his feet.
+- He goes exactly as asked, in all three directions, from the first frame, and stops at once. Asked nothing up or down, he keeps his height. A bottom that
+  comes up lifts him.
+- In the frame in which he begins to swim his place becomes 5 under the surface. From then on it lies 97 higher over his feet than on land, so his feet meet
+  things 100 under his place. When he stands again it goes back.
+- Water ends a fall at once, and it does not count as a hard one.
+- Today who walks in from the shore is dragged down along the bottom. That is a fault, and not to be copied.
+
+## Knocks
+
+A knock is a speed that dies away evenly in the time given: 292 a second for 0.2 s moves him 29. While it works another does nothing. It does not
+lift him.
+
+## Others
+
+- Nobody stands on somebody else.
+- **Persons are soft.** Who runs straight into one comes on at a quarter of his speed, with the other before him, and drifts aside until he is past. From 20 beside the
+  middle he goes round.
+- **Animals stand firm.** Their middle stays some 75 from a person's.
+- Two persons never lock each other in: who is held up for a second goes slowly through.
+
+## Animals
+
+The same rules, with sizes of their own [measured]:
+
+| | Step | Slope | From a wall to its middle |
+|---|---|---|---|
+| Rat | 24 yes, 28 no | 46 yes, 50 no | 51 |
+| Wolf | 24 yes, 28 and 36 only over a corner | 46 yes, 50 no | 49 to 64 |
+| Ogre | 36 yes, 48 no | 46 yes, 50 no | 51 |
+| Horse | 28 yes, 36 no | 46 yes, 50 no | 114 to 121 |
+
+An animal on four legs lies along the ground. A horse at a gallop falls with nearly three times the gravity: a jump of 94 lasts 0.7 s.
+
+## Between two frames
+
+The game may ask whether there is room for him at a place, and where the ground under a place is.

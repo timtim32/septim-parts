@@ -23,6 +23,22 @@ struct Vec
     float x = 0, y = 0, z = 0;
 };
 
+// What another person or an animal is to him.
+enum class Meets
+{
+    Thing,    // Nobody: a wall, a floor, a door.
+    Stands,   // Stops him, and gives no way: an animal, or somebody who may never be pushed.
+    GivesWay, // He pushes that one ahead or aside.
+};
+
+class Others
+{
+public:
+    virtual ~Others() = default;
+    virtual Meets
+    What(const JPH::BodyID& body) const = 0; // From several threads, when the game walks people in several.
+};
+
 // What surrounds him. The game says who stops whom with the filters of Jolt: what a filter lets through is not there
 // for him, so he must be left out himself. Without a filter everything stops him. Nothing in it is changed.
 struct World
@@ -32,36 +48,48 @@ struct World
     const JPH::BroadPhaseLayerFilter* broadPhase = nullptr;
     const JPH::ObjectLayerFilter* layers = nullptr;
     const JPH::BodyFilter* filter = nullptr;
-    float unit = 1.0f / 70.0f; // One game unit in Jolt.
+    const Others* others = nullptr; // Without it everything is a thing. Nobody can stand on somebody else.
+    float unit = 1.0f / 70.0f;      // One game unit in Jolt.
 };
 
-// His size and his limits. These are a person's; an animal has its own.
+// His size and his limits. These are a person's; walking/README.md has those of the animals that were measured.
 struct Shape
 {
     float radius = 23.8f;    // From a wall to his middle.
+    float ahead = 0;         // A long animal is two such rounds, this far before and behind its middle,
+    float feet = 0;          // and stands on two feet, this far before and behind it.
     float height = 135.7f;   // From the ground to what he can just walk under.
     float head = 11.0f;      // Over this height at the top he narrows.
     float step = 28.7f;      // The highest step he goes up without a jump. Planning a way must use the same number.
     float tip = 2.0f;        // His foot is a cone that stands on its tip, this wide,
     float steepness = 1.65f; // and rises this much for each unit further out.
     float slope = 47.5f;     // The steepest ground in degrees that he climbs.
-    float sink = 2.8f;       // His place lies this far under the ground he stands on.
+    float sink = 2.8f;       // His place lies this far under the ground he stands on,
+    float swims = 97.0f;     // and this far higher while he swims. His shape stays where it was.
 };
 
 struct Settings
 {
     Shape shape;
-    float gravity = 515.0f;
-    float hardSpeed = 600.0f;          // Falling faster than this counts for damage.
+
     float settle = 17.0f;              // Who asks nothing comes to rest at this speed.
     float creep = 8.0f;                // Down ground that is too steep to climb.
+    bool leans = false;                // An animal on four legs lies along the ground.
     bool jumpsFromSteepGround = false; // Still being measured, so easy to change.
 };
 
 struct Ask
 {
-    Vec speed;
-    float jump = 0; // A height, in one frame only.
+    Vec speed;           // Wanted. In water z counts too.
+    float jump = 0;      // A height, in one frame only.
+    float heading = 0;   // In radians, clockwise from y. Only for what is long or leans.
+    Vec push;            // What others push him with: the sum of their `Outcome::push`.
+    Vec knock;           // A blow or a blast: a speed that dies away
+    float knockTime = 0; // in so many seconds. While one works another does nothing.
+    bool swims = false;  // The game decides it,
+    float surface = 0;   // and says how high the water is.
+    float gravity = 515;
+    float hardSpeed = 600; // Falling faster than this counts for damage.
 };
 
 enum class State
@@ -69,6 +97,7 @@ enum class State
     Ground = 0,
     JumpBegins = 1, // For one frame.
     Air = 2,
+    Water = 5,
 };
 
 struct Outcome
@@ -81,6 +110,9 @@ struct Outcome
     float hardTime = 0;           // Only in the frame of a landing: how long he fell faster than the hard speed.
     JPH::BodyID standsOn;         // Invalid in the air.
     JPH::SubShapeID standsOnPart; // For its material.
+    JPH::BodyID pushes;           // Somebody who gives way, or invalid,
+    Vec push;                     // and what to hand to that one's next step.
+    float lean = 0;               // In radians: the ground under it rises ahead.
 };
 
 class Person
@@ -89,13 +121,22 @@ public:
     explicit Person(const Settings& his = Settings());
 
     // At once and to the unit. He stands or falls from there in the next step.
-    void SetDown(const Vec& place);
+    // For who swims there it is the place of a swimmer.
+    void SetDown(const Vec& place, bool swims = false);
 
     // `seconds` is the time of this frame; 0 changes nothing.
     const Outcome& Step(const World& world, const Ask& ask, float seconds);
 
     const Outcome& Now() const { return outcome; }
     const Settings& Rules() const { return settings; }
+
+    // Between two steps. Is there room for him at that place, on his feet?
+    bool HasRoom(const World& world, const Vec& place, float heading = 0);
+    // The place where he would stand, at most so far under this one. False when there is no ground.
+    bool FindPlace(const World& world, const Vec& from, float deepest, Vec& place, float heading = 0);
+
+    // For the body with which others meet him: upright, its middle `height / 2` above his feet. In lengths of Jolt.
+    static JPH::RefConst<JPH::Shape> BodyForOthers(float radius, float height, float unit = 1.0f / 70.0f);
 
 private:
     class Move; // One frame of work.
@@ -121,6 +162,13 @@ private:
     Vec carriedAt;      // Where his feet last stood on something.
     float steer = 0.1f; // In the air: how slowly his speed follows the wish.
     float airTime = 0, hardTime = 0;
+    bool inWater = false;
+    JPH::Vec3 onBody = JPH::Vec3::sZero(); // Where he stands on what carries him, seen from that.
+    Vec knock;
+    float knockTime = 0, knockLeft = 0;
+    float blocked = 0;    // Seconds that somebody who gives way has held him up.
+    bool through = false; // So now he goes through that one.
+    float heading = 0;
 
     // The shapes of Jolt, in game units times `builtFor`.
     JPH::RefConst<JPH::Shape> body, foot, disc;

@@ -2,6 +2,8 @@
 #include "Check.h"
 #include "Scene.h"
 
+#include <Jolt/Physics/Body/BodyFilter.h>
+
 #include <cmath>
 #include <functional>
 #include <random>
@@ -43,6 +45,14 @@ struct Track
 
 using Wish = std::function<Ask(float time)>;
 
+Ask Asks(Vec speed, float jump = 0)
+{
+    Ask ask;
+    ask.speed = speed;
+    ask.jump = jump;
+    return ask;
+}
+
 // Rate 0 stands for uneven frames, from a 240th to a tenth of a second.
 Track Walk(const std::string& place, Vec from, float seconds, int rate, const Wish& wish,
            Settings settings = Settings())
@@ -78,7 +88,7 @@ Track Walk(const std::string& place, Vec from, float seconds, int rate, const Wi
 
 Wish Ahead(float speed, float x = 0)
 {
-    return [=](float) { return Ask{{x, speed, 0}, 0}; };
+    return [=](float) { return Asks({x, speed, 0}); };
 }
 
 // Jumps so high in the first frame after a tenth of a second.
@@ -89,7 +99,7 @@ Wish JumpsOnce(float height, Vec speed)
     {
         const bool now = time >= 0.1f && !*done;
         *done = *done || now;
-        return Ask{speed, now ? height : 0};
+        return Asks(speed, now ? height : 0);
     };
 }
 
@@ -300,7 +310,9 @@ TEST_CASE("He runs over a hole that is not too wide")
         };
         CHECK(over(20));
         CHECK(over(64));
-        CHECK(!over(160));
+        CHECK(over(112));
+        for (float hole = 128; hole < 260; hole += 12)
+            CHECK(!over(hole));
     }
 }
 
@@ -358,12 +370,354 @@ TEST_CASE("A world in other units gives the same")
         // The floor stays, so in units half as long he walks twice as far over it.
         Vec at;
         for (int i = 0; i < 60; ++i)
-            at = person.Step(world, {{0, 100, 0}, 0}, 1.0f / 60).place;
+            at = person.Step(world, Asks({0, 100, 0}), 1.0f / 60).place;
         return at;
     };
     CHECK(std::fabs(place(1).y - 100) < 0.1f);
     CHECK(std::fabs(place(0.5f).y - 100) < 0.1f);
     CHECK(std::fabs(place(0.5f).z - ON) < 0.1f);
+}
+
+namespace
+{
+// A made-up place in which the test moves things itself.
+struct Stage
+{
+    explicit Stage(const std::string& place, int r, bool floor = true) : rate(r)
+    {
+        static const bool started = (scene::StartJolt(), true);
+        CHECK(started);
+        std::istringstream text((floor ? FLOOR : "") + place);
+        CHECK(scene.Read(text, "made up").empty());
+    }
+    float Frame()
+    {
+        const float frame = rate ? 1.0f / static_cast<float>(rate) : uneven(random);
+        time += frame;
+        return frame;
+    }
+    void Put(const std::string& body, Vec at, float turned = 0)
+    {
+        const float place[3] = {at.x, at.y, at.z};
+        const float turn[4] = {0, 0, std::sin(turned / 2), std::cos(turned / 2)};
+        scene.Place(body, place, turn);
+    }
+
+    scene::Scene scene;
+    int rate;
+    float time = 0;
+    std::mt19937 random{7};
+    std::uniform_real_distribution<float> uneven{1.0f / 240, 0.1f};
+};
+
+std::string Moving(const std::string& name, Vec at)
+{
+    return "body " + name + " moves STATIC made-up " + Number(at.x) + Number(at.y) + Number(at.z) + "0 0 0 1\n";
+}
+
+Vec Plus(const Vec& a, const Vec& b, float times) { return {a.x + b.x * times, a.y + b.y * times, a.z + b.z * times}; }
+
+// Who gives way and who stands.
+struct Known final : Others
+{
+    Meets What(const JPH::BodyID& body) const override
+    {
+        for (const auto& one : who)
+            if (one.first == body)
+                return one.second;
+        return Meets::Thing;
+    }
+    std::vector<std::pair<JPH::BodyID, Meets>> who;
+};
+constexpr float TALL = 130;
+} // namespace
+
+TEST_CASE("A lift takes him up, down and along")
+{
+    for (int rate : RATES)
+    {
+        Stage stage(Moving("lift", {0, 0, 0}) + Box({0, 0, 0}, {100, 100, 10}), rate);
+        Person person;
+        person.SetDown({20, 10, 10 + ON});
+        Vec lift;
+        for (Vec speed : {Vec{0, 0, 150}, Vec{0, 0, -140}, Vec{60, 40, 0}})
+        {
+            const Vec start = person.Now().place;
+            const Vec from = lift;
+            for (stage.time = 0; stage.time < 2;)
+            {
+                const float frame = stage.Frame();
+                lift = Plus(from, speed, stage.time);
+                stage.Put("lift", lift);
+                const Outcome& now = person.Step(stage.scene.World(), {}, frame);
+                const Vec off = Plus(Plus(now.place, start, -1), speed, -stage.time);
+                CHECK(std::fabs(off.x) + std::fabs(off.y) < 0.2f && std::fabs(off.z) < 0.3f);
+                CHECK(now.state == State::Ground);
+            }
+        }
+    }
+}
+
+TEST_CASE("On a turning floor he goes round with it")
+{
+    for (int rate : RATES)
+    {
+        Stage stage(Moving("disc", {0, 0, 0}) + Box({0, 0, 0}, {200, 200, 10}), rate);
+        Person person;
+        person.SetDown({100, 0, 10 + ON});
+        person.Step(stage.scene.World(), {}, 0.01f); // Only now he knows what he stands on.
+        while (stage.time < 1.5f)
+        {
+            const float frame = stage.Frame();
+            stage.Put("disc", {}, stage.time);
+            person.Step(stage.scene.World(), {}, frame);
+        }
+        const Vec at = person.Now().place;
+        CHECK(std::fabs(at.x - 100 * std::cos(stage.time)) < 1.5f);
+        CHECK(std::fabs(at.y - 100 * std::sin(stage.time)) < 1.5f);
+    }
+}
+
+TEST_CASE("A door pushes him aside and never lifts him")
+{
+    for (int rate : RATES)
+    {
+        Stage stage(Moving("door", {0, 0, 0}) + Box({60, 0, 80}, {60, 5, 80}), rate);
+        Person person;
+        person.SetDown({70, 40, ON});
+        while (stage.time < 1.2f)
+        {
+            const float frame = stage.Frame();
+            stage.Put("door", {}, std::min(1.5f, stage.time * 2));
+            const Outcome& now = person.Step(stage.scene.World(), {}, frame);
+            CHECK(std::fabs(now.place.z - ON) < 0.2f);
+        }
+        // Still on the side to which the door went.
+        CHECK(person.Now().place.x < -5);
+    }
+}
+
+TEST_CASE("In water he goes as asked, up and down too")
+{
+    for (int rate : RATES)
+    {
+        // A bottom 400 deep, and one that comes up from y = 600.
+        Stage stage(Box({0, 0, -450}, {900, 2000, 50}) + Box({0, 1200, -300}, {900, 600, 180}), rate, false);
+        Person person;
+        person.SetDown({0, 0, 150});
+        const auto swims = [&](Vec speed, float seconds)
+        {
+            for (stage.time = 0; stage.time < seconds;)
+            {
+                Ask ask;
+                ask.speed = speed;
+                ask.surface = 0;
+                const bool in = person.Now().state == State::Water;
+                ask.swims = in || person.Now().place.z < -100;
+                CHECK(person.Step(stage.scene.World(), ask, stage.Frame()).hardTime == 0.0f);
+            }
+            return person.Now().place;
+        };
+        Vec at = swims({}, 1.5f);
+        CHECK(person.Now().state == State::Water);
+        CHECK(at.z <= -4.9f && at.z > -75); // Uneven frames see the surface late.
+        const float height = at.z;
+        at = swims({0, 100, 0}, 1);
+        CHECK(std::fabs(at.y - 100 * stage.time) < 0.5f && std::fabs(at.z - height) < 0.1f);
+        const float y = at.y;
+        at = swims({0, 30, -80}, 1);
+        CHECK(std::fabs(at.z - height + 80 * stage.time) < 0.5f && std::fabs(at.y - y - 30 * stage.time) < 0.5f);
+        at = swims({0, 0, -300}, 2);
+        CHECK(std::fabs(at.z - (-400 + ON + 97)) < 1); // His feet are on the bottom.
+        CHECK(!person.Now().mayJump);
+        const float deep = at.z;
+        at = swims({0, 0, 80}, 1);
+        CHECK(std::fabs(at.z - deep - 80 * stage.time) < 1);
+        // Up against the wall of the other bottom he stops.
+        at = swims({0, 300, 0}, 4);
+        CHECK(std::fabs(at.y - 576) < 2);
+    }
+}
+
+TEST_CASE("He walks into the water and out again")
+{
+    for (int rate : RATES)
+    {
+        // A beach of 20 degrees; the water stands at 150.
+        Stage stage(Slope(20), rate);
+        Person person;
+        person.SetDown({0, 700, 700 * std::tan(20 * 3.14159265f / 180)});
+        int changes = 0;
+        const auto goes = [&](float speed, float seconds)
+        {
+            for (stage.time = 0; stage.time < seconds;)
+            {
+                const Outcome was = person.Now();
+                const bool in = was.state == State::Water;
+                Ask ask;
+                ask.speed = {0, speed, 0};
+                ask.surface = 150;
+                ask.swims = 150 - (was.place.z - (in ? 97.0f : 0.0f)) > (in ? 95 : 100);
+                const Outcome& now = person.Step(stage.scene.World(), ask, stage.Frame());
+                changes += in != (now.state == State::Water);
+                if (!in && now.state == State::Water)
+                    CHECK(now.place.z > 144.9f && now.place.z < 148); // The bottom may hold him up.
+                CHECK(now.state != State::Air);
+            }
+        };
+        goes(-200, 3);
+        CHECK(person.Now().state == State::Water && person.Now().place.z < 148);
+        CHECK(changes == 1);
+        goes(200, 3);
+        CHECK(person.Now().state == State::Ground && changes == 2);
+    }
+}
+
+TEST_CASE("A knock throws him as far at any rate")
+{
+    for (int rate : RATES)
+    {
+        const Track track = Walk("", {0, 0, ON}, 1, rate,
+                                 [](float time)
+                                 {
+                                     Ask ask;
+                                     if (time < 0.15f)
+                                     {
+                                         ask.knock = {0, 300, 0};
+                                         ask.knockTime = 0.2f;
+                                     }
+                                     return ask;
+                                 });
+        CHECK(std::fabs(track.last.y - 30) < 0.2f);
+        CHECK(track.air == 0.0f);
+    }
+}
+
+TEST_CASE("Two who meet push softly and get past each other")
+{
+    for (int rate : RATES)
+        for (const bool gives : {true, false})
+        {
+            Stage stage("", rate);
+            Person runner, other;
+            runner.SetDown({0, -200, ON});
+            other.SetDown({0, 0, ON});
+            const auto body = Person::BodyForOthers(20, TALL);
+            const JPH::BodyID himself = stage.scene.Add(body, TALL, runner.Now().place);
+            const JPH::BodyID one = stage.scene.Add(body, TALL, other.Now().place);
+            Known known;
+            known.who = {{himself, Meets::GivesWay}, {one, gives ? Meets::GivesWay : Meets::Stands}};
+            World his = stage.scene.World(), ones = his;
+            const JPH::IgnoreSingleBodyFilter notHimself(himself), notOne(one);
+            his.others = ones.others = &known;
+            his.filter = &notHimself;
+            ones.filter = &notOne;
+            float nearest = 1000;
+            while (stage.time < 2.5f)
+            {
+                const float frame = stage.Frame();
+                const Outcome& now = runner.Step(his, Asks({0, RUN, 0}), frame);
+                stage.scene.Move(himself, TALL, now.place);
+                CHECK((now.pushes == one && gives) || now.pushes.IsInvalid());
+                Ask ask;
+                ask.push = now.push;
+                stage.scene.Move(one, TALL, other.Step(ones, ask, frame).place);
+                const Vec apart = Plus(runner.Now().place, other.Now().place, -1);
+                nearest = std::min(nearest, std::hypot(apart.x, apart.y));
+                CHECK(now.state == State::Ground && other.Now().state == State::Ground);
+            }
+            CHECK(nearest > (gives ? 20.0f : 43.0f));
+            const float pushed = other.Now().place.y;
+            CHECK(gives ? pushed > 5 && pushed < 200 : std::fabs(pushed) < 0.1f);
+            if (gives)
+                CHECK(runner.Now().place.y > pushed + 40);
+            else
+                CHECK(runner.Now().place.y < -43);
+        }
+}
+
+TEST_CASE("Somebody in a narrow door does not lock him in")
+{
+    const std::string door = Box({-230, 0, 200}, {200, 10, 200}) + Box({230, 0, 200}, {200, 10, 200});
+    for (int rate : RATES)
+    {
+        Stage stage(door, rate);
+        Person person;
+        person.SetDown({0, -150, ON});
+        const JPH::BodyID one = stage.scene.Add(Person::BodyForOthers(20, TALL), TALL, {0, 0, ON});
+        Known known;
+        known.who = {{one, Meets::GivesWay}}; // But he does not go.
+        World world = stage.scene.World();
+        world.others = &known;
+        while (stage.time < 4)
+            person.Step(world, Asks({0, RUN, 0}), stage.Frame());
+        CHECK(person.Now().place.y > 100);
+    }
+}
+
+TEST_CASE("An animal has limits of its own")
+{
+    Settings horse;
+    horse.shape.radius = 40;
+    horse.shape.ahead = 78;
+    horse.shape.feet = 60;
+    horse.leans = true;
+    for (int rate : RATES)
+    {
+        const auto step = [&](float height)
+        {
+            return Walk(Box({0, 500, height - 50}, {900, 500, 50}), {0, -300, ON}, 2, rate, Ahead(WALK * 3), horse)
+                .last.z;
+        };
+        CHECK(std::fabs(step(28) - ON - 28) < 0.2f);
+        CHECK(std::fabs(step(36) - ON) < 0.2f);
+        const float wall = Walk(Box({0, 510, 200}, {900, 10, 200}), {0, 0, ON}, 4, rate, Ahead(RUN), horse).last.y;
+        CHECK(std::fabs(wall - (500 - 118)) < 1);
+        // He lies along the slope that he stands on.
+        Stage stage(Slope(30), rate);
+        Person person(horse);
+        person.SetDown({0, 300, 300 * std::tan(30 * 3.14159265f / 180) + 40});
+        while (stage.time < 2)
+            person.Step(stage.scene.World(), {}, stage.Frame());
+        CHECK(std::fabs(person.Now().lean - 30 * 3.14159265f / 180) < 0.03f);
+    }
+}
+
+TEST_CASE("Floors that face down hold him too, and nothing holds him fast")
+{
+    const std::string floor = "body thin still\ntriangle 0 -500 -500 0 500 -500 0 0 900 0\n";
+    const std::string turned = "body thin still\ntriangle 0 -500 -500 0 0 900 0 500 -500 0\n";
+    for (int rate : RATES)
+    {
+        for (const std::string& one : {floor, turned})
+        {
+            Stage stage(one, rate, false);
+            Person person;
+            person.SetDown({0, 0, 60});
+            while (stage.time < 1.5f)
+                person.Step(stage.scene.World(), {}, stage.Frame());
+            CHECK(std::fabs(person.Now().place.z - ON) < 0.1f);
+        }
+        // Put down in the middle of a block, he walks out of it.
+        CHECK(Walk(Box({0, 0, 100}, {80, 80, 100}), {0, 0, ON}, 2, rate, Ahead(RUN)).last.y > 200);
+    }
+}
+
+TEST_CASE("The game can ask whether there is room for him")
+{
+    Stage stage(Box({0, 200, 100}, {100, 50, 100}) + Box({300, 0, 200}, {100, 100, 70}), 60);
+    const World world = stage.scene.World();
+    Person person;
+    person.SetDown({0, 0, ON});
+    CHECK(person.HasRoom(world, {0, 100, ON}));
+    CHECK(!person.HasRoom(world, {0, 160, ON}));
+    CHECK(!person.HasRoom(world, {300, 0, ON})); // It hangs at 130.
+    Vec place;
+    CHECK(person.FindPlace(world, {0, 0, 150}, 200, place));
+    CHECK(std::fabs(place.z - ON) < 0.1f);
+    CHECK(!person.FindPlace(world, {0, 0, 150}, 100, place));
+    CHECK(!person.FindPlace(world, {5000, 0, 50}, 100, place));
+    CHECK(person.Now().place.y == 0.0f);
 }
 
 TEST_CASE("Nothing around him is no reason to fail")

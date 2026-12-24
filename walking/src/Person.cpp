@@ -3,6 +3,7 @@
 #include "Queries.h"
 
 #include <Jolt/Physics/Collision/Shape/CylinderShape.h>
+#include <Jolt/Physics/Collision/Shape/RotatedTranslatedShape.h>
 #include <Jolt/Physics/Collision/Shape/StaticCompoundShape.h>
 #include <Jolt/Physics/Collision/Shape/TaperedCylinderShape.h>
 
@@ -30,6 +31,14 @@ constexpr float STEER_FALL = 0.8f;  // and for who walked over an edge.
 constexpr float CORNER = 1.5f;      // How far beside his middle a corner may end that he still goes round.
 constexpr float ASIDE = 1.5f;       // How far at once something beside him pushes who sinks.
 constexpr float JUMP = 0.965f;      // How much of the height asked he rises.
+constexpr float DROP = 26.0f;       // Who fell from an edge gets up another that is at most this much higher.
+constexpr float PUSHES = 0.25f;     // What is left of his speed when he pushes somebody, and how fast he goes aside.
+constexpr float PATIENCE = 1.0f;    // Seconds that somebody who gives way can hold him up. Then he goes through.
+constexpr float FAR = 200.0f;       // What carries him takes him along unless it goes this far at once.
+constexpr float UNDER = 5.0f;       // Who begins to swim has his place this far under the surface,
+constexpr float RAISED = 35.0f;     // when that is not further than this.
+constexpr float CLEAR = 8.0f;       // A broad belly stays this far over a slope, so that a quick step does not hit it.
+constexpr float LEAN = 0.1f;        // Seconds until a third of a new lean is left.
 
 float CosineOf(float degrees) { return std::cos(degrees * 3.14159265f / 180); }
 } // namespace
@@ -37,33 +46,47 @@ float CosineOf(float degrees) { return std::cos(degrees * 3.14159265f / 180); }
 class Person::Move
 {
 public:
-    Move(Person& p, const World& w) : person(p), query(w), rules(p.settings), shape(p.settings.shape)
+    Move(Person& p, const World& w)
+        : person(p), query(w, p.heading, p.settings.shape.radius + 1), rules(p.settings), shape(p.settings.shape)
     {
         walkable = CosineOf(shape.slope);
         if (p.builtFor == w.unit)
             return;
         const float u = w.unit;
-        // From a step over his feet to his shoulders he is a cylinder, and above them he narrows.
-        const float shoulders = shape.height - shape.head, trunk = (shoulders - shape.step) / 2;
-        const float middle = (shape.height + shape.step) / 2;
-        JPH::StaticCompoundShapeSettings whole;
-        whole.AddShape(JPH::Vec3(0, (shape.step + trunk - middle) * u, 0), JPH::Quat::sIdentity(),
-                       new JPH::CylinderShape(trunk * u, shape.radius * u, 0));
-        JPH::TaperedCylinderShapeSettings head(shape.head / 2 * u, shape.tip * u, shape.radius * u, 0);
-        whole.AddShape(JPH::Vec3(0, (shoulders + shape.head / 2 - middle) * u, 0), JPH::Quat::sIdentity(),
-                       head.Create().Get());
+        const auto cone = [u](float height, float top, float bottom)
+        { return JPH::TaperedCylinderShapeSettings(height / 2 * u, top * u, bottom * u, 0).Create().Get(); };
+        // From the shoulders up he narrows. What is broad for its feet narrows below too, so that it stands on a slope.
+        const float shoulders = shape.height - shape.head, middle = (shape.height + shape.step) / 2;
+        const float rise = 1 / std::tan((90 - shape.slope - 1) * 3.14159265f / 180);
+        const float below = shape.feet + shape.tip - shape.ahead;
+        const float belly = std::min(shoulders - 1, (shape.radius - below) * rise + CLEAR);
+        const float low = std::max(shape.step, belly);
+        JPH::StaticCompoundShapeSettings whole, discs, cones;
+        // The -z of a shape is ahead.
+        const auto add = [u](JPH::StaticCompoundShapeSettings& to, float ahead, float up, const JPH::Shape* part)
+        {
+            to.AddShape(JPH::Vec3(0, up * u, -ahead * u), JPH::Quat::sIdentity(), part);
+            if (ahead > 0)
+                to.AddShape(JPH::Vec3(0, up * u, ahead * u), JPH::Quat::sIdentity(), part);
+        };
+        add(whole, shape.ahead, (low + shoulders) / 2 - middle,
+            new JPH::CylinderShape((shoulders - low) / 2 * u, shape.radius * u, 0));
+        add(whole, shape.ahead, shoulders + shape.head / 2 - middle, cone(shape.head, shape.tip, shape.radius));
+        if (low > shape.step + 0.1f)
+            add(whole, shape.ahead, (low + shape.step) / 2 - middle,
+                cone(low - shape.step, shape.radius, std::max(1.0f, below + (shape.step - CLEAR) / rise)));
+        add(discs, shape.feet, 0, new JPH::CylinderShape(DISC * u, (shape.radius + WIDER) * u, 0));
+        add(cones, shape.feet, 0, cone(shape.step, FootRadius(shape.step), shape.tip));
         p.body = whole.Create().Get();
-        p.disc = new JPH::CylinderShape(DISC * u, (shape.radius + WIDER) * u, 0);
-        JPH::TaperedCylinderShapeSettings cone(shape.step / 2 * u, FootRadius(shape.step) * u, shape.tip * u, 0);
-        p.foot = cone.Create().Get();
-
+        p.disc = discs.Create().Get();
+        p.foot = cones.Create().Get();
         p.builtFor = u;
     }
 
     // After the frame in which the jump begins: that one is still on the ground.
     void Jump(const Ask& ask)
     {
-        person.speed = {ask.speed.x, ask.speed.y, std::sqrt(2 * rules.gravity * ask.jump * JUMP)};
+        person.speed = {ask.speed.x, ask.speed.y, std::sqrt(2 * gravity * ask.jump * JUMP)};
         Leave();
         person.steer = STEER_JUMP;
     }
@@ -71,11 +94,12 @@ public:
     void Ground(const Ask& ask, float t)
     {
         Vec way = Flat(ask.speed);
-        const bool asked = Length(way) > 0.01f;
+        const Vec others = Pushed(ask, t);
+        const bool asked = Length(way) + Length(others) > 0.01f;
         const Support under = person.support;
         // Along the ground, not over it, so on a slope there is less left. Up a slope it is a little less again.
         const Vec uphill = Flat(under.normal) * -1;
-        way = way * LeftOf(way);
+        way = way * LeftOf(way) + others;
         const float steep = Length(uphill);
         float up = 0;
         bool clings = false; // To ground that is too steep: he creeps down, and does not fall.
@@ -93,30 +117,14 @@ public:
         }
 
         const Vec before = person.feet;
-        Slide(way * t);
-        Vec wall;
-        Hit ground = FindGround(before.z, wall);
-        for (int i = 0; i < 2 && Length(wall) > 0; ++i)
-        {
-            // Higher ground that is too steep: a wall to him.
-            person.feet = before;
-            const float into = Dot(way, wall);
-            way = into < 0 && i == 0 ? way - wall * into : Vec();
-            Slide(way * t);
-            ground = FindGround(before.z, wall);
-        }
-        if (Length(wall) > 0)
-        {
-            person.feet = before;
-            ground = {};
-        }
+        Hit ground = Along(way, t);
 
         const float height = ground.found ? HeightOf(ground) : 0;
         float sink = person.speed.z;
         if (clings)
             sink = up > 0.01f ? 0 : -rules.creep * steep;
         else if (asked)
-            sink -= rules.gravity * t;
+            sink -= gravity * t;
         else
             sink = -rules.settle;
         const float fallen = before.z + sink * t;
@@ -157,6 +165,127 @@ public:
         person.support.touches = touches;
     }
 
+    // He hangs in the water and goes wherever he wants. What his feet meet is the bottom, which lifts him.
+    void Swim(const Ask& ask, float t)
+    {
+        const Hit ground = Along(Flat(ask.speed) + Pushed(ask, t), t);
+        const float up = ask.speed.z * t;
+        const float bottom = ground.found ? HeightOf(ground) - person.feet.z : -reach;
+        if (up > 0 && up > bottom)
+        {
+            const Hit hit = query.Cast(*person.body, BodyAt(person.feet), {0, 0, up + GAP});
+            person.feet.z += hit.found ? std::max(0.0f, hit.part * (up + GAP) - GAP) : up;
+        }
+        else if (bottom >= up)
+        {
+            if (bottom <= 0 || Lift(bottom))
+                person.feet.z += bottom;
+        }
+        else if (up < 0)
+            Sink(person.feet.z + up);
+    }
+
+    // Into the water, or out of it.
+    void Water(const Ask& ask)
+    {
+        if (ask.swims == person.inWater)
+            return;
+        person.inWater = ask.swims;
+        if (ask.swims)
+        {
+            Leave();
+            person.speed = {};
+            const float up = ask.surface - UNDER - (person.feet.z - shape.sink + shape.swims);
+            if (up > 0 && up < RAISED && Lift(up))
+                person.feet.z += up;
+            else if (up < 0 && up > -RAISED)
+            {
+                Ask down;
+                down.speed.z = up;
+                Swim(down, 1);
+            }
+            return;
+        }
+        Vec wall;
+        const Hit ground = FindGround(person.feet.z, wall);
+        person.speed = ask.speed;
+        person.steer = STEER_JUMP;
+        if (ground.found && std::fabs(HeightOf(ground) - person.feet.z) < CARRIED)
+            Stand(ground);
+    }
+
+    // What he stands on takes him along.
+    void Carry()
+    {
+        Vec now;
+        if (!person.onGround || !query.FromBody(person.support.body, person.onBody, now))
+            return;
+        const Vec way = now - person.feet;
+        const float length = Length(way);
+        if (length < 1e-3f || length > FAR)
+            return;
+        // Mostly there is room at once: what stands on a lift with him went along.
+        if (length < shape.radius && query.Depth(*person.body, BodyAt(now), Who::Everybody) < 0.5f)
+            person.feet = now;
+        else
+        {
+            if (Length(Flat(way)) > 1e-3f)
+                SlideAlong(Flat(way));
+            if (way.z < 0 || Lift(way.z))
+                person.feet.z += way.z;
+        }
+        person.carriedAt = person.carriedAt + way;
+    }
+
+    void Remember()
+    {
+        if (person.onGround && !query.OnBody(person.support.body, person.feet, person.onBody))
+            person.support.body = {};
+    }
+
+    // Who gives way does not hold him up for good.
+    void Wait(float seconds)
+    {
+        float& time = person.blocked;
+        if (person.through)
+        {
+            // At least a moment, because he begins just beside the other.
+            time += seconds;
+            person.through = time < 0 || query.Depth(*person.body, BodyAt(person.feet), Who::GivesWay) > 0;
+            if (!person.through)
+                time = 0;
+            return;
+        }
+        time = met.IsInvalid() ? std::max(0.0f, time - seconds / 4) : time + seconds;
+        person.through = time > PATIENCE;
+        if (person.through)
+            time = -PATIENCE / 2;
+    }
+
+    float Lean(float before, float seconds) const
+    {
+        const float apart = std::max(shape.feet, shape.radius / 2), most = shape.step + apart * 1.2f;
+        const Vec ahead{std::sin(person.heading) * apart, std::cos(person.heading) * apart, 0};
+        const auto height = [&](const Vec& at)
+        {
+            const Hit hit = query.Ray(at + Vec{0, 0, most}, {0, 0, -2 * most});
+            return hit.found ? hit.point.z : person.feet.z;
+        };
+        const float now =
+            person.onGround ? std::atan2(height(person.feet + ahead) - height(person.feet - ahead), 2 * apart) : before;
+        return now + (before - now) * std::exp(-seconds / LEAN);
+    }
+
+    bool Fits(const Vec& at) const { return query.Depth(*person.body, BodyAt(at), Who::Everybody) < 0.5f; }
+
+    bool Below(float deepest, float& z)
+    {
+        Vec wall;
+        const Hit hit = FindGround(person.feet.z, wall, deepest);
+        z = hit.found ? HeightOf(hit) : 0;
+        return hit.found && Length(wall) == 0 && z >= person.feet.z - deepest;
+    }
+
     void Air(const Ask& ask, float t)
     {
         Vec& v = person.speed;
@@ -167,12 +296,15 @@ public:
                       0};
         v.x = wish.x + (v.x - wish.x) * left;
         v.y = wish.y + (v.y - wish.y) * left;
-        const float rise = v.z * t - rules.gravity * t * t / 2;
+        const float rise = v.z * t - gravity * t * t / 2;
         CountHardFall(t);
-        v.z -= rules.gravity * t;
+        v.z -= gravity * t;
 
         const Vec before = person.feet;
         const Vec moved = Slide(way);
+        const Vec others = Pushed(ask, t);
+        if (Length(others) > 0)
+            Slide(others * t);
         // What a wall took is gone.
         if (Length(moved) < Length(way) * 0.999f)
         {
@@ -185,6 +317,10 @@ public:
             person.feet.z += rise;
 
         Vec wall;
+        // Who wants nowhere, or only just began to fall, still finds the edge that he hangs over.
+        const bool fell = slow == STEER_FALL && Length(wish) > 0.01f && person.carriedAt.z - person.feet.z > DROP / 2;
+        const float most = fell ? DROP : 1e9f;
+        mostUp = most;
         const float lowest = rise > 0 ? person.feet.z : person.feet.z + rise;
         Hit ground = FindGround(lowest, wall, person.feet.z - lowest);
         if (Length(wall) > 0)
@@ -194,10 +330,11 @@ public:
             person.feet.y = before.y;
             v.x = v.y = 0;
             ground = FindGround(lowest, wall, person.feet.z - lowest);
-            // Falling he lands on it, however steep; rising he goes on.
-            if (Length(wall) > 0 && (rise > 0 || ground.normal.z < STEEPEST))
+            // Falling he lands on it, however steep, but not on an edge that he fell too far under. Rising he goes on.
+            if (Length(wall) > 0 && (rise > 0 || ground.normal.z < STEEPEST || ground.point.z > person.feet.z + mostUp))
                 ground = {};
         }
+        mostUp = 1e9f;
         if (ground.found && HeightOf(ground) >= lowest)
         {
             const float up = HeightOf(ground) - person.feet.z;
@@ -221,7 +358,9 @@ public:
         {
             // His side came against something: a wall lets him fall on, a steep slope carries him.
             const Hit hit = Around();
-            if (!hit.found)
+            if (hit.found && hit.point.z > person.feet.z + most)
+                v.x = v.y = 0; // Too far under it: he falls on, before it.
+            if (!hit.found || hit.point.z > person.feet.z + most)
                 return;
             person.support = {hit.body, hit.id, hit.normal, false, hit.normal.z < walkable};
             Land();
@@ -237,6 +376,42 @@ public:
     }
 
 private:
+    // The speed that others and a knock give him now.
+    Vec Pushed(const Ask& ask, float t)
+    {
+        Vec all = Flat(ask.push);
+        if (person.knockLeft > 0)
+        {
+            // It dies away evenly: the middle of this piece, as far as it lasts.
+            const float lasts = std::min(t, person.knockLeft);
+            all = all + person.knock * ((person.knockLeft - lasts / 2) / person.knockTime * lasts / t);
+            person.knockLeft -= t;
+        }
+        return all;
+    }
+
+    // Sideways over the ground, and what his foot meets there. Nothing when he can go nowhere.
+    Hit Along(Vec way, float t)
+    {
+        const Vec before = person.feet;
+        Slide(way * t);
+        Vec wall;
+        Hit ground = FindGround(before.z, wall);
+        for (int i = 0; i < 2 && Length(wall) > 0; ++i)
+        {
+            // Higher ground that is too steep: a wall to him.
+            person.feet = before;
+            const float into = Dot(way, wall);
+            way = into < 0 && i == 0 ? way - wall * into : Vec();
+            Slide(way * t);
+            ground = FindGround(before.z, wall);
+        }
+        if (Length(wall) == 0)
+            return ground;
+        person.feet = before;
+        return {};
+    }
+
     float FootRadius(float height) const { return shape.tip + height / shape.steepness; }
     Vec BodyAt(const Vec& his) const { return {his.x, his.y, his.z + (shape.height + shape.step) / 2}; }
 
@@ -256,7 +431,7 @@ private:
         if (!hit.found)
             return gone;
         const Vec from{person.feet.x, person.feet.y, hit.point.z};
-        const Vec look = ahead * (shape.radius + 4);
+        const Vec look = ahead * (shape.ahead + shape.radius + 4);
         const bool left = query.Ray(from + aside * CORNER, look).found;
         const bool right = query.Ray(from - aside * CORNER, look).found;
         if (left == right)
@@ -267,6 +442,9 @@ private:
     Vec SlideAlong(Vec way)
     {
         const Vec from = person.feet, wish = way;
+        if (person.through)
+            way = way * PUSHES;
+        const Who who = person.through ? Who::Standing : Who::Everybody;
         Vec walls[4];
         int count = 0;
         while (count < 4)
@@ -274,7 +452,7 @@ private:
             const float length = Length(way);
             if (length < 1e-4f)
                 break;
-            const Hit hit = query.Cast(*person.body, BodyAt(person.feet), way * ((length + GAP) / length));
+            const Hit hit = query.Cast(*person.body, BodyAt(person.feet), way * ((length + GAP) / length), who);
             if (!hit.found)
             {
                 person.feet = person.feet + way;
@@ -291,6 +469,18 @@ private:
             const float go = std::max(0.0f, std::min(length, hit.part * (length + GAP) - GAP / against));
             person.feet = person.feet + way * (go / length);
             way = way * ((length - go) / length);
+            const float straight = Dot(way, wall);
+            const bool soft = straight < 0 && query.What(hit.body) == Meets::GivesWay;
+            if (soft)
+            {
+                met = hit.body;
+                push = push + wall * straight; // Still a way: Step makes a speed of it.
+                // Aside, to where he goes already and otherwise to the right.
+                const Vec aside{-wall.y, wall.x, 0};
+                const float sideways = Dot(way, aside), least = -PUSHES * straight;
+                if (std::fabs(sideways) < least)
+                    way = way + aside * ((sideways < -0.01f * least ? -least : least) - sideways);
+            }
             walls[count++] = wall;
             for (int i = 0; i < count; ++i)
             {
@@ -302,7 +492,7 @@ private:
                     if (j != i && Dot(way, walls[j]) < -1e-4f)
                         way = {}; // A corner.
             }
-            if (Dot(way, wish) <= 0)
+            if (!soft && Dot(way, wish) <= 0)
                 break;
         }
         return person.feet - from;
@@ -338,7 +528,8 @@ private:
         if (!hit.found)
             return hit;
         TakeSurface(hit);
-        if (steepHit && HeightOf(hit) > from + 0.05f)
+        if ((steepHit && HeightOf(hit) > from + 0.05f) || HeightOf(hit) > from + shape.step + 1 ||
+            hit.point.z > from + mostUp)
         {
             wall = Flat(hit.normal);
             if (Length(wall) < 0.01f)
@@ -355,9 +546,9 @@ private:
         steepHit = edgeHit = false;
         if (hit.normal.z >= walkable)
             return;
-        Vec out = Flat(hit.point - person.feet);
+        Vec out = Flat(hit.normal) * -1;
         const float length = Length(out);
-        out = length > 0.01f ? out * (1 / length) : Flat(hit.normal) * -1;
+        out = length > 0.01f ? out * (1 / length) : Vec();
         const Hit behind = query.Ray(hit.point + out * 1.0f + Vec{0, 0, 2}, {0, 0, -4});
         edgeHit = behind.found && behind.normal.z >= walkable;
         steepHit = !edgeHit;
@@ -451,9 +642,9 @@ private:
     void CountHardFall(float t)
     {
         // From the moment within this piece at which he falls fast enough.
-        const float over = -person.speed.z + rules.gravity * t - rules.hardSpeed;
+        const float over = -person.speed.z + gravity * t - hardSpeed;
         if (over > 0)
-            person.hardTime += std::min(t, over / rules.gravity);
+            person.hardTime += std::min(t, over / gravity);
     }
 
     Person& person;
@@ -462,26 +653,33 @@ private:
     const Shape& shape;
     float walkable = 0;
     float reach = 0;
+    float mostUp = 1e9f; // From which height on even an edge is a wall.
     bool pushed = false; // Something steep moved him aside while he sank.
     bool edgeHit = false, steepHit = false;
 
 public:
     Vec wanted;
     bool landed = false;
+    float gravity = 515, hardSpeed = 600;
+    JPH::BodyID met; // Somebody who gives way,
+    Vec push;        // and how far he pushed into that one.
 };
 
 Person::Person(const Settings& his) : settings(his) {}
 
-void Person::SetDown(const Vec& place)
+void Person::SetDown(const Vec& place, bool swims)
 {
-    feet = {place.x, place.y, place.z + settings.shape.sink};
+    feet = {place.x, place.y, place.z + settings.shape.sink - (swims ? settings.shape.swims : 0)};
     carriedAt = feet;
     speed = {};
     support = {};
-    onGround = true;
-    airTime = hardTime = 0;
+    onGround = !swims;
+    inWater = swims;
+    through = false;
+    airTime = hardTime = blocked = knockLeft = 0;
     outcome = {};
     outcome.place = place;
+    outcome.state = swims ? State::Water : State::Ground;
 }
 
 const Outcome& Person::Step(const World& world, const Ask& ask, float seconds)
@@ -489,18 +687,29 @@ const Outcome& Person::Step(const World& world, const Ask& ask, float seconds)
     if (!(seconds > 0))
         return outcome;
     const Vec before = feet;
+    heading = ask.heading;
     Move move(*this, world);
     move.wanted = Flat(ask.speed);
+    move.gravity = ask.gravity;
+    move.hardSpeed = ask.hardSpeed;
+    if (ask.knockTime > 0 && knockLeft <= 0)
+    {
+        knock = Flat(ask.knock);
+        knockTime = knockLeft = ask.knockTime;
+    }
+    move.Carry();
     move.Free();
+    move.Water(ask);
 
     const bool jumps = ask.jump > 0 && onGround && (!support.steep || settings.jumpsFromSteepGround);
-
     outcome.hardTime = 0;
     const int pieces = std::max(1, static_cast<int>(std::ceil(seconds / LONGEST_STEP - 0.01f)));
     const float t = seconds / static_cast<float>(pieces);
     for (int i = 0; i < pieces; ++i)
     {
-        if (onGround)
+        if (inWater)
+            move.Swim(ask, t);
+        else if (onGround)
             move.Ground(ask, t);
         else
         {
@@ -517,15 +726,51 @@ const Outcome& Person::Step(const World& world, const Ask& ask, float seconds)
 
     if (jumps)
         move.Jump(ask);
+    move.Remember();
+    move.Wait(seconds);
 
-    outcome.place = {feet.x, feet.y, feet.z - settings.shape.sink};
+    outcome.place = {feet.x, feet.y, feet.z - settings.shape.sink + (inWater ? settings.shape.swims : 0)};
     outcome.speed = (feet - before) * (1 / seconds);
-    outcome.state = jumps ? State::JumpBegins : onGround ? State::Ground : State::Air;
+    outcome.state = inWater ? State::Water : jumps ? State::JumpBegins : onGround ? State::Ground : State::Air;
     outcome.mayJump = onGround && (!support.steep || settings.jumpsFromSteepGround);
-    outcome.airTime = onGround ? 0 : airTime;
+    outcome.pushes = move.met;
+    outcome.push = move.push * (PUSHES / seconds);
+    if (settings.leans)
+        outcome.lean = move.Lean(outcome.lean, seconds);
+    outcome.airTime = onGround || inWater ? 0 : airTime;
     outcome.standsOn = onGround ? support.body : JPH::BodyID();
     outcome.standsOnPart = support.part;
     return outcome;
+}
+
+bool Person::HasRoom(const World& world, const Vec& place, float to)
+{
+    const float before = heading;
+    heading = to;
+    const bool room = Move(*this, world).Fits({place.x, place.y, place.z + settings.shape.sink});
+    heading = before;
+    return room;
+}
+
+bool Person::FindPlace(const World& world, const Vec& from, float deepest, Vec& place, float to)
+{
+    Person there(settings);
+    there.heading = to;
+    there.feet = {from.x, from.y, from.z + settings.shape.sink};
+    float z = 0;
+    if (!Move(there, world).Below(deepest, z))
+        return false;
+    place = {from.x, from.y, z - settings.shape.sink};
+    return true;
+}
+
+JPH::RefConst<JPH::Shape> Person::BodyForOthers(float radius, float height, float unit)
+{
+    const float half = std::sqrt(0.5f);
+    return JPH::RotatedTranslatedShapeSettings(JPH::Vec3::sZero(), JPH::Quat(half, 0, 0, half),
+                                               new JPH::CylinderShape(height / 2 * unit, radius * unit, 0))
+        .Create()
+        .Get();
 }
 } // namespace walking
 } // namespace septim

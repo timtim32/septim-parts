@@ -28,6 +28,13 @@ public:
     // Where a body that moves on its own is now.
     void Place(const std::string& reference, const float place[3], const float turn[4]);
 
+    // Somebody whom others can meet: with Person::BodyForOthers, his feet at `place`.
+    JPH::BodyID Add(const JPH::Shape* shape, float height, const septim::walking::Vec& place);
+    void Move(JPH::BodyID body, float height, const septim::walking::Vec& place);
+
+    // The height of the water, far down when there is none.
+    float Water() const { return water; }
+
 private:
     // Before the system, which uses them.
     std::unique_ptr<JPH::BroadPhaseLayerInterface> layers;
@@ -35,6 +42,7 @@ private:
     std::unique_ptr<JPH::ObjectLayerPairFilter> pairs;
     std::unique_ptr<JPH::PhysicsSystem> system;
     std::map<std::string, JPH::BodyID> moving;
+    float water = -1e9f;
 };
 } // namespace scene
 

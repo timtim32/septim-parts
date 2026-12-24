@@ -18,11 +18,14 @@ world.query = &physics.GetNarrowPhaseQuery();
 world.bodies = &physics.GetBodyLockInterface();
 world.layers = &whatStopsPersons;                  // Filters of Jolt: the game says who stops whom.
 world.filter = &everythingButHimself;
+world.others = &whoIsWho;                          // Which bodies are persons and animals, and who gives way.
 
 Person person;                                     // Or with a Settings of another size.
 person.SetDown({x, y, z});
 
-const Outcome& now = person.Step(world, {{speedX, speedY, 0}, jumpHeight}, seconds);
+Ask ask;
+ask.speed = {speedX, speedY, 0};
+const Outcome& now = person.Step(world, ask, seconds);
 ```
 
 - **One `Person` for each person**, small and without anything shared, so several threads may each do some, as long as nobody changes the
@@ -30,6 +33,11 @@ const Outcome& now = person.Step(world, {{speedX, speedY, 0}, jumpHeight}, secon
 - **The program starts Jolt itself**: its allocator, factory and types.
 - **Lengths are game units.** `World::unit` says how long one is in Jolt.
 - A long frame is done in pieces of a 60th of a second.
+- **Others meet him as a body** in the world that the game moves with him: `Person::BodyForOthers`, a radius of 20 for a person and 51 for an
+  animal. When `Outcome::pushes` names one, the game adds `Outcome::push` to the `Ask::push` of that one's next step.
+- **What moves by itself** moves first, as a kinematic body, and then the persons.
+- **Whether somebody swims** the game decides: 100 deep he begins, 95 deep he stands again.
+- **A blow from above**: only what goes sideways in a knock counts.
 
 ## How it works
 
@@ -37,8 +45,24 @@ He is three shapes. A cylinder, narrower at the top, goes sideways and finds wal
 it. A cone on its tip goes down and finds the ground: on the edge of a step it touches sooner than its tip does, which lifts him before he is there. A
 wide flat disc says whether something still carries him when the cone touches nothing.
 
+What carries him he remembers as a point on that body, so it takes him along whichever way it goes. An animal that is broad for its feet narrows below, or it
+could not stand on a slope; a long one is two such rounds and stands on two feet.
+
 Jolt's own classes for characters are not used. They hold a person up in another way at edges and on steps, and those are what the
 limits are about.
+
+## Sizes
+
+A `Shape` as it comes is a person. These gave the measured limits of others:
+
+| | `radius` | `ahead` | `feet` | `step` | `tip` | `leans` |
+|---|---|---|---|---|---|---|
+| Rat | 51 | 0 | 0 | 26 | 14 | yes |
+| Wolf | 51 | 0 | 0 | 30 | 14 | yes |
+| Ogre | 51 | 0 | 0 | 40 | 14 | no |
+| Horse | 40 | 78 | 60 | 28.7 | 2 | yes |
+
+How broad a horse is was not measured.
 
 ## Build
 
@@ -56,21 +80,24 @@ It is made for commit `cf702b3f421e90f82c8310b0d1691bbc30db87b5`.
 
 - The tests use places made up in the test. Each is walked through at 30, 60 and 144 frames a second and at uneven frames from a 240th to a
   tenth of a second.
-- `tools/compare.py` walks 321 measured routes again, each at three rates, and compares them with today's game. The measurements are not in
+- `tools/compare.py` walks 336 measured routes again, each at three rates, and compares them with today's game. The measurements are not in
   this repository.
 
-What the comparison says now of 963 tracks. "Same" means within the difference that today's game has with itself, and a little:
+What the comparison says now of 1008 tracks. "Same" means within the difference that today's game has with itself, and a little:
 
 | | Tracks | Same | Differ | Reach something else |
 |---|---|---|---|---|
 | Flat, gaps, ceilings, walls, corners | 180 | 175 | 5 | 0 |
-| Steps, stairs, slopes | 258 | 150 | 107 | 1 |
-| Edges, holes, jumps, ledges, falls | 312 | 190 | 122 | 0 |
-| Doors, knocks, persons, animals | 213 | 83 | 120 | 10 |
+| Steps, stairs, slopes | 258 | 152 | 105 | 1 |
+| Edges, holes, jumps, ledges, falls | 354 | 209 | 143 | 2 |
+| Doors, knocks, persons, animals | 216 | 120 | 96 | 0 |
 
 - Most stairs and steps differ because he does not hop at the top.
 - The one stair that reaches something else is a run down seven high steps at 30 frames, where he is a tenth of a second late at the bottom.
 - Ledges differ because he does not hop on top, and because today's runner may stay hanging on an edge that is just too high. Here he
   comes down again.
-- The last row is not finished: it comes in later steps.
-- One step of a person takes 1.7 microseconds on an Apple M-series, the time for reading and writing the files included.
+- A walker who comes to a hole of 48 hangs stuck between both edges in today's game. Here he climbs out ahead. Those are the two among the holes. A runner gets
+  over it in both.
+- The tracks of animals end at a person who is not in the scene, and the last row counts that as a difference.
+- Of 273 tracks through real places none reaches something else.
+- One step of a person takes 2.2 microseconds on an Apple M-series, the time for reading and writing the files included.

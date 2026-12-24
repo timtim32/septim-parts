@@ -58,6 +58,8 @@ struct Parts
 
 void StartJolt()
 {
+    if (JPH::Factory::sInstance != nullptr)
+        return; // Once is enough.
     JPH::RegisterDefaultAllocator();
     JPH::Factory::sInstance = new JPH::Factory();
     JPH::RegisterTypes();
@@ -78,6 +80,8 @@ std::string Scene::Read(std::istream& in, const std::string& file)
     system->Init(4096, 0, 1024, 1024, *layers, *layerPairs, *pairs);
     JPH::BodyInterface& bodies = system->GetBodyInterface();
 
+    moving.clear();
+    water = -1e9f;
     std::string error;
     Parts now;
     const auto finish = [&]
@@ -125,6 +129,8 @@ std::string Scene::Read(std::istream& in, const std::string& file)
         std::istringstream line(text);
         std::string what, material;
         line >> what;
+        if (what == "water")
+            line >> water;
         if (what.empty() || what == "water")
             continue;
         const auto add = [&](JPH::Vec3 place, JPH::Quat turn, const JPH::ShapeSettings::ShapeResult& made)
@@ -149,10 +155,11 @@ std::string Scene::Read(std::istream& in, const std::string& file)
                 std::vector<std::string> words;
                 for (std::string word; line >> word;)
                     words.push_back(word);
-                good = words.size() >= 7;
-                for (std::size_t i = 0; good && i < 7; ++i)
+                // A loose thing may come without them: it lies where its shapes are.
+                now.moves = words.size() >= 7;
+                for (std::size_t i = 0; now.moves && i < 7; ++i)
                     f[i] = std::strtof(words[words.size() - 7 + i].c_str(), nullptr);
-                if (good)
+                if (now.moves)
                 {
                     now.place = At(f);
                     now.turn = TurnOf(f + 3);
@@ -205,8 +212,6 @@ std::string Scene::Read(std::istream& in, const std::string& file)
         {
             good = Take(line, f, 9);
             now.triangles.push_back(JPH::Triangle(At(f), At(f + 3), At(f + 6)));
-            if (what == "ground")
-                now.triangles.push_back(JPH::Triangle(At(f), At(f + 6), At(f + 3)));
         }
         else
             good = false;
@@ -234,5 +239,19 @@ void Scene::Place(const std::string& reference, const float place[3], const floa
     if (found != moving.end())
         system->GetBodyInterface().SetPositionAndRotation(found->second, JPH::RVec3(At(place)), TurnOf(turn),
                                                           JPH::EActivation::DontActivate);
+}
+
+JPH::BodyID Scene::Add(const JPH::Shape* shape, float height, const septim::walking::Vec& place)
+{
+    const float at[3] = {place.x, place.y, place.z + height / 2};
+    return system->GetBodyInterface().CreateAndAddBody(
+        JPH::BodyCreationSettings(shape, JPH::RVec3(At(at)), JPH::Quat::sIdentity(), JPH::EMotionType::Kinematic, 0),
+        JPH::EActivation::DontActivate);
+}
+
+void Scene::Move(JPH::BodyID body, float height, const septim::walking::Vec& place)
+{
+    const float at[3] = {place.x, place.y, place.z + height / 2};
+    system->GetBodyInterface().SetPosition(body, JPH::RVec3(At(at)), JPH::EActivation::DontActivate);
 }
 } // namespace scene
