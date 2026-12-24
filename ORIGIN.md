@@ -133,7 +133,7 @@ One row per source file. "Contact" is any earlier contact of the author with the
 | `core/include/septim/core/Turn.h` | timtim32, with Claude, session in `~/Projects/septim-parts` | `core/BEHAVIOUR.md`; the order of the sums was found by trying against measured answers; K. Shoemake, "Animating Rotation with Quaternion Curves" (1985) | None |
 | `core/include/septim/core/Placement.h` | timtim32, with Claude, session in `~/Projects/septim-parts` | `core/BEHAVIOUR.md`; the order of the sums was found by trying against measured answers | None |
 | `core/include/septim/core/Colour.h` | timtim32, with Claude, session in `~/Projects/septim-parts` | `core/BEHAVIOUR.md` | None |
-| `core/include/septim/core/Shapes.h` | timtim32, with Claude, session in `~/Projects/septim-parts` | `core/BEHAVIOUR.md` | None |
+| `core/include/septim/core/Shapes.h` | timtim32, with Claude, session in `~/Projects/septim-parts`, then session `render-part` | `core/BEHAVIOUR.md`, `core/SIGHT.md` | None |
 | `core/src/Points.cpp` | timtim32, with Claude, session in `~/Projects/septim-parts` | `core/BEHAVIOUR.md` | None |
 | `core/src/Matrix.cpp` | timtim32, with Claude, session in `~/Projects/septim-parts` | `core/BEHAVIOUR.md`; the order of the sums was found by trying against measured answers; the method of Jacobi for the principal axes, from textbooks | None |
 | `core/src/Turn.cpp` | timtim32, with Claude, session in `~/Projects/septim-parts` | `core/BEHAVIOUR.md`; the order of the sums was found by trying against measured answers; K. Shoemake, "Quaternion Calculus and Fast Animation" (1987) | None |
@@ -149,11 +149,16 @@ One row per source file. "Contact" is any earlier contact of the author with the
 | `core/tools/ListsCompare.cpp` | timtim32, with Claude, session in `~/Projects/septim-parts` | Own; the layout of the measurements of the describing side | None |
 | `core/tools/ListsTime.cpp` | timtim32, with Claude, session in `~/Projects/septim-parts` | Own | None |
 | `core/tests/TestCore.cpp` | timtim32, with Claude, session in `~/Projects/septim-parts` | Own; what it expects follows from `core/BEHAVIOUR.md` | None |
-| `core/tools/CoreCompare.cpp` | timtim32, with Claude, session in `~/Projects/septim-parts` | Own; the limits of `core/BEHAVIOUR.md` | None |
+| `core/tools/CoreCompare.cpp` | timtim32, with Claude, session in `~/Projects/septim-parts`, then session `render-part` | Own; the limits of `core/BEHAVIOUR.md` and `core/SIGHT.md` | None |
 | `core/include/septim/core/Table.h` | timtim32, with Claude, session in `~/Projects/septim-parts` | `core/LISTS.md` | None |
 | `core/include/septim/core/TextTable.h` | timtim32, with Claude, session in `~/Projects/septim-parts` | `core/LISTS.md`; the number of a text was found from the measurements of the describing side | None |
 | `core/include/septim/core/Pool.h` | timtim32, with Claude, session in `~/Projects/septim-parts` | `core/LISTS.md` | None |
 | `core/tests/TestTables.cpp` | timtim32, with Claude, session in `~/Projects/septim-parts` | Own; what it expects follows from `core/LISTS.md` | None |
+| `core/include/septim/core/Camera.h` | timtim32, with Claude, session `render-part` | `core/SIGHT.md` | None |
+| `core/include/septim/core/Rays.h` | timtim32, with Claude, session `render-part` | `core/SIGHT.md`; the test of a ray against a triangle by the signs of three volumes, known from books | None |
+| `core/src/Camera.cpp` | timtim32, with Claude, session `render-part` | `core/SIGHT.md`; two views are held apart by the theorem of the separating axis, known from books | None |
+| `core/tests/TestSight.cpp` | timtim32, with Claude, session `render-part` | Own; what it expects follows from `core/SIGHT.md` | None |
+| `core/tools/SightTime.cpp` | timtim32, with Claude, session `render-part` | Own | None |
 | `pictures/include/septim/pictures/Format.h` | timtim32, with Claude, session in `~/Projects/septim-parts` | `pictures/BEHAVIOUR.md`; the public names of Vulkan | None |
 | `pictures/include/septim/pictures/Picture.h` | timtim32, with Claude, session in `~/Projects/septim-parts` | `pictures/BEHAVIOUR.md` | None |
 | `pictures/src/Format.cpp` | timtim32, with Claude, session in `~/Projects/septim-parts` | `pictures/BEHAVIOUR.md` | None |
@@ -253,6 +258,7 @@ What could only be learned from the source of a replaced library is not passed o
 | `geometry/BEHAVIOUR.md`, `geometry/tests/cases.json`, `geometry/tests/layouts.csv` | timtim32, with Claude, 2026-12-23 | Project Septim's program and its behaviour, and the model files of the game; the cases are made up |
 | `core/BEHAVIOUR.md` | timtim32, with Claude, 2026-12-24: the builder, after a description by the describing side | That description, which rests on Project Septim's program and on answers of its functions |
 | `core/LISTS.md` | timtim32, with Claude, 2026-12-24: the builder, after a description by the describing side | That description, which rests on the behaviour of Project Septim's program and on its lists used as a closed box |
+| `core/SIGHT.md` | timtim32, with Claude, 2026-12-24: the builder, after a description by the describing side | That description, which rests on Project Septim's program and on answers of its functions |
 | `pictures/BEHAVIOUR.md` | timtim32, with Claude, 2026-12-23: the builder, after a description by the describing side | That description, which rests on Project Septim's program and the picture files of the game |
 | `numbers/BEHAVIOUR.md` | timtim32, with Claude, 2026-12-24: the builder, after a description by the describing side | That description, which rests on Project Septim's program and on counting in the running game |
 | `shadows/BEHAVIOUR.md` | timtim32, with Claude, 2026-12-24: the builder, after a description by the describing side | That description, which rests on Project Septim's program and on draws recorded in the running game |

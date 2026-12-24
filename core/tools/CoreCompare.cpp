@@ -1,9 +1,10 @@
 // Compares this part with answers that were measured with the present program: core_compare FOLDER. The folder holds
 // files with lines "function,sort,input,answer,answer on x86_64 if different". Some functions have to give the same
-// bits, the others may be off a little; the limits stand in core/BEHAVIOUR.md. Ends with 1 when something is beyond
-// them.
+// bits, the others may be off a little; the limits stand in core/BEHAVIOUR.md and core/SIGHT.md. Ends with 1 when
+// something is beyond them. When the folder has a borders.csv, "file,line,function,what does not count", those lines
+// are passed over (`all`), or only their yes or no counts (`numbers`).
+#include "septim/core/Camera.h"
 #include "septim/core/Colour.h"
-#include "septim/core/Shapes.h"
 
 #include <algorithm>
 #include <cstdint>
@@ -13,6 +14,7 @@
 #include <functional>
 #include <iterator>
 #include <map>
+#include <set>
 #include <sstream>
 #include <string>
 #include <vector>
@@ -54,6 +56,8 @@ struct In
         return {n, F()};
     }
     Colour C() { return {F(), F(), F()}; }
+    View V() { return {F(), F(), F(), F(), F(), F(), F() != 0}; }
+    NearLimits Limits() { return {F(), F()}; }
     PartialPlacement Parts();
 
 private:
@@ -100,6 +104,7 @@ void Append(List& to, const List& more)
     for (const float v : more) // Not `insert`: GCC warns there of something that does not happen.
         to.push_back(v);
 }
+List Out(const View& v) { return {v.left, v.right, v.top, v.bottom, v.nearest, v.farthest, v.flat ? 1.0f : 0.0f}; }
 List Out(const PartialPlacement& p)
 {
     List l;
@@ -125,10 +130,11 @@ template <class... T> List Out(const List& first, const T&... rest)
 enum class How
 {
     Bits,
-    Near,    // One in a million of the largest number.
-    Radians, // 0.000015, and pi is -pi.
-    Axes,    // Any order and sign.
-    Own,     // A check of its own.
+    Near,      // One in a million of the largest number.
+    Direction, // One in a million; the last three numbers, or all but the first, 0.000001.
+    Radians,   // 0.000015, and pi is -pi.
+    Axes,      // Any order and sign.
+    Own,       // A check of its own.
 };
 struct Function
 {
@@ -259,7 +265,19 @@ const std::map<std::string, Function>& Functions()
         {"planes through_point", {NEAR, [](In& i) { const Point3 n = i.P(); return Out(ThroughPoint(n, i.P())); }}},
         {"planes distance", {NEAR, [](In& i) { const Plane p = i.Pl(); return Out(Distance(p, i.P())); }}},
         {"planes side", {NEAR, [](In& i) { const Plane p = i.Pl(); return Out(SideOf(p, i.P())); }}},
-        {"view planes", {NEAR, [](In& i) { View v{i.F(), i.F(), i.F(), i.F(), i.F(), i.F(), i.F() != 0}; const Matrix m = i.M(); const ViewPlanes p = PlanesOf(v, m, i.P()); L l = Out(p); l.pop_back(); return l; }}},
+        {"view planes", {NEAR, [](In& i) { const View v = i.V(); const Matrix m = i.M(); const ViewPlanes p = PlanesOf(v, m, i.P()); L l = Out(p); l.pop_back(); return l; }}},
+
+        {"sight in_sight", {NEAR, [](In& i) { ViewPlanes v; for (Plane& p : v.planes) p = i.Pl(); auto used = static_cast<std::uint32_t>(i.F()); const bool is = InSight(v, i.B(), used); return is ? L{1, static_cast<float>(used)} : L{0}; }}},
+        {"sight views_overlap", {NEAR, [](In& i) { const View v = i.V(); const Placement a = i.Place(); const View w = i.V(); return Out(Overlap(v, a, w, i.Place())); }}},
+        {"camera limit_near", {NEAR, [](In& i) { const View v = i.V(); return Out(LimitNear(v, i.Limits())); }}},
+        {"camera fit_to_ball", {NEAR, [](In& i) { View v = i.V(); const Placement p = i.Place(); const NearLimits l = i.Limits(); return FitToBall(v, p, i.B(), l) ? Out(L{1}, Out(v)) : L{0}; }}},
+        {"camera look_at", {How::Direction, [](In& i) { const Point3 a = i.P(), b = i.P(); Matrix m; return LookAt(a, b, i.P(), m) ? Out(L{1}, Out(m)) : L{0}; }}},
+        {"camera to_screen", {NEAR, [](In& i) { const View v = i.V(); return Out(ToScreenOf(v, i.Place())); }}},
+        {"camera ray_through", {How::Direction, [](In& i) { const View v = i.V(); const Placement p = i.Place(); return Out(RayThrough(v, p, i.P2())); }}},
+        {"camera ball_on_screen", {How::Own, [](In& i) { const View v = i.V(); const Placement p = i.Place(); return Out(OnScreen(v, p, i.B())); }}},
+        {"rays ray_meets_ball", {NEAR, [](In& i) { const Ray r{i.P(), i.P()}; return Out(Meets(r, i.B())); }}},
+        {"rays ray_meets_triangle", {How::Own, [](In& i) { const Ray r{i.P(), i.P()}; const Point3 a = i.P(), b = i.P(), c = i.P(); TriangleHit h; return Meets(r, a, b, c, i.F() != 0, h) ? Out(L{1}, Out(h)) : L{0}; }}},
+        {"boxes box_corners", {BITS, [](In& i) { return Out(CornersOf(Box{i.P(), i.P()})); }}},
     };
     return ALL;
 }
@@ -320,6 +338,30 @@ bool IsTurn(const List& m, std::size_t at = 0)
             for (std::size_t k = 0; k < 3; ++k)
                 sum += double{m[at + 3 * i + k]} * m[at + 3 * j + k];
             if (!(std::fabs(sum) < 1e-5))
+                return false;
+        }
+    return true;
+}
+
+// Whether a rectangle on the screen holds what can be seen of the ball: many points of it are looked at, in doubles.
+bool HoldsBall(const List& in, const List& got)
+{
+    const auto dot = [&](std::size_t column, const double* p)
+    { return in[7 + column] * p[0] + in[10 + column] * p[1] + in[13 + column] * p[2]; };
+    for (int i = 0; i <= 200; ++i)
+        for (int j = 0; j < 200; ++j)
+        {
+            const double up = i / 100.0 - 1, round = j * 3.14159265358979 / 100, wide = std::sqrt(1 - up * up);
+            const double p[3] = {double{in[20]} - in[16] + in[23] * wide * std::cos(round),
+                                 double{in[21]} - in[17] + in[23] * wide * std::sin(round),
+                                 double{in[22]} - in[18] + in[23] * up};
+            const double ahead = dot(0, p), away = in[6] != 0 ? 1 : ahead;
+            if (ahead < in[4] || ahead > in[5])
+                continue;
+            const double x = (dot(2, p) / away - in[0]) / (double{in[1]} - in[0]) * 2 - 1,
+                         y = (dot(1, p) / away - in[3]) / (double{in[2]} - in[3]) * 2 - 1;
+            if (std::fabs(x) <= 1 && std::fabs(y) <= 1 &&
+                (x < got[0] - 1e-5 || y < got[1] - 1e-5 || x > got[3] + 1e-5 || y > got[4] + 1e-5))
                 return false;
         }
     return true;
@@ -401,6 +443,25 @@ double Off(const std::string& name, How how, const List& in, const List& want, c
             most = std::max(most, std::fabs(in[i] / length - got[i]) / 0.000001);
         return most;
     }
+    if (name == "camera ball_on_screen")
+    {
+        // The present one gives the whole screen for many balls of which a part can be seen. A smaller rectangle that
+        // holds the ball is better.
+        const double inside = std::max(std::max(double{got[0]} - want[0], double{got[1]} - want[1]),
+                                       std::max(double{want[3]} - got[3], double{want[4]} - got[4]));
+        return !HoldsBall(in, got) ? 1e9 : inside <= 0.0001 ? std::max(inside, 0.0) / 0.0001 : -1;
+    }
+    if (name == "rays ray_meets_triangle")
+    {
+        if (want[0] != got[0])
+            return 1e9;
+        for (std::size_t i = 1; i < want.size(); ++i)
+        {
+            const double limit = i < 4 ? 0.00001 * Largest(in) : i > 4 ? 0.001 : 0.00001 * std::max(1.0f, want[4]);
+            most = std::max(most, std::fabs(double{want[i]} - got[i]) / limit);
+        }
+        return most;
+    }
     if (name == "points3 perpendicular")
     {
         const double length = LengthOf(in);
@@ -426,6 +487,9 @@ double Off(const std::string& name, How how, const List& in, const List& want, c
     // Two balls of radius 0 that meet have no point there now, and here they do.
     const bool anyPoint = name == "balls meet" && want.size() > 2 && std::isnan(want[2]);
     const double limit = 0.000001 * std::max({Largest(in), Largest(want), 1.0f});
+    if (how == How::Direction)
+        for (std::size_t i = name == "camera look_at" ? 1 : 3; i < want.size(); ++i)
+            most = std::max(most, std::fabs(double{want[i]} - got[i]) / 0.000001);
     for (std::size_t i = 0; i < want.size(); ++i)
         most = std::max(most, anyPoint && i > 1 && i < 5                 ? 0
                               : !SameKind(want[i], got[i])               ? 1e9
@@ -448,10 +512,17 @@ int main(int count, char** arguments)
     constexpr bool OTHER = false;
 #endif
     const std::string only = count > 2 ? arguments[2] : "";
+    std::map<std::string, std::string> borders;
+    {
+        std::ifstream in(std::string(arguments[1]) + "/borders.csv");
+        for (std::string file, line, name, what; std::getline(in, file, ',') && std::getline(in, line, ',') &&
+                                                 std::getline(in, name, ',') && std::getline(in, what);)
+            borders[file + " " + line] = what.substr(0, what.find('\r'));
+    }
     int cases = 0, wrong = 0, unknown = 0;
     std::printf("%-32s %6s %6s %6s  %s\n", "", "cases", "left", "wrong", "largest, of the limit");
     for (const char* file : {"numbers", "points2", "points3", "matrices", "turns", "placements", "placements_parts",
-                             "colours", "balls", "planes", "view"})
+                             "colours", "balls", "planes", "view", "sight", "camera", "rays", "boxes"})
     {
         std::ifstream in(std::string(arguments[1]) + "/" + file + ".csv");
         struct Sum
@@ -463,7 +534,7 @@ int main(int count, char** arguments)
         std::map<std::string, Sum> sums;
         std::string line;
         std::getline(in, line);
-        while (std::getline(in, line))
+        for (int number = 2; std::getline(in, line); ++number)
         {
             if (!line.empty() && line.back() == '\r')
                 line.pop_back();
@@ -482,10 +553,21 @@ int main(int count, char** arguments)
                 ++unknown;
                 continue;
             }
-            const List numbers = Read(field[2]), want = Read(OTHER && !field[4].empty() ? field[4] : field[3]);
+            const List numbers = Read(field[2]);
+            List want = Read(OTHER && !field[4].empty() ? field[4] : field[3]);
             In input{numbers};
-            const List got = found->second.call(input);
-            const double off = Off(name, found->second.how, numbers, want, got);
+            List got = found->second.call(input);
+            const auto border = borders.find(std::string(file) + " " + std::to_string(number));
+            const bool onBorder = border != borders.end();
+            if (onBorder && border->second == "numbers")
+            {
+                want.resize(1);
+                got.resize(1);
+            }
+            const double off =
+                onBorder && border->second == "all" ? -1 : Off(name, found->second.how, numbers, want, got);
+            if (onBorder && !only.empty() && off < 0 && want[0] != got[0])
+                std::printf("line %d lies on a border and has the other answer\n", number);
             Sum& sum = sums[name];
             ++sum.cases;
             ++cases;

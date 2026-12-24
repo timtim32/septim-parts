@@ -73,6 +73,38 @@ struct ViewPlanes
 // The camera looks along column 0 of its matrix. Up is column 1 and right is column 2.
 ViewPlanes PlanesOf(const View& view, const Matrix& turn, const Point3& place) noexcept;
 
+// Whether anything of the ball can be seen. Of `used`, a bit for each plane as in ViewPlanes, only those that are on
+// take part. A plane that has the whole ball on its inner side goes off, because it has everything within the ball
+// there too.
+//
+// From the top of the scene down: each thing gets a copy of the `used` of what it hangs under, and gives it on to what
+// hangs under it. When the answer is no, `used` means nothing any more, and nothing under the thing is in sight either.
+inline bool InSight(const ViewPlanes& view, const Ball& ball, std::uint32_t& used)
+{
+    for (std::uint32_t i = 0, left = used & 0x3F; left != 0; ++i, left >>= 1)
+    {
+        if ((left & 1) == 0)
+            continue;
+        const float distance = Distance(view.planes[i], ball.middle);
+        if (distance <= -ball.radius)
+            return false;
+        if (distance >= ball.radius)
+            used &= ~(1u << i);
+    }
+    return true;
+}
+
+// Upright, as it stands in a model file. Half a size can be below 0: then low and high change places.
+struct Box
+{
+    Point3 middle, half;
+};
+struct Corners
+{
+    Point3 low, high;
+};
+inline Corners CornersOf(const Box& a) { return {a.middle - a.half, a.middle + a.half}; }
+
 struct Rectangle
 {
     float left, right, top, bottom;
