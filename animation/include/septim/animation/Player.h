@@ -8,6 +8,7 @@
 #include "septim/animation/Animation.h"
 #include "septim/animation/Binding.h"
 
+#include <array>
 #include <cstddef>
 #include <cstdint>
 #include <memory>
@@ -17,6 +18,18 @@
 
 namespace septim::animation
 {
+namespace detail
+{
+// What is left of a change begins with a difference and a speed, and is gone after `length` seconds. Both are a place,
+// a turn as its axis times its angle, and a size.
+struct Remainder
+{
+    std::array<float, 7> apart{}, speed{}; // The speed is for the whole length.
+    float length = 0;                      // 0 when nothing is left.
+    float passed = 0;
+};
+} // namespace detail
+
 enum class State : std::uint8_t
 {
     Off,
@@ -129,11 +142,25 @@ public:
     RootMotion TakeRoot() noexcept;
 
     // The pose at the last step. What is not said stays as it was on the bone. The root never has a place or turn here.
+    // With softer changes this is where the animations want the bones, as if every change were over: work out with this
+    // whether a blow hits.
     void Poses(Pose* bones, std::size_t count) const noexcept;
+
+    // Softer changes between movements, off unless asked for. The new movement is in charge at once, and what is left
+    // of the difference runs out on top of it. The factor says how much longer that takes than the change itself: 1 to
+    // 3, or 0 for off. It may be set at any moment. False, and nothing changes, for any other number.
+    static constexpr double SOFTER = 1.5;
+    bool SetSoftChanges(double factor) noexcept;
+    double SoftChanges() const noexcept { return m_soft; }
+    // The pose to show, with what is left of the changes. Ask after each step in which someone sees it; twice after one
+    // step gives the same. When nobody asked for over 0.1 seconds, the bones are at once where they should be. The same
+    // as Poses when softer changes are off, and without memory.
+    void ShownPoses(Pose* bones, std::size_t count) noexcept;
+
     // The other values. Ask once after each step: a track that misses nothing tells what came and went since the last
     // question.
     void Values(Value* values, std::size_t count) noexcept;
-    // How much an animation counts for a bone, from 0 to 1.
+    // How much an animation counts for a bone, from 0 to 1. Not other with softer changes.
     double ShareOf(Id id, std::size_t bone) const noexcept;
 
     // The numbers of the text keys that were passed in the last step, in the order they were passed. `keys` has room
@@ -164,11 +191,31 @@ private:
         double roundsOff = 0;        // So many whole rounds were taken off its own time since the step before.
         double weight = 0, ease = 0; // At the last step.
         double weightBefore = 0, easeBefore = 0; // At the step before.
+        double pace = 1; // How far its own time goes in a second. Only kept up with softer changes.
         std::vector<Pose> frozen;
         std::vector<std::pair<std::uint32_t, YesNoMemory>> memories; // Of the tracks that miss nothing.
     };
     struct Part;
     struct Way;
+    // What was last shown of a bone, and what is left of its change.
+    struct Shown
+    {
+        Pose pose;
+        std::uint32_t aims = 0; // The animations that counted, a bit for each.
+        bool hasSpeed = false;  // A change comes, and this is how fast it went before that.
+        std::array<float, 7> speed{};
+        detail::Remainder remainder;
+    };
+    using Moments = std::array<double, MOST>;
+
+    // Which animations count, and for how much: as the changes go now; for the way of the root; or as if every change
+    // were over.
+    enum class Asks : std::uint8_t
+    {
+        Now,
+        Way,
+        Aim,
+    };
 
     Slot* Find(Id id) noexcept;
     const Slot* Find(Id id) const noexcept;
@@ -178,13 +225,31 @@ private:
     void Follow(Slot& follower, double clock) noexcept;
     void MoveRoot() noexcept;
     static Way WayOf(const Slot& slot) noexcept;
-    template <typename TrackOf>
-    std::size_t Gather(Part* parts, TrackOf trackOf, std::size_t bone, bool onTheWay) const noexcept;
+    template <Asks ASKS, typename TrackOf>
+    std::size_t Gather(Part* parts, TrackOf trackOf, std::size_t bone) const noexcept;
+    // At the own times of the last step, or at `moments`.
+    void Mix(Pose& to, const Part* parts, std::size_t count, std::size_t bone, detail::SplineWeights* weights,
+             const Moments* moments = nullptr) const noexcept;
+
+    void KeepPace(double passed) noexcept;
+    void Around(bool ahead, Moments& early, Moments& late) const noexcept;
+    double UntilHit(const Slot& slot) const noexcept;
+    bool IsFresh() const noexcept;
+    void BeforeChange(Id id, double length) noexcept;
+    void Renumber(const std::vector<std::int32_t>& before, const std::vector<std::int32_t>& now) noexcept;
 
     std::vector<Slot> m_slots;
     RootMotion m_root;
     double m_clock = 0;
     bool m_hasClock = false;
+
+    double m_soft = 0;
+    std::vector<Shown> m_shown, m_renumbered;
+    std::optional<double> m_shownAt; // On the clock.
+    // Since then: which animations were started, stopped or changed, a bit for each, over how long, and which of them
+    // are to be at once where they should.
+    std::uint32_t m_changed = 0, m_atOnce = 0;
+    std::array<double, MOST> m_lengths{};
 };
 
 // The usual length of a change is 0.1 seconds. A text key `Blend: N` in one of the two asks for N pictures of 1/30 of a

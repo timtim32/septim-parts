@@ -17,6 +17,25 @@ the choice that the code makes meanwhile, marked `[own]`.
    yes at that moment. If it is no again at the next question, is the yes told or lost? The part tells it, because
    nothing should be missed. `[own]`
 
+About the softer changes of chapter 11:
+
+14. **The speed of a bone at a change** comes "from the last two shown poses". At 30 pictures a second those lie so far
+    apart that the curve would be another one than at 144. The part works out both speeds over 1/60 s, whatever the
+    number of pictures: the old one back from the change, the new one ahead of it. At 60 a second that is the same as
+    the last two poses. `[own]`
+15. **A start is as late as the next picture** (chapter 5). In that time a bone goes on at the speed it had, and the
+    remainder is counted from there. What it moves away from the aim in that time is part of the 15 degrees or 5 units.
+    `[own]`
+16. **How long, when several things change at once?** The longest of the changes that have to do with the bone. `[own]`
+17. **A bone that nothing moved, and a frozen pose is given** (6.4, the fourth way): no pose of it was shown before, so
+    by 11.3 it would jump. The part takes the frozen pose as what was last shown, standing still. `[own]`
+18. **A bone that only the old animation moved.** By 11.2 the aim says nothing about it from the change on, so it stops
+    where it is; now it moves on until the change is over. Is that how it should be? The part follows 11.2. `[own]`
+19. **Growing of a size:** at most 0.1. `[own]`
+20. **The factor going from 0 to another number, or back, in the middle of a change:** the pose jumps once. `[own]`
+21. **A change on other bones just before a `Hit`,** such as legs that stop walking during a blow: only the bones that
+    the blow moves have nothing left at its `Hit`. The pose without the remainder is right for all of them. `[own]`
+
 Answered on 2026-12-23, and the part stays as it was built:
 
 8. **Capitals in the names of bones** do not count. In the game's files no name differs in capitals only.

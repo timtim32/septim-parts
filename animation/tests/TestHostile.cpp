@@ -358,6 +358,8 @@ TEST_CASE("hostile: anything asked of a player in any order gives finite answers
             CHECK(player.Add(Bind(std::make_shared<const Animation>(std::move(*made)), layout)) != NOBODY);
         }
 
+        if (dice.Below(3) > 0)
+            CHECK(player.SetSoftChanges(static_cast<double>(1 + dice.Below(3))));
         double clock = dice.Below(5) == 0 ? 1e15 : 0;
         std::array<Pose, 4> poses;
         std::array<Value, 3> values;
@@ -418,6 +420,14 @@ TEST_CASE("hostile: anything asked of a player in any order gives finite answers
             bool good = std::isfinite(values[0].number);
             for (const Pose& pose : poses)
                 good = good && Finite(pose.place) && std::isfinite(pose.size) && LengthOne(pose.turn);
+            if (dice.Below(4) > 0)
+            {
+                std::array<Pose, 5> shown;
+                const std::size_t count = dice.Below(20) == 0 ? dice.Below(6) : 4;
+                player.ShownPoses(shown.data(), count);
+                for (std::size_t i = 0; i < count; ++i)
+                    good = good && Finite(shown[i].place) && std::isfinite(shown[i].size) && LengthOne(shown[i].turn);
+            }
             const RootMotion root = player.Root();
             good = good && std::isfinite(root.x) && std::isfinite(root.y) && std::isfinite(root.z);
             good = good && LengthOne(root.turn);

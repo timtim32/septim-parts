@@ -53,6 +53,10 @@ if (inView)
 - **The offset:** whole rounds of a loop may be taken off it at any step; that is no way back. Set between `Start` and the
   first step it says where the animation begins, as after loading a save. So give the share for walking faster only from
   the first step on.
+- **Softer changes** (chapter 11, off by default): `player.SetSoftChanges(Player::SOFTER)`, and draw what `ShownPoses`
+  gives instead of `Poses`. `Poses` is then the pose without what is left of a change: use it to see whether a blow
+  hits. Call `ShownPoses` after each step in which someone sees the character; it is not `const`, so not from two
+  threads at once. Give `ChangeFromPose` the pose as it is shown. With `SetSoftChanges(0)` both give the same as ever.
 - **The root** is the bone that the file names, so fill `AnimationData::root` from the file. For a horse that is
   `Bip02`, and `Bip01` is the place of the rider.
 - **Text keys of models:** the present program only tells them while an animation is fully on. For that, look at the
@@ -89,6 +93,12 @@ if (inView)
   that time before and after a step, so nothing is lost or told twice at the seam, however long the step is.
 - In a matched change the foot marks are a scale: the first at 0, the next at 1, and on over the rounds. The old
   animation stays the same distance ahead on it.
+
+- **Softer changes:** for each bone a `Player` keeps what was last shown and what is left of its change. That is 136
+  bytes, 12 KB for 90 bones, and only once `ShownPoses` was asked. How fast a bone went is worked out when something is
+  started or stopped, over the 1/60 s before it, so the curve does not depend on the number of pictures a second. The
+  remainder is a curve of the fifth degree for the place, for the turn as its axis times its angle, and for the size.
+  When it would not be gone at a `Hit`, it runs faster.
 
 ## Where it differs from the present program
 
@@ -152,5 +162,31 @@ play where one change cuts off another, `from` was put at 1, as the present prog
 the same poses and text keys as at 960. The root differs by at most 0.16 units at 30, 0.04 at 60 and 0.006 at
 144, and only in plays with a change. Without that extra step a start is as late as the next picture, as in the present
 program.
+
+**Softer changes.** The program plays the same 14 plays once more with a factor of 1.5. The root, states, own times and
+text keys are the same to the last digit, and 30, 60 and 144 steps a second are within 0.001 degrees of 960 at every
+moment where the plays look. The largest jump in turning speed of a bone in a step of 1/60 s, in degrees a second:
+
+| | Now | Softer | The movements alone |
+|---|---|---|---|
+| walk, attack fades in and out | 941 | 722 | 722 |
+| walk, attack and block fading in | 5223 | 722 | 722 |
+| cross-fade cut off by a third | 2915 | 1225 | 1238 |
+| cross-fade from walk to run | 722 | 1225 | 1238 |
+| matched change from walk to run | 1156 | 1209 | 1221 |
+| blend from a frozen pose to run | 1238 | 1240 | 1238 |
+
+Running jolts more than walking by itself, so a change to it can only be as smooth as running is. The other plays have
+no change, or one over no time, and are the same. `animation_plays FOLDER --print 1.5` writes down both poses at each
+step of any plays, to compare them elsewhere.
+
+What it costs, for 60 made-up bones on an M5 Pro while other work was running, in microseconds for a step and a pose:
+
+| | Nothing changes | A change each half second |
+|---|---|---|
+| before this was there | 1.5 | 1.9 |
+| off | 1.7 | 2.0 |
+| on, `ShownPoses` | 2.0 | 3.2 |
+| on, both poses | 3.5 | 4.8 |
 
 What runs by itself has the right own time at all 7,047 moments of the test set, within 0.000002 seconds.
