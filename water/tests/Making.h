@@ -86,7 +86,8 @@ public:
     Dots Next(const Dots& sheet, Step step, const std::vector<Press>& presses, bool wading)
     {
         std::vector<float> rows(4 * std::max<std::size_t>(presses.size(), 1));
-        std::memcpy(rows.data(), presses.data(), presses.size() * sizeof(Press));
+        if (!presses.empty())
+            std::memcpy(rows.data(), presses.data(), presses.size() * sizeof(Press));
         step.firstRow = 0;
         step.presses = static_cast<std::uint32_t>(presses.size());
         const card::Picture last = PictureOf(sheet, RINGS_DOTS);

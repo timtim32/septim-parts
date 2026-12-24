@@ -80,13 +80,13 @@ struct Settings
 struct Ask
 {
     Vec speed;           // Wanted. In water z counts too.
-    float jump = 0;      // A height, in one frame only.
+    float jump = 0;      // A height, in one frame only. In water only near the surface.
     float heading = 0;   // In radians, clockwise from y. Only for what is long or leans.
     Vec push;            // What others push him with: the sum of their `Outcome::push`.
     Vec knock;           // A blow or a blast: a speed that dies away
     float knockTime = 0; // in so many seconds. While one works another does nothing.
     bool swims = false;  // The game decides it,
-    float surface = 0;   // and says how high the water is.
+    float surface = 0;   // and says how high the water is, as long as he swims.
     float gravity = 515;
     float hardSpeed = 600; // Falling faster than this counts for damage.
 };
@@ -120,9 +120,11 @@ class Person
 public:
     explicit Person(const Settings& his = Settings());
 
-    // At once and to the unit. He stands or falls from there in the next step.
-    // For who swims there it is the place of a swimmer.
-    void SetDown(const Vec& place, bool swims = false, float heading = 0);
+    // At once and to the unit. He stands or falls from there in the next step. When he is inside something there, that
+    // step puts him beside it or on it, as near as there is room; so what surrounds him must be in the world by then.
+    // For who swims there it is the place of a swimmer. With a speed he is in the air, such as in a game that was saved
+    // while he fell.
+    void SetDown(const Vec& place, bool swims = false, float heading = 0, const Vec& speed = Vec());
 
     // `seconds` is the time of this frame; 0 changes nothing.
     const Outcome& Step(const World& world, const Ask& ask, float seconds);
@@ -169,6 +171,9 @@ private:
     Vec stood;                             // Where he last could walk on, on ground that is not steep.
     float held = 0;                        // Seconds that he stands and wants to go, but does not move,
     bool returns = false;                  // and so now he goes back there.
+    bool isNew = false;                    // Just set down: nobody has looked yet whether there is room.
+    float inside = 0;                      // Seconds that he is in something and cannot get out sideways.
+    bool leaps = false;                    // Out of the water: until he falls it does not take him back.
     bool wedged = false;                   // On steep ground, but something else holds him there.
     bool carried = false;                  // What he stands on takes him along,
     JPH::Vec3 onBody = JPH::Vec3::sZero(); // and this is where he stands on it, seen from that.
