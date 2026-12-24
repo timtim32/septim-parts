@@ -64,14 +64,21 @@ void PackLevel(Format format, std::uint32_t width, std::uint32_t height, RowOf&&
         {
             // Beyond the edge the last points go on.
             const T* row = rowOf(std::min(top + y, height - 1));
-            for (std::uint32_t x = 0; x < across * 4; ++x)
+            for (std::uint32_t b = 0; b < across; ++b)
             {
-                const T* from = row + std::size_t{std::min(x, width - 1)} * 4;
-                float* point = &blocks[std::size_t{x / 4} * 64 + y * 16 + x % 4 * 4];
-                for (int c = 0; c < 4; ++c)
-                    point[c] = To255(from[c]);
-                if (format == Format::Dxt1)
-                    point[3] = static_cast<float>(from[3]) >= solidFrom ? 255.0f : 0.0f;
+                // Four points beside each other, sixteen numbers at once.
+                T beside[16];
+                if (b * 4 + 4 <= width)
+                    std::memcpy(beside, row + std::size_t{b} * 16, sizeof(beside));
+                else
+                    for (std::uint32_t x = 0; x < 4; ++x)
+                        std::memcpy(beside + x * 4, row + std::size_t{std::min(b * 4 + x, width - 1)} * 4,
+                                    4 * sizeof(T));
+                float* numbers = &blocks[std::size_t{b} * 64 + y * 16];
+                for (int i = 0; i < 16; ++i)
+                    numbers[i] = To255(beside[i]);
+                for (int i = 3; format == Format::Dxt1 && i < 16; i += 4)
+                    numbers[i] = static_cast<float>(beside[i]) >= solidFrom ? 255.0f : 0.0f;
             }
         }
         for (std::uint32_t b = 0; b < across; ++b, to += unit)

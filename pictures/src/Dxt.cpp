@@ -364,14 +364,16 @@ void UnpackBlock(Format format, const std::uint8_t* block, std::uint8_t (&points
     Colour p[4];
     const bool hole = Palette(Word(colours), Word(colours + 2), one, p);
     const std::uint32_t picks = Word(colours + 4) | std::uint32_t{Word(colours + 6)} << 16;
-    for (int i = 0; i < 16; ++i)
+    std::uint8_t four[4][4];
+    for (int i = 0; i < 4; ++i)
     {
-        const unsigned pick = picks >> 2 * i & 3;
-        points[i][0] = static_cast<std::uint8_t>(p[pick].r);
-        points[i][1] = static_cast<std::uint8_t>(p[pick].g);
-        points[i][2] = static_cast<std::uint8_t>(p[pick].b);
-        points[i][3] = hole && pick == 3 ? 0 : 255;
+        four[i][0] = static_cast<std::uint8_t>(p[i].r);
+        four[i][1] = static_cast<std::uint8_t>(p[i].g);
+        four[i][2] = static_cast<std::uint8_t>(p[i].b);
+        four[i][3] = hole && i == 3 ? 0 : 255;
     }
+    for (int i = 0; i < 16; ++i)
+        std::memcpy(points[i], four[picks >> 2 * i & 3], 4);
     if (format == Format::Dxt2 || format == Format::Dxt3)
         for (int i = 0; i < 16; ++i)
             points[i][3] = static_cast<std::uint8_t>((block[i / 2] >> 4 * (i % 2) & 15) * 17);
