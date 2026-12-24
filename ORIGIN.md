@@ -21,6 +21,8 @@ One row per source file. "Contact" is any earlier contact of the author with the
 | `tools/bsa.py` | timtim32, with Claude (session `tree-reader-9de358`) | Own; the archive layout from UESP, [BSA File Format](https://en.uesp.net/wiki/Oblivion_Mod:BSA_File_Format) | Not a replacement |
 | `tools/check_origin.py` | timtim32, with Claude | Own | Not a replacement |
 | `tools/test_check_origin.py` | timtim32, with Claude, session in `~/Projects/septim-parts` | Own | Not a replacement |
+| `tools/damage/CountMemory.h` | timtim32, with Claude, session in `~/Projects/septim-parts` | Own; after `faces/tests/CountMemory.h` | Not a replacement |
+| `tools/damage/CountMemory.cpp` | timtim32, with Claude, session in `~/Projects/septim-parts` | Own; after `faces/tests/CountMemory.cpp` | Not a replacement |
 | `tools/damage/Damage.h` | timtim32, with Claude, session in `~/Projects/septim-parts` | Own | Not a replacement |
 | `tools/damage/Damage.cpp` | timtim32, with Claude, session in `~/Projects/septim-parts` | Own; the numbers that look like chance after Steele, Lea and Flood, "Fast splittable pseudorandom number generators", 2014 | Not a replacement |
 | `tools/damage/Reader.h` | timtim32, with Claude, session in `~/Projects/septim-parts` | Own | Not a replacement |

@@ -1,5 +1,5 @@
 // Tries what the readers of the parts do with files that are damaged. Read README.md beside this file.
-#include "../../faces/tests/CountMemory.h"
+#include "CountMemory.h"
 #include "Reader.h"
 
 #include <atomic>
@@ -128,7 +128,7 @@ void Try(const Reader& reader, const std::vector<Good>& files, std::uint64_t num
     answer.Begin();
     reader.read(files[which].name, exact.get(), bytes.size(), chance, answer);
     began = -1;
-    const std::size_t later = MemoryAsked().bytes;
+    const std::size_t later = MemoryAsked();
     if (later > MOST_LATER)
         answer.Wrong("using it asked for " + std::to_string(later) + " bytes of memory");
     const long long took = Now() - begin;
@@ -286,7 +286,7 @@ void Answer::Begin() { MemoryAsked(); }
 
 void Answer::Said(bool yes, const std::string& said)
 {
-    memory = MemoryAsked().bytes;
+    memory = MemoryAsked();
     read = yes;
     reason = said;
     if (!yes && said.empty())

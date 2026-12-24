@@ -2,8 +2,8 @@
 find_package(Threads REQUIRED)
 
 set(parts ${PROJECT_SOURCE_DIR})
-add_executable(damaged Damage.cpp Main.cpp TryAnimation.cpp TryFaces.cpp TryModels.cpp TryPictures.cpp TryTrees.cpp
-               ${parts}/faces/tests/CountMemory.cpp)
+add_executable(damaged CountMemory.cpp Damage.cpp Main.cpp TryAnimation.cpp TryFaces.cpp TryModels.cpp TryPictures.cpp
+               TryTrees.cpp)
 target_link_libraries(damaged PRIVATE septim_animation septim_faces septim_models septim_pictures septim_trees
                       Threads::Threads)
 # The makers of files in the tests use what is inside their part. Each part has its own Fields.h.
@@ -30,6 +30,6 @@ if(TARGET septim_movie_ffmpeg)
     target_link_libraries(damaged PRIVATE septim_movie_ffmpeg septim_ffmpeg)
     target_compile_definitions(damaged PRIVATE SEPTIM_DAMAGE_MOVIE
                                SEPTIM_TEST_MEDIA="$<TARGET_PROPERTY:movie_decoder_tests,BINARY_DIR>/media")
-    short_run(movie 300)
+    short_run(movie 200)
     set_tests_properties(damaged_movie PROPERTIES FIXTURES_REQUIRED movie_media)
 endif()
