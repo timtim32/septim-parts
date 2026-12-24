@@ -33,11 +33,17 @@ lies behind something else, but not when the shader may throw pixels away.
 | `-DGLOW`, pixel half | a glow picture, at binding 2 |
 | `-DADDED`, pixel half | a draw that is added on top of another one of the same thing. See "Use" |
 | `-DDEPTH`, the same for both halves | stone with depth: the alpha of the picture is a height. Not with `-DHOLES`. It always needs the eye |
+| `-DFINE`, the same for both halves | the ways of the light worked out at each pixel. For what the game draws with all lamps at once; see below. Not with `-DMATT` |
 | `-DMATT`, the same for both halves | no shine from the lamps; the sun still shines. Quicker for a thing without shine and with many lamps |
 
 **Room for lamps costs room between the two halves:** 22 locations for 8 lamps, 88 numbers, or 14 with `-DMATT`; `-DDEPTH` takes one more.
 Every card of a normal computer has 124 or more, but Vulkan only promises 64, enough for 5, and with `-DMATT` for 8: look at
 `maxVertexOutputComponents` and `maxFragmentInputComponents`.
+
+**`-DFINE`** always takes 6 locations, 18 numbers, so one pair of shaders with room for 8 lamps does for everything that needs it: that is
+hardly slower than less room. It is for what mixes with the background, what the makers of the game marked for it, and what changes its
+shape: bags, signs, flags, glass. Other things keep the ways of the corners. With `-DFINE` a round one with few corners would be brighter
+than in the game, and in draws of the same thing the two must not be mixed.
 
 - **The numbers of a draw are push constants,** 84 bytes; every card takes 128. What a thing has, such as fog or shine, is a number too,
   so one pipeline serves things with and without.
@@ -109,6 +115,8 @@ own, such as one for what `End` is given, goes to location 1 or later.
 - **One draw for a thing.** Light, shine and fog are in one shader; what a thing has not is skipped.
 - **The ways of the light come from the corners** and are not made 1 long in between, except the one for the shine. So a round thing with
   few corners looks as it does in the game.
+- **With `-DFINE` the corners give how the surface lies,** its right, up and facing, and each is made 1 long again at the pixel before the ways
+  are measured against them.
 - **Depth is one read of the picture more,** and no search along the way to the eye, as in the game.
 - **A smooth end of the shine** where the light goes down, in place of a step.
 - **`precise` and `invariant` places.** Every shader puts a corner on the same spot to the last bit, so a second draw of a thing with other
@@ -133,8 +141,13 @@ of drawn it is 0.1 % off.
 
 **Stone with depth,** 15 recorded draws: all right on the card, at most 0.7 % off as a whole and in blocks of pixels, and 0.8 % in single
 pixels. Only `fading-fog`, of 272 pixels, is 1.5 % off, where 5 % is allowed. Worked out slowly one case is a little too far off,
-`shine-near`: 3.6 % as a whole where 3.5 % is allowed. The slow way takes another size of its very fine pictures; on the card it is 0.0 % off. The
-210 single points are right in light, and in how far the picture moves: at most 0.00003 of its width off.
+`shine-near`: 3.6 % as a whole where 3.5 % is allowed. The slow way takes another size of its very fine pictures; on the card it is 0.0 %
+off. The 210 single points are right in light, and in how far the picture moves: at most 0.00003 of its width off.
+
+**All lamps at once,** 6 recorded draws: all right on the card. `all-sun` is the worst of those that a card drew, 1.4 % off as a whole and
+1.7 % in single pixels, apart from `all-mixing-shop` with 681 pixels: 0.9 % and 4.2 %. `all-three`, a picture that was worked out and not
+drawn, is 0.6 % off as a whole and 10.4 % in single pixels, where 20 % is allowed: its bump picture is very fine, and cards choose
+differently between the sizes of it. All 100 single points are right.
 
 The 340 single points of light of plain things, put through both halves on the card, are all right. The worst are 6.3 % off, where the shine
 ends; 20 % is allowed there.
@@ -155,8 +168,10 @@ ends; 20 % is allowed there.
 |---|---:|---:|---:|---:|---:|
 | The house | 2.7 | 2.9 | 3.3 | 5.5 | 12.2 |
 | The house, `-DMATT` | | 2.7 | 2.9 | 4.4 | 8.2 |
+| The house, `-DFINE` | 2.6 | 2.9 | 3.6 | 4.8 | 7.8 |
 | The body | 1.2 | 1.9 | 2.4 | 3.3 | 11.6 |
 | The body, `-DMATT` | | 1.6 | 1.9 | 2.4 | 4.6 |
+| The body, `-DFINE` | 1.8 | 1.6 | 1.8 | 2.3 | 3.7 |
 
 So take the shaders with the least room that is enough, and those for matt things where there is no shine.
 
@@ -168,6 +183,7 @@ So take the shaders with the least room that is enough, and those for matt thing
 | Room for 4 for every thing | 0.72 | 0.77 | 0.77 |
 | The least room for each thing | 0.36 | 0.59 | 0.83 |
 | The same, `-DMATT` | | 0.51 | 0.65 |
+| `-DFINE`, room for 8 for every thing | 0.47 | 0.48 | 0.58 |
 
 - **The least room matters most.** Without lamps it takes a quarter of the time of room for 8.
 - **Sorting matters little.** In a random order the card needs at most 0.06 ms more, and the processor some 0.05 ms for 250 to 390 changes of

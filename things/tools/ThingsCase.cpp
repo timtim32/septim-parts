@@ -8,8 +8,8 @@
 //     things_case time CASE...
 //         The time on the card for one draw of each.
 //     things_case lamps CASE...
-//         The same without lamps and with 1, 2, 4 and 8 of them, that all reach the whole thing, and once more with
-//         the shaders for MATT.
+//         The same without lamps and with 1, 2, 4 and 8 of them, that all reach the whole thing, and with the
+//         shaders for MATT and for FINE as well.
 //     things_case many CASE...
 //         The time for 500 things in one pass, made of these cases in turn and spread over a picture of 1920 x 1080:
 //         without lamps, half of them with 4 lamps, and all with 4; with one room for all or the smallest that is
@@ -86,6 +86,7 @@ struct Case
     card::Draw draw;
     std::uint32_t slots = 0;             // For lamps.
     bool deep = false;                   // Stone with depth.
+    bool fine = false;                   // The ways of the light at each pixel.
     std::uint32_t width = 0, height = 0; // Of the whole picture.
 
     bool Read(const std::string& path, std::string& error, const std::vector<Lamp>* lamps = nullptr)
@@ -124,7 +125,8 @@ struct Case
         const bool holes = c["cut-off"].kind == json::Value::Kind::Number;
         draw.mesh = &mesh;
         deep = c["kind"].text.compare(0, 5, "stone") == 0;
-        const std::string with = "_" + std::to_string(slots) + (deep ? "_depth" : "");
+        fine = c["kind"].text.compare(0, 9, "all lamps") == 0;
+        const std::string with = "_" + std::to_string(slots) + (deep ? "_depth" : fine ? "_fine" : "");
         const bool glows = !c["pictures"]["glow"].text.empty();
         draw.vertex = (body ? "body" : "thing") + with + ".vert";
         draw.pixel = "thing" + with + (holes && !deep ? "_holes" : glows ? "_glow" : "") + ".frag";
@@ -191,7 +193,7 @@ int DrawOne(card::Card& card, char** words)
     card::Draw corners = one.draw;
     corners.vertex = "seen_" + corners.vertex;
     if (!card.Render(one.width, one.height, {0, 0, one.width, one.height}, {one.draw}, &colour, depth, error) ||
-        !card.Corners(corners, SeenWith(one.slots, one.deep), seen, error))
+        !card.Corners(corners, one.fine ? 22 : SeenWith(one.slots, one.deep), seen, error))
         return Fail(error);
     const json::Value& d = one.c["colours"];
     for (std::uint32_t y = 0; y < Whole(d["height"]); ++y)
@@ -232,10 +234,16 @@ int LightAll(card::Card& card, const char* from, const char* to, bool moves)
         float place[3], picture[2], facing[3], right[3], up[3], colour[3];
     };
     std::vector<json::Value> points;
-    for (const char* group : {"plain", "lamps", "stone", "lamp", "shine", "glow", "fog", "fading"})
+    std::size_t fineFrom = 0; // From this one on the ways of the light are worked out at the pixel.
+    for (const char* group :
+         {"plain", "lamps", "stone", "lamp", "shine", "glow", "fog", "fading", "all lamps", "all lamps, shine"})
+    {
+        if (std::strcmp(group, "all lamps") == 0)
+            fineFrom = points.size();
         for (const json::Value& p : all[group].list)
             if (!moves || !p["colour slope"].list.empty())
                 points.push_back(p);
+    }
     const std::uint32_t width = static_cast<std::uint32_t>(points.size());
     std::vector<card::Mesh> meshes(points.size());
     std::vector<card::Picture> pictures(3 * points.size());
@@ -297,7 +305,10 @@ int LightAll(card::Card& card, const char* from, const char* to, bool moves)
         card::Draw& draw = draws[i];
         draw.rows.assign(100, 0.0f);
         Rows rows(draw.rows.data(), draw.rows.size() * 4);
-        const std::string with = "_" + std::to_string(Give(p, numbers, rows)) + (deep ? "_depth" : "");
+        const std::string with = "_" + std::to_string(Give(p, numbers, rows)) +
+                                 (deep            ? "_depth"
+                                  : i >= fineFrom ? "_fine"
+                                                  : "");
         if (moves)
         {
             Light white{};
@@ -324,7 +335,7 @@ int LightAll(card::Card& card, const char* from, const char* to, bool moves)
     return Save(to, result) ? 0 : Fail("cannot write");
 }
 
-int TimeOne(card::Card& card, const char* path, const std::vector<Lamp>* lamps = nullptr, bool matt = false)
+int TimeOne(card::Card& card, const char* path, const std::vector<Lamp>* lamps = nullptr, const char* kind = "")
 {
     Case one;
     std::string error;
@@ -332,9 +343,8 @@ int TimeOne(card::Card& card, const char* path, const std::vector<Lamp>* lamps =
     double nanoseconds = 0;
     if (!one.Read(path, error, lamps))
         return Fail(error);
-    if (matt)
-        for (std::string* name : {&one.draw.vertex, &one.draw.pixel})
-            name->insert(name->find('.'), "_matt");
+    for (std::string* name : {&one.draw.vertex, &one.draw.pixel})
+        name->insert(name->find('.'), kind);
     if (!card.Render(one.width, one.height, {0, 0, one.width, one.height}, {one.draw}, &colour, depth, error) ||
         !card.Time(one.width, one.height, one.draw, true, nanoseconds, error))
         return Fail(error);
@@ -342,8 +352,8 @@ int TimeOne(card::Card& card, const char* path, const std::vector<Lamp>* lamps =
     for (const float z : depth)
         pixels += z < 1;
     std::printf("%-20s %5u corners %7zu pixels %3zu lamps%s  %6.2f microseconds a draw\n", one.c["name"].text.c_str(),
-                one.mesh.Rows(), pixels, lamps ? lamps->size() : one.c["numbers"]["lamps"].list.size(),
-                matt ? ", matt" : "", nanoseconds / 1000);
+                one.mesh.Rows(), pixels, lamps ? lamps->size() : one.c["numbers"]["lamps"].list.size(), kind,
+                nanoseconds / 1000);
     return 0;
 }
 
@@ -370,8 +380,9 @@ int TimeLamps(card::Card& card, const char* path)
     for (const int count : {0, 1, 2, 4, 8})
     {
         const std::vector<Lamp> lamps = LampsAround(count);
-        if (TimeOne(card, path, &lamps) || (count > 0 && TimeOne(card, path, &lamps, true)))
-            return 1;
+        for (const char* kind : {"", "_matt", "_fine"})
+            if ((count > 0 || std::strcmp(kind, "_matt") != 0) && TimeOne(card, path, &lamps, kind))
+                return 1;
     }
     return 0;
 }
@@ -410,12 +421,14 @@ int TimeMany(card::Card& card, char** paths, std::size_t count)
     {
         const char* name;
         std::uint32_t slots; // 0: the smallest that is enough.
-        bool matt;
+        const char* kind;
     };
-    const Room rooms[] = {{"room for 8", 8, false},
-                          {"room for 4", 4, false},
-                          {"the smallest", 0, false},
-                          {"the smallest, matt", 0, true}};
+    const Room rooms[] = {{"room for 8", 8, ""},
+                          {"room for 4", 4, ""},
+                          {"the smallest", 0, ""},
+                          {"the smallest, matt", 0, "_matt"},
+                          {"fine, room for 8", 8, "_fine"},
+                          {"fine, the smallest", 0, "_fine"}};
     const std::vector<Lamp> none, four = LampsAround(4);
     for (const std::uint32_t outOf4 : {0u, 2u, 4u})
     {
@@ -462,14 +475,15 @@ int TimeMany(card::Card& card, char** paths, std::size_t count)
 
         for (const Room& room : rooms)
         {
-            if (room.matt && outOf4 == 0)
+            const bool matt = std::strcmp(room.kind, "_matt") == 0;
+            if (matt && outOf4 == 0)
                 continue;
             std::vector<card::Draw> draws;
             for (const std::size_t i : order)
             {
                 card::Draw draw = things[i];
                 const std::uint32_t slots = room.slots > 0 ? room.slots : needs[i];
-                const std::string with = "_" + std::to_string(slots) + (room.matt && slots > 0 ? "_matt" : "");
+                const std::string with = "_" + std::to_string(slots) + (matt && slots == 0 ? "" : room.kind);
                 draw.vertex = draw.vertex.substr(0, draw.vertex.find('_')) + with + ".vert";
                 draw.pixel = "thing" + with + ".frag";
                 draws.push_back(draw);
@@ -491,7 +505,7 @@ int TimeMany(card::Card& card, char** paths, std::size_t count)
                     first = colour;
                     firstDepth = depth;
                 }
-                // Whatever the shader, the picture must be the same.
+                // Whatever the shader, the picture must be the same. Only fine light is a little other light.
                 std::size_t moved = 0, other = 0;
                 float worst = 0;
                 for (std::size_t i = 0; i < depth.size(); ++i)

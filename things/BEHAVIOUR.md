@@ -53,6 +53,17 @@ light, to a power that belongs to the material. `[point]`
 - Where the light goes down it ends: all of it up to about 73 degrees, half at 90, nothing from 120. The game has a step at 78; here
   it is smooth. `[point]` `[own]`
 
+## All lamps at once
+
+What mixes with the background, what the makers of the game marked for it, and what changes its shape get the same light, with one difference: the
+ways to the lights and the eye are worked out at each pixel. `[card]`
+
+- Right, up, facing and the place are spread between the corners. At the pixel right, up and facing are each made 1 long again, and so is every
+  way that is measured against them. `[tried]` With the ways of the corners two of the six recorded draws are wrong, and without making the
+  three 1 long again two as well.
+- For other things it is the other way round: they keep the ways of the corners, or they get too bright. `[card]`
+- The game takes at most three lamps; here it is eight. `[own]` The end of the shine and its most of 1 are those of a plain thing. `[own]`
+
 ## Stone with depth
 
 Walls and paving whose holes seem deep. The alpha of the colour picture is a height: 1 is the front of the stone, 0 the bottom of a joint.

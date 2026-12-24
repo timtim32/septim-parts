@@ -12,8 +12,7 @@ import subprocess
 import sys
 import tempfile
 
-GROUPS = ('plain', 'lamps', 'stone', 'lamp', 'shine', 'glow', 'fog', 'fading')
-LATER = 'all lamps'  # A kind that the shaders do not have yet.
+GROUPS = ('plain', 'lamps', 'stone', 'lamp', 'shine', 'glow', 'fog', 'fading', 'all lamps', 'all lamps, shine')
 
 
 def run(program, *words):
@@ -50,9 +49,14 @@ def shine(middle, power, angle):
     return max(middle, 1e-4) ** power * (end + (1 - end) * t * t * (3 - 2 * t))
 
 
+def here(at, way):
+    return unit([dot(unit(at[k:k + 3]), way) for k in (12, 15, 9)])
+
+
 def thing(case, compare):
     """The pixel half once more, for compare.draw: what comes in is what the vertex half gave."""
     n, pictures, stone = case['numbers'], compare.pictures(case), case.get('kind', '').startswith('stone')
+    fine = case.get('kind', '').startswith('all lamps')  # What comes in is then how the surface lies, in place of the ways.
 
     def shade(at, right, below):
         if stone:  # What comes in last is the way to the eye.
@@ -66,13 +70,19 @@ def thing(case, compare):
             return None
         faces = unit([2 * x - 1 for x in bump[:3]])
         light, bright = list(n['sky light']), [0] * 3
-        lights = [n['sun light']]
+        lights, toward = [n['sun light']], [n['sun way']]
         for lamp in n['lamps']:
             away = [a - b for a, b in zip(lamp['place'], at[6:9])]
+            toward.append(away)
             part = max(1 - dot(away, away) / lamp['reach'] ** 2, 0)
             lights.append([part * x for x in lamp['light']])
         for i, strength in enumerate(lights):
-            way, middle = at[12 + 6 * i:15 + 6 * i], at[15 + 6 * i:18 + 6 * i]
+            if fine:
+                way = here(at, toward[i])
+                eye = unit([a - b for a, b in zip(n['eye'], at[6:9])])
+                middle = here(at, [a + b for a, b in zip(unit(toward[i]), eye)])
+            else:
+                way, middle = at[12 + 6 * i:15 + 6 * i], at[15 + 6 * i:18 + 6 * i]
             angle = dot(faces, way)
             light = [a + b * max(angle, 0) for a, b in zip(light, strength)]
             if n['has shine']:
@@ -124,7 +134,7 @@ def points(program, folder, path):
                 last[:] = point, next(rest)
             return last[1]
         judged.append(('light', *compare.light(group, give)))
-        if moves:
+        if moves and 'move' in every[group][0]:
             rest, last = iter(moves[first:first + counts[group]]), [None, None]
             judged.append(('move', *compare.move(group, give)))
         first += counts[group]
@@ -134,9 +144,7 @@ def points(program, folder, path):
 def main(program, folder):
     cases = [(points, os.path.join(folder, 'light.json'))]
     for path in sorted(glob.glob(os.path.join(folder, 'cases', '*.json'))):
-        with open(path, encoding='utf-8') as f:
-            if not json.load(f).get('kind', '').startswith(LATER):
-                cases.append((seen, path))
+        cases.append((seen, path))
     bad = 0
     with concurrent.futures.ProcessPoolExecutor(3) as pool:
         for results in pool.map(call, [(f, program, folder, p) for f, p in cases]):
