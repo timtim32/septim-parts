@@ -107,10 +107,12 @@ jobs:
       - name: FFmpeg for the movie part
         timeout-minutes: 8
         run: tools/ci_ffmpeg.sh ~/ffmpeg-packages
+      # GCC 13 with these checks on warns about lists of one member that are right (-Warray-bounds, -Wstringop-overread). The checks
+      # themselves find what goes out of bounds, and the other jobs keep the warning.
       - name: Configure with address and undefined behaviour checks
         run: >
           cmake -S . -B build -DCMAKE_BUILD_TYPE=RelWithDebInfo -DSEPTIM_FETCH_JOLT=ON -DSEPTIM_SHADOWS_CARD=OFF
-          -DCMAKE_CXX_FLAGS="-fsanitize=address,undefined -fno-sanitize-recover=all -fno-omit-frame-pointer"
+          -DCMAKE_CXX_FLAGS="-fsanitize=address,undefined -fno-sanitize-recover=all -fno-omit-frame-pointer -Wno-array-bounds -Wno-stringop-overread -Wno-stringop-overflow"
       - name: Build
         run: cmake --build build --parallel
       - name: Test

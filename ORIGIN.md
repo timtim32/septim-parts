@@ -285,6 +285,26 @@ One row per source file. "Contact" is any earlier contact of the author with the
 | `sky/tests/TestCard.cpp` | timtim32, with Claude, session `render-part` | Own, begun as `foliage/tests/TestCard.cpp`; what it expects follows from `sky/BEHAVIOUR.md` | None |
 | `sky/tools/SkyCase.cpp` | timtim32, with Claude, session `render-part` | Own, begun as `foliage/tools/FoliageCase.cpp`; the layout of the recordings of the describing side | None |
 | `sky/tools/compare_cases.py` | timtim32, with Claude, session `render-part` | Own, begun as `foliage/tools/compare_cases.py`; calls the `compare.py` of the describing side, nothing copied from it | None |
+| `after-effects/include/septim/after_effects/AfterEffects.h` | timtim32, with Claude, session `render-part` | `after-effects/BEHAVIOUR.md` | None |
+| `after-effects/src/AfterEffects.cpp` | timtim32, with Claude, session `render-part` | `after-effects/BEHAVIOUR.md` | None |
+| `after-effects/shaders/night_sight.frag` | timtim32, with Claude, session `render-part` | `after-effects/BEHAVIOUR.md`; the public specification of GLSL | None |
+| `after-effects/shaders/smaller.frag` | timtim32, with Claude, session `render-part` | `after-effects/BEHAVIOUR.md`; the public specification of GLSL | None |
+| `after-effects/shaders/average.frag` | timtim32, with Claude, session `render-part` | `after-effects/BEHAVIOUR.md`; the public specification of GLSL | None |
+| `after-effects/shaders/brightness.frag` | timtim32, with Claude, session `render-part` | `after-effects/BEHAVIOUR.md`; the public specification of GLSL | None |
+| `after-effects/shaders/bright_part.frag` | timtim32, with Claude, session `render-part` | `after-effects/BEHAVIOUR.md`; the public specification of GLSL | None |
+| `after-effects/shaders/blur.frag` | timtim32, with Claude, session `render-part` | `after-effects/BEHAVIOUR.md`; the public specification of GLSL | None |
+| `after-effects/shaders/older_glow.frag` | timtim32, with Claude, session `render-part` | `after-effects/BEHAVIOUR.md`; the public specification of GLSL | None |
+| `after-effects/shaders/hit.frag` | timtim32, with Claude, session `render-part` | `after-effects/BEHAVIOUR.md`; the public specification of GLSL | None |
+| `after-effects/shaders/menu.frag` | timtim32, with Claude, session `render-part` | `after-effects/BEHAVIOUR.md`; the public specification of GLSL | None |
+| `after-effects/shaders/local_map.frag` | timtim32, with Claude, session `render-part` | `after-effects/BEHAVIOUR.md`; the public specification of GLSL | None |
+| `after-effects/shaders/functions.glsl` | timtim32, with Claude, session `render-part` | `after-effects/BEHAVIOUR.md` | None |
+| `after-effects/shaders/where.glsl` | timtim32, with Claude, session `render-part` | Own | None |
+| `after-effects/shaders/whole.vert` | timtim32, with Claude, session `render-part` | Own | None |
+| `after-effects/tests/TestAfterEffects.cpp` | timtim32, with Claude, session `render-part` | Own; what it expects follows from `after-effects/BEHAVIOUR.md` | None |
+| `after-effects/tests/TestCard.cpp` | timtim32, with Claude, session `render-part` | Own, begun as `sky/tests/TestCard.cpp`; what it expects follows from `after-effects/BEHAVIOUR.md` | None |
+| `after-effects/tests/Steps.h` | timtim32, with Claude, session `render-part` | Own | None |
+| `after-effects/tools/AfterEffectsCase.cpp` | timtim32, with Claude, session `render-part` | Own, begun as `sky/tools/SkyCase.cpp`; the layout of the recordings of the describing side | None |
+| `after-effects/tools/compare_cases.py` | timtim32, with Claude, session `render-part` | Own, begun as `sky/tools/compare_cases.py`; calls the `compare.py` of the describing side, nothing copied from it | None |
 | `overlays/include/septim/overlays/Overlays.h` | timtim32, with Claude, session `render-part` | `overlays/BEHAVIOUR.md` | None |
 | `overlays/shaders/small.glsl` | timtim32, with Claude, session `render-part` | `overlays/BEHAVIOUR.md`; the public specification of GLSL | None |
 | `overlays/shaders/small.vert` | timtim32, with Claude, session `render-part` | `overlays/BEHAVIOUR.md`; the public specification of GLSL | None |
@@ -353,6 +373,30 @@ One row per source file. "Contact" is any earlier contact of the author with the
 | `bodies/tests/TestSaves.cpp` | timtim32, with Claude (session `bodies-part`) | `bodies/BEHAVIOUR.md`; the places are made up | None |
 | `bodies/tests/TestJoints.cpp` | timtim32, with Claude (session `bodies-part`) | `bodies/BEHAVIOUR.md`; the man and the chains are made up | None |
 | `bodies/tests/TestTouches.cpp` | timtim32, with Claude (session `bodies-part`) | `bodies/BEHAVIOUR.md`; the places are made up | None |
+| `water/include/septim/water/Water.h` | timtim32, with Claude, session `bodies-part` | `water/BEHAVIOUR.md` | None |
+| `water/src/Water.cpp` | timtim32, with Claude, session `bodies-part` | `water/BEHAVIOUR.md`; Jerry Tessendorf, *Simulating Ocean Water* (the formula of Phillips); SplitMix64 of Sebastiano Vigna, public domain | None |
+| `water/shaders/sheet.vert` | timtim32, with Claude, session `bodies-part` | Own; the public specification of GLSL | None |
+| `water/shaders/waves_across.frag` | timtim32, with Claude, session `bodies-part` | `water/BEHAVIOUR.md`; Jerry Tessendorf, *Simulating Ocean Water*; the public specification of GLSL | None |
+| `water/shaders/waves.glsl` | timtim32, with Claude, session `bodies-part` | Own; the public specification of GLSL | None |
+| `water/shaders/waves.frag` | timtim32, with Claude, session `bodies-part` | `water/BEHAVIOUR.md`; the public specification of GLSL | None |
+| `water/shaders/leaning.glsl` | timtim32, with Claude, session `bodies-part` | `water/BEHAVIOUR.md`; the public specification of GLSL | None |
+| `water/shaders/rings_step.frag` | timtim32, with Claude, session `bodies-part` | `water/BEHAVIOUR.md`; the public specification of GLSL | None |
+| `water/shaders/rings.frag` | timtim32, with Claude, session `bodies-part` | `water/BEHAVIOUR.md`; the public specification of GLSL | None |
+| `water/tests/Making.h` | timtim32, with Claude, session `bodies-part` | Own | None |
+| `water/tests/TestWater.cpp` | timtim32, with Claude, session `bodies-part` | Own; what it expects follows from `water/BEHAVIOUR.md` | None |
+| `water/tests/TestCard.cpp` | timtim32, with Claude, session `bodies-part` | Own; what it expects follows from `water/BEHAVIOUR.md` | None |
+| `water/tools/WaterWaves.cpp` | timtim32, with Claude, session `bodies-part` | Own | None |
+| `water/tools/compare_waves.py` | timtim32, with Claude, session `bodies-part` | Own; calls the `compare.py` of the describing side, nothing copied from it | None |
+| `water/include/septim/water/Surface.h` | timtim32, with Claude, session in `~/Projects/septim-parts` | `water/SURFACE.md` | None |
+| `water/shaders/surface_numbers.glsl` | timtim32, with Claude, session in `~/Projects/septim-parts` | `water/SURFACE.md`; the public specification of GLSL | None |
+| `water/shaders/surface.vert` | timtim32, with Claude, session in `~/Projects/septim-parts` | `water/SURFACE.md`; the public specification of GLSL | None |
+| `water/shaders/surface.frag` | timtim32, with Claude, session in `~/Projects/septim-parts` | `water/SURFACE.md`; the public specification of GLSL. The rules were found by trying them against the describing side's single points | None |
+| `water/shaders/openings.glsl` | timtim32, with Claude, session in `~/Projects/septim-parts` | Own | None |
+| `water/tests/openings/openings.glsl` | timtim32, with Claude, session in `~/Projects/septim-parts` | Own | None |
+| `water/tests/TestSurface.cpp` | timtim32, with Claude, session in `~/Projects/septim-parts` | Own; what it expects follows from `water/SURFACE.md` | None |
+| `water/tests/TestSurfaceCard.cpp` | timtim32, with Claude, session in `~/Projects/septim-parts` | Own, its beginning as in `things/tests/TestCard.cpp`; what it expects follows from the tables of the describing side's page | None |
+| `water/tools/SurfaceCase.cpp` | timtim32, with Claude, session in `~/Projects/septim-parts` | Own, begun as `things/tools/ThingsCase.cpp`; the layout of the recordings of the describing side | None |
+| `water/tools/compare_surface.py` | timtim32, with Claude, session in `~/Projects/septim-parts` | Own, begun as `things/tools/compare_cases.py`; calls the `compare.py` of the describing side, nothing copied from it | None |
 
 **ByroRedux and the tree files.** `trees/` rests on the notes and the tag table in `crates/spt` of
 [ByroRedux](https://github.com/matiaszanolli/ByroRedux), as they were on 2026-11-18, commit
@@ -400,5 +444,8 @@ What could only be learned from the source of a replaced library is not passed o
 | `foliage/BEHAVIOUR.md` | timtim32, with Claude, 2026-12-24: the builder, after a description by the describing side | That description, which rests on Project Septim's program and on draws recorded in the running game |
 | `things/BEHAVIOUR.md` | timtim32, with Claude, 2026-12-24: the builder, after a description by the describing side | That description, which rests on Project Septim's program and on draws recorded in the running game |
 | `sky/BEHAVIOUR.md` | timtim32, with Claude, 2026-12-24: the builder, after a description by the describing side | That description, which rests on Project Septim's program and on draws recorded in the running game |
+| `after-effects/BEHAVIOUR.md` | timtim32, with Claude, 2026-12-24: the builder, after a description by the describing side | That description, which rests on Project Septim's program and on pictures recorded in the running game |
 | `overlays/BEHAVIOUR.md` | timtim32, with Claude, 2026-12-24: the builder, after a description by the describing side | That description, which rests on Project Septim's program and on draws recorded in the running game |
 | `walking/BEHAVIOUR.md` | timtim32, with Claude, 2026-12-24: the builder, after a description by the describing side | That description, which rests on measurements in the running game |
+| `water/BEHAVIOUR.md` | timtim32, with Claude, session `bodies-part`, 2026-12-24: the builder, after a description by the describing side | That description, which rests on Project Septim's program, on pictures that the graphics card made and on the game's files |
+| `water/SURFACE.md` | timtim32, with Claude, 2026-12-24: the builder, after a description by the describing side | That description, which rests on Project Septim's program and on draws recorded in the running game |

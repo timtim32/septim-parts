@@ -1,0 +1,263 @@
+// The shaders on a graphics card. Without a card everything passes, unless SEPTIM_CARD is set. The numbers that are
+// expected stand in the tables of water/BEHAVIOUR.md.
+#include "Check.h"
+#include "Making.h"
+
+#include <cstdlib>
+#include <memory>
+
+using namespace making;
+
+namespace
+{
+card::Card* Here()
+{
+    static std::string error;
+    static const std::unique_ptr<card::Card> found = card::Card::Find(WATER_COMPILED, error);
+    static const bool told = []
+    {
+        std::printf("%s\n", found ? found->Name().c_str() : ("skipped: " + error).c_str());
+        return true;
+    }();
+    static_cast<void>(told);
+    if (!found)
+    {
+        const char* must = std::getenv("SEPTIM_CARD");
+        CHECK(!must || !*must);
+    }
+    return found.get();
+}
+
+float Part(const Dots& dots, std::size_t i, std::size_t axis) { return 2 * dots[i][axis] - 1; }
+
+struct Seen
+{
+    float steep[2], middle, most; // Rooted middle of the squares; degrees that 50 and 90 of 100 dots lean less than.
+    float alike[2][4];            // With the dots 1, 2, 4 and 8 further to x, and to y.
+};
+
+Seen SeenOf(const Dots& dots, std::size_t side)
+{
+    Seen seen{};
+    std::vector<float> degrees;
+    double steep[2] = {}, all = 0, alike[2][4] = {};
+    for (std::size_t i = 0; i < dots.size(); ++i)
+    {
+        const float x = Part(dots, i, 0), y = Part(dots, i, 1), up = std::max(Part(dots, i, 2), 0.01f);
+        steep[0] += x / up * x / up;
+        steep[1] += y / up * y / up;
+        all += x * x + y * y;
+        degrees.push_back(std::atan2(std::hypot(x, y), up) * 57.29578f);
+        for (std::size_t k = 0; k < 4; ++k)
+        {
+            const std::size_t far = std::size_t{1} << k, row = i / side, column = i % side;
+            const std::size_t right = row * side + (column + far) % side, up2 = (row + far) % side * side + column;
+            alike[0][k] += x * Part(dots, right, 0) + y * Part(dots, right, 1);
+            alike[1][k] += x * Part(dots, up2, 0) + y * Part(dots, up2, 1);
+        }
+    }
+    std::sort(degrees.begin(), degrees.end());
+    seen.middle = degrees[degrees.size() / 2];
+    seen.most = degrees[degrees.size() * 9 / 10];
+    for (int axis = 0; axis < 2; ++axis)
+    {
+        seen.steep[axis] = static_cast<float>(std::sqrt(steep[axis] / static_cast<double>(dots.size())));
+        for (int k = 0; k < 4; ++k)
+            seen.alike[axis][k] = static_cast<float>(alike[axis][k] / std::max(all, 1e-9));
+    }
+    return seen;
+}
+
+void CheckLike(const Seen& is, const Seen& want)
+{
+    const auto close = [](float a, float b) { return std::fabs(a - b) <= 0.25f * b; };
+    CHECK(close(is.middle, want.middle));
+    CHECK(close(is.most, want.most));
+    for (int axis = 0; axis < 2; ++axis)
+    {
+        CHECK(close(is.steep[axis], want.steep[axis]));
+        for (int k = 0; k < 4; ++k)
+            CHECK(std::fabs(is.alike[axis][k] - want.alike[axis][k]) <= (k == 3 ? 0.25f : 0.12f));
+    }
+}
+
+const Wind DAY{5, 100, 0.15f}, CAVES{9, 35, 1}, LAVA{15, 62, 4};
+const RingKind SEA{0.2f, 0.5f, 0.97f, 0.6f, 0.01f};
+
+float Highest(const Dots& sheet)
+{
+    float most = 0;
+    for (const auto& dot : sheet)
+        most = std::max(most, std::fabs(dot[0]));
+    return most;
+}
+} // namespace
+
+TEST_CASE("waves lean as in the game: by day, in caves, and lava")
+{
+    if (!Here())
+        return;
+    Maker maker(*Here());
+    CheckLike(SeenOf(maker.Waves(maker.RowsOf(DAY), 0), 128),
+              {{0.10f, 0.06f}, 5, 10, {{0.53f, -0.12f, -0.17f, 0.04f}, {0.82f, 0.48f, 0.11f, 0.04f}}});
+    CheckLike(SeenOf(maker.Waves(maker.RowsOf(CAVES), 0), 128),
+              {{0.31f, 0.37f}, 20, 37, {{0.84f, 0.54f, 0.20f, 0.08f}, {0.79f, 0.42f, 0.03f, -0.13f}}});
+    CheckLike(SeenOf(maker.Waves(maker.RowsOf(LAVA), 0), 128),
+              {{1.01f, 0.72f}, 44, 62, {{0.85f, 0.58f, 0.28f, 0.05f}, {0.91f, 0.74f, 0.49f, 0.22f}}});
+    CHECK(!maker.failed);
+}
+
+TEST_CASE("no wind makes flat water, and a finer picture has the same waves")
+{
+    if (!Here())
+        return;
+    Maker maker(*Here());
+    for (const auto& dot : maker.Waves(maker.RowsOf({0, 100, 0.15f}), 0.3f))
+        CHECK(dot[0] == 0.5f && dot[1] == 0.5f && dot[2] == 1);
+    const Dots coarse = maker.Waves(maker.RowsOf(DAY), 0.3f), fine = maker.Waves(maker.RowsOf(DAY), 0.3f, 256);
+    float worst = 0;
+    for (std::size_t i = 0; i < coarse.size(); ++i)
+        for (std::size_t axis = 0; axis < 3; ++axis)
+            worst = std::max(worst, std::fabs(coarse[i][axis] - fine[i / 128 * 2 * 256 + i % 128 * 2][axis]));
+    CHECK(worst < 0.001f);
+    CHECK(!maker.failed);
+}
+
+TEST_CASE("a wave moves on by a quarter in the time of the table, along its way")
+{
+    if (!Here())
+        return;
+    Maker maker(*Here());
+    // One wave alone, 4 times over the picture and running to +x: 341 units long, so 162 seconds for its length.
+    std::vector<float> rows(4 * WAVE_ROWS);
+    rows[4 * (MOST_WAVES * (MOST_WAVES + 1) + 4)] = 10;
+    WaveTime time;
+    const Dots before = maker.Waves(rows, time.Now());
+    time.Go(162 / 4.0, 0.7f);
+    const Dots after = maker.Waves(rows, time.Now());
+    float worst = 0, most = 0;
+    for (std::size_t x = 0; x < 128; ++x)
+    {
+        worst = std::max(worst, std::fabs(after[(x + 8) % 128][0] - before[x][0]));
+        most = std::max(most, std::fabs(before[x][0] - 0.5f));
+    }
+    CHECK(most > 0.05f);
+    CHECK(worst < 0.01f);
+
+    // All of them hardly change in 3 seconds.
+    const Dots first = maker.Waves(maker.RowsOf(DAY), 0);
+    time = WaveTime();
+    time.Go(3, 0.7f);
+    const Dots later = maker.Waves(maker.RowsOf(DAY), time.Now());
+    double both = 0, one = 0, other = 0;
+    for (std::size_t i = 0; i < first.size(); ++i)
+        for (std::size_t axis = 0; axis < 2; ++axis)
+        {
+            both += Part(first, i, axis) * Part(later, i, axis);
+            one += Part(first, i, axis) * Part(first, i, axis);
+            other += Part(later, i, axis) * Part(later, i, axis);
+        }
+    CHECK(both / std::sqrt(one * other) > 0.9);
+    CHECK(both / std::sqrt(one * other) < 0.9999);
+    CHECK(!maker.failed);
+}
+
+TEST_CASE("one drop makes the rings of the table")
+{
+    if (!Here())
+        return;
+    Maker maker(*Here());
+    const struct
+    {
+        RingKind kind;
+        std::vector<std::pair<int, float>> highest; // After so many steps.
+    } cases[] = {
+        {SEA, {{4, 0.14f}, {8, 0.08f}, {12, 0.11f}, {20, 0.055f}, {30, 0.030f}, {40, 0.018f}, {60, 0.007f}}},
+        {{0.1f, 0.6f, 0.985f, 2, 0.01f},
+         {{4, 0.14f}, {8, 0.17f}, {12, 0.11f}, {20, 0.079f}, {30, 0.052f}, {40, 0.041f}, {60, 0.023f}}},
+        {{0.4f, 0.6f, 0.94f, 10, 0.01f}, {{4, 0.14f}, {8, 0.07f}, {12, 0.055f}, {20, 0.026f}, {30, 0.010f}}},
+        {{0.4f, 0.6f, 0.985f, 10, 0.01f}, {{4, 0.17f}, {8, 0.10f}, {12, 0.096f}, {20, 0.066f}, {30, 0.040f}}},
+    };
+    for (const auto& its : cases)
+    {
+        // At the corner of the sheet, so that the ring goes over its edge.
+        Dots sheet = maker.Next(Dots(256 * 256), RainStep(its.kind, 0, 1), {{{0, 0}, {0, 0}}}, false);
+        CHECK(sheet[0][0] == 0.4f && sheet[255][0] == 0.4f && sheet[255 * 256][0] == 0.4f && sheet[1][0] == 0);
+        int step = 0;
+        for (const auto& [steps, highest] : its.highest)
+        {
+            for (; step < steps; ++step)
+                sheet = maker.Next(sheet, RainStep(its.kind, 0, 0), {}, false);
+            const float is = Highest(sheet);
+            CHECK(std::fabs(is - highest) < 0.0051f && std::fabs(is - highest) < 0.1f * highest);
+        }
+    }
+    CHECK(!maker.failed);
+}
+
+TEST_CASE("rings stay in the world when who wades goes on, and end before the edge")
+{
+    if (!Here())
+        return;
+    Maker maker(*Here());
+    const RingKind kind{0.4f, 0.6f, 0.985f, 10, 0.05f};
+    const Press line{{128, 128}, {133, 128}};
+    const Dots first = maker.Next(Dots(256 * 256), WadingStep(kind, 0, 1), {{{128, 128}, {128, 128}}}, true);
+    int wide = 0;
+    for (std::size_t x = 0; x < 256; ++x)
+        wide += first[128 * 256 + x][0] == 0.4f && first[128 * 256 + x][1] == 0;
+    CHECK_EQ(wide, 4); // 3.8 dots.
+    Dots stays = maker.Next(Dots(256 * 256), WadingStep(kind, 0, 1), {line}, true), goes = stays;
+    for (int i = 0; i < 8; ++i)
+    {
+        Step step = WadingStep(kind, 0, 0);
+        stays = maker.Next(stays, step, {}, true);
+        step.moved[0] = 2;
+        step.moved[1] = -1;
+        goes = maker.Next(goes, step, {}, true);
+    }
+    float worst = 0;
+    for (std::size_t y = 40; y < 200; ++y)
+        for (std::size_t x = 40; x < 200; ++x)
+            worst = std::max(worst, std::fabs(goes[(y + 8) * 256 + x - 16][0] - stays[y * 256 + x][0]));
+    CHECK(Highest(stays) > 0.05f);
+    CHECK(worst < 1e-5f);
+
+    Step away = WadingStep(kind, 0, 0);
+    away.moved[0] = away.moved[1] = 256;
+    CHECK_EQ(Highest(maker.Next(stays, away, {}, true)), 0.0f);
+
+    Dots sheet = maker.Next(Dots(256 * 256), WadingStep(kind, 0, 1), {{{200, 128}, {200, 128}}}, true);
+    for (int i = 0; i < 90; ++i)
+        sheet = maker.Next(sheet, WadingStep(kind, 0, 0), {}, true);
+    CHECK(Highest(sheet) > 0.001f);
+    float edge = 0;
+    for (std::size_t i = 0; i < 256; ++i)
+        edge =
+            std::max({edge, std::fabs(sheet[i][0]), std::fabs(sheet[i * 256][0]), std::fabs(sheet[i * 256 + 255][0])});
+    CHECK(edge < 1e-4f);
+    const Dots flat = maker.WadingRings(Dots(256 * 256), 10);
+    CHECK(flat[0][0] == 0.5f && flat[70000 % flat.size()][2] == 1);
+    CHECK(!maker.failed);
+}
+
+TEST_CASE("full rain on the sea leans as in the game, and runs over from the waves")
+{
+    if (!Here())
+        return;
+    Maker maker(*Here());
+    const Dots sheet = maker.Raining(SEA, FULL_RAIN, 200), waves = maker.Waves(maker.RowsOf(DAY), 0);
+    const Dots rain = maker.RainOver(sheet, waves, 128, SEA.show, 1);
+    CheckLike(SeenOf(rain, 256), {{0.073f, 0.073f}, 2.5f, 8.3f, {{0.6f, 0.03f, -0.05f, 0}, {0.6f, 0.03f, -0.05f, 0}}});
+    CheckLike(SeenOf(maker.RainOver(maker.Raining(SEA, RECORDED_RAIN, 200), waves, 128, SEA.show, 1), 256),
+              {{0.15f, 0.15f}, 7.5f, 17, {{0.59f, 0.03f, -0.06f, -0.01f}, {0.59f, 0.02f, -0.04f, 0}}});
+
+    const Dots none = maker.RainOver(sheet, waves, 128, SEA.show, 0),
+               half = maker.RainOver(sheet, waves, 128, SEA.show, 0.5f);
+    float worst = 0;
+    for (std::size_t i = 0; i < half.size(); ++i)
+        worst = std::max(worst, std::fabs(half[i][0] - (none[i][0] + rain[i][0]) / 2));
+    CHECK(worst < 1e-5f);
+    CHECK(std::fabs(SeenOf(none, 256).steep[0] - 0.09f) < 0.025f);
+    CHECK(!maker.failed);
+}
