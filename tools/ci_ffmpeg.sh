@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# Installs FFmpeg on GitHub's Ubuntu machines, for the tests of the movie part.
+# Installs what the tests need on GitHub's Ubuntu machines: FFmpeg for the movie part, and for the shaders Vulkan, glslc and
+# a graphics card in software.
 #
 #     tools/ci_ffmpeg.sh FOLDER
 #
@@ -7,7 +8,7 @@
 # are three tries; what a try has fetched stays, and after the first one another server is asked.
 set -eu
 folder=$1
-packages="ffmpeg libavformat-dev libavcodec-dev libswscale-dev"
+packages="ffmpeg libavformat-dev libavcodec-dev libswscale-dev glslc libvulkan-dev mesa-vulkan-drivers"
 mirrors=${MIRRORS:-/etc/apt/apt-mirrors.txt}
 fetched=${FETCHED:-/var/cache/apt/archives}
 mkdir -p "$folder"

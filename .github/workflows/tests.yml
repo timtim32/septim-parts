@@ -66,7 +66,10 @@ jobs:
         run: cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DSEPTIM_FETCH_JOLT=ON
       - name: Build
         run: cmake --build build --config Release --parallel
+      # On Linux there is a graphics card in software, so the shaders must have been tested.
       - name: Test
+        env:
+          SEPTIM_CARD: ${{ runner.os == 'Linux' && '1' || '' }}
         run: ctest --test-dir build -C Release --output-on-failure
 
   # Debian 12 has FFmpeg 5.1, near the oldest version that the movie part promises to work with.
@@ -106,7 +109,7 @@ jobs:
         run: tools/ci_ffmpeg.sh ~/ffmpeg-packages
       - name: Configure with address and undefined behaviour checks
         run: >
-          cmake -S . -B build -DCMAKE_BUILD_TYPE=RelWithDebInfo -DSEPTIM_FETCH_JOLT=ON
+          cmake -S . -B build -DCMAKE_BUILD_TYPE=RelWithDebInfo -DSEPTIM_FETCH_JOLT=ON -DSEPTIM_SHADOWS_CARD=OFF
           -DCMAKE_CXX_FLAGS="-fsanitize=address,undefined -fno-sanitize-recover=all -fno-omit-frame-pointer"
       - name: Build
         run: cmake --build build --parallel
