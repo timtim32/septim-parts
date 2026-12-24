@@ -2,6 +2,7 @@
 #include "Check.h"
 #include "Scene.h"
 #include "Wander.h"
+#include "septim/jolt/Start.h"
 
 #include <Jolt/Physics/Body/BodyFilter.h>
 
@@ -59,8 +60,7 @@ Ask Asks(Vec speed, float jump = 0)
 Track Walk(const std::string& place, Vec from, float seconds, int rate, const Wish& wish,
            Settings settings = Settings())
 {
-    static const bool started = (scene::StartJolt(), true);
-    CHECK(started);
+    septim::jolt::Start();
     scene::Scene world;
     std::istringstream text(FLOOR + place);
     CHECK(world.Read(text, "made up").empty());
@@ -381,8 +381,7 @@ struct Stage
 {
     explicit Stage(const std::string& place, int r, bool floor = true) : rate(r)
     {
-        static const bool started = (scene::StartJolt(), true);
-        CHECK(started);
+        septim::jolt::Start();
         std::istringstream text((floor ? FLOOR : "") + place);
         CHECK(scene.Read(text, "made up").empty());
     }

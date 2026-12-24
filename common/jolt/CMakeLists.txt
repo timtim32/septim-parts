@@ -26,3 +26,10 @@ endif()
 add_library(septim_jolt STATIC src/Start.cpp)
 target_include_directories(septim_jolt PUBLIC include)
 target_link_libraries(septim_jolt PUBLIC Jolt)
+
+if(SEPTIM_PARTS_TESTS)
+    # What is built on it, in one world.
+    add_executable(jolt_together_tests tests/TestTogether.cpp)
+    target_link_libraries(jolt_together_tests PRIVATE septim_walking septim_bodies septim_jolt septim_test)
+    add_test(NAME jolt_together COMMAND jolt_together_tests)
+endif()

@@ -14,9 +14,6 @@
 
 namespace scene
 {
-// Once for the program, before anything else of Jolt.
-void StartJolt();
-
 class Scene
 {
 public:
