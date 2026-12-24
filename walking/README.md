@@ -69,7 +69,7 @@ A `Shape` as it comes is a person. These gave the measured limits of others:
 | Ogre | 51 | 0 | 0 | 40 | 14 | no |
 | Horse | 40 | 78 | 60 | 28.7 | 2 | yes |
 
-How broad a horse is was not measured, nor how big other animals are: see questions 5 and 10 in [QUESTIONS.md](QUESTIONS.md).
+How broad a horse is was not measured, nor how big other animals are: see questions 5 and 13 in [QUESTIONS.md](QUESTIONS.md).
 
 ## Build
 
