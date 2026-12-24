@@ -522,6 +522,24 @@ TEST_CASE("particles: from the start, stopping, and another timeline")
     CHECK(copy->Living(0) == 100 || copy->Living(0) == 99);
 }
 
+TEST_CASE("particles: a flash at the very end of its round shows both of its particles, at any frame rate")
+{
+    SystemDescription flash = Plain();
+    flash.births = Births();
+    flash.births.aSecond = {{0, 0}, {5.30000019f, 0}, {5.33333349f, 120}};
+    flash.births.end = 5.33333349f;
+    flash.births.once = true;
+    for (const int rate : {24, 30, 60, 144})
+    {
+        auto copy = CopyOf({flash});
+        REQUIRE(copy);
+        Run(*copy, 5.25, rate);
+        CHECK_EQ(copy->Living(0), 0U);
+        Run(*copy, 0.25, rate);
+        CHECK_EQ(copy->Living(0), 2U);
+    }
+}
+
 TEST_CASE("particles: how long an effect lasts")
 {
     std::string error;
