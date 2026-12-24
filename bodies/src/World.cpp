@@ -160,7 +160,15 @@ BodyId World::Add(const Body& body, std::string* wrong)
     its.canFall = canFall;
     its.rounds = body.rounds;
     if (canFall)
-        made->GetMotionPropertiesUnchecked()->SetNumVelocityStepsOverride(Inside::RoundsOf(its));
+    {
+        JPH::MotionProperties& moves = *made->GetMotionPropertiesUnchecked();
+        moves.SetNumVelocityStepsOverride(Inside::RoundsOf(its));
+        const JPH::Mat44 axes = JPH::Mat44::sRotation(moves.GetInertiaRotation());
+        its.light = axes.Transposed3x3()
+                        .Multiply3x3(moves.GetLocalSpaceInverseInertiaUnchecked())
+                        .Multiply3x3(axes)
+                        .GetDiagonal3();
+    }
     its.shape = shape;
     its.name = {Id(made->GetID()), body.user, body.layer};
     made->SetCollisionGroup(JPH::CollisionGroup(inside->asking, made->GetID().GetIndex(), 0));
@@ -427,11 +435,8 @@ bool World::SetSize(BodyId body, float size)
     const float grown = size / kept.size;
     if (kept.canFall)
     {
-        JPH::MotionProperties& motion = *its->GetMotionPropertiesUnchecked();
-        const JPH::Mat44 axes = JPH::Mat44::sRotation(motion.GetInertiaRotation());
-        const JPH::Mat44 light =
-            axes.Transposed3x3().Multiply3x3(motion.GetLocalSpaceInverseInertiaUnchecked()).Multiply3x3(axes);
-        motion.SetInverseInertia(light.GetDiagonal3() / (grown * grown), motion.GetInertiaRotation());
+        kept.light /= grown * grown;
+        inside->SetInertia(*its);
     }
     kept.reach *= grown;
     kept.rounding *= grown;

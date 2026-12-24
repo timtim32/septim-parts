@@ -175,6 +175,22 @@ void World::Inside::EnableAll(const JPH::Body& body)
         Enable(joints.at(number));
 }
 
+void World::Inside::SetInertia(JPH::Body& body)
+{
+    const Kept& its = Of(body);
+    const bool limited = std::any_of(its.joints.begin(), its.joints.end(),
+                                     [&](std::uint32_t number)
+                                     {
+                                         const Joint::Kind kind = joints.at(number).joint.kind;
+                                         return kind == Joint::Kind::Hinge || kind == Joint::Kind::Limb;
+                                     });
+    JPH::Vec3 light = its.light;
+    if (limited)
+        light = JPH::Vec3::sMin(light, JPH::Vec3::sReplicate(light.ReduceMin() / LEAST_EVEN));
+    JPH::MotionProperties& motion = *body.GetMotionPropertiesUnchecked();
+    motion.SetInverseInertia(light, motion.GetInertiaRotation());
+}
+
 void World::Inside::Forget(const JPH::Body& body)
 {
     for (const std::uint32_t number : Of(body).joints)
@@ -216,6 +232,9 @@ JointId World::AddJoint(const Joint& joint, std::string* wrong)
     inside->Of(*one).joints.push_back(number);
     if (other != nullptr)
         inside->Of(*other).joints.push_back(number);
+    for (const BodyId id : {joint.one, joint.other})
+        if (JPH::Body* body = inside->Find(id); body != nullptr && inside->Of(*body).canFall)
+            inside->SetInertia(*body);
     if (wrong != nullptr)
         wrong->clear();
     return {number};
@@ -232,6 +251,8 @@ bool World::RemoveJoint(JointId joint)
         {
             std::vector<std::uint32_t>& list = inside->Of(*body).joints;
             list.erase(std::remove(list.begin(), list.end(), joint.value), list.end());
+            if (inside->Of(*body).canFall)
+                inside->SetInertia(*body);
             if (body->IsDynamic())
                 inside->WakeIt(*body);
         }
