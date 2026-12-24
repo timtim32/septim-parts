@@ -28,8 +28,8 @@ int Time(Maker& maker)
         std::printf("waves of %u dots: %.1f and %.1f microseconds\n", dots, one / 1000, two / 1000);
     }
     const card::Picture sheet = PictureOf(Dots(RINGS_DOTS * RINGS_DOTS), RINGS_DOTS);
-    std::vector<float> presses(4 * 15, 100.0f);
-    const card::Draw step = maker.DrawOf("rings_step.frag", StepOf(RingKind(), 0, 15), {&sheet}, presses);
+    std::vector<float> presses(4 * 7, 100.0f);
+    const card::Draw step = maker.DrawOf("rings_step.frag", RainStep(RingKind(), 0, 7), {&sheet}, presses);
     const card::Draw rings = maker.DrawOf("rings.frag", Rings{1, 1}, {&sheet, &sheet});
     double one = 0, two = 0;
     std::string error;

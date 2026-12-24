@@ -181,13 +181,13 @@ TEST_CASE("one drop makes the rings of the table")
     for (const auto& its : cases)
     {
         // At the corner of the sheet, so that the ring goes over its edge.
-        Dots sheet = maker.Next(Dots(256 * 256), StepOf(its.kind, 0, 1), {{{0, 0}, {0, 0}}}, false);
+        Dots sheet = maker.Next(Dots(256 * 256), RainStep(its.kind, 0, 1), {{{0, 0}, {0, 0}}}, false);
         CHECK(sheet[0][0] == 0.4f && sheet[255][0] == 0.4f && sheet[255 * 256][0] == 0.4f && sheet[1][0] == 0);
         int step = 0;
         for (const auto& [steps, highest] : its.highest)
         {
             for (; step < steps; ++step)
-                sheet = maker.Next(sheet, StepOf(its.kind, 0, 0), {}, false);
+                sheet = maker.Next(sheet, RainStep(its.kind, 0, 0), {}, false);
             const float is = Highest(sheet);
             CHECK(std::fabs(is - highest) < 0.0051f && std::fabs(is - highest) < 0.1f * highest);
         }
@@ -202,10 +202,15 @@ TEST_CASE("rings stay in the world when who wades goes on, and end before the ed
     Maker maker(*Here());
     const RingKind kind{0.4f, 0.6f, 0.985f, 10, 0.05f};
     const Press line{{128, 128}, {133, 128}};
-    Dots stays = maker.Next(Dots(256 * 256), StepOf(kind, 0, 1), {line}, true), goes = stays;
+    const Dots first = maker.Next(Dots(256 * 256), WadingStep(kind, 0, 1), {{{128, 128}, {128, 128}}}, true);
+    int wide = 0;
+    for (std::size_t x = 0; x < 256; ++x)
+        wide += first[128 * 256 + x][0] == 0.4f && first[128 * 256 + x][1] == 0;
+    CHECK_EQ(wide, 4); // 3.8 dots.
+    Dots stays = maker.Next(Dots(256 * 256), WadingStep(kind, 0, 1), {line}, true), goes = stays;
     for (int i = 0; i < 8; ++i)
     {
-        Step step = StepOf(kind, 0, 0);
+        Step step = WadingStep(kind, 0, 0);
         stays = maker.Next(stays, step, {}, true);
         step.moved[0] = 2;
         step.moved[1] = -1;
@@ -218,13 +223,13 @@ TEST_CASE("rings stay in the world when who wades goes on, and end before the ed
     CHECK(Highest(stays) > 0.05f);
     CHECK(worst < 1e-5f);
 
-    Step away = StepOf(kind, 0, 0);
+    Step away = WadingStep(kind, 0, 0);
     away.moved[0] = away.moved[1] = 256;
     CHECK_EQ(Highest(maker.Next(stays, away, {}, true)), 0.0f);
 
-    Dots sheet = maker.Next(Dots(256 * 256), StepOf(kind, 0, 1), {{{200, 128}, {200, 128}}}, true);
+    Dots sheet = maker.Next(Dots(256 * 256), WadingStep(kind, 0, 1), {{{200, 128}, {200, 128}}}, true);
     for (int i = 0; i < 90; ++i)
-        sheet = maker.Next(sheet, StepOf(kind, 0, 0), {}, true);
+        sheet = maker.Next(sheet, WadingStep(kind, 0, 0), {}, true);
     CHECK(Highest(sheet) > 0.001f);
     float edge = 0;
     for (std::size_t i = 0; i < 256; ++i)
@@ -243,7 +248,8 @@ TEST_CASE("full rain on the sea leans as in the game, and runs over from the wav
     Maker maker(*Here());
     const Dots sheet = maker.Raining(SEA, FULL_RAIN, 200), waves = maker.Waves(maker.RowsOf(DAY), 0);
     const Dots rain = maker.RainOver(sheet, waves, 128, SEA.show, 1);
-    CheckLike(SeenOf(rain, 256),
+    CheckLike(SeenOf(rain, 256), {{0.073f, 0.073f}, 2.5f, 8.3f, {{0.6f, 0.03f, -0.05f, 0}, {0.6f, 0.03f, -0.05f, 0}}});
+    CheckLike(SeenOf(maker.RainOver(maker.Raining(SEA, RECORDED_RAIN, 200), waves, 128, SEA.show, 1), 256),
               {{0.15f, 0.15f}, 7.5f, 17, {{0.59f, 0.03f, -0.06f, -0.01f}, {0.59f, 0.02f, -0.04f, 0}}});
 
     const Dots none = maker.RainOver(sheet, waves, 128, SEA.show, 0),

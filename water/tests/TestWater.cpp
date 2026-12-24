@@ -131,10 +131,10 @@ TEST_CASE("the sheet goes along with who wades, in whole dots")
         all += moved[0];
         CHECK_EQ(moved[1], 0);
         // The line lies in the world where they went.
-        CHECK(std::fabs(wader.Middle(0) + (line.from[0] - 128.0) * 8 - before) < 1e-3);
-        CHECK(std::fabs(wader.Middle(0) + (line.to[0] - 128.0) * 8 - x) < 1e-3);
+        CHECK(std::fabs(wader.Middle(0) + (line.from[0] - 128.0) * 4 - before) < 1e-3);
+        CHECK(std::fabs(wader.Middle(0) + (line.to[0] - 128.0) * 4 - x) < 1e-3);
     }
-    CHECK_EQ(all, 21); // From 96 to 264.
+    CHECK_EQ(all, 42); // From 100 to 268.
 
     CHECK(!wader.Go(1e6, 50, line, moved)); // Through a door: no line across the water.
     CHECK_EQ(moved[0], 256);

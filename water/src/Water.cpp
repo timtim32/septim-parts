@@ -78,9 +78,14 @@ std::uint32_t Rain::Step(float dropsInSecond, Press (&drops)[MOST_DROPS_IN_STEP]
     return count;
 }
 
-Step StepOf(const RingKind& kind, std::uint32_t firstRow, std::uint32_t presses)
+Step RainStep(const RingKind& kind, std::uint32_t firstRow, std::uint32_t drops)
 {
-    return {kind.pull, kind.speedToHeight, kind.left, kind.drop * RINGS_DOTS / 2, {0, 0}, 0.4f, firstRow, presses};
+    return {kind.pull, kind.speedToHeight, kind.left, kind.drop * RINGS_DOTS / 2, {0, 0}, 0.4f, firstRow, drops};
+}
+
+Step WadingStep(const RingKind& kind, std::uint32_t firstRow, std::uint32_t lines)
+{
+    return {kind.pull, kind.speedToHeight, kind.left, WADING_LINE, {0, 0}, 0.4f, firstRow, lines};
 }
 
 bool Wader::Go(double x, double y, Press& line, std::int32_t (&moved)[2])

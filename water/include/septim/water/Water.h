@@ -61,7 +61,7 @@ struct Waves
 // ---- Rings ----
 
 constexpr std::uint32_t RINGS_DOTS = 256;                        // Of a sheet of heights, in each direction.
-constexpr float WADING_SIZE = 2048.0f;                           // Game units that the sheet of who wades is wide.
+constexpr float WADING_SIZE = 1024.0f;                           // Game units that the sheet of who wades is wide.
 constexpr float RAIN_STEPS = 40.0f, WADING_STEPS = 30.0f;        // In a second.
 constexpr std::uint32_t MOST_STEPS = 8, MOST_DROPS_IN_STEP = 32; // For one picture, and for one step.
 
@@ -69,7 +69,7 @@ struct RingKind
 {
     float pull = 0.1f, speedToHeight = 0.6f, left = 0.985f;
     float show = 2;     // How strong they show.
-    float drop = 0.01f; // The size of a new one, as a share of half the sheet.
+    float drop = 0.01f; // A drop of rain, from its middle to its sides, as a share of half the sheet.
 };
 
 // How many steps are due. They go by time, not by pictures.
@@ -100,18 +100,23 @@ private:
     std::uint64_t state;
     double due = 0;
 };
-constexpr float FULL_RAIN = 600; // Drops in a second. See QUESTIONS.md.
+// Drops in a second on the whole sheet, and less in the same share while rain comes up or goes. The rain that was
+// recorded in the game looks like RECORDED_RAIN: everyone who stood in the water there added drops.
+constexpr float FULL_RAIN = 266, THUNDER_RAIN = 224, RECORDED_RAIN = 1200;
+
+constexpr float WADING_LINE = 1.9f; // Dots to each side of the way of who wades, for every kind of water.
 
 // Push constants of rings_step.frag. It reads one sheet and draws the next: height and speed, two floats per dot.
 struct Step
 {
     float pull, speedToHeight, left;
-    float size;            // Of a drop, in dots from its middle.
+    float size;            // In dots, from the middle of a drop or a line to its side.
     std::int32_t moved[2]; // Of who wades, in dots. 0 for rain, and after the first step for a picture.
-    float height;          // What a drop makes of the height.
+    float height;          // What a drop or a line makes of the height. The speed there becomes 0.
     std::uint32_t firstRow, presses;
 };
-Step StepOf(const RingKind& kind, std::uint32_t firstRow, std::uint32_t presses);
+Step RainStep(const RingKind& kind, std::uint32_t firstRow, std::uint32_t drops);
+Step WadingStep(const RingKind& kind, std::uint32_t firstRow, std::uint32_t lines); // `moved` is up to you.
 
 // Somebody who wades. Their sheet goes along with them in whole dots, so that the rings never blur.
 class Wader
