@@ -233,6 +233,104 @@ TEST_CASE("He jumps as high as asked and steers in the air")
     }
 }
 
+TEST_CASE("How high a ledge he reaches with a jump")
+{
+    for (int rate : RATES)
+        for (const Vec limit : {Vec{69, 90, 101}, Vec{114, 134, 145}, Vec{164, 182, 197}})
+        {
+            const auto up = [&](float height)
+            {
+                return Walk(Box({0, 326, height - 200}, {900, 300, 200}), {0, 0, ON}, 2, rate,
+                            JumpsOnce(limit.x, {0, RUN, 0}));
+            };
+            const Track reaches = up(limit.y);
+            // Uneven frames may miss the top of the jump by a tenth of a second.
+            if (rate)
+                CHECK(std::fabs(reaches.last.z - ON - limit.y) < 0.1f && reaches.last.y > 100);
+            CHECK(std::fabs(up(limit.z).last.z - ON) < 0.1f);
+        }
+}
+
+TEST_CASE("Half on an edge he rests, and further out he falls")
+{
+    const std::string block = Box({0, -300, 250}, {900, 300, 250});
+    for (int rate : RATES)
+    {
+        for (float past : {4.0f, 8.0f, 12.0f, 16.0f})
+        {
+            const Track track = Walk(block, {0, past, 500}, 4, rate, Ahead(0));
+            CHECK(std::fabs(track.last.y - past) < 0.1f);
+            CHECK(std::fabs(500 + ON - 1.6f * (past - 2) - track.last.z) < 1);
+        }
+        CHECK(std::fabs(Walk(block, {0, 30, 500}, 3, rate, Ahead(0)).last.z - ON) < 0.1f);
+    }
+}
+
+TEST_CASE("Over an edge he is on the ground a little longer")
+{
+    for (int rate : RATES)
+    {
+        const auto down = [&](float height, float speed)
+        {
+            return Walk(Box({0, -300, height / 2}, {900, 300, height / 2}), {0, -100, height + ON}, 2.5f, rate,
+                        Ahead(speed));
+        };
+        for (float height : {4.0f, 12.0f, 28.0f})
+        {
+            const Track track = down(height, WALK);
+            CHECK(track.air == 0.0f);
+            CHECK(std::fabs(track.last.z - ON) < 0.1f);
+        }
+        CHECK(down(4, RUN).air == 0.0f);
+        const Track track = down(100, RUN);
+        CHECK(track.landings == 1);
+        CHECK(track.air > 0.3f && track.air < 0.8f);
+    }
+}
+
+TEST_CASE("He runs over a hole that is not too wide")
+{
+    for (int rate : RATES)
+    {
+        const auto over = [&](float hole)
+        {
+            const std::string blocks =
+                Box({0, -300, 250}, {900, 300, 250}) + Box({0, 300 + hole, 250}, {900, 300, 250});
+            return Walk(blocks, {0, -200, 500 + ON}, 1.5f, rate, Ahead(RUN)).last.z > 450;
+        };
+        CHECK(over(20));
+        CHECK(over(64));
+        CHECK(!over(160));
+    }
+}
+
+TEST_CASE("How long he fell too fast is told once, when he lands")
+{
+    for (int rate : RATES)
+    {
+        scene::Scene world;
+        std::istringstream text(FLOOR);
+        CHECK(world.Read(text, "made up").empty());
+        Person person;
+        person.SetDown({0, 0, 700});
+        std::mt19937 random(7);
+        std::uniform_real_distribution<float> uneven(1.0f / 240, 0.1f);
+        float told = 0;
+        int times = 0;
+        for (float time = 0; time < 3;)
+        {
+            const float frame = rate ? 1.0f / static_cast<float>(rate) : uneven(random);
+            const Outcome& now = person.Step(world.World(), {}, frame);
+            time += frame;
+            told += now.hardTime;
+            times += now.hardTime > 0;
+        }
+        CHECK(times == 1);
+        // From 600 on to the speed after 700, 849.
+        CHECK(std::fabs(told - (std::sqrt(2 * 515 * 700.0f) - 600) / 515) < 0.05f);
+    }
+}
+
 TEST_CASE("From ground that is too steep he jumps only when the settings say so")
 {
     const float z = 200 * std::tan(55 * 3.14159265f / 180);

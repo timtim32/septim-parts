@@ -28,6 +28,7 @@ constexpr float OVER = 8.6f;        // Over a slope he still counts as on it up 
 constexpr float ALONG = 15.5f;      // and this much times its steepness.
 constexpr float STEER_FALL = 0.8f;  // and for who walked over an edge.
 constexpr float CORNER = 1.5f;      // How far beside his middle a corner may end that he still goes round.
+constexpr float ASIDE = 1.5f;       // How far at once something beside him pushes who sinks.
 constexpr float JUMP = 0.965f;      // How much of the height asked he rises.
 
 float CosineOf(float degrees) { return std::cos(degrees * 3.14159265f / 180); }
@@ -145,6 +146,14 @@ public:
         person.speed.z = sink;
         const bool touches = pushed || (under.touches && clings);
         Hold(ground);
+        if (!person.onGround)
+        {
+            // This piece is the first of the fall.
+            person.feet = before;
+            person.airTime = t;
+            Air(ask, t);
+            return;
+        }
         person.support.touches = touches;
     }
 
@@ -308,8 +317,13 @@ private:
         to.z = z;
         if (!query.PushOut(*person.body, BodyAt(to), shape.radius, out))
             return false;
-        person.feet = to + out;
-        pushed = Length(out) > 0.001f;
+        const float aside = Length(out);
+        pushed = aside > 0.001f;
+        // Far aside he goes in a few pieces, and sinks after that.
+        if (aside > ASIDE)
+            SlideAlong(out * (ASIDE / aside));
+        else
+            person.feet = to + out;
         return true;
     }
 
@@ -371,8 +385,9 @@ private:
     {
         // The further who walks sank beside an edge, the further out it still holds him, down to a step and a little.
         const Vec gone = person.feet - person.carriedAt;
-        const bool beside = Length(wanted) > 0.01f && -gone.z < shape.step + 1.5f * CARRIED &&
-                            Length(Flat(gone)) < 0.8f * shape.radius - gone.z * 0.35f;
+        const bool holds = Length(wanted) > 0.01f || (below.found && HeightOf(below) > person.feet.z - shape.step);
+        const bool beside =
+            holds && -gone.z < shape.step + 1.5f * CARRIED && Length(Flat(gone)) < 0.6f * shape.radius - gone.z * 0.5f;
         const Hit hit = Around();
         if (!hit.found && !beside)
         {
