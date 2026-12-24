@@ -193,6 +193,31 @@ TEST_CASE("timeline: along a line the surface under it counts, and only above 0"
     }
 }
 
+TEST_CASE("timeline: births that climb to the last moment of a long round are all born")
+{
+    // A flash that the description names: nothing until 5.3 s, and from there up to 120 a second at the very end. The
+    // moments are 32-bit numbers, and with those the surface is 1.999998.
+    Births b;
+    b.aSecond = {{0, 0}, {5.30000019f, 0}, {5.33333349f, 120}};
+    b.end = 5.33333349f;
+    b.once = true;
+    const auto t = Made(b);
+    REQUIRE(t);
+    CHECK_EQ(t->BornInRound(), 2);
+    CHECK_EQ(t->BornUntil(5.3), 0);
+    CHECK_EQ(t->BornUntil(5.33), 1);
+    CHECK_EQ(t->BornUntil(t->End()), 2);
+    CHECK(t->MomentOf(1) > 5.32 && t->MomentOf(1) < 5.33);
+    CHECK(t->MomentOf(2) > 5.333 && t->MomentOf(2) <= t->End());
+    // Only what the rounding of the moments explains: here a thousandth of a birth is missing.
+    b.aSecond.back().value = 119.94f;
+    CHECK_EQ(Made(b)->BornInRound(), 1);
+    // And births that do not change stay as they were counted: 1.999998 of them are 1.
+    b.aSecond = {{0, 60}};
+    b.birthSwitch = {{0, 0}, {5.30000019f, 1}};
+    CHECK_EQ(Made(b)->BornInRound(), 1);
+}
+
 TEST_CASE("timeline: what makes no sense gives an error")
 {
     const float none = std::numeric_limits<float>::quiet_NaN();
