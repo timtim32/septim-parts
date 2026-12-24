@@ -94,7 +94,7 @@ struct Body
 
     float friction = 0.3f;
     float bounce = 0.3f;
-    std::uint32_t rounds = 0; // How often the solver goes round for it: 4 for the dead. 0 is as Jolt does it, 10.
+    std::uint32_t rounds = 0; // How often the solver goes round for it: 4 for the dead. 0 leaves it to this part.
 
     std::uint64_t user = 0; // For the game.
 };

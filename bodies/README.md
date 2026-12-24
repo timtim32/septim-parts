@@ -91,10 +91,19 @@ world.AddJoint(knee);
   can do. The points are held by Jolt.
 - **Touches** are kept by pair of bodies, not by piece. Jolt also tells of what is only near; that counts when the two would meet within the half step.
 - **Falling asleep**: Jolt has one time for everything; here each body has its own. The part looks itself how long each body stayed in its place, or crept
-  so slowly that nobody sees it, and
-  Jolt only sees to it that what touches falls asleep together.
+  so slowly that nobody sees it, and Jolt only sees to it that what touches falls asleep together.
 - **Touches are used again only while two bodies hardly moved**, 0.02 millimetre: of something that rolls the old point lies behind its middle and
   pushes it on. With the millimetre of Jolt everything round ended up rolling at 8 units a second for ever.
+- **Everything has a skin on its inside**, 0.2 units, also what has no rounding in the files. While two things are less deep in each other than their skins,
+  Jolt knows the way out for sure. Without it two flat faces that just touched were now and then pushed 8 units sideways in one step.
+- **The solver goes round 50 times**, and what puts joints back 4 times. With tiny differences at the start, ten boxes or hulls on each other, let
+  down from 0.3, then go 0.23 units aside at most in 90 tries; with 20 rounds it was 1.2. Let down from 1 or 2 units they go up to 0.65 or 2.1 aside. Cylinders are weaker:
+  ten of them went up to 0.7 aside. Whoever gives a body its own `rounds` decides for it.
+- **Slow things are braked**, as in the game: what is slower than 5.2 units and one radian a second loses 12% of both in each step, unless it is held or
+  in water. Without it a roll that hangs on an arrow for a moment rolls off again.
+- **Touches are seen ahead as far as a thing turns.** Jolt looks along the way of its middle, but the point of a
+  sword that turns comes down much faster, and went up to 1.8 units into the floor. Jolt also starts to look ahead at a
+  lower speed than by itself, for the end that swings down when the other end has hit.
 
 ## Build
 
