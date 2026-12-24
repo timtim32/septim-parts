@@ -9,6 +9,7 @@
 #include <array>
 #include <chrono>
 #include <cstdio>
+#include <cstring>
 #include <memory>
 #include <random>
 
@@ -249,6 +250,118 @@ TEST_CASE("what a place in the game costs")
             moved += world.Moved().size();
         }
         std::printf("| %s | %zu | %.4f | %.4f |\n", place.name, moved / (10 * STEPS), sum / (10 * STEPS), most);
+    }
+}
+
+// A fight in such a place: some 90 bodies awake on hills of triangles. Six fall dead with a sword at the hip, and loose
+// things are pushed about between ten people who walk. The last column says what came of it: a gain in speed that
+// should change nothing leaves it as it is, and so do threads.
+TEST_CASE("what a fight costs")
+{
+    struct Kind
+    {
+        const char* name;
+        int dead, things;
+        bool swords, threads;
+    };
+    const World first; // Starts Jolt.
+    JPH::JobSystemThreadPool pool(JPH::cMaxPhysicsJobs, JPH::cMaxPhysicsBarriers, 3);
+    const Kind fights[] = {{"six dead, 18 things", 6, 18, true, false},
+                           {"six dead", 6, 0, true, false},
+                           {"six dead without swords", 6, 0, false, false},
+                           {"18 things", 0, 18, false, false},
+                           {"six dead, 18 things, 3 more threads", 6, 18, true, true}};
+    std::printf("| A fight | Awake | ms a step | at most | Comes to |\n|---|---|---|---|---|\n");
+    for (const Kind& fight : fights)
+    {
+        double sum = 0, most = 0;
+        size_t awake = 0, steps = 0;
+        std::uint32_t comes = 2166136261u;
+        for (unsigned seed = 1; seed <= 5; ++seed)
+        {
+            std::mt19937 random(seed);
+            const auto any = [&] { return static_cast<float>(random() % 20001) / 10000 - 1; };
+            World world;
+            Piece hills = Floor(1500, 40);
+            for (Vec& point : hills.points)
+                point.z = 12 * std::sin(point.x / 90) * std::cos(point.y / 70);
+            AddStill(world, hills);
+            for (int i = 0; i < 2400; ++i)
+                AddStill(world, Box({10, 10, 30}),
+                         {static_cast<float>(i % 50) * 60 - 1500, static_cast<float>(i / 50) * 60 - 1450, 230});
+            std::vector<BodyId> loose, people;
+            for (int i = 0; i < fight.dead; ++i)
+            {
+                const Vec at = {static_cast<float>(i % 3) * 110 - 110, static_cast<float>(i / 3) * 110 - 55, 14};
+                const Man man = MakeMan(world, {at, About({0, 0, 1}, 60 * static_cast<float>(i))});
+                loose.insert(loose.end(), man.limbs.begin(), man.limbs.end());
+                if (!fight.swords)
+                    continue;
+                Body sword = Thing({Box({1, 3, 30}), Box({1.5f, 7, 1})}, {at.x, at.y + 16, at.z + 40}, 8);
+                sword.rounds = 4;
+                loose.push_back(world.Add(sword));
+                Joint hangs;
+                hangs.kind = Joint::Kind::Limb;
+                hangs.one = loose.back();
+                hangs.other = man.limbs.front();
+                hangs.its = {{0, 0, 24}, {0, 0, -1}, {1, 0, 0}};
+                hangs.others = {{0, 14, 0}, {-1, 0, 0}, {0, 0, 1}};
+                hangs.cone = 0.3f;
+                hangs.low = -0.1f;
+                hangs.high = 0.1f;
+                CHECK(static_cast<bool>(world.AddJoint(hangs)));
+            }
+            for (int i = 0; i < fight.things; ++i)
+            {
+                Piece piece = Box({6 + 3 * any(), 6 + 3 * any(), 4 + 2 * any()});
+                if (i % 2 == 1)
+                {
+                    piece.kind = Piece::Kind::Hull;
+                    for (int p = 0; p < 16; ++p)
+                        piece.points.push_back({any() * 8, any() * 8, any() * 5});
+                }
+                loose.push_back(world.Add(Thing({piece}, {any() * 170, any() * 120, 30 + 20 * any()}, 3)));
+            }
+            for (int i = 0; i < 10; ++i)
+            {
+                Body person;
+                person.shape = Shape::Make({Box({20, 20, 60})}, Shape::For::Loose);
+                person.motion = Motion::Driven;
+                person.place.at = {any() * 250, any() * 200, 75};
+                people.push_back(world.Add(person));
+            }
+            for (int step = 0; step < 2 * STEPS; ++step, ++steps)
+            {
+                for (size_t i = 0; i < people.size(); ++i)
+                {
+                    Place at = world.Read(people[i]).place;
+                    at.at.x += (step / 60 + static_cast<int>(i)) % 2 ? 1.5f : -1.5f;
+                    world.Put(people[i], at, Others::Sleep);
+                }
+                if (step % 45 == 0) // Blows.
+                    for (const BodyId id : loose)
+                        world.AddSpeed(id, {any() * 120, any() * 120, 90}, {any(), any(), any()});
+                const auto start = std::chrono::steady_clock::now();
+                world.Step(fight.threads ? &pool : nullptr);
+                const double took =
+                    std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - start).count();
+                sum += took;
+                most = std::max(most, took);
+                awake += world.Moved().size();
+            }
+            for (const BodyId id : loose)
+            {
+                const State state = world.Read(id);
+                for (const float value : {state.place.at.x, state.place.at.y, state.place.at.z, state.speed.x})
+                {
+                    std::uint32_t bits;
+                    std::memcpy(&bits, &value, sizeof bits);
+                    comes = (comes ^ bits) * 16777619u;
+                }
+            }
+        }
+        std::printf("| %s | %zu | %.4f | %.4f | %08x |\n", fight.name, awake / steps, sum / static_cast<double>(steps),
+                    most, static_cast<unsigned>(comes));
     }
 }
 
