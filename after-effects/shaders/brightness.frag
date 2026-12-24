@@ -7,7 +7,7 @@
 layout(push_constant) uniform Numbers
 {
     WHERE
-    float upTo; // Light::upTo.
+    float upTo; // Eye::upTo.
 };
 layout(set = 1, binding = 0) uniform sampler2D picture;
 layout(set = 1, binding = 1) uniform sampler2D average; // One pixel, from average.frag.
