@@ -235,6 +235,17 @@ One row per source file. "Contact" is any earlier contact of the author with the
 | `foliage/tests/TestCard.cpp` | timtim32, with Claude, session `tree-part` | Own; what it expects follows from `foliage/BEHAVIOUR.md` | None |
 | `foliage/tools/FoliageCase.cpp` | timtim32, with Claude, session `tree-part` | Own, begun as `shadows/tools/ShadowsCase.cpp`; the layout of the recordings of the describing side | None |
 | `foliage/tools/compare_cases.py` | timtim32, with Claude, session `tree-part` | Own; calls the `compare.py` of the describing side, nothing copied from it | None |
+| `things/include/septim/things/Things.h` | timtim32, with Claude, session `tree-part` | `things/BEHAVIOUR.md` | None |
+| `things/shaders/numbers.glsl` | timtim32, with Claude, session `tree-part` | `things/BEHAVIOUR.md`; the public specification of GLSL | None |
+| `things/shaders/corner.glsl` | timtim32, with Claude, session `tree-part` | `things/BEHAVIOUR.md`; the public specification of GLSL | None |
+| `things/shaders/thing.vert` | timtim32, with Claude, session `tree-part` | `things/BEHAVIOUR.md`; the public specification of GLSL | None |
+| `things/shaders/body.vert` | timtim32, with Claude, session `tree-part` | `things/BEHAVIOUR.md`; the public specification of GLSL | None |
+| `things/shaders/thing.frag` | timtim32, with Claude, session `tree-part` | `things/BEHAVIOUR.md`; the public specification of GLSL | None |
+| `things/shaders/openings.glsl` | timtim32, with Claude, session `tree-part` | Own | None |
+| `things/tests/openings/openings.glsl` | timtim32, with Claude, session `tree-part` | Own | None |
+| `things/tests/TestCard.cpp` | timtim32, with Claude, session `tree-part` | Own; what it expects follows from `things/BEHAVIOUR.md` | None |
+| `things/tools/ThingsCase.cpp` | timtim32, with Claude, session `tree-part` | Own, begun as `foliage/tools/FoliageCase.cpp`; the layout of the recordings of the describing side | None |
+| `things/tools/compare_cases.py` | timtim32, with Claude, session `tree-part` | Own, begun as `foliage/tools/compare_cases.py`; calls the `compare.py` of the describing side, nothing copied from it | None |
 | `walking/include/septim/walking/Person.h` | timtim32, with Claude, session in `~/Projects/septim-parts` | `walking/BEHAVIOUR.md`; calls Jolt Physics (MIT), nothing copied from it | None |
 | `walking/src/Person.cpp` | timtim32, with Claude, session in `~/Projects/septim-parts` | `walking/BEHAVIOUR.md`; calls Jolt Physics (MIT), nothing copied from it. The numbers at the top were fitted to the measured tracks | None |
 | `walking/src/Queries.h` | timtim32, with Claude, session in `~/Projects/septim-parts` | `walking/BEHAVIOUR.md`; calls Jolt Physics (MIT), nothing copied from it | None |
@@ -291,4 +302,5 @@ What could only be learned from the source of a replaced library is not passed o
 | `numbers/BEHAVIOUR.md` | timtim32, with Claude, 2026-12-24: the builder, after a description by the describing side | That description, which rests on Project Septim's program and on counting in the running game |
 | `shadows/BEHAVIOUR.md` | timtim32, with Claude, 2026-12-24: the builder, after a description by the describing side | That description, which rests on Project Septim's program and on draws recorded in the running game |
 | `foliage/BEHAVIOUR.md` | timtim32, with Claude, 2026-12-24: the builder, after a description by the describing side | That description, which rests on Project Septim's program and on draws recorded in the running game |
+| `things/BEHAVIOUR.md` | timtim32, with Claude, 2026-12-24: the builder, after a description by the describing side | That description, which rests on Project Septim's program and on draws recorded in the running game |
 | `walking/BEHAVIOUR.md` | timtim32, with Claude, 2026-12-24: the builder, after a description by the describing side | That description, which rests on measurements in the running game |

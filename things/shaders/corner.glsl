@@ -1,0 +1,38 @@
+// A corner of a thing or a body, once it is known where it lies and how its surface lies there.
+#include "../../common/shaders/to_screen.glsl"
+#include "../../common/shaders/light.glsl"
+
+layout(location = 1) in vec2 picturePlace;
+layout(location = 7) in vec3 cornerColour;
+
+layout(location = 0) out vec3 atAndFog; // The place in the pictures, and the share of fog.
+layout(location = 1) out vec3 tint;
+layout(location = 2) out vec3 spot;
+layout(location = 3) out vec3 facingThere;
+// The way toward the sun, and the one in the middle between the sun and the eye, as this surface sees them: how far to its
+// right, up, and straight out of it. Each is 1 long here and gets shorter in between.
+layout(location = 4) out vec3 sunWay;
+layout(location = 5) out vec3 sunMiddle;
+
+struct Surface
+{
+    vec3 right, up, facing; // Not always square to each other, and it must stay so: the bump picture was made for them.
+};
+
+vec3 OneLong(vec3 way) { return way * inversesqrt(max(dot(way, way), 1e-12)); }
+
+vec3 SeenFrom(Surface surface, vec3 way)
+{
+    return OneLong(vec3(dot(surface.right, way), dot(surface.up, way), dot(surface.facing, way)));
+}
+
+void Give(vec3 place, Surface surface)
+{
+    gl_Position = ToScreen(place);
+    atAndFog = vec3(picturePlace, Has(FOG) ? FogAt(gl_Position) : 0.0);
+    tint = Has(CORNER_COLOURS) ? cornerColour : vec3(1.0);
+    spot = place;
+    facingThere = surface.facing;
+    sunWay = SeenFrom(surface, SunWay());
+    sunMiddle = Has(SHINE) ? SeenFrom(surface, SunWay() + OneLong(Eye() - place)) : vec3(0.0);
+}

@@ -1,0 +1,529 @@
+// The shaders on a graphics card, with made-up things. Without a card everything passes, unless SEPTIM_CARD is set. The
+// numbers that are expected stand in the tables of things/BEHAVIOUR.md.
+#include "Card.h"
+#include "Check.h"
+#include "septim/things/Things.h"
+
+#include <array>
+#include <cmath>
+#include <cstddef>
+#include <cstdio>
+#include <cstdlib>
+#include <cstring>
+
+using namespace septim::things;
+
+namespace
+{
+card::Card* Here()
+{
+    static std::string error;
+    static const std::unique_ptr<card::Card> found = card::Card::Find(THINGS_COMPILED, error);
+    static const bool told = []
+    {
+        std::printf("%s\n", found ? found->Name().c_str() : ("skipped: " + error).c_str());
+        return true;
+    }();
+    static_cast<void>(told);
+    if (!found)
+    {
+        const char* must = std::getenv("SEPTIM_CARD");
+        CHECK(!must || !*must);
+    }
+    return found.get();
+}
+
+using Three = std::array<float, 3>;
+using Four = std::array<float, 4>;
+
+struct Row
+{
+    Three place;
+    float picture[2];
+    Three facing, right, up, colour, weights;
+    std::uint8_t bones[4];
+};
+
+constexpr std::uint32_t SIDE = 9, SEEN = 22;
+constexpr float DEGREE = 3.14159265f / 180;
+
+// A way that is turned from straight out of the surface toward its right, or toward its up.
+Three Right(float degrees) { return {std::sin(degrees * DEGREE), 0, std::cos(degrees * DEGREE)}; }
+Three Up(float degrees) { return {0, std::sin(degrees * DEGREE), std::cos(degrees * DEGREE)}; }
+
+void Set(float (&to)[3], const Three& from) { std::memcpy(to, from.data(), sizeof(to)); }
+
+// A flat square that fills the picture. Its right, up and facing are x, y and z, unless a test changes them.
+struct Square
+{
+    Row rows[4];
+    Numbers numbers{};
+    Light light{};
+    Thing thing{};
+    Four colour{1, 1, 1, 1}, bump{0.5f, 0.5f, 1, 1};
+    std::vector<float> bones; // A body when there are any.
+    const char* pixel = "thing.frag";
+    card::Laid laid = card::Laid::Covers;
+    bool backs = false;
+
+    Square()
+    {
+        for (int i = 0; i < 4; ++i)
+        {
+            const float x = i & 1 ? 1.0f : -1.0f, y = i & 2 ? 1.0f : -1.0f;
+            rows[i] = {{x, y, 0}, {(x + 1) / 2, (1 - y) / 2}, {0, 0, 1}, {1, 0, 0}, {0, 1, 0}, {1, 1, 1}, {1, 0, 0},
+                       {}};
+        }
+        numbers.toScreen[0][0] = numbers.toScreen[1][1] = numbers.toScreen[3][3] = 1;
+        numbers.toScreen[2][3] = 0.5f;
+        thing.sunWay[2] = 1;
+        thing.shinePower = 30;
+        Look(Right(0));
+        SetFog(light, 1000, 5000);
+    }
+    // The eye so far away that it sees every corner from the same side.
+    void Look(const Three& from)
+    {
+        for (int i = 0; i < 3; ++i)
+            thing.eye[i] = from[static_cast<std::size_t>(i)] * 1e6f;
+    }
+    void Sun(const Three& way, const Three& strength = {1, 1, 1})
+    {
+        Set(thing.sunWay, way);
+        Set(light.sun, strength);
+    }
+
+    bool Give(card::Mesh& mesh, card::Draw& draw)
+    {
+        mesh.rowBytes = sizeof(Row);
+        mesh.rows.resize(sizeof(rows));
+        std::memcpy(mesh.rows.data(), rows, sizeof(rows));
+        mesh.values = {{PLACE, 3, offsetof(Row, place)},   {PICTURE_PLACE, 2, offsetof(Row, picture)},
+                       {FACING, 3, offsetof(Row, facing)}, {RIGHT, 3, offsetof(Row, right)},
+                       {UP, 3, offsetof(Row, up)},         {CORNER_COLOUR, 3, offsetof(Row, colour)}};
+        if (!bones.empty())
+        {
+            mesh.values.push_back({WEIGHTS, 3, offsetof(Row, weights)});
+            mesh.values.push_back({BONES, 0, offsetof(Row, bones)});
+        }
+        mesh.triangles = {0, 1, 2, 3};
+        mesh.strip = true;
+
+        draw.rows.assign(400, 1e9f);
+        Rows to(draw.rows.data(), draw.rows.size() * 4);
+        to.Put(Light{});
+        numbers.thing = to.Put(thing);
+        numbers.light = to.Put(light);
+        numbers.firstBone = to.PutBones(bones.data(), static_cast<std::uint32_t>(bones.size() / 12));
+        draw.numbers.resize(sizeof(numbers));
+        std::memcpy(draw.numbers.data(), &numbers, sizeof(numbers));
+        draw.vertex = bones.empty() ? "thing.vert" : "body.vert";
+        draw.pixel = pixel;
+        draw.mesh = &mesh;
+        draw.laid = laid;
+        draw.backs = backs;
+        return numbers.thing != NONE && numbers.light != NONE;
+    }
+};
+
+card::Picture OneDot(const Four& four)
+{
+    card::Picture p;
+    p.kind = card::Kind::Floats;
+    p.width = p.height = 1;
+    p.bytes.resize(sizeof(four));
+    std::memcpy(p.bytes.data(), four.data(), sizeof(four));
+    return p;
+}
+
+// The colour and alpha of one pixel, counted from the left and from the top.
+Four Seen(card::Card& card, Square square, std::size_t x = SIDE / 2, std::size_t y = SIDE / 2)
+{
+    card::Mesh mesh;
+    card::Draw draw;
+    const card::Picture colour = OneDot(square.colour), bump = OneDot(square.bump);
+    CHECK(square.Give(mesh, draw));
+    draw.pictures = {&colour, &bump};
+    std::vector<float> seen, depth, alpha;
+    std::string error;
+    if (!card.Render(SIDE, SIDE, {0, 0, SIDE, SIDE}, {draw}, &seen, depth, error, &alpha))
+    {
+        std::printf("%s\n", error.c_str());
+        CHECK(false);
+        return {-2, -2, -2, -2};
+    }
+    const std::size_t at = y * SIDE + x;
+    return {seen[3 * at], seen[3 * at + 1], seen[3 * at + 2], alpha[at]};
+}
+
+bool Near(float a, float b, float room = 0.006f) { return std::fabs(a - b) <= room; }
+bool Near(const Four& a, float r, float g, float b, float room = 0.006f)
+{
+    return Near(a[0], r, room) && Near(a[1], g, room) && Near(a[2], b, room);
+}
+} // namespace
+
+TEST_CASE("the sun counts by its angle, and nothing from behind")
+{
+    card::Card* card = Here();
+    if (!card)
+        return;
+    const float table[][2] = {{0, 1},      {15, 0.97f}, {30, 0.87f}, {45, 0.71f},
+                              {60, 0.50f}, {75, 0.26f}, {90, 0},     {105, 0}};
+    for (const auto& [angle, want] : table)
+    {
+        Square s;
+        s.Sun(Right(angle));
+        CHECK(Near(Seen(*card, s)[0], want));
+        s.Sun(Up(-angle));
+        CHECK(Near(Seen(*card, s)[0], want));
+    }
+}
+
+TEST_CASE("lights add up beyond 1, and never below 0")
+{
+    card::Card* card = Here();
+    if (!card)
+        return;
+    Square s;
+    s.Sun({0, 0, 1}, {1.4f, 0.3f, 0.3f});
+    Set(s.light.sky, {1.5f, -0.1f, -0.5f});
+    CHECK(Near(Seen(*card, s), 2.9f, 0.2f, 0));
+    // The sky is the same on all sides and does not notice bumps.
+    s.Sun({0, 0, -1});
+    Set(s.light.sky, {0.3f, 0.6f, 1});
+    s.bump = {0.9f, 0.2f, 0.6f, 1};
+    CHECK(Near(Seen(*card, s), 0.3f, 0.6f, 1));
+}
+
+TEST_CASE("red leans to the right and green up, and only the direction of a bump counts")
+{
+    card::Card* card = Here();
+    if (!card)
+        return;
+    const float table[][2] = {{-60, 0}, {-45, 0}, {0, 0.71f}, {45, 1}, {60, 0.97f}};
+    for (const auto& [angle, want] : table)
+        for (const bool right : {true, false})
+            for (const float size : {1.0f, 0.4f, 0.1f})
+            {
+                Square s;
+                s.Sun(right ? Right(45) : Up(45));
+                const Three leans = right ? Right(angle) : Up(angle);
+                for (std::size_t k = 0; k < 3; ++k)
+                    s.bump[k] = leans[k] * size / 2 + 0.5f;
+                CHECK(Near(Seen(*card, s)[0], want));
+            }
+    // A bump that leans toward the sun by 45 degrees sees it, also when the surface looks away.
+    const float away[][2] = {{60, 0.97f}, {80, 0.82f}, {90, 0.71f}, {100, 0.57f}, {110, 0.42f}, {130, 0.09f}, {150, 0}};
+    for (const auto& [angle, want] : away)
+    {
+        Square s;
+        s.Sun(Right(angle));
+        s.bump = {Right(45)[0] / 2 + 0.5f, 0.5f, Right(45)[2] / 2 + 0.5f, 1};
+        CHECK(Near(Seen(*card, s)[0], want));
+    }
+}
+
+TEST_CASE("the picture and the corner colour each take their part of the light")
+{
+    card::Card* card = Here();
+    if (!card)
+        return;
+    Square s;
+    s.Sun({0, 0, 1}, {1, 0.5f, 0});
+    Set(s.light.sky, {0, 0.5f, 1});
+    s.colour = {0.5f, 0.25f, 1, 1};
+    for (Row& r : s.rows)
+        r.colour = {0.5f, 1, 0.25f};
+    CHECK(Near(Seen(*card, s), 0.5f, 0.25f, 1));
+    s.numbers.has = CORNER_COLOURS;
+    CHECK(Near(Seen(*card, s), 0.25f, 0.25f, 0.25f));
+}
+
+TEST_CASE("shine lies where the eye sees the light mirrored")
+{
+    card::Card* card = Here();
+    if (!card)
+        return;
+    const float powers[] = {4, 10, 15, 30, 50, 80};
+    const float table[][7] = {{0, 1, 1, 1, 1, 1, 1},
+                              {5, 1.00f, 0.99f, 0.99f, 0.97f, 0.95f, 0.93f},
+                              {10, 0.99f, 0.96f, 0.94f, 0.89f, 0.83f, 0.74f},
+                              {15, 0.97f, 0.92f, 0.88f, 0.77f, 0.65f, 0.50f},
+                              {20, 0.94f, 0.86f, 0.80f, 0.63f, 0.47f, 0.29f},
+                              {30, 0.87f, 0.71f, 0.60f, 0.35f, 0.18f, 0.06f},
+                              {45, 0.73f, 0.45f, 0.31f, 0.09f, 0.02f, 0},
+                              {60, 0.56f, 0.24f, 0.12f, 0.01f, 0, 0},
+                              {90, 0.25f, 0.03f, 0.01f, 0, 0, 0}};
+    Square s;
+    s.numbers.has = SHINE;
+    s.colour = {0, 0, 0, 1};
+    s.Sun({0, 0, 1});
+    for (const auto& line : table)
+        for (std::size_t i = 0; i < 6; ++i)
+        {
+            s.thing.shinePower = powers[i];
+            s.Look(Right(line[0]));
+            CHECK(Near(Seen(*card, s)[0], line[i + 1], 0.008f));
+        }
+    s.thing.shinePower = 30;
+    s.Look({0, 0, 1});
+    const float leaning[][2] = {{0, 1}, {5, 0.89f}, {10, 0.63f}, {20, 0.16f}};
+    for (const auto& [angle, want] : leaning)
+    {
+        s.bump = {Right(angle)[0] / 2 + 0.5f, 0.5f, Right(angle)[2] / 2 + 0.5f, 1};
+        CHECK(Near(Seen(*card, s)[0], want));
+    }
+}
+
+TEST_CASE("shine has the strength of the light up to 1, and the colour of the light alone")
+{
+    card::Card* card = Here();
+    if (!card)
+        return;
+    Square s;
+    s.numbers.has = SHINE | CORNER_COLOURS;
+    s.colour = {0, 0, 0, 1};
+    s.Sun({0, 0, 1}, {2, 0.5f, 0.1f});
+    CHECK(Near(Seen(*card, s), 1, 0.5f, 0.1f));
+    s.Sun({0, 0, 1});
+    for (const float alpha : {0.0f, 0.25f, 0.5f})
+    {
+        s.bump[3] = alpha;
+        CHECK(Near(Seen(*card, s)[0], alpha));
+    }
+    s.bump[3] = 1;
+    s.colour = {0.5f, 0.5f, 0.5f, 1};
+    CHECK(Near(Seen(*card, s)[0], 1.5f));
+    s.colour = {1, 1, 1, 1};
+    for (Row& r : s.rows)
+        r.colour = {0, 0.5f, 1};
+    CHECK(Near(Seen(*card, s), 1, 1.5f, 2));
+    // The sky gives none, and without SHINE there is none.
+    s.Sun({0, 0, 1}, {0, 0, 0});
+    Set(s.light.sky, {1, 1, 1});
+    CHECK(Near(Seen(*card, s), 0, 0.5f, 1));
+    s.Sun({0, 0, 1});
+    s.numbers.has = CORNER_COLOURS;
+    CHECK(Near(Seen(*card, s), 0, 1, 2));
+}
+
+TEST_CASE("shine goes out smoothly where the light goes down")
+{
+    card::Card* card = Here();
+    if (!card)
+        return;
+    Square s;
+    s.numbers.has = SHINE;
+    s.colour = {0, 0, 0, 1};
+    s.thing.shinePower = 0; // Mirrors every way alike, so that only the end of the shine counts.
+    s.Look({0, 0, 1});
+    float last = 1;
+    for (float angle = 0; angle <= 130; ++angle)
+    {
+        s.Sun(Right(angle));
+        const float now = Seen(*card, s)[0];
+        CHECK(now <= last + 0.002f);
+        CHECK(now > last - 0.08f);
+        last = now;
+        if (angle <= 72)
+            CHECK(Near(now, 1));
+        if (angle == 90)
+            CHECK(Near(now, 0.5f));
+        if (angle >= 120)
+            CHECK(Near(now, 0));
+    }
+}
+
+TEST_CASE("the way of the light belongs to the corners")
+{
+    card::Card* card = Here();
+    if (!card)
+        return;
+    // The left side faces 60 degrees to the left and the right side as much to the right, as on a round thing with few
+    // corners. Each sees the sun at 60 degrees, so half of it arrives, in the middle too.
+    Square s;
+    s.Sun({0, 0, 1});
+    for (int i = 0; i < 4; ++i)
+    {
+        const float turn = i & 1 ? 60.0f : -60.0f;
+        s.rows[i].facing = Right(turn);
+        s.rows[i].right = Right(turn + 90);
+    }
+    for (const std::size_t x : {std::size_t{1}, std::size_t{4}, std::size_t{7}})
+        CHECK(Near(Seen(*card, s, x)[0], 0.5f, 0.01f));
+}
+
+TEST_CASE("fog lies over everything, and thicker toward the edges of the picture")
+{
+    card::Card* card = Here();
+    if (!card)
+        return;
+    // A field of view of 75 degrees across, in a picture of 16 to 9; the thing is 3000 away from the eye in truth.
+    const float wide = std::tan(37.5f * DEGREE), high = wide * 9 / 16;
+    const float table[][3] = {{0, 0, 0.50f}, {0.5f, 0, 0.53f}, {1, 0, 0.59f}, {0, 1, 0.72f}, {1, 1, 0.72f}};
+    for (const auto& [x, y, want] : table)
+    {
+        Square s;
+        const float w = 3000 / std::sqrt(1 + x * x * wide * wide + y * y * high * high);
+        // What the camera makes of that distance there. All corners of the square get it.
+        const float far = std::sqrt((x * x + y * y + 1) / 3) * w;
+        for (auto& row : s.numbers.toScreen)
+            for (float& number : row)
+                number *= far;
+        s.Sun({0, 0, 1});
+        Set(s.light.fog, {0, 0.5f, 3});
+        s.numbers.has = FOG;
+        const Four seen = Seen(*card, s);
+        CHECK(Near(seen, 1 - want, 1 - want / 2, 1 + 2 * want, 0.02f));
+        CHECK_EQ(seen[3], 1.0f);
+        s.numbers.has = SHINE;
+        CHECK(Near(Seen(*card, s), 2, 2, 2)); // No fog, whatever the other numbers say.
+    }
+    Square s; // Nothing of the thing is left beyond the far end, not even its shine.
+    for (auto& row : s.numbers.toScreen)
+        for (float& number : row)
+            number *= 6000;
+    s.Sun({0, 0, 1});
+    Set(s.light.fog, {0.25f, 0.5f, 0.75f});
+    s.numbers.has = FOG | SHINE;
+    CHECK(Near(Seen(*card, s), 0.25f, 0.5f, 0.75f));
+}
+
+TEST_CASE("solid and the alpha of the picture give the alpha, and do not touch the colour")
+{
+    card::Card* card = Here();
+    if (!card)
+        return;
+    Square s;
+    s.Sun({0, 0, 1}, {0.5f, 1, 2});
+    s.colour = {1, 1, 1, 0.8f};
+    s.thing.solid = 0.5f;
+    Four seen = Seen(*card, s);
+    CHECK(Near(seen, 0.5f, 1, 2));
+    CHECK(Near(seen[3], 0.4f));
+    s.laid = card::Laid::Mixes; // Over black.
+    CHECK(Near(Seen(*card, s), 0.2f, 0.4f, 0.8f));
+}
+
+TEST_CASE("a pixel at or below the cut-off is a hole")
+{
+    card::Card* card = Here();
+    if (!card)
+        return;
+    Square s;
+    s.pixel = "thing_holes.frag";
+    s.Sun({0, 0, 1});
+    s.numbers.cutOff = CutOffFor(84);
+    s.colour[3] = 84.0f / 255;
+    CHECK_EQ(Seen(*card, s)[0], -1.0f);
+    s.colour[3] = 85.0f / 255;
+    CHECK(Near(Seen(*card, s)[0], 1));
+    s.thing.solid = 0.1f; // A thing that fades keeps its holes as they are.
+    CHECK(Near(Seen(*card, s)[0], 1));
+}
+
+TEST_CASE("the back is the side whose corners run with the clock")
+{
+    card::Card* card = Here();
+    if (!card)
+        return;
+    Square s;
+    s.Sun({0, 0, 1});
+    CHECK(Near(Seen(*card, s, 2, 6)[0], 1)); // One for each triangle of the strip.
+    CHECK(Near(Seen(*card, s, 6, 2)[0], 1));
+    std::swap(s.rows[1], s.rows[2]);
+    CHECK_EQ(Seen(*card, s, 2, 6)[0], -1.0f);
+    CHECK_EQ(Seen(*card, s, 6, 2)[0], -1.0f);
+    s.backs = true;
+    CHECK(Near(Seen(*card, s, 2, 6)[0], 1));
+}
+
+TEST_CASE("a body turns with its bones, and so does its light")
+{
+    card::Card* card = Here();
+    if (!card)
+        return;
+    // Bone 0 rests. Bone 1 turns 60 degrees about y, from facing toward right, stretches everything by half and moves
+    // up.
+    const float c = 0.5f * 1.5f, d = 0.8660254f * 1.5f;
+    Square s;
+    s.bones = {1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, c, 0, d, 0, 0, 1.5f, 0, 0.25f, -d, 0, c, 0};
+    s.Sun({0, 0, 1});
+    CHECK(Near(Seen(*card, s)[0], 1));
+    for (Row& r : s.rows)
+    {
+        r.weights = {0.25f, 0.25f, 0};
+        r.bones[0] = r.bones[1] = 1;
+        r.bones[2] = 0;
+        r.bones[3] = 1; // The rest of the weight.
+    }
+    CHECK(Near(Seen(*card, s)[0], 0.5f)); // Not 0.75: a stretched bone does not make light.
+    s.numbers.has = SHINE;
+    s.colour = {0, 0, 0, 1};
+    s.Sun(Right(60));
+    s.Look(Right(60));
+    CHECK(Near(Seen(*card, s)[0], 1));
+
+    card::Mesh mesh;
+    card::Draw draw;
+    REQUIRE(s.Give(mesh, draw));
+    draw.vertex = "seen_body.vert";
+    std::vector<float> seen;
+    std::string error;
+    REQUIRE(card->Corners(draw, SEEN, seen, error));
+    CHECK(Near(seen[0], -c, 1e-5f)); // The first corner was at -1, -1.
+    CHECK(Near(seen[1], -1.25f, 1e-5f));
+
+    // Half way between two bones.
+    for (Row& r : s.rows)
+    {
+        r.weights = {0.5f, 0.5f, 0};
+        r.bones[1] = 0;
+    }
+    REQUIRE(s.Give(mesh, draw));
+    draw.vertex = "seen_body.vert";
+    REQUIRE(card->Corners(draw, SEEN, seen, error));
+    CHECK(Near(seen[0], -(1 + c) / 2, 1e-5f));
+    CHECK(Near(seen[1], -(1 + 1.25f) / 2, 1e-5f));
+}
+
+TEST_CASE("a program can hang in shadows, a sky of its own and more light")
+{
+    card::Card* card = Here();
+    if (!card)
+        return;
+    Square s;
+    s.pixel = "opened_thing.frag";
+    s.numbers.has = SHINE;
+    Set(s.light.sky, {0.5f, 0.5f, 0.5f});
+    s.Sun({0, 0, 1});
+    CHECK(Near(Seen(*card, s, 6), 2.5f, 2.5f, 2.5f));
+    CHECK(Near(Seen(*card, s, 2), 1.125f, 1, 1));
+    s.pixel = "thing.frag";
+    CHECK(Near(Seen(*card, s, 2), 2.5f, 2.5f, 2.5f));
+}
+
+TEST_CASE("a program hears how much a shadow can take, and at the end how much of the light was sun")
+{
+    card::Card* card = Here();
+    if (!card)
+        return;
+    // The thing is dark and stands in fog, which must not show in what an opening is given.
+    Square s;
+    s.colour = {0.1f, 0.1f, 0.1f, 1};
+    s.bump[3] = 0.5f;
+    s.numbers.has = SHINE | FOG;
+    SetFog(s.light, 0, 1);
+    Set(s.light.sky, {0, 0.5f, 0});
+    s.Sun({0, 0, 1}, {0.8f, 0, 0});
+    const Three lit[3] = {{0.8f, 0, 0}, {0.8f, 0.5f, 0}, {1.2f, 0, 0}};
+    const Three shaded[3] = {{0.2f, 0, 0}, {0.325f, 0.5f, 0}, {1.2f, 0, 0}};
+    const char* const pixels[3] = {"shown1_thing.frag", "shown2_thing.frag", "shown3_thing.frag"};
+    for (std::size_t show = 0; show < 3; ++show)
+    {
+        s.pixel = pixels[show];
+        CHECK(Near(Seen(*card, s, 6), lit[show][0], lit[show][1], lit[show][2]));
+        CHECK(Near(Seen(*card, s, 2), shaded[show][0], shaded[show][1], shaded[show][2]));
+    }
+}
