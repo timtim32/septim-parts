@@ -75,6 +75,7 @@ struct Shape::Data
 {
     JPH::RefConst<JPH::Shape> shape;     // The user data of each piece is its number.
     JPH::Vec3 core = JPH::Vec3::sZero(); // The middle of its largest piece, in metres: a place that is inside.
+    float inner = 0;                     // The largest ball about that place that fits in that piece, in metres.
     bool hasMesh = false;
     float rounding = 0; // The largest of its triangles, in metres.
     float unit = 1;

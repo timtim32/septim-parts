@@ -115,13 +115,15 @@ public:
         return result.Get();
     }
 
-    JPH::Vec3 Core() const
+    // A place inside it, and the largest ball about that place that fits in.
+    void Core(JPH::Vec3& core, float& inner) const
     {
         const Made* largest = &made.front();
         for (const Made& one : made)
             if (one.shape->GetVolume() > largest->shape->GetVolume())
                 largest = &one;
-        return largest->at + largest->turn * largest->shape->GetCenterOfMass();
+        core = largest->at + largest->turn * largest->shape->GetCenterOfMass();
+        inner = largest->shape->GetInnerRadius();
     }
 
 private:
@@ -400,7 +402,7 @@ Shape Shape::Make(const std::vector<Piece>& pieces, For use, std::string* wrong,
         data->hasMesh = maker.hasMesh;
         data->rounding = maker.roundest;
         if (data->shape != nullptr && !data->hasMesh)
-            data->core = maker.Core();
+            maker.Core(data->core, data->inner);
         data->unit = unit;
         if (data->shape != nullptr)
             shape.data = std::move(data);

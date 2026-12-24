@@ -21,6 +21,7 @@
 #include <Jolt/Physics/PhysicsSystem.h>
 
 #include <algorithm>
+#include <atomic>
 #include <cmath>
 #include <map>
 
@@ -208,6 +209,8 @@ struct World::Inside
         float rounding = 0;                  // The largest of its triangles, in metres.
         float reach = 0;                     // From its middle to its furthest corner, in metres.
         JPH::Vec3 core = JPH::Vec3::sZero(); // A place inside it, from its middle, in metres.
+        float inner = 0;                     // The largest ball about that place that fits in it, in metres.
+        std::uint32_t looked = 0;            // The last step from the start of which it was awake.
         std::uint32_t back = 0;              // The last one in which it was turned back.
         std::uint32_t step = 0;              // The last one that told of it.
         std::uint32_t changed = 0;           // The last one after which zones looked at it again.
@@ -253,6 +256,7 @@ struct World::Inside
         system.SetPhysicsSettings(physics);
         system.SetContactListener(&touching);
         kept.resize(its.mostBodies);
+        deepest = std::vector<std::atomic<float>>(its.mostBodies);
     }
 
     Settings settings;
@@ -266,6 +270,9 @@ struct World::Inside
     Pulls pulls;
     JPH::PhysicsSystem system;
     std::vector<Kept> kept;
+    // How deep each body was in something that stands still, at most in this step, in metres. Several threads tell of
+    // it.
+    std::vector<std::atomic<float>> deepest;
     std::vector<JPH::BodyID> movedLast, awakeBefore; // The last step.
     std::vector<JPH::BodyID> drivenLast, drivenNext;
     float roundest = 0; // The largest rounding of triangles that any body had, in metres.
@@ -315,6 +322,14 @@ struct World::Inside
         its.restFor = 0;
     }
 
+    void Deepen(const JPH::Body& body, float depth)
+    {
+        std::atomic<float>& most = deepest[body.GetID().GetIndex()];
+        float now = most.load(std::memory_order_relaxed);
+        while (depth > now && !most.compare_exchange_weak(now, depth, std::memory_order_relaxed))
+            ;
+    }
+
     static void Remember(Kept& its, const JPH::Body& body)
     {
         its.middle = body.GetCenterOfMassPosition();
@@ -331,7 +346,13 @@ struct World::Inside
         Kept& its = Of(body);
         const JPH::Vec3 from = its.middle + its.turn * its.core;
         const JPH::Vec3 way = body.GetCenterOfMassPosition() + body.GetRotation() * its.core - from;
-        if (way.LengthSq() < 1e-10f)
+        const float went = way.LengthSq();
+        if (went < 1e-10f)
+            return;
+        // The ball about its core was nowhere deeper in anything than the body itself. When the core went less far than
+        // what was left of that ball, it cannot have passed anything, and there is no need to look.
+        const float left = its.inner - deepest[body.GetID().GetIndex()].load(std::memory_order_relaxed);
+        if (its.looked == steps && left > 0 && went < left * left)
             return;
         JPH::RayCastSettings bothSides;
         bothSides.mBackFaceModeConvex = JPH::EBackFaceMode::IgnoreBackFaces; // What is inside something may leave it.
