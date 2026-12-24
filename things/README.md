@@ -35,6 +35,7 @@ lies behind something else, but not when the shader may throw pixels away.
 | `-DADDED`, pixel half | a draw that is added on top of another one of the same thing. See "Use" |
 | `-DDEPTH`, the same for both halves | stone with depth: the alpha of the picture is a height. Not with `-DHOLES`. It always needs the eye |
 | `-DFINE`, the same for both halves | the ways of the light worked out at each pixel. For what the game draws with all lamps at once; see below. Not with `-DMATT` |
+| `-DREST_PLACE`, vertex half, only with `-DFINE` | the place of the corner in the mesh, before any bones, at location 6. See "A pixel half of your own" |
 | `-DSKIN`, the same for both halves | skin: light along its edges, and two pictures more. Never shine. Not with `-DDEPTH` |
 | `-DHAIR`, pixel half | hair, with two pictures more. Its vertex half is one with `-DFINE`. Goes with `-DLAMPS`, `-DHOLES` and `-DADDED` only |
 | `-DMATT`, the same for both halves | no shine from the lamps; the sun still shines. Quicker for a thing without shine and with many lamps |
@@ -129,6 +130,12 @@ numbers.has = CORNER_COLOURS; // Or 0. Nothing else counts.
 
 The mirror picture is a cube, at binding `MIRROR`. It comes from the game, and the program loads it. Where an eye turns away by more than 37 degrees nothing is
 left, so a program can leave the draw out for a head that looks away.
+
+### A pixel half of your own
+
+For a thing that is drawn once more in another way, such as a glow of magic over it, `thing.vert` and `body.vert` with `-DFINE` do without a `Thing`: they read
+the light, for the fog, and the bones, and **nothing at the row `thing`**. So that row can hold what your pixel half needs. They
+put every corner on the same spot to the last bit as all others here. `-DREST_PLACE` gives a pattern that moves along with a body. Tests hold all three.
 
 ### What a program can hang in
 

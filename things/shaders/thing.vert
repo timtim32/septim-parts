@@ -9,4 +9,10 @@ layout(location = 4) in vec3 facing;
 layout(location = 5) in vec3 right;
 layout(location = 6) in vec3 up;
 
-void main() { Give(place, Surface(right, up, facing)); }
+void main()
+{
+    Give(place, Surface(right, up, facing));
+#ifdef REST_PLACE
+    restPlace = place;
+#endif
+}

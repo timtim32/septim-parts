@@ -17,4 +17,7 @@ void main()
     // Bones may stretch, and that must not make the light stronger.
     Give(PlaceIn(pose, place),
          Surface(OneLong(WayIn(pose, right)), OneLong(WayIn(pose, up)), OneLong(WayIn(pose, facing))));
+#ifdef REST_PLACE
+    restPlace = place;
+#endif
 }
