@@ -7,8 +7,11 @@ card and can be read by C++14.
 - [BEHAVIOUR.md](BEHAVIOUR.md): what the part must do.
 - [QUESTIONS.md](QUESTIONS.md): what is open.
 
-Built now: small things, which are flames, sparks, smoke, dust, halos and beams of light. Mirror, glow, blood and
-bending follow.
+Small things (flames, sparks, smoke, dust, halos, beams of light), glow, mirror, blood, and what bends the picture
+behind it.
+
+It uses [things](../things): a glow, a mirror, blood on a wall and what bends are a thing drawn once more, with the
+vertex halves from there or, for the glow, one that is made of the same functions.
 
 ## The shaders
 
@@ -17,13 +20,28 @@ of this repository stay together.
 
     glslc -I overlays/shaders overlays/shaders/small.frag -o small.frag.spv
 
-`small.vert` and `small.frag` draw every small thing. Compile the pixel half a second time with `-DHOLES` for draws with
-a cut-off.
+| What | Vertex half | Pixel half | Pictures |
+|---|---|---|---|
+| Small thing | `small.vert` | `small.frag`; with `-DHOLES` for a cut-off | `PICTURE` |
+| Glow | `glow.vert`; with `-DBODY` for a body | `glow.frag` | `BUMPS`, `OVER`: the pattern, or one white dot |
+| Mirror | of things, `-DFINE` | `mirror.frag` | `BUMPS`, `OVER`: a cube |
+| Blood on a wall | `thing.vert` of things, `-DFINE` | `stains.frag`; with `-DHOLES` for a thing with holes | `OVER`: the four stains; with holes `PICTURE` |
+| Blood on a body | `blood.vert` | `blood.frag` | `OVER`: the four stains |
+| Bending, how far | of things, `-DFINE` | `bend.frag`; with `-DAIR` for heat and waves | `BUMPS` |
+| Bending, the picture | `bent.vert` | `bent.frag` | `PICTURE`: the finished picture, `SHIFTS` |
+
+`glow.vert` goes through the same functions as those of things. "Of things" is `thing.vert` or `body.vert` in
+[things/shaders](../things/shaders), compiled without `-DLAMPS`.
 
 | What | Bytes | Once for each |
 |---|---:|---|
 | `SmallNumbers`, push constants | 80 | draw |
+| `BloodNumbers`, push constants | 76 | draw of blood on a body |
+| `ThingNumbers`, push constants: those of `things` | 84 | draw of all others |
 | `Small`, in the rows of the frame | 64 | thing that is lit or has its picture turned; others need none |
+| `Glow`, `Mirror`, in the rows of the frame | 64 | thing |
+| `Stain`, in the rows of the frame | 64 | stain, at most 8 for a draw |
+| `Bending`, in the rows of the frame | 48 | thing |
 | `Light`, in the rows of the frame | 48 | place: the same rows as for things |
 
 - **The rows of a mesh** stay as they are. The locations are those of `things`. A location that does not count for a
@@ -57,6 +75,47 @@ numbers.has |= LIT;
   alpha. The shader gives the colour not yet scaled by the alpha.
 - **Depth test "less or equal".** Most write no depth: what the draw says.
 
+### Over a thing that was drawn
+
+Take the push constants of the thing itself, with the same bones, and only change the row and what it has:
+
+```cpp
+ThingNumbers numbers = ofTheThing;
+numbers.thing = rows.Put(glow);
+numbers.has = things::FOG; // Glow: the fog, when there is any. No lamps.
+
+numbers.thing = rows.Put(mirror);
+numbers.has = things::CORNER_COLOURS; // Mirror: when the thing has them.
+
+numbers.thing = rows.Put(stains, 3);
+numbers.has = HasStains(3); // Blood on a wall.
+```
+
+- **Depth test "less or equal", and write no depth.** The corners are the same to the last bit, so only the nearest
+  surface gets it. Leave out backs as the thing itself does.
+- **How they are laid.** Adds is source alpha and one. Mixes is source alpha and one minus source alpha. Brightest is
+  the maximum of the two, `VK_BLEND_OP_MAX`. Darkens, for blood, is destination colour and one minus source alpha. A
+  mirror is one and one.
+- **The picture has to hold floats,** as a glow may give a colour below 0. After laying it a pixel can be a little below
+  0 too: hold it at 0 where the light becomes what is seen.
+- **Keep `patternMoved` and `bumpsMoved` between 0 and 1.** They only repeat, and after hours of adding up the pattern
+  would move in steps.
+- **The picture of the stains does not repeat,** and the others do.
+
+### What bends the picture
+
+1. When the picture is finished but for what the player holds, clear a second picture of the same size to 0. Use
+   `VK_FORMAT_R16G16B16A16_SFLOAT`: eight bits are too coarse.
+2. Draw what bends into it with `bend.frag`, mixed by the alpha; the alpha itself as one and one minus source alpha.
+   Test it against the depth of the picture. First the things, that write depth, so give them a copy of it, or draw
+   their depth alone first. Then the air, that writes none.
+3. Draw three corners with `bent.vert` and `bent.frag` into another picture than the one that is read. Where nothing
+   bends, the picture comes out as it is, so a scissor around what bends is enough when the rest is there already.
+4. Draw what the player holds.
+
+`Bending::right` and `up` are the right and up of the screen as seen from the thing. For a thing that is scaled make
+them as long as its scale.
+
 ### What a program can hang in
 
 `openings.glsl` holds `SmallThing`, called last of all. It gets the colour and alpha that came out and how far away the
@@ -71,6 +130,15 @@ It may use set 1 from binding 1 on, the sets from 2 on, and more push constants 
 
 - **One pair of shaders, and numbers that say what a thing has.** The light is worked out at the corners, so the pixel
   half is one reading and one product, whatever the thing is.
+- **The sleeve of a glow is worked out at each pixel,** not at the corners as in the game. So it has no seam where it
+  closes. How fast the place in the picture moves is worked out by hand there, or a line of the smallest size would
+  show.
+- **The way to the eye of a glow is worked out at the corners,** unlike that of a mirror. Corners that look away flip
+  it, and in a triangle between front and back that makes the bright edge on cloaks that the game has. At each pixel a
+  recorded body was up to 7.6 % off in its blocks, and now 2 %.
+- **All stains of a wall are one draw,** and a stain that has nothing left at a pixel costs no reading of its picture.
+- **What bends, and the picture that is bent, are two steps,** as each pixel must know whether the other place bends
+  too.
 - **Small things have their own vertex half** and not that of `things`: they lie over nothing that was drawn before, so
   their corners need not match another draw.
 
