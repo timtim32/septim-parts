@@ -65,22 +65,18 @@ public:
     std::size_t BytesUsed() const noexcept { return used; }
 
 protected:
-    // Whole rows: 16 bytes each.
-    std::uint32_t PutBytes(const void* from, std::size_t bytes) noexcept
+    // Whole rows: 16 bytes each. What stands in `list` comes right behind it.
+    std::uint32_t PutBytes(const void* from, std::size_t bytes, const void* list = nullptr,
+                           std::size_t listBytes = 0) noexcept
     {
-        void* const to = Take(bytes);
-        if (!to)
+        const std::size_t all = bytes + listBytes, first = used / 16;
+        if (size - used < all || first >= NONE)
             return NONE;
-        std::memcpy(to, from, bytes);
-        return static_cast<std::uint32_t>((used - bytes) / 16);
-    }
-    // Room for them, for the part itself to fill, or nothing.
-    void* Take(std::size_t bytes) noexcept
-    {
-        if (size - used < bytes || used / 16 >= NONE)
-            return nullptr;
-        used += bytes;
-        return data + (used - bytes);
+        std::memcpy(data + used, from, bytes);
+        if (listBytes > 0)
+            std::memcpy(data + used + bytes, list, listBytes);
+        used += all;
+        return static_cast<std::uint32_t>(first);
     }
 
 private:

@@ -52,3 +52,23 @@ TEST_CASE("frame: light and bones stand behind each other, and nothing is writte
     Rows none(nullptr, 1000);
     CHECK(none.Put(light) == NONE);
 }
+
+TEST_CASE("frame: what a part puts itself, with a list right behind it, or nothing of it when it does not fit")
+{
+    struct Own : Rows
+    {
+        using Rows::PutBytes;
+        using Rows::Rows;
+    };
+    std::vector<float> memory(5 * 4, -1.0f), head(4, 1.0f), list(8, 2.0f);
+    Own rows(memory.data(), memory.size() * 4);
+    CHECK(rows.PutBytes(head.data(), 16) == 0);
+    CHECK(rows.PutBytes(head.data(), 16, list.data(), 32) == 1);
+    CHECK_EQ(memory[7], 1.0f);
+    CHECK_EQ(memory[8], 2.0f);
+    CHECK_EQ(memory[15], 2.0f);
+    CHECK(rows.PutBytes(head.data(), 16, list.data(), 32) == NONE);
+    CHECK_EQ(memory[16], -1.0f);
+    CHECK(rows.PutBytes(head.data(), 16) == 4);
+    CHECK_EQ(rows.BytesUsed(), std::size_t{80});
+}

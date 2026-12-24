@@ -6,7 +6,6 @@
 #include "septim/common/Frame.h"
 
 #include <cstdint>
-#include <cstring>
 
 namespace septim
 {
@@ -118,24 +117,11 @@ public:
     // A thing and the lamps that shine on it, at most MOST_LAMPS. NONE, with nothing written, with more.
     std::uint32_t Put(const Thing& thing, const Lamp* lamps = nullptr, std::uint32_t count = 0) noexcept
     {
-        if (count > MOST_LAMPS || (count > 0 && !lamps))
-            return NONE;
-        void* const to = Take(sizeof(thing) + count * sizeof(Lamp));
-        if (!to)
-            return NONE;
-        std::memcpy(to, &thing, sizeof(thing));
-        if (count > 0)
-            std::memcpy(static_cast<unsigned char*>(to) + sizeof(thing), lamps, count * sizeof(Lamp));
-        return static_cast<std::uint32_t>((BytesUsed() - sizeof(thing) - count * sizeof(Lamp)) / 16);
+        return count > MOST_LAMPS || (count > 0 && !lamps)
+                   ? NONE
+                   : PutBytes(&thing, sizeof(thing), lamps, count * sizeof(Lamp));
     }
-    std::uint32_t Put(const Mirror& mirror) noexcept
-    {
-        void* const to = Take(sizeof(mirror));
-        if (!to)
-            return NONE;
-        std::memcpy(to, &mirror, sizeof(mirror));
-        return static_cast<std::uint32_t>((BytesUsed() - sizeof(mirror)) / 16);
-    }
+    std::uint32_t Put(const Mirror& mirror) noexcept { return PutBytes(&mirror, sizeof(mirror)); }
 };
 } // namespace things
 } // namespace septim
