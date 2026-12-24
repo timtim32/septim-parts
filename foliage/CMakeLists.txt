@@ -35,7 +35,7 @@ shader_vertex(trunk trunk 16
 shader_vertex(trunk_shadow trunk_shadow 1 "0.0")
 shader_compile(${from}/trunk.frag trunk.frag)
 shader_compile(${from}/trunk.frag opened_trunk.frag -I ${CMAKE_CURRENT_SOURCE_DIR}/tests/openings)
-foreach(show 1 2 3 4)
+foreach(show 1 2 3 4 5)
     shader_compile(${from}/trunk.frag shown${show}_trunk.frag -DSHOW=${show} -I ${CMAKE_CURRENT_SOURCE_DIR}/tests/openings)
 endforeach()
 add_custom_target(foliage_shaders DEPENDS ${outputs})

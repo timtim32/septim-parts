@@ -14,12 +14,15 @@ float SunLeft(vec3 place, vec3 sun) { return 1.0; }
 // answer will make less.
 float LampLeft(int lamp, vec3 place, vec3 light) { return 1.0; }
 
-// The light of the sky by direction, with dark corners, in place of the plain one.
+// Not asked with -DADDED, as the two below: the light of the sky by direction, with dark corners, in place of the plain one.
 vec3 SkyOn(vec3 facing, vec3 place, vec3 plain) { return plain; }
 
-// Light that comes on top, such as that of lava from below. It takes the colour of the thing.
+// Light that comes on top, such as that of lava from below. It takes the colour of the thing. Where both sides of the surface are
+// drawn, `facing` is turned to the side that is seen.
 vec3 MoreLight(vec3 facing, vec3 place) { return vec3(0.0); }
 
 // Called last of all. `sun`: the sun's light on this pixel, after its shadow and without shine; `light`: all light on it,
 // without shine. Both before the colour of the thing. An output for them, from location 1 on, is for the program to add.
-void End(vec3 sun, vec3 light) {}
+// `sunLeft`: what SunLeft gave; `far`: how far away the place is, straight ahead of the eye, which is the w of its place on the
+// screen. For the distance along the line of sight, stretch it by the length of the ray whose part straight ahead is 1.
+void End(vec3 sun, vec3 light, float sunLeft, float far) {}

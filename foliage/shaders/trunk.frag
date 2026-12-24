@@ -54,5 +54,5 @@ void main()
     // Shine lies over the bark: neither its colour nor its shade counts.
     const vec3 all = texture(picture, at).rgb * shadeAndFog.x * light + shine * left;
     colour = vec4(InFog(all, shadeAndFog.y), 1.0);
-    End(sun, light);
+    End(sun, light, left, 1.0 / gl_FragCoord.w);
 }
