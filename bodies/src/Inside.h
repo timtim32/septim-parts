@@ -291,7 +291,7 @@ struct World::Inside
     {
         Joint joint;
         bool locked = false;
-        JPH::Ref<JPH::Constraint> holds, turning, lock;
+        JPH::Ref<JPH::Constraint> holds, lock;
     };
     std::map<std::uint32_t, Tied> joints;
     std::uint32_t lastJoint = 0;

@@ -4,7 +4,6 @@
 
 #include <Jolt/Physics/Constraints/DistanceConstraint.h>
 #include <Jolt/Physics/Constraints/FixedConstraint.h>
-#include <Jolt/Physics/Constraints/HingeConstraint.h>
 #include <Jolt/Physics/Constraints/PointConstraint.h>
 #include <Jolt/Physics/Constraints/SliderConstraint.h>
 
@@ -37,7 +36,7 @@ JPH::Vec3 Across(const Joint::End& end)
 
 void World::Inside::Untie(Tied& tied)
 {
-    for (JPH::Ref<JPH::Constraint>* part : {&tied.holds, &tied.turning, &tied.lock})
+    for (JPH::Ref<JPH::Constraint>* part : {&tied.holds, &tied.lock})
     {
         if (*part != nullptr)
             system.RemoveConstraint(*part);
@@ -60,41 +59,35 @@ void World::Inside::Tie(std::uint32_t number, Tied& tied)
     const std::uint32_t mine = one.GetMotionPropertiesUnchecked() ? Of(one).rounds : 0;
     const std::uint32_t theirs = joint.other ? Of(other).rounds : mine;
     const std::uint32_t rounds = mine == 0 || theirs == 0 ? 0 : std::max(mine, theirs);
-    const auto common = [&](JPH::ConstraintSettings& all, std::uint32_t part)
+    const auto common = [&](JPH::ConstraintSettings& all)
     {
         all.mNumVelocityStepsOverride = rounds;
         all.mNumPositionStepsOverride = JOINT_ROUNDS;
-        all.mConstraintPriority = number * 2 + part; // The order must not hang on what was taken away before.
+        all.mConstraintPriority = number; // The order must not hang on what was taken away before.
         all.mUserData = number;
     };
     const auto add = [&](JPH::TwoBodyConstraintSettings& all) -> JPH::Ref<JPH::Constraint>
     {
-        common(all, 0);
+        common(all);
         return all.Create(other, one);
     };
 
     switch (joint.kind)
     {
-    case Joint::Kind::Ball:
+    case Joint::Kind::Hinge:
     case Joint::Kind::Limb:
+    {
+        JPH::PointConstraintSettings all; // Only for what every constraint has.
+        common(all);
+        tied.holds = new Turning(other, one, at1, at2, joint, joint.friction * unit * unit, all);
+        break;
+    }
+    case Joint::Kind::Ball:
     {
         JPH::PointConstraintSettings all;
         all.mSpace = JPH::EConstraintSpace::LocalToBodyCOM;
         all.mPoint1 = at1;
         all.mPoint2 = at2;
-        tied.holds = add(all);
-        break;
-    }
-    case Joint::Kind::Hinge:
-    {
-        JPH::HingeConstraintSettings all;
-        all.mSpace = JPH::EConstraintSpace::LocalToBodyCOM;
-        all.mPoint1 = at1;
-        all.mHingeAxis1 = To(joint.others.along).Normalized();
-        all.mNormalAxis1 = Across(joint.others);
-        all.mPoint2 = at2;
-        all.mHingeAxis2 = To(joint.its.along).Normalized();
-        all.mNormalAxis2 = Across(joint.its);
         tied.holds = add(all);
         break;
     }
@@ -139,19 +132,13 @@ void World::Inside::Tie(std::uint32_t number, Tied& tied)
         break;
     }
     }
-    if (joint.kind == Joint::Kind::Hinge || joint.kind == Joint::Kind::Limb)
-    {
-        JPH::PointConstraintSettings all; // Only for what every constraint has.
-        common(all, 1);
-        tied.turning = new Turning(other, one, joint, joint.friction * unit * unit, all);
-    }
     if (tied.locked)
     {
         JPH::FixedConstraintSettings all;
         all.mAutoDetectPoint = true;
         tied.lock = add(all);
     }
-    for (const JPH::Ref<JPH::Constraint>& part : {tied.holds, tied.turning, tied.lock})
+    for (const JPH::Ref<JPH::Constraint>& part : {tied.holds, tied.lock})
         if (part != nullptr)
             system.AddConstraint(part);
     Enable(tied);
@@ -162,9 +149,7 @@ void World::Inside::Enable(const Tied& tied)
 {
     const JPH::Body* other = tied.joint.other ? Find(tied.joint.other) : nullptr;
     const bool there = Find(tied.joint.one)->IsInBroadPhase() && (other == nullptr || other->IsInBroadPhase());
-    for (const JPH::Ref<JPH::Constraint>& part : {tied.holds, tied.turning})
-        if (part != nullptr)
-            part->SetEnabled(there && !tied.locked);
+    tied.holds->SetEnabled(there && !tied.locked);
     if (tied.lock != nullptr)
         tied.lock->SetEnabled(there);
 }
@@ -196,7 +181,7 @@ void World::Inside::Forget(const JPH::Body& body)
     for (const std::uint32_t number : Of(body).joints)
     {
         const Tied& tied = joints.at(number);
-        for (const JPH::Ref<JPH::Constraint>& part : {tied.holds, tied.turning, tied.lock})
+        for (const JPH::Ref<JPH::Constraint>& part : {tied.holds, tied.lock})
             if (part != nullptr)
                 part->ResetWarmStart();
     }
