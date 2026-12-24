@@ -19,6 +19,7 @@ namespace
 constexpr VkFormat DEPTH = VK_FORMAT_D32_SFLOAT;
 constexpr VkFormat COLOUR = VK_FORMAT_R32G32B32A32_SFLOAT;
 constexpr std::uint32_t ROWS_SET = 0, PICTURES_SET = 1, SEEN_SET = 2, MOST_PICTURES = 10;
+constexpr std::uint32_t MOST_BARE = 30; // Pictures that share one sampler.
 constexpr VkShaderStageFlags BOTH = VK_SHADER_STAGE_VERTEX_BIT | VK_SHADER_STAGE_FRAGMENT_BIT;
 
 void Must(VkResult result, const char* what)
@@ -149,7 +150,8 @@ public:
                        Draw d = draw;
                        d.points = true;
                        d.pixel.clear();
-                       const std::size_t count = std::size_t{d.mesh->Rows()} * floats;
+                       const std::size_t count =
+                           std::size_t{d.mesh->Rows()} * (d.copies ? d.copies->Rows() : 1) * floats;
                        Buffer out;
                        const Step step = Prepare(d, false, Laid::Covers, count * 4, &out);
                        const Target t = MakeTarget(4, 4, false);
@@ -366,13 +368,31 @@ private:
             info.pBindings = bindings;
             Must(vkCreateDescriptorSetLayout(device, &info, nullptr, &sets[i]), "a layout");
         }
+        // The pictures once more, with one sampler for all.
+        VkDescriptorSetLayoutBinding bare[MOST_BARE + 1] = {};
+        for (std::uint32_t k = 0; k <= MOST_BARE; ++k)
+            bare[k] = {k, k == 0 ? VK_DESCRIPTOR_TYPE_SAMPLER : VK_DESCRIPTOR_TYPE_SAMPLED_IMAGE, 1,
+                       VK_SHADER_STAGE_FRAGMENT_BIT, nullptr};
+        VkDescriptorSetLayoutCreateInfo pictures{VK_STRUCTURE_TYPE_DESCRIPTOR_SET_LAYOUT_CREATE_INFO};
+        pictures.bindingCount = MOST_BARE + 1;
+        pictures.pBindings = bare;
+        Must(vkCreateDescriptorSetLayout(device, &pictures, nullptr, &barePictures), "a layout");
         const VkPushConstantRange push{BOTH, 0, 128};
         VkPipelineLayoutCreateInfo info{VK_STRUCTURE_TYPE_PIPELINE_LAYOUT_CREATE_INFO};
         info.setLayoutCount = 3;
-        info.pSetLayouts = sets;
         info.pushConstantRangeCount = 1;
         info.pPushConstantRanges = &push;
-        Must(vkCreatePipelineLayout(device, &info, nullptr, &layout), "a layout");
+        for (const bool oneSampler : {false, true})
+        {
+            const std::array<VkDescriptorSetLayout, 3> with = SetsFor(oneSampler);
+            info.pSetLayouts = with.data();
+            Must(vkCreatePipelineLayout(device, &info, nullptr, &layouts[oneSampler]), "a layout");
+        }
+    }
+
+    std::array<VkDescriptorSetLayout, 3> SetsFor(bool oneSampler) const
+    {
+        return {sets[ROWS_SET], oneSampler ? barePictures : sets[PICTURES_SET], sets[SEEN_SET]};
     }
 
     void End()
@@ -380,7 +400,9 @@ private:
         Tidy();
         if (device)
         {
-            vkDestroyPipelineLayout(device, layout, nullptr);
+            for (VkPipelineLayout l : layouts)
+                vkDestroyPipelineLayout(device, l, nullptr);
+            vkDestroyDescriptorSetLayout(device, barePictures, nullptr);
             for (VkDescriptorSetLayout s : sets)
                 vkDestroyDescriptorSetLayout(device, s, nullptr);
             for (VkRenderPass p : passes)
@@ -608,12 +630,19 @@ private:
     VkPipeline Pipeline(const Draw& d, bool colour, Laid laid)
     {
         std::string key = d.vertex + " " + d.pixel;
-        for (const std::uint32_t x :
-             {std::uint32_t{colour}, static_cast<std::uint32_t>(laid), std::uint32_t{d.backs},
-              std::uint32_t{d.writesDepth}, std::uint32_t{d.points}, std::uint32_t{d.mesh->strip}, d.mesh->rowBytes})
+        for (const std::uint32_t x : {std::uint32_t{colour}, static_cast<std::uint32_t>(laid), std::uint32_t{d.backs},
+                                      std::uint32_t{d.writesDepth}, std::uint32_t{d.points},
+                                      std::uint32_t{d.mesh->strip}, std::uint32_t{d.oneSampler}})
             key += " " + std::to_string(x);
-        for (const Value& v : d.mesh->values)
-            key += " " + std::to_string(v.location) + ":" + std::to_string(v.floats) + ":" + std::to_string(v.offset);
+        for (const Mesh* m : {d.mesh, d.copies})
+        {
+            key += m ? " of " + std::to_string(m->rowBytes) : " none";
+            for (const Value& v : m ? m->values : std::vector<Value>())
+                key +=
+                    " " + std::to_string(v.location) + ":" + std::to_string(v.floats) + ":" + std::to_string(v.offset);
+        }
+        if (d.points)
+            key += " " + std::to_string(d.mesh->Rows());
         return Once(pipelines, key, [&] { return MakePipeline(d, colour, laid); });
     }
 
@@ -624,6 +653,12 @@ private:
         stages[0].stage = VK_SHADER_STAGE_VERTEX_BIT;
         stages[0].module = Shader(d.vertex);
         stages[0].pName = "main";
+        // A "seen_" vertex half wants to know how many rows one copy has.
+        const std::uint32_t corners = d.mesh->Rows();
+        const VkSpecializationMapEntry entry{0, 0, sizeof(corners)};
+        const VkSpecializationInfo told{1, &entry, sizeof(corners), &corners};
+        if (d.points)
+            stages[0].pSpecializationInfo = &told;
         if (!d.pixel.empty())
         {
             stages[1].stage = VK_SHADER_STAGE_FRAGMENT_BIT;
@@ -631,15 +666,21 @@ private:
             stages[1].pName = "main";
         }
 
-        static const VkFormat floats[] = {VK_FORMAT_R32_SFLOAT, VK_FORMAT_R32G32_SFLOAT, VK_FORMAT_R32G32B32_SFLOAT,
-                                          VK_FORMAT_R32G32B32A32_SFLOAT};
-        const VkVertexInputBindingDescription row{0, d.mesh->rowBytes, VK_VERTEX_INPUT_RATE_VERTEX};
+        static const VkFormat floats[] = {VK_FORMAT_R32_SFLOAT,         VK_FORMAT_R32G32_SFLOAT,
+                                          VK_FORMAT_R32G32B32_SFLOAT,   VK_FORMAT_R32G32B32A32_SFLOAT,
+                                          VK_FORMAT_R16G16B16A16_SNORM, VK_FORMAT_R16G16B16A16_UNORM,
+                                          VK_FORMAT_R8G8B8A8_SNORM};
+        std::vector<VkVertexInputBindingDescription> rows{{0, d.mesh->rowBytes, VK_VERTEX_INPUT_RATE_VERTEX}};
+        if (d.copies)
+            rows.push_back({1, d.copies->rowBytes, VK_VERTEX_INPUT_RATE_INSTANCE});
         std::vector<VkVertexInputAttributeDescription> values;
-        for (const Value& v : d.mesh->values)
-            values.push_back({v.location, 0, v.floats > 0 ? floats[v.floats - 1] : VK_FORMAT_R8G8B8A8_UINT, v.offset});
+        for (const VkVertexInputBindingDescription& row : rows)
+            for (const Value& v : (row.binding == 0 ? d.mesh : d.copies)->values)
+                values.push_back(
+                    {v.location, row.binding, v.floats > 0 ? floats[v.floats - 1] : VK_FORMAT_R8G8B8A8_UINT, v.offset});
         VkPipelineVertexInputStateCreateInfo input{VK_STRUCTURE_TYPE_PIPELINE_VERTEX_INPUT_STATE_CREATE_INFO};
-        input.vertexBindingDescriptionCount = 1;
-        input.pVertexBindingDescriptions = &row;
+        input.vertexBindingDescriptionCount = static_cast<std::uint32_t>(rows.size());
+        input.pVertexBindingDescriptions = rows.data();
         input.vertexAttributeDescriptionCount = static_cast<std::uint32_t>(values.size());
         input.pVertexAttributeDescriptions = values.data();
         VkPipelineInputAssemblyStateCreateInfo assembly{VK_STRUCTURE_TYPE_PIPELINE_INPUT_ASSEMBLY_STATE_CREATE_INFO};
@@ -661,8 +702,12 @@ private:
         depth.depthCompareOp = VK_COMPARE_OP_LESS_OR_EQUAL;
         VkPipelineColorBlendAttachmentState mix{};
         mix.blendEnable = laid != Laid::Covers;
-        mix.srcColorBlendFactor = laid == Laid::Adds ? VK_BLEND_FACTOR_ONE : VK_BLEND_FACTOR_SRC_ALPHA;
-        mix.dstColorBlendFactor = laid == Laid::Mixes ? VK_BLEND_FACTOR_ONE_MINUS_SRC_ALPHA : VK_BLEND_FACTOR_ONE;
+        mix.colorBlendOp = laid == Laid::Brightest ? VK_BLEND_OP_MAX : VK_BLEND_OP_ADD;
+        mix.srcColorBlendFactor = laid == Laid::Adds      ? VK_BLEND_FACTOR_ONE
+                                  : laid == Laid::Darkens ? VK_BLEND_FACTOR_DST_COLOR
+                                                          : VK_BLEND_FACTOR_SRC_ALPHA;
+        mix.dstColorBlendFactor =
+            laid == Laid::Mixes || laid == Laid::Darkens ? VK_BLEND_FACTOR_ONE_MINUS_SRC_ALPHA : VK_BLEND_FACTOR_ONE;
         mix.srcAlphaBlendFactor = VK_BLEND_FACTOR_ONE; // The alpha of the last draw stays.
         mix.colorWriteMask =
             VK_COLOR_COMPONENT_R_BIT | VK_COLOR_COMPONENT_G_BIT | VK_COLOR_COMPONENT_B_BIT | VK_COLOR_COMPONENT_A_BIT;
@@ -685,7 +730,7 @@ private:
         info.pDepthStencilState = &depth;
         info.pColorBlendState = colour ? &blend : nullptr;
         info.pDynamicState = &dynamic;
-        info.layout = layout;
+        info.layout = layouts[d.oneSampler];
         info.renderPass = passes[colour];
         VkPipeline pipeline;
         Must(vkCreateGraphicsPipelines(device, VK_NULL_HANDLE, 1, &info, nullptr, &pipeline), "a pipeline");
@@ -763,19 +808,27 @@ private:
             throw std::runtime_error("this card cannot write from a vertex shader");
         const VkPipeline pipeline = Pipeline(d, colour, laid);
         const Mesh& m = *d.mesh;
-        const std::array<Buffer, 2> mesh =
-            Once(meshes, d.mesh,
-                 [&]
-                 {
-                     return std::array<Buffer, 2>{
-                         MakeBuffer(m.rows.size(), VK_BUFFER_USAGE_VERTEX_BUFFER_BIT, m.rows.data()),
-                         MakeBuffer(m.triangles.size() * 2, VK_BUFFER_USAGE_INDEX_BUFFER_BIT, m.triangles.data())};
-                 });
+        const auto load = [&](const Mesh& what)
+        {
+            return Once(
+                meshes, &what,
+                [&]
+                {
+                    return std::array<Buffer, 2>{
+                        MakeBuffer(what.rows.size(), VK_BUFFER_USAGE_VERTEX_BUFFER_BIT, what.rows.data()),
+                        MakeBuffer(what.triangles.size() * 2, VK_BUFFER_USAGE_INDEX_BUFFER_BIT, what.triangles.data())};
+                });
+        };
+        const std::array<Buffer, 2> mesh = load(m);
+        const VkBuffer copies = d.copies ? load(*d.copies)[0].buffer : VK_NULL_HANDLE;
+        const std::uint32_t times = d.copies ? d.copies->Rows() : 1;
         const VkDescriptorPoolSize sizes[] = {{VK_DESCRIPTOR_TYPE_STORAGE_BUFFER, 2},
-                                              {VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER, MOST_PICTURES}};
+                                              {VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER, MOST_PICTURES},
+                                              {VK_DESCRIPTOR_TYPE_SAMPLER, 1},
+                                              {VK_DESCRIPTOR_TYPE_SAMPLED_IMAGE, MOST_BARE}};
         VkDescriptorPoolCreateInfo poolInfo{VK_STRUCTURE_TYPE_DESCRIPTOR_POOL_CREATE_INFO};
         poolInfo.maxSets = 3;
-        poolInfo.poolSizeCount = 2;
+        poolInfo.poolSizeCount = 4;
         poolInfo.pPoolSizes = sizes;
         VkDescriptorPool pool;
         Must(vkCreateDescriptorPool(device, &poolInfo, nullptr, &pool), "a set");
@@ -785,17 +838,18 @@ private:
         VkDescriptorSetAllocateInfo info{VK_STRUCTURE_TYPE_DESCRIPTOR_SET_ALLOCATE_INFO};
         info.descriptorPool = pool;
         info.descriptorSetCount = 3;
-        info.pSetLayouts = sets;
+        const std::array<VkDescriptorSetLayout, 3> layoutsHere = SetsFor(d.oneSampler);
+        info.pSetLayouts = layoutsHere.data();
         Must(vkAllocateDescriptorSets(device, &info, given.data()), "a set");
         const auto give = [&](std::uint32_t set, std::uint32_t binding, const VkDescriptorBufferInfo* buffer,
-                              const VkDescriptorImageInfo* image)
+                              const VkDescriptorImageInfo* image,
+                              VkDescriptorType kind = VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER)
         {
             VkWriteDescriptorSet write{VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET};
             write.dstSet = given[set];
             write.dstBinding = binding;
             write.descriptorCount = 1;
-            write.descriptorType =
-                buffer ? VK_DESCRIPTOR_TYPE_STORAGE_BUFFER : VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER;
+            write.descriptorType = buffer ? VK_DESCRIPTOR_TYPE_STORAGE_BUFFER : kind;
             write.pBufferInfo = buffer;
             write.pImageInfo = image;
             vkUpdateDescriptorSets(device, 1, &write, 0, nullptr);
@@ -810,25 +864,33 @@ private:
         {
             // At least room for what any "seen_" vertex half writes.
             const Buffer written =
-                MakeBuffer(std::max(seen, std::size_t{m.Rows()} * 128), VK_BUFFER_USAGE_STORAGE_BUFFER_BIT);
+                MakeBuffer(std::max(seen, std::size_t{m.Rows()} * times * 128), VK_BUFFER_USAGE_STORAGE_BUFFER_BIT);
             const VkDescriptorBufferInfo to{written.buffer, 0, VK_WHOLE_SIZE};
             give(SEEN_SET, 0, &to, nullptr);
             if (out)
                 *out = written;
         }
-        if (d.pictures.size() > MOST_PICTURES)
+        if (d.pictures.size() > (d.oneSampler ? MOST_BARE : MOST_PICTURES))
             throw std::runtime_error("too many pictures");
         for (std::uint32_t i = 0; i < d.pictures.size(); ++i)
         {
             if (!d.pictures[i])
                 continue;
             const VkDescriptorImageInfo image = Once(loaded, d.pictures[i], [&] { return Load(*d.pictures[i]); });
-            give(PICTURES_SET, i, nullptr, &image);
+            if (!d.oneSampler)
+                give(PICTURES_SET, i, nullptr, &image);
+            else
+            {
+                give(PICTURES_SET, i + 1, nullptr, &image, VK_DESCRIPTOR_TYPE_SAMPLED_IMAGE);
+                if (i == 0)
+                    give(PICTURES_SET, 0, nullptr, &image, VK_DESCRIPTOR_TYPE_SAMPLER);
+            }
         }
 
         const std::vector<std::uint8_t> push = d.numbers;
         const std::uint32_t count = static_cast<std::uint32_t>(m.triangles.size()), corners = m.Rows();
         const bool points = d.points;
+        const VkPipelineLayout layout = layouts[d.oneSampler];
         return [=](VkCommandBuffer c, Bound& bound)
         {
             if (bound.pipeline != pipeline)
@@ -842,13 +904,15 @@ private:
             vkCmdPushConstants(c, layout, BOTH, 0, static_cast<std::uint32_t>(push.size()), push.data());
             const VkDeviceSize zero = 0;
             vkCmdBindVertexBuffers(c, 0, 1, &mesh[0].buffer, &zero);
+            if (copies)
+                vkCmdBindVertexBuffers(c, 1, 1, &copies, &zero);
             if (points)
             {
-                vkCmdDraw(c, corners, 1, 0, 0);
+                vkCmdDraw(c, corners, times, 0, 0);
                 return;
             }
             vkCmdBindIndexBuffer(c, mesh[1].buffer, 0, VK_INDEX_TYPE_UINT16);
-            vkCmdDrawIndexed(c, count, 1, 0, 0, 0);
+            vkCmdDrawIndexed(c, count, times, 0, 0, 0);
         };
     }
 
@@ -861,8 +925,8 @@ private:
     VkQueue queue = VK_NULL_HANDLE;
     VkCommandPool commands = VK_NULL_HANDLE;
     VkRenderPass passes[2] = {}; // Without and with colour.
-    VkDescriptorSetLayout sets[3] = {};
-    VkPipelineLayout layout = VK_NULL_HANDLE;
+    VkDescriptorSetLayout sets[3] = {}, barePictures = VK_NULL_HANDLE;
+    VkPipelineLayout layouts[2] = {}; // Pictures each with a sampler, and with one for all.
     bool writes = false, clock = false, anisotropy = false, blocks = false;
     std::vector<std::function<void()>> tidy;
     std::map<std::string, VkPipeline> pipelines;

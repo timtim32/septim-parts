@@ -38,6 +38,7 @@ making `BEHAVIOUR.md` clearer.
 
 - C++17, for MSVC, GCC and Clang. No dependencies besides those the part's `BEHAVIOUR.md` names.
 - One folder per part. A part may use `common`, and no other part unless this file says so.
+  `overlays` may use `things`: it draws a thing once more, and that has to land on the same corners.
 - No global state, no exceptions across the interface. A bad file gives an error, never a crash.
 - Design for today: several threads, plain data, few allocations. Do not copy the shape of an old interface.
 - Each part has tests that run without the game. A fact from a file format has its source in the notes beside it: `[code]`

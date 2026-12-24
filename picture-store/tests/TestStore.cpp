@@ -665,6 +665,31 @@ TEST_CASE("one frame draws with thousands of pictures and drops them: only those
     CHECK(b.OnlyStandInsWentOver());
 }
 
+// What came of another run on GitHub: the frame before drew with thousands of pictures and dropped them, and nobody
+// took that before the next one began. Then their 1 x 1 cannot go yet and the room is still too small, so others get
+// smaller. Each of those steps gives something back, but the first ones not enough.
+TEST_CASE("pictures get smaller while those of 1 x 1 are still over the room")
+{
+    Both b(MB);
+    b.Next();
+    std::vector<Id> kept;
+    for (int i = 0; i < 20; ++i)
+        kept.push_back(b.store.Want(FileOf(64), From::File).picture);
+    b.Next(1);
+    for (const Id id : kept)
+        b.Draw(id);
+    for (int i = 0; i < 4000; ++i)
+    {
+        const Id id = b.store.Want(FileOf(32u << i % 4), From::File).picture;
+        b.store.DrawnWith(&id, 1);
+        b.store.Drop(id);
+    }
+    b.Next(1);
+    CHECK(b.table.over > 0);
+    CHECK(b.store.Count().smaller > 0);
+    CHECK(b.OnlyStandInsWentOver());
+}
+
 // The threads begin together with the frames, or only after them: then all their orders come in one frame. Or the
 // frames go on until the threads are ready.
 TEST_CASE("orders from four threads")

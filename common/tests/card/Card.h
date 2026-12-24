@@ -29,9 +29,15 @@ struct Picture
     bool cube = false;   // Six times the same, for the sides of a cube.
 };
 
+// Four numbers each.
+constexpr std::uint32_t WHOLE_BYTES = 0; // Whole numbers of a byte.
+constexpr std::uint32_t SIGNED_16 = 5;   // -1 to 1 in 16 bits.
+constexpr std::uint32_t PARTS_16 = 6;    // 0 to 1 in 16 bits.
+constexpr std::uint32_t SIGNED_8 = 7;    // -1 to 1 in a byte.
+
 struct Value
 {
-    std::uint32_t location, floats, offset; // 0 floats: four bytes that are whole numbers.
+    std::uint32_t location, floats, offset; // How many floats, or one of these:
 };
 
 struct Mesh
@@ -49,18 +55,23 @@ enum class Laid
 {
     Covers,
     Adds,
-    Mixes,      // By its alpha.
-    AddsByAlpha // Its colour times its alpha.
+    Mixes,       // By its alpha.
+    AddsByAlpha, // Its colour times its alpha.
+    Brightest,   // The brighter of the two, for each colour.
+    Darkens      // What is there times (its colour, and 1 less its alpha).
 };
 
 struct Draw
 {
     std::string vertex, pixel; // Names of compiled shaders. Without a pixel half only the depth counts.
     const Mesh* mesh = nullptr;
-    std::vector<std::uint8_t> numbers;              // Push constants, at most 128 bytes.
-    std::vector<float> rows;                        // The storage buffer of set 0.
+    const Mesh* copies = nullptr;      // Draws the mesh once for each row of this one, that has no triangles.
+    std::vector<std::uint8_t> numbers; // Push constants, at most 128 bytes.
+    std::vector<float> rows;           // The storage buffer of set 0.
     const std::vector<float>* sharedRows = nullptr; // Instead of `rows`: one buffer for all draws that name the same.
     std::vector<const Picture*> pictures;           // The bindings of set 1; null where nothing is.
+    bool oneSampler = false; // Binding 0 of set 1 is a sampler, that of the first picture, and the pictures have none
+                             // of their own. They begin at binding 1.
     Laid laid = Laid::Covers;
     bool backs = true; // Triangles whose corners run with the clock are drawn too.
     bool writesDepth = true;
@@ -97,7 +108,7 @@ public:
                         std::vector<float>* colour, std::vector<float>& depth, std::string& error,
                         std::vector<float>* alpha = nullptr, const float* ground = nullptr) = 0;
 
-    // What a "seen_" vertex half wrote down: `floats` numbers for each row of the mesh.
+    // What a "seen_" vertex half wrote down: `floats` numbers for each row of the mesh, and all that for each copy.
     virtual bool Corners(const Draw& draw, std::uint32_t floats, std::vector<float>& seen, std::string& error) = 0;
 
     // The time on the card for one draw, in nanoseconds: many of it in one pass, less an empty pass. With colour each
