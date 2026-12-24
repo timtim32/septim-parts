@@ -91,6 +91,8 @@ def thing(case, compare):
                 way, middle = at[12 + 6 * i:15 + 6 * i], at[15 + 6 * i:18 + 6 * i]
                 if skin and i:  # One way for each lamp, behind the two of the sun.
                     way, middle = at[15 + 3 * i:18 + 3 * i], (0, 0, 0)
+                if i:  # For a lamp what the corners give is a direction only.
+                    way = unit(way)
             angle = dot(faces, way)
             light = [a + b * (max(angle, 0) + edge) for a, b in zip(light, strength)]
             if n.get('has shine'):

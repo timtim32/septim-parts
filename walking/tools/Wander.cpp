@@ -1,9 +1,12 @@
 #include "Wander.h"
 
+#include <Jolt/Physics/Body/Body.h>
+#include <Jolt/Physics/Body/BodyLock.h>
 #include <Jolt/Physics/Collision/CastResult.h>
 #include <Jolt/Physics/Collision/RayCast.h>
 
 #include <algorithm>
+#include <chrono>
 #include <cmath>
 #include <cstdio>
 #include <random>
@@ -28,6 +31,32 @@ bool Between(const World& world, Vec a, Vec b, float up)
         return false;
     JPH::RayCastResult hit;
     return world.query->CastRay(JPH::RRayCast(from, JPH::Vec3(to - from)), hit);
+}
+
+// Are most surfaces around it seen from behind?
+bool Outside(const World& world, const Vec& at, float up)
+{
+    const float u = world.unit;
+    int front = 0, behind = 0;
+    for (int i = 0; i < 60; ++i)
+    {
+        // Evenly over all directions.
+        const float z = 1 - (static_cast<float>(i) + 0.5f) / 30, flat = std::sqrt(1 - z * z);
+        const float turn = static_cast<float>(i) * 2.3999632f;
+        const JPH::RRayCast ray(JPH::RVec3(at.x * u, at.y * u, (at.z + up) * u),
+                                JPH::Vec3(flat * std::sin(turn), flat * std::cos(turn), z) * (3000 * u));
+        JPH::RayCastResult hit;
+        if (!world.query->CastRay(ray, hit))
+            continue;
+        const JPH::BodyLockRead lock(*world.bodies, hit.mBodyID);
+        if (lock.Succeeded())
+            ++(lock.GetBody()
+                           .GetWorldSpaceSurfaceNormal(hit.mSubShapeID2, ray.GetPointOnRay(hit.mFraction))
+                           .Dot(ray.mDirection) > 0
+                   ? behind
+                   : front);
+    }
+    return behind > front;
 }
 
 // Does any way lead on from here? Also with a jump, if he can, and also when he turns to it first.
@@ -141,6 +170,93 @@ void Wander(const Scene& place, const std::vector<Vec>& starts, const Settings& 
         }
         if (at.z < start.z - 5000)
             return; // Over the end of the scene.
+    }
+}
+
+void SetDown(const Scene& place, const std::vector<Vec>& starts, const Settings& settings, std::uint32_t seed,
+             SetDowns& report)
+{
+    std::mt19937 random(seed);
+    const auto any = [&](float from, float to)
+    { return from + (to - from) * static_cast<float>(random() % 65536) / 65536.0f; };
+    const World world = place.World();
+    const Vec start = starts[random() % starts.size()];
+    // A walk of some seconds, to be anywhere.
+    Person person(settings);
+    person.SetDown(start);
+    Ask ask;
+    for (int i = 0; i < 6; ++i)
+    {
+        const float turn = any(0, 6.2831853f);
+        ask.speed = {250 * std::sin(turn), 250 * std::cos(turn), 0};
+        for (int frame = 0; frame < 30; ++frame)
+            person.Step(world, ask, 1.0f / 60);
+    }
+    for (int frame = 0; frame < 120; ++frame)
+        person.Step(world, {}, 1.0f / 60);
+    const Vec here = person.Now().place;
+    const auto tell = [&](const char* what, const Vec& at, const Vec& now)
+    {
+        char text[200];
+        std::snprintf(text, sizeof text, "%s: seed %u at %.1f %.1f %.1f, then %.1f %.1f %.1f", what, seed, at.x, at.y,
+                      at.z, now.x, now.y, now.z);
+        if (report.first.size() < 12)
+            report.first.push_back(text);
+    };
+    if (person.Now().state == State::Ground && person.Now().mayJump && person.HasRoom(world, here))
+    {
+        ++report.well;
+        Person again(settings);
+        again.SetDown(here);
+        const Vec now = again.Step(world, {}, 1.0f / 60).place;
+        if (Apart(now, here) > 1)
+        {
+            ++report.moved;
+            tell("moved", here, now);
+        }
+    }
+
+    // Beyond the first surface in some direction.
+    const float turn = any(0, 6.2831853f), high = settings.shape.height * 0.6f, u = world.unit, far = 1500;
+    const Vec ahead{std::sin(turn), std::cos(turn), 0};
+    JPH::RayCastResult hit;
+    if (!world.query->CastRay(JPH::RRayCast(JPH::RVec3(here.x * u, here.y * u, (here.z + high) * u),
+                                            JPH::Vec3(ahead.x, ahead.y, 0) * (far * u)),
+                              hit))
+        return;
+    const float beyond = hit.mFraction * far + any(-15, 80);
+    const Vec at{here.x + ahead.x * beyond, here.y + ahead.y * beyond, here.z + any(-10, 40)};
+    if (person.HasRoom(world, at))
+        return;
+    ++report.inside;
+    person.SetDown(at);
+    const auto begin = std::chrono::steady_clock::now();
+    person.Step(world, {}, 1.0f / 60);
+    const auto after = std::chrono::steady_clock::now();
+    const bool room = person.HasRoom(world, person.Now().place);
+    const Vec there = person.Now().place;
+    const auto next = std::chrono::steady_clock::now();
+    for (int frame = 0; frame < 60; ++frame)
+        person.Step(world, {}, 1.0f / 60);
+    const std::chrono::duration<double, std::micro> one = after - begin, rest = std::chrono::steady_clock::now() - next;
+    report.lettingOut.push_back(one.count());
+    if (room && Outside(world, there, high))
+    {
+        ++report.outside;
+        tell("outside", at, there);
+    }
+    report.later += rest.count();
+    report.steps += 60;
+    for (int frame = 0; frame < 300 && person.Now().state == State::Air; ++frame)
+        person.Step(world, {}, 1.0f / 60);
+    if (person.Now().state == State::Air)
+        ++report.fell;
+    else if (room && GetsAway(world, person, {}, 69))
+        ++report.out;
+    else
+    {
+        ++report.left;
+        tell(room ? "cannot go on" : "inside", at, there);
     }
 }
 } // namespace scene
