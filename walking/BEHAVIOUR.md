@@ -106,7 +106,7 @@ went up 71 within half a second, once aside 20 and down off the rock within a se
 
 ## On the water, and who hangs over the ground
 
-Measured at 30 frames a second only [measured].
+Measured at 30 frames a second, and the player on the water at 60 too [measured].
 
 **Nobody flies.** The imp, the ghost, the wraith and the wisp are drawn over the ground, but walk on it: place, falls, steps and slopes as everybody.
 Set down 400 high they fall as a person does, in the same time. The player cannot fly either: no spell or command does it. The console can switch
@@ -115,14 +115,14 @@ collision off; the game moves him by itself then, and does not ask the part.
 **Water walking** is one more thing that the game says about somebody, yes or no, beside whether he swims. The player has it from a spell, and those four have it
 always. On land it changes nothing. On the water:
 
-- His feet are at the surface, 4 to 12 under it. His place is that of his feet: the 97 of a swimmer do not count. His state is "water".
+- His feet are at the surface, 2 to 12 under it. His place is that of his feet: the 97 of a swimmer do not count. His state is "water".
 - He goes over it as fast as asked, from the first frame, and stops at once. He comes from the shore onto it and from it onto land without a halt.
 - From it he jumps as on land, standing (65 high) and at a run, and lands on it again. After a landing at a run today's game lets him down to 70 under it
-  and up again within a second.
-- A fall ends at the water and never hurts: 400 and 1500 high cost nothing. Today he goes down to 33 and 55 under it, and comes up.
-- Whoever is under the surface when it begins comes up by himself: today with 17 a second while he stands, and faster and faster (515 a second in each second)
-  while he goes. From 100 under it that comes to some 5 seconds, or 0.6 [worked out].
-- When it ends he sinks, today with 17 a second, and goes on as asked meanwhile. When the water stands about 101 over his feet he swims, as told under "Water".
+  and up again within a second at 30 frames; at 60 it did not.
+- A fall ends at the water and never hurts: 400 and 1500 high cost nothing. Today he goes down to 33 and 55 under it at 30 frames, 12 and 39 at 60, and comes up.
+- Whoever is under the surface when it begins comes up by himself: today with 17 a second at 30 frames and 9 at 60 while he stands, and faster and faster (515 a second in each second)
+  while he goes. From 100 under it that comes to some 5 seconds at 30 frames, or 0.6 [worked out].
+- When it ends he sinks, today with those 17 or 9 a second, and goes on as asked meanwhile. When the water stands about 101 over his feet he swims, as told under "Water".
 - The height of his feet has no leap when it begins or ends. His place does, by those 97, in the frame in which he begins or stops being a swimmer.
 
 | [measured] | Step | Slope | From a wall to its middle |
@@ -132,10 +132,49 @@ always. On land it changes nothing. On the water:
 | Wraith | 28 yes, 36 no | 46 yes, 50 no | 32 |
 | Wisp | 28 yes, 36 no | 46 yes, 50 no | 24 |
 
-So one size for all animals does not fit these four: see question 13.
+So one size for all animals does not fit these four: see "How big the animals are".
 
-Not to be copied: who looks down and runs on the water dives 60 to 87 under it and is thrown up again, over and over, and who looks up hops 5 to 10 over it.
+Not to be copied: that rising and sinking hang on the frame rate; 17 a second at every rate is good. And who looks down and runs on the water dives 60 to 90 under it and is thrown up again, over and over, and who looks up hops 5 to 10 over it.
 Staying at the surface is better. Coming up faster than 17 a second while he stands is good too, as long as nobody sees a leap.
+
+## How big the animals are
+
+Measured at 30 frames a second [measured]. The game knows two numbers of each animal, and they are all it takes: half its breadth, and its length when
+it goes on four legs. For who goes upright the first one does alone.
+
+| | Half its breadth, from the game | Walks through a way of | Not through | Length, from the game | From a wall ahead to its middle |
+|---|---|---|---|---|---|
+| Mudcrab | 15.9 | 30 | 28 | 84 | not measured |
+| Boar | 16.5 | 32 | 30 | 140 | 70 |
+| Wolf | 16.5 | 35 | 33 | 126 | 66 |
+| Rat | 20 | 35 | 13 | 112 | 57 |
+| Bear | 21.4 | 48 | 44 | 158 | 82 |
+| Horse | 36 | not measured | | 220 | 114 to 121 |
+| Imp | 16 | 33 | 30 | upright | 20 |
+| Wisp | 20.4 | 42 | 40 | upright | 24 |
+| Ghost | 30 | 60 | 56 | upright | 34 |
+| Wraith | 30 | 62 | 60 | upright | 32 |
+| Ogre | 51.8 | 93 | 90 | upright | 56 |
+
+- So a way of twice the first number and 4 more is wide enough for everybody. Some push at its mouth for a second or so before they are in; that need not be.
+- Ahead he keeps half his length and up to 4 from a wall; upright, the first number and 2 to 4.
+- The numbers are of this one animal: the game counts his own scale in.
+- A horse with a rider slid along a wall that stood 10 degrees aside with its middle 58.6 from it. 80 broad and 114 to each end fits that.
+
+Not to be copied: a way that is too narrow does not always stop who goes fast. In an attack, at three times its speed, an ogre went through 54, and a boar
+through 26. A rat got through 16 and 22 after pushing for 1.5 seconds. Nobody needs such a way.
+
+## Two in a narrow way
+
+The player and a person who both want to go on, or a wolf that comes for somebody behind him, between two walls [measured, 30 frames a second]:
+
+| Between the walls | A person | A wolf |
+|---|---|---|
+| 80 | They stand face to face for 1 to 2.2 seconds, then go past each other, their middles 37 to 40 apart | They stand for as long as was measured, 3 seconds |
+| 56, 64 | They stand for as long as both go on, 2.7 seconds and more. Once he turned back by himself | The same |
+
+They stand still there: nobody trembles or is lifted, and the player is pushed back at no more than 27 a second. The game has nothing better, so letting them go slowly
+through each other after a second is better than today, and is wanted: nobody stays shut in behind somebody else.
 
 ## Knocks
 
