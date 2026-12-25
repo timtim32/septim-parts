@@ -118,7 +118,7 @@ jobs:
       - name: Test
         run: ctest --test-dir build --output-on-failure --parallel 2
 
-  # The locks and signals of the core, and what else there uses threads, with the checker for data races.
+  # The locks and signals of the core with the checker for data races.
   races:
     runs-on: ubuntu-24.04
     timeout-minutes: 15
