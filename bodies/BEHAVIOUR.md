@@ -27,6 +27,7 @@ The rest is feel: a player would call it the same as today.
 - It wakes when something moving touches it, when what it lies on is taken away, when the game pushes, holds or lets it go, and as long as the game
   gives it a share of gravity of its own.
 - Put elsewhere, it goes on sleeping.
+- What the hand, telekinesis or an animation lets go starts its time at rest anew. With nothing under it, it falls from that step on, however long it was held still.
 
 ## Feel
 
@@ -100,6 +101,20 @@ The game flies an arrow itself and decides what a hit means: it sticks, or it bo
 - **Its body** is a box of 3.5 x 45.8 x 0.5 with a rounding of 0.7, weight 0.5. It never goes through a floor and never ends behind the face that it hit.
 - **After a bounce** (44 to 125 units a second, turning end over end at 7.5 radians a second) it makes a small hop, clatters, turns less than 10 degrees from the floor after 0.7 to
   1.7 seconds, and lies flat on its broad side within about 2.5. How far it hops is a guide and no goal.
+
+## Traps
+
+An animation holds the bodies of a trap still and lets them all go in the same step. From then on they are loose. What never lets go (blades on a rail, spikes) stays driven, and only
+its touches count.
+
+- **Held**, they are exactly where the animation wants them, joints and all.
+- **Let go**, they start from standstill, without a jerk, also when they lie against each other or up to 13.5 units inside each other. Then they go apart while they fall, and none is
+  faster than its fall.
+- **None stays in the air.** In the game all 24 stones of a cave-in sometimes do, because the time in which they were held counts as rest.
+- **A log or a mace on a chain** has a rhythm that the player learns. The log turns 2.5, 4.3, 6.5 and 8.7 seconds after it is let go, the mace after 2.3, 4.5, 6.8 and 8.9. The first
+  way down is the fastest: 557 and 628 units a second. The times hold to a tenth of a second.
+- **Stones and planks** fall freely, bounce little, roll apart and end as a loose heap: a cave-in lies still after 2 to 9 seconds, a bridge after 2.5 to 5, a plank after 1 to 2.5. Where
+  each piece ends differs from run to run.
 
 ## Joints
 
