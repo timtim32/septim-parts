@@ -4,6 +4,7 @@
 #define SEPTIM_COMMON_FRAME_H
 
 #include <algorithm>
+#include <cmath>
 #include <cstddef>
 #include <cstdint>
 #include <cstring>
@@ -37,6 +38,37 @@ inline void SetFog(Light& light, float from, float to) noexcept
 // What the shaders want of a lamp, behind its place: 1 / the square of its reach.
 inline float LampFade(float reach) noexcept { return reach > 0 ? 1 / (reach * reach) : 0; }
 
+// Where the shadow of tree crowns lies: see common/shaders/crowns.glsl.
+struct Crowns
+{
+    float corner[2]; // The south-west one of the loaded square, which the mask covers.
+    float perUnit;   // 1 / the side of that square.
+    float strength;
+    float sway[2]; // Of the pattern of leaves.
+    float perRepeat, unused;
+};
+static_assert(sizeof(Crowns) == 32, "the shaders count on this");
+
+// All in the space in which the shader has its places. For a mesh with a space of its own that makes `corner` less by
+// where the mesh stands in the world, and `sway` more. Whole repeats are taken off the sway here, or the pattern would
+// go grainy far from the middle of the world; so give it in doubles. No shadow when the square or a repeat has no size.
+inline Crowns CrownsOf(const float (&corner)[2], float size, const double (&sway)[2], float repeatsEvery,
+                       float strength = 1) noexcept
+{
+    Crowns c{};
+    if (!(size > 0) || !(repeatsEvery > 0))
+        return c;
+    c.perUnit = 1 / size;
+    c.perRepeat = 1 / repeatsEvery;
+    c.strength = strength;
+    for (int i = 0; i < 2; ++i)
+    {
+        c.corner[i] = corner[i];
+        c.sway[i] = static_cast<float>(std::fmod(sway[i], static_cast<double>(repeatsEvery)));
+    }
+    return c;
+}
+
 constexpr std::uint32_t MOST_BONES = 18; // In one draw.
 constexpr std::uint32_t BONE_BYTES = 48;
 constexpr std::uint32_t NONE = 0xFFFFFFFF;
@@ -53,6 +85,7 @@ public:
 
     // The number of the first row. NONE, with nothing written, when it does not fit.
     std::uint32_t Put(const Light& light) noexcept { return PutBytes(&light, sizeof(light)); }
+    std::uint32_t Put(const Crowns& crowns) noexcept { return PutBytes(&crowns, sizeof(crowns)); }
 
     // The bones of a body, three rows of four floats each; the fourth holds the move. They are the same for the picture
     // and for every shadow map, so put them once. NONE also without bones or with more than MOST_BONES. Bone numbers in
