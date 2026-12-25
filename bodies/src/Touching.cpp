@@ -310,6 +310,8 @@ bool Asking::CanCollide(const JPH::CollisionGroup& one, const JPH::CollisionGrou
 bool Asking::MayMeet(std::uint32_t one, std::uint32_t other) const
 {
     const World::Inside::Kept &a = inside.kept[one], &b = inside.kept[other];
+    if ((a.in && inside.Together(a.in, b.name.body)) || (b.in && inside.Together(b.in, a.name.body)))
+        return false; // The one sticks in the other.
     // Two that hang together, unless their joint says that they touch.
     const std::vector<std::uint32_t>& fewest = a.joints.size() < b.joints.size() ? a.joints : b.joints;
     const std::vector<std::uint32_t>& most = a.joints.size() < b.joints.size() ? b.joints : a.joints;

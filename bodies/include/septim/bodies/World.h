@@ -244,6 +244,10 @@ public:
     bool Sleep(BodyId body);
     bool SetWeight(BodyId body, float weight); // Only of what has one, and never 0. It turns as much harder.
     bool SetTopSpeed(BodyId body, float speed, float spin);
+    // Its middle elsewhere, in the body as its model has it: a thing that hangs, with an arrow in it. Only of what has
+    // a weight; that stays, and so does how hard it turns about its middle.
+    bool SetMiddle(BodyId body, const Vec& middle);
+    Vec Middle(BodyId body) const; // To put it back later.
 
     bool SetSize(BodyId body, float size); // Times what its shape was made as. Its weight stays.
     // Another shape for the same body, at the same place and size: somebody who sits down. Only of what has no weight.
@@ -253,6 +257,15 @@ public:
     bool SetMotion(BodyId body, Motion motion);
     // Only of what is driven: be there after the next step, at the speed that takes. Without it, it stands.
     bool Drive(BodyId body, const Place& place);
+
+    // An arrow: from now on it goes along with the body that it hit, as the two stand now. After each step, and when
+    // the other is put elsewhere, it is in its place at once. It wakes nobody. It does not push what it sticks in, nor
+    // what hangs together with that by joints: the other limbs. Only of what is driven, and not in what sticks in
+    // something itself. `Put` gives it another place in the same body.
+    bool Stick(BodyId body, BodyId in);
+    // It stands still where it is. So it does when the other is removed. `SetMotion` ends it too, and what is let go
+    // has the speed that the other had there.
+    bool Unstick(BodyId body);
 
     // These wake it, and are only for what is loose.
 
@@ -282,6 +295,11 @@ public:
     Found Ray(const Vec& from, const Vec& to, const Choice* choice = nullptr) const;
     // What it touches at its start stops it only when it goes further in, not when it leaves or slides along.
     Found Sweep(const Shape& shape, const Place& from, const Vec& to, const Choice* choice = nullptr) const;
+    // The same against one body only: where an arrow goes into what it hit.
+    Found RayOn(BodyId body, const Vec& from, const Vec& to) const;
+    // The nearest place on anything that is not further than `reach` from the point: the limb that is closest to an
+    // arrow. `share` is how far that is, as a part of the reach; 0 when the point is inside it.
+    Found Nearest(const Vec& point, float reach, const Choice* choice = nullptr) const;
     // Everything on the way, from near to far: each piece of each body once, where it is met first.
     void RayThrough(const Vec& from, const Vec& to, std::vector<Found>& all, const Choice* choice = nullptr) const;
     void SweepThrough(const Shape& shape, const Place& from, const Vec& to, std::vector<Found>& all,

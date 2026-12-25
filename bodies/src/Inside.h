@@ -201,7 +201,11 @@ struct World::Inside
         std::uint32_t rounds = 0; // As the game gave them, or 0.
         std::uint32_t under = 0;  // How many loose things it lay on after the last step, one on top of the other,
         std::uint32_t found = 0;  // and what is found of that in this one.
-        std::vector<std::uint32_t> joints;    // Their numbers.
+        std::vector<std::uint32_t> joints; // Their numbers.
+        std::vector<BodyId> carries;       // What sticks in it.
+        BodyId in;                         // What it sticks in itself, and its place there, in metres.
+        JPH::Vec3 inAt = JPH::Vec3::sZero();
+        JPH::Quat inTurn = JPH::Quat::sIdentity();
         JPH::Vec3 light = JPH::Vec3::sZero(); // Its own inverse inertia at this size, also while a joint changes it.
         float size = 1;
         JPH::RefConst<JPH::Shape> shape; // At size 1.
@@ -302,6 +306,13 @@ struct World::Inside
     void Enable(const Tied& tied);
     void EnableAll(const JPH::Body& body);
     void Forget(const JPH::Body& body); // How hard its joints pulled in the last step, for it is elsewhere now.
+
+    // See Sticking.cpp.
+    void Carry(const JPH::Body& body); // What sticks in it comes along to where it is now.
+    void Loosen(JPH::Body& body);      // It sticks in nothing any more.
+    void Drop(const JPH::Body& body);  // Nothing sticks in it any more.
+    // The same body, or tied to it by joints, also by way of others: two limbs of somebody.
+    bool Together(BodyId one, BodyId other) const;
 
     static JPH::uint RoundsOf(const Kept& its)
     {
@@ -471,6 +482,12 @@ struct World::Inside
             state.spin = From(body.GetAngularVelocity());
         }
         state.awake = body.IsActive();
+        if (const JPH::Body* in = Find(Of(body).in))
+        {
+            state.speed = From(in->GetPointVelocity(body.GetCenterOfMassPosition()), settings.unit);
+            state.spin = From(in->GetAngularVelocity());
+            state.awake = in->IsActive();
+        }
         return state;
     }
 

@@ -4,18 +4,20 @@ if(NOT TARGET septim_jolt)
     return()
 endif()
 
-add_library(septim_bodies STATIC src/Joining.cpp src/Looking.cpp src/Pulls.cpp src/Shape.cpp src/Touching.cpp src/Turning.cpp src/World.cpp)
+add_library(septim_bodies STATIC src/Joining.cpp src/Looking.cpp src/Pulls.cpp src/Shape.cpp src/Sticking.cpp src/Touching.cpp src/Turning.cpp src/World.cpp)
 target_include_directories(septim_bodies PUBLIC include)
 target_link_libraries(septim_bodies PRIVATE septim_jolt)
 
 if(PROJECT_IS_TOP_LEVEL)
     add_executable(bodies_cases tools/Cases.cpp tools/Scene.cpp)
     target_link_libraries(bodies_cases PRIVATE septim_bodies)
+    add_executable(bodies_shots tools/Shots.cpp tools/Scene.cpp)
+    target_link_libraries(bodies_shots PRIVATE septim_bodies)
     target_compile_definitions(bodies_cases PRIVATE _CRT_SECURE_NO_WARNINGS) # For fopen with MSVC.
 endif()
 
 if(SEPTIM_PARTS_TESTS)
-    add_executable(bodies_tests tests/TestJoints.cpp tests/TestPeople.cpp tests/TestPulls.cpp tests/TestSaves.cpp tests/TestShapes.cpp tests/TestTouches.cpp tests/TestWorld.cpp)
+    add_executable(bodies_tests tests/TestArrows.cpp tests/TestJoints.cpp tests/TestPeople.cpp tests/TestPulls.cpp tests/TestSaves.cpp tests/TestShapes.cpp tests/TestTouches.cpp tests/TestWorld.cpp)
     add_executable(bodies_throws tests/TestThrows.cpp)
     add_executable(bodies_cost tests/Cost.cpp) # No test: it only measures.
     target_link_libraries(bodies_cost PRIVATE septim_bodies septim_jolt septim_test)

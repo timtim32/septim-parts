@@ -5,7 +5,7 @@ Loose things that fall, slide and roll through the world, on [Jolt Physics](http
 - [BEHAVIOUR.md](BEHAVIOUR.md): what it must do.
 - [QUESTIONS.md](QUESTIONS.md): what is open.
 
-Built so far: the world with loose bodies, what the game does to them, what may meet and what the game is told of it, joints and the dead, and saves.
+Built so far: the world with loose bodies, what the game does to them, arrows, what may meet and what the game is told of it, joints and the dead, and saves.
 
 ## Use
 
@@ -71,6 +71,12 @@ world.AddJoint(knee);
 - **Somebody dies**: his limbs are `Driven` along the animation, and `SetMotion(limb, Motion::Loose)` lets each go with the speed it had. Give the limbs of the dead
   `rounds = 4`, `rest.seconds = 0.5` and `rest.way = 3`: they stir a little for long. In the hand every limb is pulled equally hard,
   whatever it weighs: `Grip::most = 225000 / weight`.
+- **An arrow in flight** is a question: each frame `Sweep` a ball of 0.7 from where it was to where it is. At a hit `RayOn` tells where it goes into that one body; in somebody `Ray`
+  with a `Choice` of his limbs tells which one, or else `Nearest`. Then its body, which is `Driven`, is `Put` there, and `Stick` lets it go along with what it hit.
+  When it bounces, `SetMotion(arrow, Motion::Loose)` and `SetSpeed`.
+- **What sticks in something** is in its place there after each step, and in `Moved` when the other is; for the picture `Between` keeps it there too. It does not push what it is in,
+  nor what hangs together with that by joints: with an arrow in his trunk that stopped his own arm, somebody dead never came to rest. Whether it stops other things, `Meetings` says.
+- **An arrow in a thing that hangs**: `SetMiddle` puts the middle of the weight of that thing elsewhere, and later back to what `Middle` told before.
 - **A person or animal** is one `Driven` body. After each step of the walking part, `Put` him at his new place: rays find him there at once, zones and traps after the next step, also
   after minutes of standing still. His limbs follow the animation with `Drive`. `Meetings` says that he and loose things do not meet; then he wakes none either.
 - **Somebody sits down or gets up**: `SetShape` gives the same body another shape. No zone or trap is left as long as he still reaches it.
@@ -96,7 +102,7 @@ world.AddJoint(knee);
   from its touches.
 - **Triangles are kept twice** in one mesh, once for each side, because Jolt stops things at the front of a triangle only. First neighbours are made to face the same way,
   or things would catch on the seams of a flat floor.
-- **The rounding** goes around a hull by moving each of its faces out. Triangles get theirs when something touches them ([Rounding.h](src/Rounding.h)), because those of
+- **The rounding** goes around a hull by moving each of its faces out, and so it does with a box that is thinner than its rounding: with square corners one arrow in nine stayed on its narrow edge. Triangles get theirs when something touches them ([Rounding.h](src/Rounding.h)), because those of
   Jolt have none. It is meant for something small, as the 0.7 of the files. `Ray` and `Sweep` find the triangle itself, without it.
 - **The hand** is a spring that is worked out from where it will be after the step, so that it never swings up, whatever its strength. A held thing loses
   a quarter of its speed in each step, which gives it its top speed; its spin is left alone.

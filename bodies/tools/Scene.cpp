@@ -223,4 +223,42 @@ std::string Read(std::istream& in, Scene& scene)
     }
     return "";
 }
+
+std::string Fill(World& world, Scene& scene, std::vector<BodyId>& all)
+{
+    for (const Scene::Tie& tie : scene.ties)
+        if (std::max(tie.one, tie.other) >= static_cast<int>(scene.items.size()))
+            return "a joint to a body that is not there";
+    std::string wrong;
+    all.assign(scene.items.size(), BodyId());
+    for (size_t i = 0; i < scene.items.size(); ++i)
+    {
+        Item& item = scene.items[i];
+        if (item.pieces.empty())
+            continue;
+        item.body.shape =
+            Shape::Make(item.pieces, item.body.weight > 0 ? Shape::For::Loose : Shape::For::Still, &wrong);
+        item.body.user = i;
+        if (item.layer == DEAD)
+        {
+            item.body.awake = item.body.awake || item.recorded; // The scenes say that all limbs sleep; the ways do not.
+            item.body.rounds = 4;
+            item.body.rest.seconds = 0.5f;
+            item.body.rest.way = 3; // Limbs stir a little for long.
+        }
+        all[i] = item.body.shape ? world.Add(item.body, &wrong) : BodyId();
+        if (!all[i])
+            return item.reference + " " + item.name + ": " + wrong;
+    }
+    for (Scene::Tie& tie : scene.ties)
+    {
+        tie.joint.one = all[static_cast<size_t>(tie.one)];
+        tie.joint.other = tie.other >= 0 ? all[static_cast<size_t>(tie.other)] : BodyId();
+        const bool still = scene.items[static_cast<size_t>(tie.one)].body.weight <= 0 &&
+                           (tie.other < 0 || scene.items[static_cast<size_t>(tie.other)].body.weight <= 0);
+        if (!still && !world.AddJoint(tie.joint, &wrong))
+            return "a joint: " + wrong;
+    }
+    return "";
+}
 } // namespace scene

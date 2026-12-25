@@ -401,6 +401,7 @@ One row per source file. "Contact" is any earlier contact of the author with the
 | `bodies/include/septim/bodies/World.h` | timtim32, with Claude (session `bodies-part`) | The describing side's page on loose things, and `bodies/BEHAVIOUR.md` | None |
 | `bodies/src/Convert.h` | timtim32, with Claude (session `bodies-part`) | Own; calls Jolt Physics (MIT), nothing copied from it | None |
 | `bodies/src/Shape.cpp` | timtim32, with Claude (session `bodies-part`) | The describing side's page on loose things; calls Jolt Physics (MIT), nothing copied from it | None |
+| `bodies/src/Sticking.cpp` | timtim32, with Claude (session `bodies-part`) | The describing side's chapter on arrows; calls Jolt Physics (MIT), nothing copied from it | None |
 | `bodies/src/Rounding.h` | timtim32, with Claude (session `bodies-part`) | The describing side's answer that the rounding of triangles counts; calls Jolt Physics (MIT), nothing copied from it | None |
 | `bodies/src/Looking.cpp` | timtim32, with Claude (session `bodies-part`) | Own; calls Jolt Physics (MIT), nothing copied from it | None |
 | `bodies/src/Pulls.cpp` | timtim32, with Claude (session `bodies-part`) | The describing side's page on loose things: how hard a hand pulls; the soft spring is worked out by hand, calls Jolt Physics (MIT), nothing copied from it | None |
@@ -413,10 +414,12 @@ One row per source file. "Contact" is any earlier contact of the author with the
 | `bodies/src/World.cpp` | timtim32, with Claude (session `bodies-part`) | The describing side's page on loose things; calls Jolt Physics (MIT), nothing copied from it | None |
 | `bodies/tools/Scene.h` | timtim32, with Claude (session `bodies-part`) | The describing side's page about its files | None |
 | `bodies/tools/Scene.cpp` | timtim32, with Claude (session `bodies-part`) | The describing side's page about its files | None |
+| `bodies/tools/Shots.cpp` | timtim32, with Claude (session `bodies-part`) | The describing side's chapter on arrows, and how its files are laid out | None |
 | `bodies/tools/Cases.cpp` | timtim32, with Claude (session `bodies-part`) | The describing side's page about its files | None |
 | `bodies/tools/compare.py` | timtim32, with Claude (session `bodies-part`) | The describing side's page about its files | None |
 | `bodies/tests/Places.h` | timtim32, with Claude (session `bodies-part`) | Own; the places are made up | None |
 | `bodies/tests/Man.h` | timtim32, with Claude (session `bodies-part`) | Own; the man is made up | None |
+| `bodies/tests/TestArrows.cpp` | timtim32, with Claude (session `bodies-part`) | Own; the size, weight and speeds of an arrow are those of the describing side's chapter | None |
 | `bodies/tests/Cost.cpp` | timtim32, with Claude (session `bodies-part`) | Own; the rooms are made up, with as many things as the fullest ones of the describing side's page | None |
 | `bodies/tests/TestShapes.cpp` | timtim32, with Claude (session `bodies-part`) | Own; the shapes are made up | None |
 | `bodies/tests/TestWorld.cpp` | timtim32, with Claude (session `bodies-part`) | `bodies/BEHAVIOUR.md`; the places are made up | None |
