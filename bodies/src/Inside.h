@@ -256,7 +256,7 @@ struct World::Inside
         system.SetPhysicsSettings(physics);
         system.SetContactListener(&touching);
         kept.resize(its.mostBodies);
-        deepest = std::vector<std::atomic<float>>(its.mostBodies);
+        depths = std::vector<std::atomic<float>>(its.mostBodies);
     }
 
     Settings settings;
@@ -272,7 +272,7 @@ struct World::Inside
     std::vector<Kept> kept;
     // How deep each body was in something that stands still, at most in this step, in metres. Several threads tell of
     // it.
-    std::vector<std::atomic<float>> deepest;
+    std::vector<std::atomic<float>> depths;
     std::vector<JPH::BodyID> movedLast, awakeBefore; // The last step.
     std::vector<JPH::BodyID> drivenLast, drivenNext;
     float roundest = 0; // The largest rounding of triangles that any body had, in metres.
@@ -324,7 +324,7 @@ struct World::Inside
 
     void Deepen(const JPH::Body& body, float depth)
     {
-        std::atomic<float>& most = deepest[body.GetID().GetIndex()];
+        std::atomic<float>& most = depths[body.GetID().GetIndex()];
         float now = most.load(std::memory_order_relaxed);
         while (depth > now && !most.compare_exchange_weak(now, depth, std::memory_order_relaxed))
             ;
@@ -351,7 +351,7 @@ struct World::Inside
             return;
         // The ball about its core was nowhere deeper in anything than the body itself. When the core went less far than
         // what was left of that ball, it cannot have passed anything, and there is no need to look.
-        const float left = its.inner - deepest[body.GetID().GetIndex()].load(std::memory_order_relaxed);
+        const float left = its.inner - depths[body.GetID().GetIndex()].load(std::memory_order_relaxed);
         if (its.looked == steps && left > 0 && went < left * left)
             return;
         JPH::RayCastSettings bothSides;

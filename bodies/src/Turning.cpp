@@ -122,7 +122,7 @@ void Turning::PrepareAxis()
         axisMass[0] = axisMass[1] = axisMass[2] = axisPulled[0] = axisPulled[1] = 0;
 }
 
-void Turning::Brake(Row& row, JPH::Vec3 axis, const Side& other, const Side& one, float most)
+void Turning::Brake(Row& row, JPH::Vec3 axis, float most) const
 {
     row.axis = axis;
     row.turnsOther = other.light.Multiply3x3(axis);
@@ -138,7 +138,7 @@ void Turning::Limit(Row& row, JPH::Vec3 axis, float over, float time)
 {
     row.mass = 0;
     if (over != 0)
-        Brake(row, axis, other, one, 0);
+        Brake(row, axis, 0);
     if (row.mass == 0)
     {
         row.pulled = 0;
@@ -198,7 +198,7 @@ void Turning::SetupVelocityConstraint(float time)
 
     const JPH::Vec3 axes[3] = {toAlong, toAcross, toAlong.Cross(toAcross)};
     for (int i = 0; i < braked; ++i)
-        Brake(rows[BRAKES + i], axes[i], other, one, joint.friction * time);
+        Brake(rows[BRAKES + i], axes[i], joint.friction * time);
 
     count = 0;
     for (int i = 0; i < ROWS; ++i)

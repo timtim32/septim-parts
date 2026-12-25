@@ -73,7 +73,7 @@ private:
     void PreparePoint();
     void PrepareAxis();
     void Limit(Row& row, JPH::Vec3 axis, float over, float time);
-    static void Brake(Row& row, JPH::Vec3 axis, const Side& other, const Side& one, float most);
+    void Brake(Row& row, JPH::Vec3 axis, float most) const;
     static Speeds SpeedsOf(const JPH::Body& body) { return {body.GetLinearVelocity(), body.GetAngularVelocity()}; }
     static void Give(JPH::Body& body, const Speeds& speeds);
     void PushPoint(Speeds& others, Speeds& its, JPH::Vec3 push) const;

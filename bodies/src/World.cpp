@@ -267,7 +267,7 @@ bool World::Step(JPH::JobSystem* workers)
             in.awakeBefore.push_back(body.GetID());
             loose += body.IsDynamic() ? 1 : 0;
             in.Of(body).looked = in.steps + 1;
-            in.deepest[body.GetID().GetIndex()].store(0, std::memory_order_relaxed);
+            in.depths[body.GetID().GetIndex()].store(0, std::memory_order_relaxed);
         });
     remember(in.awakeBefore);
 
