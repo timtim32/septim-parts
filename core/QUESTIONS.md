@@ -13,8 +13,11 @@ Each has a choice that works now, so nothing waits for the answers.
    does without telling. `ToDisk` waits for the disk as well. That takes longer, and only matters when the power fails.
 3. **Does somebody open files by name longer than 260 letters on Windows?** Windows refuses those unless the game says in its
    manifest that it knows them.
-4. **What is the oldest Mac and the oldest Windows that must run the game?** A signal needs Windows 8. On a Mac before 14.4 it
-   sleeps in another way, which was tried only on a new one. When none of those count, that way can go.
+
+## Locks and signals, answered
+
+On 2026-12-25: **the oldest Mac that must run the game** is 13.3, so the way to sleep on a Mac before 14.4 stays. **The oldest
+Windows** is 10, and a signal needs 8.
 
 ## The lists, answered
 

@@ -263,6 +263,9 @@ g_signal.Wait();
   `SRWLOCK`. Linux has none that is all zeros by promise, so there it is a number to sleep on.
 - **A signal sleeps** with `futex` on Linux, `WaitOnAddress` on Windows (from 8 on) and `os_sync_wait_on_address` on the Mac. A Mac
   before 14.4 does not have that: there 64 fixed places to sleep, each a mutex and a condition, are shared by all signals.
+- **On Windows** `WaitOnAddress` is in the library `synchronization`. CMake links it by itself; who links by hand adds
+  `synchronization.lib`, or `-lsynchronization` with GCC. The part sets `_WIN32_WINNT` for its own file, so the program may have
+  a lower one.
 - Neither changes `errno`, and neither asks for memory.
 
 ### Why the order of memory is right
