@@ -87,11 +87,16 @@ public:
             return;
         }
         JPH::Vec3 towards = -result.mPenetrationAxis.NormalizedOr(JPH::Vec3::sAxisZ());
-        // Seen from the middle of him that is nearest to it.
-        JPH::Vec3 from = way * result.mFraction - result.mContactPointOn2;
-        const float along = ahead.LengthSq();
-        if (along > 0)
-            from -= ahead * JPH::Clamp(from.Dot(ahead) / along, -1.0f, 1.0f);
+        // What he meets on his way is against that way. What he touches already is seen from the middle of him that is
+        // nearest to it.
+        JPH::Vec3 from = -way;
+        if (result.mFraction <= 0)
+        {
+            from = -result.mContactPointOn2;
+            const float along = ahead.LengthSq();
+            if (along > 0)
+                from -= ahead * JPH::Clamp(from.Dot(ahead) / along, -1.0f, 1.0f);
+        }
         if (towards.Dot(from) < 0)
             towards = -towards;
         if (towards.Dot(way) > -1e-4f * way.Length() || towards.GetZ() < minimumUp)

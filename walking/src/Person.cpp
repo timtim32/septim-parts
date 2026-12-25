@@ -2,6 +2,8 @@
 
 #include "Queries.h"
 
+#include <Jolt/Physics/Collision/Shape/BoxShape.h>
+#include <Jolt/Physics/Collision/Shape/ConvexHullShape.h>
 #include <Jolt/Physics/Collision/Shape/CylinderShape.h>
 #include <Jolt/Physics/Collision/Shape/RotatedTranslatedShape.h>
 #include <Jolt/Physics/Collision/Shape/StaticCompoundShape.h>
@@ -53,6 +55,10 @@ constexpr float UNDER = 5.0f;       // Who begins to swim has his place this far
 constexpr float RAISED = 35.0f;     // when that is not further than this. From there he can jump out, too.
 constexpr float CLEAR = 8.0f;       // A broad belly stays this far over a slope, so that a quick step does not hit it.
 constexpr float TURNS = 0.2f;       // A long animal turns in pieces of this many radians.
+constexpr float WAITS = 0.25f;      // So many seconds something holds it before it draws itself in, and before it
+constexpr float DRAWS = 360.0f;     // stretches again. It does both this fast,
+constexpr float PIECE = 8.0f;       // in pieces of about this.
+constexpr float AWAY = 5.0f;        // Who does not come this far away is held.
 constexpr float HELD = 0.5f;        // Seconds in a crevice after which he may go back.
 constexpr float JUMPS_BACK = 69.0f; // The lowest jump of a person.
 constexpr float FAR_BACK = 300.0f;  // From how far he still goes back out of a crevice, and how fast at least.
@@ -70,6 +76,8 @@ constexpr int FULL = 10, EMPTY = 1, ALL = 10, IN_A_STEP = 240;
 constexpr float DEEPEST = 2000.0f; // There must be ground under that place, at most so far.
 constexpr float LEAN = 0.1f;       // Seconds until a third of a new lean is left.
 
+const float NOT_LONG = 0;
+
 float CosineOf(float degrees) { return std::cos(degrees * 3.14159265f / 180); }
 } // namespace
 
@@ -77,43 +85,85 @@ class Person::Move
 {
 public:
     Move(Person& p, const World& w)
-        : person(p), query(w, p.heading, p.settings.shape.radius + 1, p.settings.shape.ahead), rules(p.settings),
-          shape(p.settings.shape)
+        : person(p), query(w, p.heading, p.settings.shape.radius + 1, p.reaches),
+          alone(w, p.heading, p.settings.shape.radius + 1, NOT_LONG), rules(p.settings), shape(p.settings.shape),
+          unit(w.unit)
     {
         walkable = CosineOf(shape.slope);
-        if (p.builtFor == w.unit)
-            return;
-        const float u = w.unit;
-        const auto cone = [u](float height, float top, float bottom)
-        { return JPH::TaperedCylinderShapeSettings(height / 2 * u, top * u, bottom * u, 0).Create().Get(); };
+        if (p.builtFor != w.unit)
+            Build();
+    }
+
+    // The shapes of him, as long as he is now.
+    void Build()
+    {
+        const float apart = std::min(shape.feet, person.reaches);
+        person.body = Body(person.reaches, apart);
+        person.oneRound = person.reaches > 0 ? Body(0, 0) : person.body;
+        JPH::StaticCompoundShapeSettings discs, cones;
+        const float u = unit;
+        for (const float at : {apart, -apart})
+        {
+            discs.AddShape(JPH::Vec3(0, 0, at * u), JPH::Quat::sIdentity(),
+                           new JPH::CylinderShape(DISC * u, (shape.radius + WIDER) * u, 0));
+            cones.AddShape(JPH::Vec3(0, 0, at * u), JPH::Quat::sIdentity(),
+                           Cone(shape.step, FootRadius(shape.step), shape.tip));
+            if (apart <= 0)
+                break;
+        }
+        person.disc = discs.Create().Get();
+        person.foot = cones.Create().Get();
+        person.builtFor = u;
+    }
+
+    JPH::RefConst<JPH::Shape> Cone(float height, float top, float bottom) const
+    {
+        return JPH::TaperedCylinderShapeSettings(height / 2 * unit, top * unit, bottom * unit, 0).Create().Get();
+    }
+
+    // What walls meet.
+    JPH::RefConst<JPH::Shape> Body(float far, float stands) const
+    {
         // From the shoulders up he narrows. What is broad for its feet narrows below too, so that it stands on a slope.
         const float shoulders = shape.height - shape.head, middle = (shape.height + shape.step) / 2;
         const float rise = 1 / std::tan((90 - shape.slope - 1) * 3.14159265f / 180);
-        const float below = shape.feet + shape.tip - shape.ahead;
+        const float below = stands + shape.tip - far;
         const float belly = std::min(shoulders - 1, (shape.radius - below) * rise + CLEAR);
         const float low = std::max(shape.step, belly);
-        JPH::StaticCompoundShapeSettings whole, discs, cones;
-        // The -z of a shape is ahead.
-        const auto add = [&, u](JPH::StaticCompoundShapeSettings& to, float ahead, float up, const JPH::Shape* part)
+        // A nose far before the feet begins so high that it stays over a slope too.
+        constexpr float THIN = 1;
+        const float begins = std::clamp((THIN - below) * rise + CLEAR, shape.step, low);
+        JPH::StaticCompoundShapeSettings whole;
+        // One layer of him: a round, or two with flat sides between them. The -z of a shape is ahead.
+        const auto add = [&](float from, float to, float top, float bottom, float apart)
         {
-            to.AddShape(JPH::Vec3(0, up * u, -ahead * u), JPH::Quat::sIdentity(), part);
-            if (ahead > 0)
-                to.AddShape(JPH::Vec3(0, up * u, ahead * u), JPH::Quat::sIdentity(), part);
-            if (&to == &whole && ahead > shape.radius)
-                to.AddShape(JPH::Vec3(0, up * u, 0), JPH::Quat::sIdentity(), part); // Nothing gets in between.
+            const float up = ((from + to) / 2 - middle) * unit, half = (to - from) / 2 * unit, z = apart * unit;
+            const JPH::RefConst<JPH::Shape> round =
+                top == bottom ? new JPH::CylinderShape(half, top * unit, 0) : Cone(to - from, top, bottom);
+            whole.AddShape(JPH::Vec3(0, up, -z), JPH::Quat::sIdentity(), round);
+            if (apart <= 0)
+                return;
+            whole.AddShape(JPH::Vec3(0, up, z), JPH::Quat::sIdentity(), round);
+            JPH::Array<JPH::Vec3> corners;
+            for (const float x : {-1.0f, 1.0f})
+                for (const float along : {-z, z})
+                {
+                    corners.push_back(JPH::Vec3(x * top * unit, half, along));
+                    corners.push_back(JPH::Vec3(x * bottom * unit, -half, along));
+                }
+            const auto between = JPH::ConvexHullShapeSettings(corners, 0).Create();
+            if (between.IsValid())
+                whole.AddShape(JPH::Vec3(0, up, 0), JPH::Quat::sIdentity(), between.Get());
         };
-        add(whole, shape.ahead, (low + shoulders) / 2 - middle,
-            new JPH::CylinderShape((shoulders - low) / 2 * u, shape.radius * u, 0));
-        add(whole, shape.ahead, shoulders + shape.head / 2 - middle, cone(shape.head, shape.tip, shape.radius));
-        if (low > shape.step + 0.1f)
-            add(whole, shape.ahead, (low + shape.step) / 2 - middle,
-                cone(low - shape.step, shape.radius, std::max(1.0f, below + (shape.step - CLEAR) / rise)));
-        add(discs, shape.feet, 0, new JPH::CylinderShape(DISC * u, (shape.radius + WIDER) * u, 0));
-        add(cones, shape.feet, 0, cone(shape.step, FootRadius(shape.step), shape.tip));
-        p.body = whole.Create().Get();
-        p.disc = discs.Create().Get();
-        p.foot = cones.Create().Get();
-        p.builtFor = u;
+        add(low, shoulders, shape.radius, shape.radius, far);
+        add(shoulders, shape.height, shape.tip, shape.radius, far);
+        if (low > begins + 0.1f)
+            add(begins, low, shape.radius, std::max(THIN, below + (begins - CLEAR) / rise), far);
+        // Under it a shorter belly: that meets a step that is too high.
+        const float most = far + below + (shape.step - CLEAR) / rise, broad = std::min(shape.radius, most);
+        if (begins > shape.step + 0.1f)
+            add(shape.step, begins, broad, broad, most - broad);
+        return whole.Create().Get();
     }
 
     // After the frame in which the jump begins: that one is still on the ground, or in the water.
@@ -169,10 +219,17 @@ public:
         if (ground.found && height >= fallen)
         {
             // Carried. On the way down along a slope he keeps the speed of it, so that he does not leave it.
-            if (height > person.feet.z && !Lift(height - person.feet.z))
+            if (height > person.feet.z + 0.01f && !Lift(height - person.feet.z))
             {
+                // Who is lower than the ground already, as when he turned or drew himself in under a ceiling, may go
+                // to where it is no higher.
+                const Vec there = person.feet;
                 person.feet = before;
                 person.speed.z = 0;
+                Vec wall;
+                const Hit here = FindGround(before.z, wall);
+                if (here.found && HeightOf(here) > std::max(before.z, height - 0.02f) + 0.01f)
+                    person.feet = there;
                 return;
             }
             if (height > person.feet.z - 0.5f)
@@ -262,13 +319,14 @@ public:
             Stand(ground);
     }
 
-    // What is long turns only as far as there is room, and aside for a wall.
-    void Turn(float to)
+    // What is long turns only as far as there is room, and aside for a wall, but not with a leap: then the rest of the
+    // turn comes in the next steps. False when it can turn no further.
+    bool Turn(float to)
     {
-        if (shape.ahead <= 0)
+        if (person.reaches <= 0)
         {
             person.heading = to;
-            return;
+            return true;
         }
         float left = std::remainder(to - person.heading, 6.2831853f);
         while (std::fabs(left) > 1e-4f)
@@ -278,8 +336,17 @@ public:
             Vec out;
             person.heading = was + part;
             bool room = query.PushOut(*person.body, BodyAt(before), shape.radius, out);
-            if (room && Length(out) > 0.01f)
+            const float aside = Length(out);
+            if (room && aside > mayShift)
             {
+                person.heading = was;
+                const bool goes = Length(SlideAlong(out * (mayShift / aside))) > mayShift / 2;
+                mayShift = 0;
+                return goes;
+            }
+            if (room && aside > 0.01f)
+            {
+                mayShift -= aside;
                 person.heading = was;
                 SlideAlong(out);
                 person.heading = was + part;
@@ -289,11 +356,66 @@ public:
             {
                 person.heading = was;
                 person.feet = before;
-                return;
+                return false;
             }
             left -= part;
         }
         person.heading = to;
+        return true;
+    }
+
+    // An animal that is longer than a way is wide comes round no bend in it when it is stiff. So when something holds
+    // it, and a round of its breadth has a way on, it draws itself in as far as it must. Then it stretches again.
+    void TurnAndBend(float to, float seconds)
+    {
+        mayShift = GETS_OUT * seconds;
+        const bool turned = Turn(to);
+        if (shape.ahead <= 0)
+            return;
+        person.cannotTurn = turned ? 0 : person.cannotTurn + seconds;
+        // It may tremble there, so what counts is whether it comes away from a place.
+        if (Length(Flat(person.feet - person.waitsAt)) > AWAY)
+        {
+            person.waitsAt = person.feet;
+            person.waits = 0;
+        }
+        else if (Length(wanted) > 0)
+            person.waits += seconds;
+        // Once it draws itself in it does not wait for each piece.
+        const bool stopped = person.drawsIn ? person.waits > WAITS / 5
+                                            : person.waits > WAITS && Length(wanted) * person.waits > 3 * AWAY;
+        if (turned && !stopped)
+        {
+            person.drawn = std::max(0.0f, person.drawn - seconds);
+            if (person.drawn <= 0)
+                Stretches(seconds);
+            return;
+        }
+        // Where it has room when it stands as asked, only the way to turn is too narrow. Then it turns at once.
+        const bool finishes = !turned && Finishes(to);
+        person.drawsIn = person.drawsIn || finishes || (stopped && Again(person.waits, seconds) && BendsAhead());
+        if (!person.drawsIn)
+            return;
+        person.drawn = WAITS;
+        for (bool goesOn = true; goesOn && person.reaches > 0;)
+        {
+            person.reaches = std::max(0.0f, person.reaches - Pieces(seconds));
+            Build();
+            goesOn = !Turn(to) && finishes;
+        }
+    }
+
+    // It was set down where it has no room, but would have when it draws itself in.
+    void DrawsInAtOnce()
+    {
+        if (person.reaches <= 0 || Fits(person.feet, Who::Nobody) || !RoundFits() || FitsAlong(person.heading))
+            return;
+        while (person.reaches > 0 && !Fits(person.feet, Who::Nobody))
+        {
+            person.reaches = std::max(0.0f, person.reaches - PIECE);
+            Build();
+        }
+        person.drawsIn = true;
     }
 
     // What he stands on takes him along.
@@ -345,7 +467,7 @@ public:
 
     float Lean(float before, float seconds) const
     {
-        const float apart = std::max(shape.feet, shape.radius / 2), most = shape.step + apart * 1.2f;
+        const float apart = std::max({shape.feet, shape.radius / 2, shape.ahead / 2}), most = shape.step + apart * 1.2f;
         const Vec ahead{std::sin(person.heading) * apart, std::cos(person.heading) * apart, 0};
         const auto height = [&](const Vec& at)
         {
@@ -979,7 +1101,11 @@ private:
         return person.feet.z + std::min(0.0f, higher);
     }
 
-    float FootRadius(float height) const { return shape.tip + height / shape.steepness; }
+    // No wider than he is himself, or it would stand on the walls of a narrow way.
+    float FootRadius(float height) const
+    {
+        return shape.tip + std::min(height / shape.steepness, std::max(1.0f, shape.radius - shape.tip - 1));
+    }
     Vec BodyAt(const Vec& his) const { return {his.x, his.y, his.z + (shape.height + shape.step) / 2}; }
 
     // The cone of his foot goes down from a step above his feet, where his body has shown that there is room.
@@ -998,12 +1124,25 @@ private:
         if (!hit.found)
             return gone;
         const Vec from{person.feet.x, person.feet.y, hit.point.z};
-        const Vec look = ahead * (shape.ahead + shape.radius + 4);
+        const Vec look = ahead * (person.reaches + shape.radius + 4);
         const bool left = query.Ray(from + aside * CORNER, look).found;
         const bool right = query.Ray(from - aside * CORNER, look).found;
         if (left == right)
             return gone;
         return gone + SlideAlong(aside * (left ? -0.35f * length : 0.35f * length));
+    }
+
+    // At the edge of a wall the normal of a cast can be far off, and then one edge looks like two walls. His sides are
+    // round, so it goes from the point to his middle.
+    Vec Straight(const Hit& hit, const Vec& at) const
+    {
+        const Vec axis = Towards(person.heading), from = Flat(at - hit.point);
+        const Vec out = from - axis * std::clamp(Dot(from, axis), -person.reaches, person.reaches);
+        const float length = Length(out);
+        if (std::fabs(hit.normal.z) > 0.01f || std::fabs(length - shape.radius) > 0.02f * shape.radius)
+            return hit.normal;
+        const Vec normal = out * (1 / length);
+        return Dot(normal, hit.normal) < 0.995f ? normal : hit.normal;
     }
 
     Vec SlideAlong(Vec way)
@@ -1013,7 +1152,7 @@ private:
             way = way * PUSHES;
         Vec walls[4];
         int count = 0, ducked = 0, stepped = 0;
-        while (count < 4)
+        for (int tries = 0; count < 4 && tries < 12; ++tries)
         {
             const float length = Length(way);
             if (length < 1e-4f)
@@ -1036,7 +1175,7 @@ private:
                 person.feet = person.feet + way;
                 break;
             }
-            Vec wall = Flat(hit.normal);
+            Vec wall = Flat(Straight(hit, person.feet + way * ((length + GAP) / length * hit.part)));
             const float flat = Length(wall);
             if (!person.onGround && !person.inWater && hit.normal.z < -0.2f && hit.part > 0 && ducked < 2)
             {
@@ -1083,7 +1222,13 @@ private:
                 if (std::fabs(sideways) < least)
                     way = way + aside * ((sideways < -0.01f * least ? -least : least) - sideways);
             }
-            walls[count++] = wall;
+            // Two that look almost the same way are one, met twice: they make no corner.
+            const auto same = std::find_if(walls, walls + count, [&](const Vec& w) { return Dot(w, wall) > 0.98f; });
+            if (same == walls + count)
+                ++count;
+            else
+                way = way + wall * GAP; // Along a corner of it he comes by when he keeps a little further away.
+            *same = wall;
             for (int i = 0; i < count; ++i)
             {
                 const float into = Dot(way, walls[i]);
@@ -1130,7 +1275,7 @@ private:
         const float hold = person.stair.z - shape.step + GAP;
         const float away = Dot(Flat(person.stair - person.feet), person.stairAhead);
         const Vec over = person.feet + person.stairAhead * (away + 1);
-        person.stairs = z < hold && away > 0 && away < shape.ahead + shape.radius + 2;
+        person.stairs = z < hold && away > 0 && away < person.reaches + shape.radius + 2;
         if (!person.stairs)
             return false;
         const Hit edge = query.Ray({over.x, over.y, person.stair.z + 1}, {0, 0, -2});
@@ -1211,6 +1356,8 @@ private:
         reach = shape.step + below + 40;
         const Vec top{person.feet.x, person.feet.y, person.feet.z + shape.step * 1.5f};
         Hit hit = query.Cast(*person.foot, top, {0, 0, -reach});
+        if (!hit.found || HeightOf(hit) < person.feet.z - 0.1f)
+            UnderTheTips(hit);
         if (!hit.found)
             return hit;
         TakeSurface(hit);
@@ -1223,6 +1370,22 @@ private:
             wall = Length(wall) > 0.001f ? wall * (1 / Length(wall)) : Vec{0, 0, 1};
         }
         return hit;
+    }
+
+    // On the line across a big face from corner to corner, a cast sometimes misses it. A ray does not, and what lies
+    // under the tip of a foot has stopped that foot.
+    void UnderTheTips(Hit& hit) const
+    {
+        const float apart = std::min(shape.feet, person.reaches);
+        for (const float at : {apart, -apart})
+        {
+            const Hit under =
+                query.Ray(person.feet + Towards(person.heading) * at + Vec{0, 0, shape.step}, {0, 0, -reach});
+            if (under.found && under.part > 0 && (!hit.found || under.part < hit.part))
+                hit = under;
+            if (apart <= 0)
+                break;
+        }
     }
 
     // Whether he can climb what his foot meets. The edge of a stair is steep to the cone, but behind it lies a flat
@@ -1333,13 +1496,96 @@ private:
             person.hardTime += std::min(t, over / gravity);
     }
 
+    // It does not look in every step.
+    static bool Again(float time, float seconds)
+    {
+        return static_cast<int>(time / LOOKS) != static_cast<int>((time - seconds) / LOOKS);
+    }
+
+    // How much it draws in or stretches in one step.
+    static float Pieces(float seconds) { return std::max(PIECE, DRAWS * seconds); }
+
+    Vec Towards(float to) const { return {std::sin(to), std::cos(to), 0}; }
+
+    // How far one round of him could go from there, along the ground that he stands on.
+    float Reach(const Vec& from, Vec way, float far) const
+    {
+        const Vec& n = person.support.normal;
+        if (person.onGround && !person.support.edge && !person.support.steep)
+            way.z = -(n.x * way.x + n.y * way.y) / n.z;
+        const Hit hit = alone.Cast(*person.oneRound, BodyAt(from), way * far, Who::Everybody);
+        return hit.found ? hit.part * far : far;
+    }
+
+    // Is there a place for all its length with that heading, if it goes a little ahead or back?
+    bool FitsAlong(float to) const
+    {
+        const float all = 2 * shape.ahead;
+        const float ahead = Reach(person.feet, Towards(to), all);
+        return ahead + Reach(person.feet, Towards(to) * -1, all) > all - 0.5f;
+    }
+
+    // Is the turn one that it can finish? The game may ask for all of it at once, or for a little more each frame. Then
+    // that is not known, but who turns on the spot goes on. An animal that only looks at a wall turns no further.
+    bool Finishes(float to) const
+    {
+        constexpr float LITTLE = 0.3f;
+        const bool onTheSpot = person.cannotTurn > WAITS && (Length(wanted) <= 0 || person.waits > WAITS);
+        return (onTheSpot && std::fabs(std::remainder(to - person.heading, 6.2831853f)) < LITTLE) || FitsAlong(to);
+    }
+
+    // It is held ahead, and beside a wall. Does the way bend there? Then it leads further in some direction than to a
+    // wall straight across it, or further from as far as it could go than from here. In the open it only stands before
+    // something, and a closed end leads nowhere.
+    bool BendsAhead() const
+    {
+        constexpr float QUARTER = 1.5707963f, FURTHER = 6;
+        const float far = shape.ahead, along = Dot(wanted, Towards(person.heading));
+        if (Length(wanted) <= 0)
+            return false;
+        const float to = along >= 0 ? person.heading : person.heading + 2 * QUARTER; // The end of it that goes first.
+        const auto from = [&](const Vec& at, float turn) { return Reach(at, Towards(to + turn), 2 * far); };
+        if (from(person.feet, QUARTER) >= far && from(person.feet, -QUARTER) >= far)
+            return false;
+        const float ahead = from(person.feet, 0);
+        const Vec there = person.feet + Towards(to) * std::max(0.0f, ahead - GAP);
+        for (int i = 14; i > 0; --i) // A way may lead back sharply.
+            for (const float turn : {QUARTER / 8 * static_cast<float>(i), -QUARTER / 8 * static_cast<float>(i)})
+            {
+                const float here = from(person.feet, turn);
+                if ((i < 8 && here > ahead / std::cos(turn) + FURTHER) || from(there, turn) > here + FURTHER)
+                    return true;
+            }
+        return false;
+    }
+
+    bool RoundFits() const { return alone.Depth(*person.oneRound, BodyAt(person.feet), Who::Nobody) < INSIDE; }
+
+    void Stretches(float seconds)
+    {
+        const float more = std::min(shape.ahead - person.reaches, Pieces(seconds));
+        if (more <= 0)
+        {
+            person.drawsIn = false;
+            return;
+        }
+        const Vec way = Towards(person.heading) * more;
+        for (const Vec& to : {way, way * -1})
+            if (query.Cast(*person.body, BodyAt(person.feet), to, Who::Standing).found)
+                return;
+        person.reaches += more;
+        Build();
+    }
+
     Person& person;
-    const Queries query;
+    const Queries query, alone; // `alone` is for one round of him.
     const Settings& rules;
     const Shape& shape;
+    const float unit;
     float walkable = 0;
     float reach = 0;
-    float mayPush = 0;   // How far somebody may still push him aside in this step.
+    float mayPush = 0;   // How far somebody may still push him aside in this step,
+    float mayShift = 0;  // and a wall, when he turns.
     float mostUp = 1e9f; // From which height on even an edge is a wall.
     bool pushed = false; // Something steep moved him aside while he sank.
     bool edgeHit = false, steepHit = false;
@@ -1352,7 +1598,25 @@ public:
     Vec push;        // and how far he pushed into that one.
 };
 
-Person::Person(const Settings& his) : settings(his) {}
+Shape Shape::Of(float halfBreadth, float length)
+{
+    Shape his;
+    const float half = length / 2;
+    his.radius = halfBreadth;
+    if (length <= 0)
+    {
+        // Measured at an ogre, 52 to each side: on a slope it stands 12 further from its middle than a person.
+        his.tip = std::max(his.tip, (halfBreadth - 30) * 0.55f);
+        return his;
+    }
+    // From a wall ahead it stays half its length away and 2 more.
+    his.ahead = std::max(0.0f, half + 2 - GAP - halfBreadth);
+    // Measured on slopes: a rat stands 18 before its middle, a wolf 20 and a horse 64.
+    his.feet = std::min(his.ahead, std::max(0.0f, half * half / 190 - his.tip));
+    return his;
+}
+
+Person::Person(const Settings& his) : settings(his), reaches(his.shape.ahead) {}
 
 void Person::SetDown(const Vec& place, bool swims, float to, const Vec& his)
 {
@@ -1368,6 +1632,12 @@ void Person::SetDown(const Vec& place, bool swims, float to, const Vec& his)
     support = {};
     onGround = !swims && !falls;
     isNew = true;
+    if (reaches != settings.shape.ahead)
+        builtFor = 0;
+    reaches = settings.shape.ahead;
+    waitsAt = feet;
+    cannotTurn = waits = drawn = 0;
+    drawsIn = false;
     inside = 0;
     wayOut = {};
     leaps = false;
@@ -1390,7 +1660,10 @@ const Outcome& Person::Step(const World& world, const Ask& ask, float seconds)
     Move move(*this, world);
     // Who swims goes out of a thing by himself, as long as nothing else holds him.
     if (isNew && !inWater)
+    {
+        move.DrawsInAtOnce();
         move.LetOut(true);
+    }
     const bool wasSetDown = isNew;
     isNew = false;
     if (wayOut.looks)
@@ -1409,7 +1682,7 @@ const Outcome& Person::Step(const World& world, const Ask& ask, float seconds)
         knockTime = knockLeft = ask.knockTime;
     }
     move.Carry();
-    move.Turn(ask.heading);
+    move.TurnAndBend(ask.heading, seconds);
     inside = (returns && forces) || move.Free(seconds, wasSetDown) || returns || through ? 0 : inside + seconds;
     if (inside > HELD && (!inWater || held > HELD))
     {
@@ -1514,11 +1787,24 @@ bool Person::FindPlace(const World& world, const Vec& from, float deepest, Vec& 
 
 JPH::RefConst<JPH::Shape> Person::BodyForOthers(float radius, float height, float unit)
 {
-    const float half = std::sqrt(0.5f);
-    return JPH::RotatedTranslatedShapeSettings(JPH::Vec3::sZero(), JPH::Quat(half, 0, 0, half),
-                                               new JPH::CylinderShape(height / 2 * unit, radius * unit, 0))
-        .Create()
-        .Get();
+    Shape his;
+    his.radius = radius;
+    return BodyForOthers(his, height, unit);
+}
+
+JPH::RefConst<JPH::Shape> Person::BodyForOthers(const Shape& shape, float height, float unit)
+{
+    const float half = std::sqrt(0.5f), ahead = shape.ahead * unit;
+    const JPH::Quat upright(half, 0, 0, half);
+    const JPH::RefConst<JPH::Shape> round = new JPH::CylinderShape(height / 2 * unit, shape.radius * unit, 0);
+    if (ahead <= 0)
+        return JPH::RotatedTranslatedShapeSettings(JPH::Vec3::sZero(), upright, round).Create().Get();
+    JPH::StaticCompoundShapeSettings all;
+    all.AddShape(JPH::Vec3(0, ahead, 0), upright, round);
+    all.AddShape(JPH::Vec3(0, -ahead, 0), upright, round);
+    all.AddShape(JPH::Vec3::sZero(), JPH::Quat::sIdentity(),
+                 new JPH::BoxShape(JPH::Vec3(shape.radius * unit, ahead, height / 2 * unit), 0));
+    return all.Create().Get();
 }
 } // namespace walking
 } // namespace septim

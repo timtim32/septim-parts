@@ -52,9 +52,10 @@ enum class Who
 class Queries
 {
 public:
-    // Something is `most` deep in him when his middle is inside it. What is long has a middle `ahead` and one behind.
-    Queries(const World& w, const float& heading, float most, float ahead)
-        : world(w), turned(heading), deepest(most), length(ahead)
+    // Something is `most` deep in him when his middle is inside it. What is long has a middle up to `ahead` and as far
+    // behind.
+    Queries(const World& w, const float& heading, float most, const float& ahead)
+        : world(w), turned(heading), length(ahead), deepest(most)
     {
     }
 
@@ -88,8 +89,9 @@ private:
     JPH::RVec3 ToJolt(const Vec& v) const { return {v.x * world.unit, v.y * world.unit, v.z * world.unit}; }
     Vec ToGame(JPH::Vec3Arg v) const { return {v.GetX() / world.unit, v.GetY() / world.unit, v.GetZ() / world.unit}; }
     const World& world;
-    const float& turned; // His heading.
-    const float deepest, length;
+    const float& turned; // His heading,
+    const float& length; // and how long he is now.
+    const float deepest;
 };
 } // namespace walking
 } // namespace septim

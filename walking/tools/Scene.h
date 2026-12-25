@@ -27,7 +27,7 @@ public:
 
     // Somebody whom others can meet: with Person::BodyForOthers, his feet at `place`.
     JPH::BodyID Add(const JPH::Shape* shape, float height, const septim::walking::Vec& place, bool loose = false);
-    void Move(JPH::BodyID body, float height, const septim::walking::Vec& place);
+    void Move(JPH::BodyID body, float height, const septim::walking::Vec& place, float heading = 0);
     void Remove(JPH::BodyID body);
 
     // The height of the water, far down when there is none.

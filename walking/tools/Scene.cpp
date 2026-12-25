@@ -239,10 +239,11 @@ JPH::BodyID Scene::Add(const JPH::Shape* shape, float height, const septim::walk
         JPH::EActivation::DontActivate);
 }
 
-void Scene::Move(JPH::BodyID body, float height, const septim::walking::Vec& place)
+void Scene::Move(JPH::BodyID body, float height, const septim::walking::Vec& place, float heading)
 {
     const float at[3] = {place.x, place.y, place.z + height / 2};
-    system->GetBodyInterface().SetPosition(body, JPH::RVec3(At(at)), JPH::EActivation::DontActivate);
+    system->GetBodyInterface().SetPositionAndRotation(
+        body, JPH::RVec3(At(at)), JPH::Quat::sRotation(JPH::Vec3::sAxisZ(), -heading), JPH::EActivation::DontActivate);
 }
 
 void Scene::Remove(JPH::BodyID body)

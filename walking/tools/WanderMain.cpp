@@ -5,8 +5,9 @@
 //   walking_wander FOLDER LIST TIMES TEXT set-down  sets persons down inside things instead, so often in each scene
 //
 // LIST names routes, one a line: NAME SCENE FPS, as compare.py writes them. The walks begin where the tracks of those
-// routes begin. TEXT: only scenes that hold it. KIND: only persons, horses or
-// ogres.
+// routes begin. TEXT: only scenes that hold it. KIND: only persons, or one
+// animal of Animals.h.
+#include "Animals.h"
 #include "Wander.h"
 #include "septim/jolt/Start.h"
 
@@ -32,16 +33,9 @@ struct Kind
 
 std::vector<Kind> Kinds()
 {
-    std::vector<Kind> all = {{"person", {}, 164}, {"horse", {}, 94}, {"ogre", {}, 0}};
-    Shape& horse = all[1].settings.shape;
-    horse.radius = 40;
-    horse.ahead = 78;
-    horse.feet = 60;
-    all[1].settings.leans = true;
-    Shape& ogre = all[2].settings.shape;
-    ogre.radius = 51;
-    ogre.tip = 14;
-    ogre.step = 40;
+    std::vector<Kind> all = {{"person", {}, 164}};
+    for (const scene::Animal& animal : scene::ANIMALS)
+        all.push_back({animal.name, scene::Of(animal), animal.breadth == 36 ? 94.0f : 0.0f}); // A horse jumps.
     return all;
 }
 

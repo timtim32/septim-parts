@@ -57,8 +57,13 @@ struct World
 // His size and his limits. These are a person's; walking/README.md has those of the animals that were measured.
 struct Shape
 {
+    // An animal, from what the game says of it: half its breadth, and its length when it goes on four legs. For who
+    // goes upright the length is 0. How high a step it takes the game does not say: that is the person's, unless it was
+    // measured.
+    static Shape Of(float halfBreadth, float length = 0);
+
     float radius = 23.8f;    // From a wall to his middle.
-    float ahead = 0;         // A long animal has such rounds in its middle and this far before and behind it,
+    float ahead = 0;         // A long animal reaches from such a round this far before it to one as far behind it,
     float feet = 0;          // and stands on two feet, this far before and behind it.
     float height = 135.7f;   // From the ground to what he can just walk under.
     float head = 11.0f;      // Over this height at the top he narrows.
@@ -143,6 +148,8 @@ public:
 
     // For the body with which others meet him: upright, its middle `height / 2` above his feet. In lengths of Jolt.
     static JPH::RefConst<JPH::Shape> BodyForOthers(float radius, float height, float unit = 1.0f / 70.0f);
+    // The same as long as he is himself, for a heading of 0: the game turns it along with him.
+    static JPH::RefConst<JPH::Shape> BodyForOthers(const Shape& shape, float height, float unit = 1.0f / 70.0f);
 
 private:
     class Move; // One frame of work.
@@ -217,9 +224,16 @@ private:
     Vec stays;          // He did not come away from there
     float staysFor = 0; // for so many seconds, though he wants to go.
     float heading = 0;
+    // What is long draws itself in to get round a bend, and stretches again where there is room.
+    float reaches = 0;    // So long it is now, as `Shape::ahead`.
+    float cannotTurn = 0; // Seconds that it has no room to turn as asked,
+    Vec waitsAt;          // and that it does not come away from there,
+    float waits = 0;      // though it wants to go.
+    float drawn = 0;      // For so many seconds it does not stretch.
+    bool drawsIn = false; // There is a way on for who does.
 
-    // The shapes of Jolt, in game units times `builtFor`.
-    JPH::RefConst<JPH::Shape> body, foot, disc;
+    // The shapes of Jolt, in game units times `builtFor`. `oneRound` is a round of him alone.
+    JPH::RefConst<JPH::Shape> body, foot, disc, oneRound;
     float builtFor = 0;
 };
 } // namespace walking
