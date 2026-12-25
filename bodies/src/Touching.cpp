@@ -44,6 +44,8 @@ std::uint64_t Touching::Key(const JPH::Body& a, const JPH::Body& b)
 // Jolt gives the body with the lower number first.
 void Touching::Meet(const JPH::Body& a, const JPH::Body& b, const JPH::ContactManifold& where)
 {
+    if (a.IsStatic() || b.IsStatic())
+        inside.Deepen(a.IsStatic() ? b : a, where.mPenetrationDepth);
     if (!inside.Mine(a) || !inside.Mine(b))
         return;
     const std::uint64_t key = Key(a, b);

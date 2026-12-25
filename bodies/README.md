@@ -92,15 +92,17 @@ world.AddJoint(knee);
 - **Two half steps** of Jolt in each step, and every loose body looks ahead along its way. Without both, thin floors do not hold what falls fast.
 - **A guard against falling through**: Jolt does not look ahead along the turning of a body, so the end of a long thing that spins fast could come out below a floor.
   When the core of a body passed a still surface in a step, the body goes back to where it was, without its speed towards that surface. When it sticks there, it is
-  lifted out.
+  lifted out. Only what went further than the largest ball in it leaves room for is looked at, which in a fight is one body in thirty: how deep each body was in what stands still is known
+  from its touches.
 - **Triangles are kept twice** in one mesh, once for each side, because Jolt stops things at the front of a triangle only. First neighbours are made to face the same way,
   or things would catch on the seams of a flat floor.
 - **The rounding** goes around a hull by moving each of its faces out. Triangles get theirs when something touches them ([Rounding.h](src/Rounding.h)), because those of
   Jolt have none. It is meant for something small, as the 0.7 of the files. `Ray` and `Sweep` find the triangle itself, without it.
 - **The hand** is a spring that is worked out from where it will be after the step, so that it never swings up, whatever its strength. A held thing loses
   a quarter of its speed in each step, which gives it its top speed; its spin is left alone.
-- **Limits of angles** are this part's own ([Turning.h](src/Turning.h)), because those of Jolt are hard and the same to both sides. Each is a spring that just does not swing, with a most that it
-  can do. The points are held by Jolt.
+- **Limbs and hinges** are this part's own ([Turning.h](src/Turning.h)), because the limits of Jolt are hard and the same to both sides. Here each limit is a spring that just does not swing,
+  with a most that it can do. The point and the axis are held by the sums of Jolt, in the same joint: while people fall dead the solver spends more time on joints than on anything else but
+  triangles. How heavy two limbs are for each other is worked out once in each half step, and again only when they turned more than 0.05 radian in it.
 - **What hangs on a joint with limits** resists turning about each axis with at least a fiftieth of what it does about its heaviest. A sword at the hip does so 500 times less about
   its length than across it. It spun at its top speed while its owner lay dead, and shook them for up to 3 seconds. When it comes loose it is itself again.
 - **Touches** are kept by pair of bodies, not by piece. Jolt also tells of what is only near; that counts when the two would meet within the half step.

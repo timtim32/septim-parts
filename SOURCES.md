@@ -47,4 +47,4 @@ commit `cf702b3f421e90f82c8310b0d1691bbc30db87b5`.
 | `Jolt` | Yes: `walking` and `bodies` are built on it | MIT |
 | Everything else | Not needed | Not looked at |
 
-No code of it is in this repository. Its notice is in `licenses/JoltPhysics.txt`, and whoever hands out a program with it must hand that on.
+No code of it is in this repository, but `bodies/src/Turning.cpp` follows the sums of two of its files, which it names. Its notice is in `licenses/JoltPhysics.txt`, and whoever hands out a program with it must hand that on.

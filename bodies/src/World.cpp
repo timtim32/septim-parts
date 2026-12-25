@@ -178,6 +178,7 @@ BodyId World::Add(const Body& body, std::string* wrong)
     if (its.zone)
         inside->touching.AddZone(made->GetID());
     its.core = form.core - made->GetShape()->GetCenterOfMass();
+    its.inner = form.inner;
     Inside::Remember(its, *made);
     Inside::Settle(its, *made);
     inside->Bodies().AddBody(made->GetID(),
@@ -265,6 +266,8 @@ bool World::Step(JPH::JobSystem* workers)
         {
             in.awakeBefore.push_back(body.GetID());
             loose += body.IsDynamic() ? 1 : 0;
+            in.Of(body).looked = in.steps + 1;
+            in.depths[body.GetID().GetIndex()].store(0, std::memory_order_relaxed);
         });
     remember(in.awakeBefore);
 
@@ -442,6 +445,7 @@ bool World::SetSize(BodyId body, float size)
     kept.rounding *= grown;
     inside->roundest = std::max(inside->roundest, kept.rounding);
     kept.core *= grown;
+    kept.inner *= grown;
     kept.size = size;
     for (const std::uint32_t number : kept.joints)
         inside->Tie(number, inside->joints.at(number));
