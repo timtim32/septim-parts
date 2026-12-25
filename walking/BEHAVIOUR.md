@@ -104,6 +104,39 @@ went up 71 within half a second, once aside 20 and down off the rock within a se
 - The game may ask for the jump only where he could make it today. So a part that also lets him jump from a little deeper does no harm.
 - Today who walks in from the shore is dragged down along the bottom. That is a fault, and not to be copied.
 
+## On the water, and who hangs over the ground
+
+Measured at 30 frames a second only [measured].
+
+**Nobody flies.** The imp, the ghost, the wraith and the wisp are drawn over the ground, but walk on it: place, falls, steps and slopes as everybody.
+Set down 400 high they fall as a person does, in the same time. The player cannot fly either: no spell or command does it. The console can switch
+collision off; the game moves him by itself then, and does not ask the part.
+
+**Water walking** is one more thing that the game says about somebody, yes or no, beside whether he swims. The player has it from a spell, and those four have it
+always. On land it changes nothing. On the water:
+
+- His feet are at the surface, 4 to 12 under it. His place is that of his feet: the 97 of a swimmer do not count. His state is "water".
+- He goes over it as fast as asked, from the first frame, and stops at once. He comes from the shore onto it and from it onto land without a halt.
+- From it he jumps as on land, standing (65 high) and at a run, and lands on it again. After a landing at a run today's game lets him down to 70 under it
+  and up again within a second.
+- A fall ends at the water and never hurts: 400 and 1500 high cost nothing. Today he goes down to 33 and 55 under it, and comes up.
+- Whoever is under the surface when it begins comes up by himself: today with 17 a second while he stands, and faster and faster (515 a second in each second)
+  while he goes. From 100 under it that comes to some 5 seconds, or 0.6 [worked out].
+- When it ends he sinks, today with 17 a second, and goes on as asked meanwhile. When the water stands about 101 over his feet he swims, as told under "Water".
+- The height of his feet has no leap when it begins or ends. His place does, by those 97, in the frame in which he begins or stops being a swimmer.
+
+| [measured] | Step | Slope | From a wall to its middle |
+|---|---|---|---|
+| Imp | 16 yes, 24 no | 46 yes, 50 no | 20 |
+| Ghost | 36 yes, 48 no | 46 yes, 50 no | 34 |
+| Wraith | 28 yes, 36 no | 46 yes, 50 no | 32 |
+| Wisp | 28 yes, 36 no | 46 yes, 50 no | 24 |
+
+So one size for all animals does not fit these four: see question 13.
+
+Not to be copied: who looks down and runs on the water dives 60 to 87 under it and is thrown up again, over and over, and who looks up hops 5 to 10 over it.
+Staying at the surface is better. Coming up faster than 17 a second while he stands is good too, as long as nobody sees a leap.
+
 ## Knocks
 
 A knock is a speed that dies away evenly in the time given: 292 a second for 0.2 s moves him 29. While it works another does nothing. It does not
