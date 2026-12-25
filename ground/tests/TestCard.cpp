@@ -308,6 +308,27 @@ TEST_CASE("the weight is spread over the triangle in a straight line")
     }
 }
 
+TEST_CASE("a weight above 1 is held at 1 at its corner, before it is spread over the triangle")
+{
+    card::Card* card = Here();
+    if (!card)
+        return;
+    for (const std::size_t top : {std::size_t{1}, std::size_t{7}}) // Among the first four weights, and the last four.
+        for (const float heavy : {1.0f, 1.265f, 3.0f})
+        {
+            Square s;
+            s.layers.assign(top + 1, {BLUE, 0});
+            s.layers[0] = {RED};
+            s.layers[top] = {GREEN, -1};
+            s.rows[1].weights[top - 1] = s.rows[3].weights[top - 1] = heavy;
+            for (const std::size_t x : {2u, 4u, 8u})
+            {
+                const float share = static_cast<float>(x) / SIDE;
+                CHECK(Near(Seen(*card, s, x), 1 - share, share, 0, 0.01f));
+            }
+        }
+}
+
 TEST_CASE("the sun counts by its angle, and each layer has bumps of its own")
 {
     card::Card* card = Here();

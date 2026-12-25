@@ -52,7 +52,7 @@ themselves, as long as the folders of this repository stay together.
 
 **The rows of a mesh** can be smaller than the 104 bytes of the game. The shader reads floats, and the card makes them out of anything: weights
 of one byte (`R8G8B8A8_UNORM`), the ways and the colour of four bytes. That is 40 bytes for a corner. Bind no weights when a piece has one
-layer, and only the first four up to five layers.
+layer, and only the first four up to five layers. A weight above 1, which some meshes of the game have, may stay in the rows: the vertex half holds it at 1.
 
 ## Use
 
@@ -195,12 +195,12 @@ drew it, and worked out slowly from what the vertex half gives.
 | Recorded draws: 17 of ground, 5 of far ground, as parts of the middle brightness | Allowed | Worst on the card |
 |---|---:|---:|
 | Covered pixels that differ | 1 % | 0 % |
-| The colour of the whole | 2 % | 1.8 % (`ground-crowns-layers`), 1.0 % (`ground-torch-two`), all others 0.3 % |
-| Blocks of 8 x 8 pixels | 2.5 % | 1.9 % and 1.0 %, all others 0.3 % |
-| Single pixels | 7 % | 1.9 % and 1.1 %, all others 0.4 % |
+| The colour of the whole | 2 % | 1.0 % (`ground-torch-two`), all others 0.3 % |
+| Blocks of 8 x 8 pixels | 2.5 % | 1.0 %, all others 0.3 % |
+| Single pixels | 7 % | 1.1 %, all others 0.4 % |
 | Corners | 0.01 pixel | 0.0022 |
 
-The 1.8 % is one spot around four corners with a weight above 1, and not the shadow: 0.05 % without it. See [QUESTIONS.md](QUESTIONS.md).
+`ground-crowns-layers` has four corners with a weight above 1. The vertex half holds those at 1, and the draw is less than 0.05 % off as a whole.
 
 With lamps and glow that means with the one difference above put in. All 360 single points are right: the worst is 0.4 % off, in fog, where 2 % is
 allowed.

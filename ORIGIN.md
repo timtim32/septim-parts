@@ -289,7 +289,7 @@ One row per source file. "Contact" is any earlier contact of the author with the
 | `ground/include/septim/ground/Ground.h` | timtim32, with Claude, session `tree-part`, then `render-part` | `ground/BEHAVIOUR.md`; begun as `things/include/septim/things/Things.h` | None |
 | `ground/shaders/numbers.glsl` | timtim32, with Claude, session `tree-part`, then `render-part` | `ground/BEHAVIOUR.md`; the public specification of GLSL | None |
 | `ground/shaders/pictures.glsl` | timtim32, with Claude, session `tree-part` | `ground/BEHAVIOUR.md`; the public specification of GLSL | None |
-| `ground/shaders/ground.vert` | timtim32, with Claude, session `tree-part` | `ground/BEHAVIOUR.md`; the public specification of GLSL | None |
+| `ground/shaders/ground.vert` | timtim32, with Claude, session `tree-part`, then `render-part` | `ground/BEHAVIOUR.md`; the public specification of GLSL | None |
 | `ground/shaders/ground.frag` | timtim32, with Claude, session `tree-part`, then `render-part` | `ground/BEHAVIOUR.md`; the public specification of GLSL | None |
 | `ground/shaders/hills.glsl` | timtim32, with Claude, session `tree-part` | `ground/BEHAVIOUR.md`; the public specification of GLSL | None |
 | `ground/shaders/hills.vert` | timtim32, with Claude, session `tree-part` | `ground/BEHAVIOUR.md`; the public specification of GLSL | None |

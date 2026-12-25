@@ -35,6 +35,7 @@ together, and the order counts. `[point]`
 | 0.8, 0.8 | 0.04 | 0.16 | 0.80 |
 
 - The weight is spread over the triangle in a straight line. Less than 1/510 is none. `[code]`
+- **A weight above 1 counts as 1,** and it is held at the corner, before it is spread. A few corners of the game's meshes have one, up to 1.27. `[card]`
 - **First light, then cover.** Each layer has its own bumps, and its light is worked out with those. `[point]`
 - All layers use the same place in their pictures, and all repeat. The corner colour goes over all of them. `[card]`
 - A piece says which layers it has. Most have 3 to 6 with the lowest, some 2, some 9. `[counted]`
