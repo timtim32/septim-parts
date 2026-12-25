@@ -16,7 +16,7 @@ if(PROJECT_IS_TOP_LEVEL)
 endif()
 
 if(SEPTIM_PARTS_TESTS)
-    add_executable(walking_tests tests/TestWalking.cpp tools/Scene.cpp tools/Wander.cpp)
+    add_executable(walking_tests tests/TestWalking.cpp tests/TestSizes.cpp tools/Scene.cpp tools/Wander.cpp)
     target_include_directories(walking_tests PRIVATE tools)
     target_link_libraries(walking_tests PRIVATE septim_walking septim_jolt septim_test)
     add_test(NAME walking COMMAND walking_tests)

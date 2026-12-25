@@ -1,6 +1,7 @@
 // walking_routes FOLDER OUT [TEXT[,TEXT]]: walks the routes of the describing side again. OUT holds routes.txt with a
 // line "NAME SCENE FPS" for each track, as compare.py writes it; FOLDER the tracks NAME-FPS.csv and the scenes. OUT
 // gets a track of the same name for each.
+#include "Animals.h"
 #include "Scene.h"
 #include "septim/jolt/Start.h"
 
@@ -53,35 +54,24 @@ struct Table
                    : 0.0f;
     }
 };
-// The game says these. Here they are what was measured of each kind.
+// By a word in the name of the route.
 Settings KindOf(const std::string& route)
 {
-    Settings kind;
-    Shape& s = kind.shape;
-    if (route.rfind("horse", 0) == 0)
-    {
-        s.radius = 40;
-        s.ahead = 78;
-        s.feet = 60;
-        kind.leans = true;
-    }
-    for (const char* round : {"rat", "wolf", "ogre"})
-        if (route.rfind(round, 0) == 0)
-        {
-            s.radius = 51;
-            s.tip = 14;
-            s.step = *round == 'r' ? 26.0f : *round == 'w' ? 30.0f : 40.0f;
-            kind.leans = *round != 'o';
-        }
-    return kind;
+    for (const std::string& word : Split(route, '-'))
+        for (const scene::Animal& animal : scene::ANIMALS)
+            if (word == animal.name)
+                return scene::Of(animal);
+    return {};
 }
 
-constexpr float TALL = 130, WIDE = 20, WIDE_ANIMAL = 51; // How others meet somebody.
+constexpr float TALL = 130, WIDE = 20; // How others meet a person.
 
 // Somebody on his way, and the track that he follows.
 struct Walker
 {
-    Walker(const std::string& route, const Table& t) : asks(t), person(KindOf(route)), horse(route[0] == 'h') {}
+    Walker(const std::string& route, const Table& t, const Settings& his) : asks(t), person(his), horse(route[0] == 'h')
+    {
+    }
 
     void Begin(scene::Scene& scene, const std::string& file)
     {
@@ -215,7 +205,10 @@ int main(int argc, char** argv)
         Table otherAsks;
         if (meets && (route[0].find("-other") != std::string::npos || !otherAsks.Read(folder + otherName + ".csv")))
             continue;
-        Walker walker(route[0], asks), other(route[0], otherAsks);
+        // In a route in which two meet, the other one is the animal.
+        const Settings kind = KindOf(route[0]);
+        Walker walker(route[0], asks, route[0].rfind("meet", 0) == 0 ? Settings() : kind),
+            other(route[0], otherAsks, kind);
         walker.Begin(*place, out + name + ".csv");
         Pair pair;
         NotHimself notFirst, notSecond;
@@ -226,7 +219,8 @@ int main(int argc, char** argv)
             other.Begin(*place, out + otherName + ".csv");
             pair.first = place->Add(Person::BodyForOthers(WIDE, TALL), TALL, walker.person.Now().place);
             pair.second =
-                place->Add(Person::BodyForOthers(person ? WIDE : WIDE_ANIMAL, TALL), TALL, other.person.Now().place);
+                place->Add(person ? Person::BodyForOthers(WIDE, TALL) : Person::BodyForOthers(kind.shape, TALL), TALL,
+                           other.person.Now().place);
             walker.world.others = other.world.others = &pair;
             notFirst.body = pair.first;
             notSecond.body = pair.second;
@@ -249,7 +243,7 @@ int main(int argc, char** argv)
             for (; meets && !other.Done() && otherAsks(other.row, "time") <= now; ++steps)
             {
                 other.Step(pair.secondIs == Meets::GivesWay ? walker.person.Now().push : Vec());
-                place->Move(pair.second, TALL, other.person.Now().place);
+                place->Move(pair.second, TALL, other.person.Now().place, other.person.Now().heading);
             }
             walker.Step(other.person.Now().push);
             if (meets)

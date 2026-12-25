@@ -35,8 +35,10 @@ const Outcome& now = person.Step(world, ask, seconds);
   others meet him is a driven one. [This test](../common/jolt/tests/TestTogether.cpp) shows it.
 - **Lengths are game units.** `World::unit` says how long one is in Jolt.
 - A long frame is done in pieces of a 60th of a second.
-- **Others meet him as a body** in the world that the game moves with him: `Person::BodyForOthers`, a radius of 20 for a person and 51 for an
-  animal. When `Outcome::pushes` names one, the game adds `Outcome::push` to the `Ask::push` of that one's next step.
+- **An animal** has its own size: `Settings::shape = Shape::Of(halfBreadth, length)`, with the two numbers the game knows of it, its own
+  scale counted in. Who goes upright has no length.
+- **Others meet him as a body** in the world that the game moves with him: `Person::BodyForOthers`, with a radius of 20 for a person and
+  with its shape for an animal. That one is as long as the animal is, so the game turns it along with `Outcome::heading`. When `Outcome::pushes` names one, the game adds `Outcome::push` to the `Ask::push` of that one's next step.
 - **What moves by itself** moves first, as a kinematic body, and then the persons.
 - **Whether somebody swims** the game decides: 100 deep he begins, 95 deep he stands again.
 - **A blow from above**: only what goes sideways in a knock counts.
@@ -45,7 +47,7 @@ const Outcome& now = person.Step(world, ask, seconds);
   is not known then, and does not count for damage.
 - **Out of the water** he jumps with `Ask::jump` while his place is less than 35 under `Ask::surface`; `Outcome::mayJump` says so. While he rises,
   `Ask::swims` does not count.
-- **What is long** may turn less far than asked, when a wall is in the way: `Outcome::heading` says how it stands. Set it down with its heading.
+- **What is long** may turn less far than asked, or later, when a wall is in the way: `Outcome::heading` says how it stands. Set it down with its heading.
 
 ## How it works
 
@@ -54,7 +56,12 @@ it. A cone on its tip goes down and finds the ground: on the edge of a step it t
 wide flat disc says whether something still carries him when the cone touches nothing.
 
 What carries him he remembers as a point on that body, so it takes him along whichever way it goes. An animal that is broad for its feet narrows below, or it
-could not stand on a slope; a long one is three such rounds in a row and stands on two feet.
+could not stand on a slope; a long one is such a round at both ends with flat sides between them, and stands on two feet.
+
+**A long animal turns where it has room**, and what it meets pushes it aside, at most 240 a second. In a narrow way it is too stiff for that: a horse of 220 long
+would never come round a corner, nor out of a dead end. So it draws itself in, down to a round as broad as it is, turns, and stretches again once there is room and it gets on. The
+player sees nothing of that, only that part of it goes through a wall for a moment. It does so in two cases only: when it stands well once it has turned, and when it comes nowhere
+for a quarter of a second while the way bends or leads on beside it. Before a plain wall, or in a corner of a room, it keeps its nose out.
 
 On stairs whose treads are less deep than he is wide, his body meets a step that is still one or two further on. When there is a tread before that step which
 he can reach, and the stair is no steeper than 24 high and 12 deep, he is lifted over it.
@@ -82,16 +89,26 @@ limits are about.
 
 ## Sizes
 
-A `Shape` as it comes is a person. These gave the measured limits of others:
+A `Shape` as it comes is a person. `Shape::Of` makes that of an animal from half its breadth and its length:
 
-| | `radius` | `ahead` | `feet` | `step` | `tip` | `leans` |
+| | From the game | `ahead` | `feet` | `tip` | `step` | `leans` |
 |---|---|---|---|---|---|---|
-| Rat | 51 | 0 | 0 | 26 | 14 | yes |
-| Wolf | 51 | 0 | 0 | 30 | 14 | yes |
-| Ogre | 51 | 0 | 0 | 40 | 14 | no |
-| Horse | 40 | 78 | 60 | 28.7 | 2 | yes |
+| Mudcrab | 15.9, 84 | 28.0 | 7.3 | 2 | | yes |
+| Boar | 16.5, 140 | 55.3 | 23.8 | 2 | | yes |
+| Wolf | 16.5, 126 | 48.3 | 18.9 | 2 | 30 | yes |
+| Rat | 20, 112 | 37.9 | 14.5 | 2 | 26 | yes |
+| Bear | 21.4, 158 | 59.4 | 30.8 | 2 | | yes |
+| Horse | 36, 220 | 75.8 | 61.7 | 3.3 | 28.7 | yes |
+| Imp | 16 | 0 | 0 | 2 | 20 | no |
+| Wisp | 20.4 | 0 | 0 | 2 | | no |
+| Ghost | 30 | 0 | 0 | 2 | 40 | no |
+| Wraith | 30 | 0 | 0 | 2 | | no |
+| Ogre | 51.8 | 0 | 0 | 12 | 40 | no |
 
-How broad a horse is was not measured, nor how big other animals are: see questions 5 and 13 in [QUESTIONS.md](QUESTIONS.md).
+- `radius` is half the breadth.
+- `step` is what was measured, and the game gives it if it wants it. Without it an animal takes the 28.7 of a person.
+- How far apart the feet are was measured at the rat, the wolf and the horse, on slopes; the others follow a line through those.
+- How high each is was not measured. All have the height of a person: see question 14 in [QUESTIONS.md](QUESTIONS.md).
 
 ## Build
 
@@ -109,26 +126,35 @@ It is made for commit `cf702b3f421e90f82c8310b0d1691bbc30db87b5`.
 
 - The tests use places made up in the test. Each is walked through at 30, 60 and 144 frames a second and at uneven frames from a 240th to a
   tenth of a second.
-- `tools/compare.py` walks 372 measured routes again, each at three rates, and compares them with today's game. The measurements are not in
+- Every animal walks through ways of twice its breadth and 4, 20 and 60 more, with two bends of 22 to 135 degrees, turns round at a closed end and comes back; and through a
+  door of twice its breadth and 4 more into a room, to all four corners, and out again. Of those 4,234 trips all arrive. The slowest loses 7 seconds. Another 122 are not counted: there it is told
+  to turn before it is round the corner, and it has a wall before it. The test does every
+  seventh of the trips along bends each time, and all of them with one constant.
+- `tools/compare.py` walks 485 measured routes again, most at three rates, and compares them with today's game. The measurements are not in
   this repository.
 
-What the comparison says now of 1116 tracks. "Same" means within the difference that today's game has with itself, and a little:
+What the comparison says now of 1217 tracks. "Same" means within the difference that today's game has with itself, and a little:
 
 | | Tracks | Same | Differ | Reach something else |
 |---|---|---|---|---|
-| Flat, gaps, ceilings, walls, corners | 180 | 175 | 5 | 0 |
-| Steps, stairs, slopes | 366 | 191 | 174 | 1 |
-| Edges, holes, jumps, ledges, falls | 354 | 209 | 143 | 2 |
-| Doors, knocks, persons, animals | 216 | 121 | 95 | 0 |
+| Flat, gaps, ceilings, walls, corners | 192 | 185 | 7 | 0 |
+| Steps, stairs, slopes | 354 | 181 | 172 | 1 |
+| Edges, holes, jumps, ledges, falls | 354 | 209 | 142 | 3 |
+| Doors, knocks, persons, meetings | 90 | 60 | 30 | 0 |
+| Animals on steps and slopes | 174 | 72 | 102 | 0 |
+| Animals before walls and in narrow ways | 53 | 12 | 41 | 0 |
 
 - Most stairs and steps differ because he does not hop at the top.
 - The one stair that reaches something else is a run down seven high steps at 30 frames, where he is a tenth of a second late at the bottom.
 - Ledges differ because he does not hop on top, and because today's runner may stay hanging on an edge that is just too high. Here he
   comes down again.
-- A walker who comes to a hole of 48 hangs stuck between both edges in today's game. Here he climbs out ahead. Those are the two among the holes. A runner gets
-  over it in both.
-- The tracks of animals end at a person who is not in the scene, and the last row counts that as a difference.
-- Of 273 tracks through real places none reaches something else.
+- A walker who comes to a hole of 48 hangs stuck between both edges in today's game. Here he climbs out ahead, at each of the
+  three rates. Those are the three among the holes. A runner gets over it in both.
+- Animals follow a person who is not in the scene, and the table counts it as a difference that their tracks end at that one. In front of a narrow way they push at its mouth
+  until they are in, and when that happens differs each time.
+- In a way that is only just wide enough the ogre, the rat, the boar, the mudcrab and the ghost need up to 11 more than in today's game. A bear gets through one 4
+  narrower. Twice the breadth and 4 more is enough for all.
+- Of 299 tracks through real places none reaches something else.
 - One step of a person takes 2.4 to 3 microseconds on an Apple M-series, the time for reading and writing the files included.
 
 `tools/WanderMain.cpp` lets people wander at random through a scene: they walk, run, jump, turn round and get knocks, at even and uneven frames up
@@ -137,14 +163,15 @@ no direction leads him away.
 
 | | Walks | Through a surface | More than 2 deep | Stuck |
 |---|---|---|---|---|
-| Persons in seven real places | 7,000 | 0 | 3 | 0 |
-| Ogres in the same places | 7,000 | 0 | 3 | 0 |
-| A horse outdoors | 1,000 | 0 | 0 | 0 |
-| Persons in 150 made-up places | 44,700 | 0 | 2 | 0 |
+| Persons in seven real places | 7,000 | 0 | 5 | 0 |
+| Each of the 11 animals in the same places | 15,400 | 0 | 1 | 6 |
+| Persons in 187 made-up places | 18,600 | 0 | 1 | 0 |
+| Wolf, bear, rat, horse and ogre in those | 18,560 | 0 | 2 | 0 |
 
+- Animals do not jump here, a horse excepted, and so they stay in a hollow that is deeper than their step. Of ten that got stuck, nine had come down into one from 31 to 87 above it. The tenth, a ghost,
+  60 broad, stood in a niche of 60.1. The code from before the animals had their own sizes does the same with somebody that broad: 12 in 7,000 walks, and now 11.
 - Those that are too deep lie pinched between two walls or rocks. Two of them were looked at and were 2 to 3 deep. Those
   in the made-up places are on their way back out of a crevice.
-- A horse was not let loose indoors: none comes there, and it is too long for many rooms.
 - Thirty persons together take 0.3 to 0.9 ms a frame on an Apple M5 Pro, and up to 1.3 in the slowest frame of a hundred. The most is for thirty in
   one spot outdoors. One person takes 0.002 to 0.014 ms.
 

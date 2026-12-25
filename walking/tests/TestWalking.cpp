@@ -429,6 +429,23 @@ struct Known final : Others
 constexpr float TALL = 130;
 } // namespace
 
+TEST_CASE("He does not sink into a floor on the line from corner to corner")
+{
+    // There the question to Jolt sometimes finds nothing.
+    for (int rate : RATES)
+        for (const float side : {1.0f, -1.0f})
+        {
+            Stage stage("", rate);
+            Person person;
+            person.SetDown({-900, -900 * side, ON});
+            float lowest = 0;
+            while (stage.time < 5)
+                lowest = std::min(lowest,
+                                  person.Step(stage.scene.World(), Asks({230, 230 * side, 0}), stage.Frame()).place.z);
+            CHECK(lowest > ON - 0.05f);
+        }
+}
+
 TEST_CASE("A lift takes him up, down and along")
 {
     for (int rate : RATES)

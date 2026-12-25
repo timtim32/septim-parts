@@ -87,11 +87,16 @@ public:
             return;
         }
         JPH::Vec3 towards = -result.mPenetrationAxis.NormalizedOr(JPH::Vec3::sAxisZ());
-        // Seen from the middle of him that is nearest to it.
-        JPH::Vec3 from = way * result.mFraction - result.mContactPointOn2;
-        const float along = ahead.LengthSq();
-        if (along > 0)
-            from -= ahead * JPH::Clamp(from.Dot(ahead) / along, -1.0f, 1.0f);
+        // What he meets on his way is against that way. What he touches already is seen from the middle of him that is
+        // nearest to it.
+        JPH::Vec3 from = -way;
+        if (result.mFraction <= 0)
+        {
+            from = -result.mContactPointOn2;
+            const float along = ahead.LengthSq();
+            if (along > 0)
+                from -= ahead * JPH::Clamp(from.Dot(ahead) / along, -1.0f, 1.0f);
+        }
         if (towards.Dot(from) < 0)
             towards = -towards;
         if (towards.Dot(way) > -1e-4f * way.Length() || towards.GetZ() < minimumUp)
@@ -239,6 +244,9 @@ bool Queries::PushOut(const JPH::Shape& shape, const Vec& middle, float most, Ve
         if (!hits.HadHit())
             return true;
         float deep = hits.mHit.mPenetrationDepth / world.unit;
+        // Of what he only just does not touch Jolt sometimes says that it is deep in him, and he would leap away.
+        if (gap > 0 && deep > gap)
+            deep = std::min(deep, Depth(shape, middle + out, who));
         const JPH::Vec3 normal = -hits.mHit.mPenetrationAxis.NormalizedOr(JPH::Vec3::sZero());
         // Beside a wall he gets the whole gap back: of two shapes that just touch, a cast does not know the normal.
         if (gap > 0 && std::abs(normal.GetZ()) < 0.1f)
