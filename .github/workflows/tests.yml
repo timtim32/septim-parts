@@ -129,7 +129,7 @@ jobs:
         run: sudo sysctl vm.mmap_rnd_bits=28
       - name: Configure with the checker for data races
         run: >
-          cmake -S . -B build -DCMAKE_BUILD_TYPE=RelWithDebInfo
+          cmake -S . -B build -DCMAKE_BUILD_TYPE=RelWithDebInfo -DSEPTIM_MOVIE_FFMPEG=OFF
           -DCMAKE_CXX_FLAGS="-fsanitize=thread -fno-omit-frame-pointer"
       - name: Build
         run: cmake --build build --parallel --target core_tests

@@ -20,13 +20,13 @@ extern ThreadLock g_lock;
 extern Signal g_signal;
 struct Early
 {
-    std::uint32_t held = 0;
+    std::uint32_t times = 0;
     bool wasGiven = false;
     Early()
     {
         g_lock.lock();
         g_lock.lock();
-        held = g_lock.TimesHeld();
+        times = g_lock.TimesHeld();
         g_lock.unlock();
         g_lock.unlock();
         wasGiven = g_signal.Give() && g_signal.WaitAtMost(1000);
@@ -49,7 +49,7 @@ double Milliseconds(std::chrono::steady_clock::time_point from)
 
 TEST_CASE("threads: a lock can be used before main, and when it was only filled with zeros")
 {
-    CHECK_EQ(g_early.held, 2u);
+    CHECK_EQ(g_early.times, 2u);
     CHECK(g_early.wasGiven);
     CHECK_EQ(g_lock.TimesHeld(), 0u);
     CHECK(std::is_trivially_destructible<ThreadLock>::value);
