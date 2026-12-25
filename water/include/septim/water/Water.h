@@ -106,8 +106,10 @@ private:
 // recorded in the game looks like RECORDED_RAIN: everyone who stood in the water there added drops.
 constexpr float FULL_RAIN = 266, THUNDER_RAIN = 224, RECORDED_RAIN = 1200;
 
-constexpr float WADING_LINE = 1.9f;    // Dots to each side of the way of who wades, for every kind of water.
-constexpr float SHORTEST_LINE = 0.75f; // Dots. A shorter one could lie between the dots and press nothing.
+constexpr float WADING_LINE = 1.9f; // Dots to each side of the way of who wades, for every kind of water.
+// Dots that the strip goes at least, across or down, whichever is more. A shorter one can lie between the dots and
+// press nothing; a longer one makes the rings of somebody slow too strong.
+constexpr float SHORTEST_LINE = 0.5f;
 
 // Push constants of rings_step.frag. It reads one sheet and draws the next: height and speed, two floats per dot.
 struct Step

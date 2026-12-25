@@ -102,14 +102,14 @@ bool Wader::Go(double x, double y, Press& line, float (&moved)[2], std::uint32_t
         moved[axis] = goesOn ? static_cast<float>(way[axis]) : static_cast<float>(RINGS_DOTS);
     }
     known = true;
-    const double length = std::hypot(way[0], way[1]);
+    const double larger = std::max(std::fabs(way[0]), std::fabs(way[1]));
     for (int axis = 0; axis < 2; ++axis)
     {
-        const double back = length > 0 ? way[axis] * std::max(0.5, SHORTEST_LINE / length) : 0;
+        const double back = larger > 0 ? way[axis] * std::max(0.5, SHORTEST_LINE / larger) : 0;
         line.from[axis] = static_cast<float>(HALF - back);
         line.to[axis] = static_cast<float>(HALF);
     }
-    return length > 0;
+    return larger > 0;
 }
 } // namespace water
 } // namespace septim
