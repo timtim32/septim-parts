@@ -154,6 +154,34 @@ TEST_CASE("The average moves, is held between 0.01 and 1, and never keeps what i
     }
 }
 
+TEST_CASE("The average of a picture of more pixels is their mean, and nothing beside its corner is read")
+{
+    card::Card* const card = Here();
+    if (!card)
+        return;
+    for (const std::uint32_t size : {1u, 3u, 16u})
+    {
+        // The last pixel of an odd size is read alone, and a card may take what lies beside it times 0.
+        const float none = size % 2 == 0 ? std::numeric_limits<float>::quiet_NaN() : 99.0f;
+        std::vector<float> four;
+        float sum = 0;
+        for (std::uint32_t y = 0; y < 40; ++y)
+            for (std::uint32_t x = 0; x < 40; ++x)
+            {
+                const float some = x < size && y < size ? static_cast<float>((y * size + x) * 7919 % 101) / 200 : none;
+                sum += x < size && y < size ? some : 0;
+                four.insert(four.end(), {some, some, 0.25f, 1});
+            }
+        const card::Picture now = steps::PictureOf(40, 40, four), was = Plain(1, 1, {9, 9, 9, 1});
+        AverageNumbers numbers;
+        numbers.size = static_cast<float>(size);
+        const Seen s = Draw(*card, 1, 1, "average.frag", numbers, {&now, &was});
+        REQUIRE(s.good);
+        const float mean = sum / static_cast<float>(size * size);
+        CHECK(Close(s.At(0, 0), {mean, mean, 0.25f}));
+    }
+}
+
 TEST_CASE("Brightness makes a picture darker, never brighter, and the glow comes on top")
 {
     card::Card* const card = Here();
