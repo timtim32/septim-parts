@@ -19,7 +19,7 @@ namespace
 constexpr VkFormat DEPTH = VK_FORMAT_D32_SFLOAT;
 constexpr VkFormat COLOUR = VK_FORMAT_R32G32B32A32_SFLOAT;
 constexpr std::uint32_t ROWS_SET = 0, PICTURES_SET = 1, SEEN_SET = 2, MOST_PICTURES = 10;
-constexpr std::uint32_t MOST_BARE = 30; // Pictures that share one sampler.
+constexpr std::uint32_t MOST_BARE = 32; // Pictures that share one sampler.
 constexpr VkShaderStageFlags BOTH = VK_SHADER_STAGE_VERTEX_BIT | VK_SHADER_STAGE_FRAGMENT_BIT;
 
 void Must(VkResult result, const char* what)

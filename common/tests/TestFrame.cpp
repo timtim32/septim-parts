@@ -31,6 +31,31 @@ TEST_CASE("frame: an alpha counts when its nearest whole step is above the cut-o
     }
 }
 
+TEST_CASE("frame: the shadow of crowns keeps its place far from the middle of the world")
+{
+    const Crowns near = CrownsOf({-1024, 2048}, 20480, {15, -7}, 512, 0.5f);
+    CHECK_EQ(near.corner[1], 2048.0f);
+    CHECK_EQ(near.perUnit * 20480, 1.0f);
+    CHECK_EQ(near.perRepeat, 1.0f / 512);
+    CHECK_EQ(near.sway[1], -7.0f);
+    CHECK_EQ(near.strength, 0.5f);
+    // A mesh that stands a thousand million repeats away: a float alone would be off by many of them.
+    const Crowns far = CrownsOf({0, 0}, 20480, {512e9 + 15.25, -512e9 - 7}, 512);
+    CHECK_EQ(far.sway[0], 15.25f);
+    CHECK_EQ(far.sway[1], -7.0f);
+    CHECK_EQ(far.strength, 1.0f);
+    // No size, no shadow.
+    CHECK_EQ(CrownsOf({0, 0}, 20480, {1, 1}, 0).strength, 0.0f);
+    CHECK_EQ(CrownsOf({0, 0}, 0, {1, 1}, 512).strength, 0.0f);
+
+    std::vector<float> memory(8 + 4);
+    Rows rows(memory.data(), memory.size() * 4);
+    CHECK(rows.Put(near) == 0);
+    CHECK_EQ(memory[3], 0.5f);
+    CHECK_EQ(memory[5], -7.0f);
+    CHECK(rows.Put(near) == NONE);
+}
+
 TEST_CASE("frame: light and bones stand behind each other, and nothing is written that does not fit")
 {
     std::vector<float> memory(3 * 4 + 2 * 12 + 4, -1.0f), bones(MOST_BONES * 12, 5.0f);

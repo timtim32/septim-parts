@@ -1,7 +1,8 @@
 #version 450
 #extension GL_GOOGLE_include_directive : require
 // A piece of ground in one draw: all its layers, sun, sky, lamps and glow, the blend to the far ground, and fog. For -DLAYERS and
-// -DLAMPS see numbers.glsl. With -DGLOW layers can have a glow picture, and with -DFAR the piece goes over into the far ground.
+// -DLAMPS see numbers.glsl. With -DGLOW layers can have a glow picture, and with -DFAR the piece goes over into the far ground. With
+// -DCROWNS the shadow of tree crowns lies over the piece, and not over the far picture.
 #include "numbers.glsl"
 #include "../../common/shaders/light.glsl"
 #include "pictures.glsl"
@@ -22,6 +23,14 @@ LAYER(6, 16)
 LAYER(7, 19)
 LAYER(8, 22)
 LAYER(9, 25)
+#ifdef CROWNS
+#include "../../common/shaders/crowns.glsl"
+#ifndef CROWN_BINDING
+#define CROWN_BINDING 31
+#endif
+layout(set = 1, binding = CROWN_BINDING) uniform texture2D crownMask;
+layout(set = 1, binding = CROWN_BINDING + 1) uniform texture2D crownPattern;
+#endif
 
 layout(location = 0) in vec3 atAndFog;
 layout(location = 1) in vec3 tint;
@@ -84,6 +93,9 @@ void main()
     const vec3 left = SunLeft(spot, sunThere);
     sun = sunThere * left;
     around = SkyOn(facingThere, spot, SkyLight()) + MoreLight(facingThere, spot);
+#ifdef CROWNS
+    const At leaves = AtPlace(InCrownPattern(Crowns(), spot.xy));
+#endif
 
 #ifdef FAR
     const vec4 square = rows[piece + 1u]; // Its middle, where the far ground begins, and how fast it comes.
@@ -99,6 +111,16 @@ void main()
         sunLaid = far * bySun;
         lightLaid = far * light;
         open = 1.0 - far;
+    }
+#endif
+
+#ifdef CROWNS
+    if (open > 0.0)
+    {
+        const vec2 dots = vec2(textureSize(sampler2D(crownMask, everyPicture), 0));
+        const float mask = textureLod(sampler2D(crownMask, everyPicture), InCrownMask(Crowns(), spot.xy, dots), 0.0).r;
+        if (mask > 0.0)
+            sun *= CrownsLeft(Crowns(), mask, Read(crownPattern, leaves).rgb);
     }
 #endif
 

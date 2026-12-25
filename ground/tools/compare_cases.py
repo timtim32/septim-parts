@@ -1,6 +1,6 @@
 """python3 -I ground/tools/compare_cases.py PROGRAM FOLDER: draws the recorded ground and far ground of the describing side on the graphics
-card, and lets its compare.py judge them. PROGRAM is ground_case, FOLDER the one of the page, with compare.py, light.json, cases and
-pictures. The recordings come from the game and are not in this repository.
+card, and lets its compare.py judge them. PROGRAM is ground_case, FOLDER the one of the page, with compare.py, light.json,
+crown-shadow.json, cases and pictures. The recordings come from the game and are not in this repository.
 
 Here a layer covers the lamps and the glow of what lies below it. In the recordings it does not. So points and draws with lamps or with glow
 are judged twice: as they were recorded ("recorded", which does not count), and with that one difference worked out and put in."""
@@ -11,8 +11,9 @@ import struct
 import sys
 import tempfile
 
-sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '../../common/tools'))
+sys.path[:0] = [os.path.dirname(os.path.abspath(__file__)), os.path.join(os.path.dirname(os.path.abspath(__file__)), '../../common/tools')]
 import comparing
+import crowns
 from comparing import cut, dot, dots, held, read, run, unit
 
 GROUPS = ('ground', 'layers', 'lamps', 'glow', 'to-far', 'fog', 'far-ground')
@@ -51,6 +52,7 @@ def shader(case, compare, game=False):
     """The pixel half once more, for compare.draw: what comes in is what the vertex half gave, and for ground right, up and the weights.
     With `game` nothing covers the lamps and the glow of the upper layers, as in the recordings."""
     n, pictures = case['numbers'], compare.pictures(case)
+    sun_left = crowns.left(case, compare, pictures)
 
     def far(at, right, below, scale=1, move=(0, 0)):
         def look(name, times=1):
@@ -65,6 +67,7 @@ def shader(case, compare, game=False):
         places = [p[:2] for p in (at, right, below)]
         out, more, weights, spot = [0] * 3, [0] * 3, [1, *at[21:]], at[6:9]
         ways = [at[15:18], at[18:21], at[9:12]]
+        sun = [a * b for a, b in zip(n['sun light'], sun_left(*(p[6:8] for p in (at, right, below))))]
         for i in range(n['layers']):
             if weights[i] < LEAST:
                 continue
@@ -72,7 +75,7 @@ def shader(case, compare, game=False):
                     for k in ('colour', 'bump', 'glow') if 'layer %d %s' % (i + 1, k) in pictures}
             way = faces(look['bump'])
             part = max(dot(way, at[12:15]), 0)
-            light = [a + b * part for a, b in zip(n['sky light'], n['sun light'])]
+            light = [a + b * part for a, b in zip(n['sky light'], sun)]
             lamps, glow = lamp_light(n['lamps'], spot, ways, way), look.get('glow', [0] * 3)
             tint = [weights[i] * a * b for a, b in zip(look['colour'], at[3:6])]
             if game and i:
@@ -153,8 +156,8 @@ def points(program, folder, path):
 
 def main(program, folder):
     draws = [p for p in comparing.cases(folder) if not os.path.basename(p).startswith('grass')]
-    return comparing.judge([(points, program, folder, os.path.join(folder, 'light.json'))] + [(seen, program, folder, p) for p in draws],
-                           '%d draws and light.json' % len(draws))
+    return comparing.judge([(points, program, folder, os.path.join(folder, 'light.json')), (crowns.points, program, folder, 'ground')] + [(seen, program, folder, p) for p in draws],
+                           '%d draws, light.json and crown-shadow.json' % len(draws))
 
 
 if __name__ == '__main__':

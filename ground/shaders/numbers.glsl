@@ -24,6 +24,8 @@ const uint FOG = 1u;
 
 vec3 SunWay() { return rows[piece].xyz; } // Toward the sun, 1 long.
 
+uint Crowns() { return uint(rows[piece].w); } // With -DCROWNS.
+
 int LampCount() { return min(int(has >> 16), LAMPS); }
 vec4 LampPlace(int lamp) { return rows[piece + 3u + 2u * uint(lamp)]; } // With 1 / its reach.
 vec3 LampLight(int lamp) { return rows[piece + 4u + 2u * uint(lamp)].rgb; }

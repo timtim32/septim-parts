@@ -7,12 +7,13 @@ One row per source file. "Contact" is any earlier contact of the author with the
 | `common/tests/Check.h` | timtim32, with Claude | Project Septim's own test helper (`tests/Check.h`, MIT), made smaller | Not a replacement |
 | `common/tests/Main.cpp` | timtim32, with Claude | Project Septim's own test helper (`tests/TestMain.cpp`, MIT), made smaller | Not a replacement |
 | `common/tests/TestCheck.cpp` | timtim32, with Claude | Own | Not a replacement |
-| `common/include/septim/common/Frame.h` | timtim32, with Claude, session `tree-part`, then `render-part` | `foliage/BEHAVIOUR.md`; begun in `foliage` and `shadows` | None |
+| `common/include/septim/common/Frame.h` | timtim32, with Claude, session `tree-part`, then `render-part` | `foliage/BEHAVIOUR.md`, `ground/BEHAVIOUR.md`; begun in `foliage` and `shadows` | None |
 | `common/shaders/rows.glsl` | timtim32, with Claude, session `tree-part` | Own; begun in `foliage` | None |
 | `common/shaders/to_screen.glsl` | timtim32, with Claude, session `render-part`, then `tree-part` | Own; begun in `shadows` | None |
 | `common/shaders/bones.glsl` | timtim32, with Claude, session `render-part`, then `tree-part` | `shadows/BEHAVIOUR.md`; begun in `shadows`; the public specification of GLSL | None |
 | `common/shaders/light.glsl` | timtim32, with Claude, session `tree-part` | `foliage/BEHAVIOUR.md`; begun in `foliage`; the public specification of GLSL | None |
-| `common/tests/TestFrame.cpp` | timtim32, with Claude, session `tree-part`, then `render-part` | Own; what it expects follows from `things/BEHAVIOUR.md` | None |
+| `common/shaders/crowns.glsl` | timtim32, with Claude, session `render-part` | `ground/BEHAVIOUR.md`; the public specification of GLSL | None |
+| `common/tests/TestFrame.cpp` | timtim32, with Claude, session `tree-part`, then `render-part` | Own; what it expects follows from `things/BEHAVIOUR.md` and `ground/BEHAVIOUR.md` | None |
 | `common/tests/card/Card.h` | timtim32, with Claude, session `tree-part`, then `render-part` | Own; begun as `shadows/tests/Card.h`, then in `foliage` | None |
 | `common/tests/card/Card.cpp` | timtim32, with Claude, session `tree-part`, then `render-part` | Own; begun as `shadows/tests/Card.cpp`, then in `foliage`; the public specification of Vulkan | None |
 | `common/tests/card/Made.h` | timtim32, with Claude, session `render-part` | Own; put together from the card tests of the parts | None |
@@ -285,26 +286,28 @@ One row per source file. "Contact" is any earlier contact of the author with the
 | `things/tools/ThingsCase.cpp` | timtim32, with Claude, session `tree-part` | Own, begun as `foliage/tools/FoliageCase.cpp`; the layout of the recordings of the describing side | None |
 | `things/tools/compare_cases.py` | timtim32, with Claude, session `tree-part`, then `render-part` | Own, begun as `foliage/tools/compare_cases.py`; calls the `compare.py` of the describing side, nothing copied from it | None |
 | `ground/include/septim/ground/Ground.h` | timtim32, with Claude, session `tree-part`, then `render-part` | `ground/BEHAVIOUR.md`; begun as `things/include/septim/things/Things.h` | None |
-| `ground/shaders/numbers.glsl` | timtim32, with Claude, session `tree-part` | `ground/BEHAVIOUR.md`; the public specification of GLSL | None |
+| `ground/shaders/numbers.glsl` | timtim32, with Claude, session `tree-part`, then `render-part` | `ground/BEHAVIOUR.md`; the public specification of GLSL | None |
 | `ground/shaders/pictures.glsl` | timtim32, with Claude, session `tree-part` | `ground/BEHAVIOUR.md`; the public specification of GLSL | None |
 | `ground/shaders/ground.vert` | timtim32, with Claude, session `tree-part` | `ground/BEHAVIOUR.md`; the public specification of GLSL | None |
-| `ground/shaders/ground.frag` | timtim32, with Claude, session `tree-part` | `ground/BEHAVIOUR.md`; the public specification of GLSL | None |
+| `ground/shaders/ground.frag` | timtim32, with Claude, session `tree-part`, then `render-part` | `ground/BEHAVIOUR.md`; the public specification of GLSL | None |
 | `ground/shaders/hills.glsl` | timtim32, with Claude, session `tree-part` | `ground/BEHAVIOUR.md`; the public specification of GLSL | None |
 | `ground/shaders/hills.vert` | timtim32, with Claude, session `tree-part` | `ground/BEHAVIOUR.md`; the public specification of GLSL | None |
 | `ground/shaders/hills.frag` | timtim32, with Claude, session `tree-part` | `ground/BEHAVIOUR.md`; the public specification of GLSL | None |
-| `ground/shaders/openings.glsl` | timtim32, with Claude, session `tree-part` | Own, begun as `things/shaders/openings.glsl` | None |
+| `ground/shaders/openings.glsl` | timtim32, with Claude, session `tree-part`, then `render-part` | Own, begun as `things/shaders/openings.glsl` | None |
 | `ground/tests/openings/openings.glsl` | timtim32, with Claude, session `tree-part` | Own, begun as `things/tests/openings/openings.glsl` | None |
-| `ground/tests/TestCard.cpp` | timtim32, with Claude, session `tree-part` | Own; what it expects follows from `ground/BEHAVIOUR.md` | None |
-| `ground/tools/GroundCase.cpp` | timtim32, with Claude, session `tree-part` | Own, begun as `things/tools/ThingsCase.cpp`; the layout of the recordings of the describing side | None |
+| `ground/tests/TestCard.cpp` | timtim32, with Claude, session `tree-part`, then `render-part` | Own; what it expects follows from `ground/BEHAVIOUR.md` | None |
+| `ground/tools/GroundCase.cpp` | timtim32, with Claude, session `tree-part`, then `render-part` | Own, begun as `things/tools/ThingsCase.cpp`; the layout of the recordings of the describing side | None |
 | `ground/tools/compare_cases.py` | timtim32, with Claude, session `tree-part`, then `render-part` | Own, begun as `things/tools/compare_cases.py`; calls the `compare.py` of the describing side, nothing copied from it | None |
-| `ground/include/septim/ground/Grass.h` | timtim32, with Claude, session `tree-part` | `ground/BEHAVIOUR.md`; how a turn is written as four numbers is common mathematics | None |
-| `ground/shaders/grass_numbers.glsl` | timtim32, with Claude, session `tree-part` | `ground/BEHAVIOUR.md`; the public specification of GLSL | None |
+| `ground/include/septim/ground/Grass.h` | timtim32, with Claude, session `tree-part`, then `render-part` | `ground/BEHAVIOUR.md`; how a turn is written as four numbers is common mathematics | None |
+| `ground/shaders/grass_numbers.glsl` | timtim32, with Claude, session `tree-part`, then `render-part` | `ground/BEHAVIOUR.md`; the public specification of GLSL | None |
 | `ground/shaders/grass_wind.glsl` | timtim32, with Claude, session `tree-part` | `ground/BEHAVIOUR.md`; the public specification of GLSL | None |
 | `ground/shaders/grass.vert` | timtim32, with Claude, session `tree-part` | `ground/BEHAVIOUR.md`; the public specification of GLSL | None |
-| `ground/shaders/grass.frag` | timtim32, with Claude, session `tree-part` | `ground/BEHAVIOUR.md`; the public specification of GLSL | None |
-| `ground/tests/TestGrass.cpp` | timtim32, with Claude, session `tree-part` | Own; what it expects follows from `ground/BEHAVIOUR.md` | None |
-| `ground/tools/GrassCase.cpp` | timtim32, with Claude, session `tree-part` | Own; the layout of the recordings of the describing side | None |
+| `ground/shaders/grass.frag` | timtim32, with Claude, session `tree-part`, then `render-part` | `ground/BEHAVIOUR.md`; the public specification of GLSL | None |
+| `ground/tests/TestGrass.cpp` | timtim32, with Claude, session `tree-part`, then `render-part` | Own; what it expects follows from `ground/BEHAVIOUR.md` | None |
+| `ground/tools/GrassCase.cpp` | timtim32, with Claude, session `tree-part`, then `render-part` | Own; the layout of the recordings of the describing side | None |
 | `ground/tools/compare_grass.py` | timtim32, with Claude, session `tree-part`, then `render-part` | Own, begun as `ground/tools/compare_cases.py`; calls the `compare.py` of the describing side, nothing copied from it | None |
+| `ground/tools/crowns.py` | timtim32, with Claude, session `render-part` | Own; `ground/BEHAVIOUR.md`; calls the `compare.py` of the describing side, nothing copied from it | None |
+| `ground/tools/CrownCase.h` | timtim32, with Claude, session `render-part` | Own; the layout of the points of the describing side | None |
 | `sky/include/septim/sky/Sky.h` | timtim32, with Claude, session `render-part` | `sky/BEHAVIOUR.md` | None |
 | `sky/src/Sky.cpp` | timtim32, with Claude, session `render-part` | `sky/BEHAVIOUR.md` | None |
 | `sky/shaders/at_far_end.glsl` | timtim32, with Claude, session `render-part` | `sky/BEHAVIOUR.md`; the public specification of GLSL | None |

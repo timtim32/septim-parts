@@ -3,13 +3,14 @@
 //
 //   ground_case draw CASE RESULT SEEN    the piece of the picture that the case names, as floats, and what the vertex
 //   half gave ground_case light LIGHT RESULT       the single points of light.json: red, green and blue for each
-//   ground_case time CASE...             microseconds on the card for one draw
+//   ground_case crowns POINTS RESULT     the ones of crown-shadow.json: seven numbers for each, see CrownCase.h
+//   ground_case time CASE...             microseconds on the card for one draw, also without its shadow of tree crowns
 //   ground_case near CASE                the same for one piece that fills the picture, by its layers and lamps, with
 //   the pictures
 //                                        of a case that has nine layers
+//   ground_case near CASE CROWNS         the same under tree crowns, with the pictures of the case CROWNS
 //   ground_case field CASE               all pieces of a loaded square in one pass
-#include "Recording.h"
-#include "septim/ground/Ground.h"
+#include "CrownCase.h"
 
 #include <algorithm>
 #include <cmath>
@@ -24,21 +25,21 @@ using namespace recording;
 
 namespace
 {
-constexpr std::uint32_t PICTURES = FAR_NOISE; // The bindings from 1 on.
+constexpr std::uint32_t PICTURES = CROWN_PATTERN; // The bindings from 1 on.
 
 // For how many layers and lamps the shaders are compiled that take this number of them.
 std::uint32_t LayersFor(std::uint32_t layers) { return layers <= 1 ? 1 : layers <= 3 ? 3 : layers <= 5 ? 5 : 9; }
 std::uint32_t LampsFor(std::uint32_t lamps) { return lamps == 0 ? 0 : lamps == 1 ? 1 : lamps <= 4 ? 4 : 8; }
 
-std::string Name(std::uint32_t layers, std::uint32_t lamps, bool glow, bool far)
+std::string Name(std::uint32_t layers, std::uint32_t lamps, bool glow, bool far, bool crowned)
 {
     return "ground_" + std::to_string(LayersFor(layers)) + "_" + std::to_string(LampsFor(lamps)) +
-           (glow ? "_glow" : "") + (far ? "_far" : "");
+           (glow ? "_glow" : "") + (far ? "_far" : "") + (crowned ? "_crowns" : "");
 }
-void Use(card::Draw& draw, std::uint32_t layers, std::uint32_t lamps, bool glow, bool far)
+void Use(card::Draw& draw, std::uint32_t layers, std::uint32_t lamps, bool glow, bool far, bool crowned = false)
 {
     draw.vertex = "ground_" + std::to_string(LayersFor(layers)) + "_" + std::to_string(LampsFor(lamps)) + ".vert";
-    draw.pixel = Name(layers, lamps, glow, far) + ".frag";
+    draw.pixel = Name(layers, lamps, glow, far, crowned) + ".frag";
 }
 
 // One dot in place of what is not there, that has the sampler for all.
@@ -85,6 +86,8 @@ void PutPiece(const json::Value& n, bool hills, Numbers& numbers, Rows& rows)
     }
     Piece piece{};
     Fill(piece.sunWay, n["sun way"]);
+    if (!n["crown shadow"].list.empty())
+        SetCrowns(piece, rows.Put(crowns::Read(n["crown shadow"])));
     const json::Value& far = n["far blend"];
     if (!far.list.empty())
     {
@@ -111,7 +114,7 @@ struct Case : Recorded
 {
     card::Picture pictures[PICTURES], dot;
     Numbers numbers{};
-    bool hills = false;
+    bool hills = false, crowned = false;
     std::uint32_t layers = 0, lamps = 0;
 
     bool Read(const std::string& path, std::string& error)
@@ -187,6 +190,12 @@ struct Case : Recorded
             error = "no far pictures";
             return false;
         }
+        crowned = !n["crown shadow"].list.empty();
+        if (crowned && (!take("crown mask", CROWN_MASK) || !take("crown pattern", CROWN_PATTERN)))
+        {
+            error = "no pictures of the crowns";
+            return false;
+        }
         draw.numbers = BytesOf(numbers);
         if (hills)
         {
@@ -194,7 +203,7 @@ struct Case : Recorded
             draw.pixel = "hills.frag";
         }
         else
-            Use(draw, layers, lamps, glow, far);
+            Use(draw, layers, lamps, glow, far, crowned);
         return true;
     }
 
@@ -328,6 +337,73 @@ int LightAll(card::Card& card, const char* from, const char* to)
     return Save(to, colour) ? 0 : Fail("cannot write");
 }
 
+// Each point as in LightAll, with one layer, and as often as crowns::LOOKS says.
+int CrownsAll(card::Card& card, const char* from, const char* to)
+{
+    json::Value all;
+    if (!json::Reader::Read(Load(from), all))
+        return Fail("no crown-shadow.json");
+    const std::vector<json::Value>& points = all["ground"].list;
+    const std::size_t count = points.size() * crowns::LOOKS;
+    const std::uint32_t width = static_cast<std::uint32_t>(count);
+    std::vector<card::Mesh> meshes(count);
+    std::vector<card::Draw> draws(count);
+    std::vector<crowns::Look> looks(count);
+    std::vector<card::Picture> colours(count), bumps(count);
+    for (std::size_t i = 0; i < count; ++i)
+    {
+        const json::Value& p = points[i / crowns::LOOKS];
+        const bool bare = i % crowns::LOOKS > 0; // White, in white light from above.
+        looks[i] = crowns::LookOf(p, i % crowns::LOOKS);
+        colours[i] = Dot(bare ? json::Value{} : p["colour"], 1);
+        bumps[i] = Dot(p["bump"], 0);
+        Row row{{}, {}, {0, 0, 1}, {1, 0, 0}, {0, 1, 0}, {1, 1, 1}, {}};
+        Fill(row.place, p["place"]);
+        Light light{};
+        Piece piece{};
+        piece.sunWay[2] = 1;
+        light.sun[0] = light.sun[1] = light.sun[2] = 1;
+        if (bare)
+            bumps[i] = OneDot({0.5f, 0.5f, 1, 1});
+        else
+        {
+            Fill(row.facing, p["facing"]);
+            Fill(row.right, p["right"]);
+            Fill(row.up, p["up"]);
+            Fill(row.colour, p["corner colour"]);
+            Fill(light.sky, p["sky light"]);
+            Fill(light.sun, p["sun light"]);
+            Fill(piece.sunWay, p["sun way"]);
+        }
+        card::Draw& draw = draws[i];
+        draw.pictures.assign(PICTURES, &colours[i]);
+        draw.pictures[BumpsOf(0) - 1] = &bumps[i];
+        draw.pictures[CROWN_MASK - 1] = &looks[i].mask;
+        draw.pictures[CROWN_PATTERN - 1] = &looks[i].pattern;
+        draw.oneSampler = true;
+        draw.rows.assign(400, 0.0f);
+        Rows rows(draw.rows.data(), draw.rows.size() * 4);
+        Numbers numbers{};
+        LandOn(numbers.toScreen, i, width, {}, row.place);
+        numbers.light = rows.Put(light);
+        SetCrowns(piece, rows.Put(crowns::Read(p["crown shadow"])));
+        numbers.piece = rows.Put(piece);
+        numbers.layers = HasLayer(0);
+        Use(draw, 1, 0, false, false, true);
+        draw.numbers = BytesOf(numbers);
+        draw.points = true;
+        draw.vertex = "seen_" + draw.vertex;
+        meshes[i] = MeshOf({row});
+        meshes[i].triangles = {0, 0, 0};
+        draw.mesh = &meshes[i];
+    }
+    std::vector<float> colour, depth;
+    std::string error;
+    if (!card.Render(width, 1, {0, 0, width, 1}, draws, &colour, depth, error))
+        return Fail(error);
+    return Save(to, crowns::Answers(colour)) ? 0 : Fail("cannot write");
+}
+
 int TimeOne(card::Card& card, const char* path)
 {
     Case one;
@@ -342,6 +418,13 @@ int TimeOne(card::Card& card, const char* path)
     std::printf("%-20s %5u corners %7ld pixels %2u layers %u lamps  %6.2f microseconds a draw\n",
                 one.c["name"].text.c_str(), one.mesh.Rows(), static_cast<long>(pixels), one.layers, one.lamps,
                 nanoseconds / 1000);
+    if (one.crowned)
+    {
+        one.draw.pixel.replace(one.draw.pixel.find("_crowns"), 7, "");
+        if (!card.Time(one.width, one.height, one.draw, true, nanoseconds, error))
+            return Fail(error);
+        std::printf("%-20s without the shadow of crowns %27.2f\n", "", nanoseconds / 1000);
+    }
     return 0;
 }
 
@@ -428,6 +511,7 @@ struct Made
 {
     std::uint32_t layers, lamps;
     bool far;
+    const Case* crowned = nullptr; // Where the pictures of a shadow of tree crowns come from.
 };
 
 // Fills in the draw of a made-up piece, with the pictures of a case.
@@ -462,25 +546,39 @@ void Make(card::Draw& draw, const Case& from, const card::Mesh& mesh, const Made
         lamps[i].perUnit = 1 / 4000.0f;
         lamps[i].light[0] = lamps[i].light[1] = lamps[i].light[2] = 0.5f;
     }
+    if (made.crowned)
+    {
+        // The whole mask over this one piece, so all that it can hold is seen.
+        SetCrowns(piece, rows.Put(septim::common::CrownsOf({x, y}, SIDE, {5, -14}, 512)));
+        for (const std::uint32_t binding : {CROWN_MASK, CROWN_PATTERN})
+            draw.pictures[binding - 1] = made.crowned->draw.pictures[binding - 1];
+    }
     numbers.piece = rows.Put(piece, lamps.data(), made.lamps);
     numbers.has = FOG | HasLamps(made.lamps);
     numbers.layers = (1u << made.layers) - 1;
     draw.numbers = BytesOf(numbers);
-    Use(draw, made.layers, made.lamps, false, made.far);
+    Use(draw, made.layers, made.lamps, false, made.far, made.crowned != nullptr);
 }
 
-int TimeNear(card::Card& card, const char* path)
+int TimeNear(card::Card& card, const char* path, const char* crownPath)
 {
-    Case from;
+    Case from, crowned;
     std::string error;
     if (!from.Read(path, error))
         return Fail(error);
     if (from.layers != MOST_LAYERS)
         return Fail("a case with nine layers, please");
+    if (crownPath && !crowned.Read(crownPath, error))
+        return Fail(error);
+    if (crownPath && !crowned.crowned)
+        return Fail("a case with the shadow of tree crowns, please");
+    // There is no program with both lamps and crowns for each number of layers.
+    const std::vector<std::uint32_t> lampCounts =
+        crownPath ? std::vector<std::uint32_t>{0} : std::vector<std::uint32_t>{0, 1, 4, 8};
     Numbers numbers{};
     LookNorth(numbers, Height(1024, 300) + 130, 1);
     for (const Laid laid : {Laid::Patches, Laid::Everywhere})
-        for (const std::uint32_t lamps : {0u, 1u, 4u, 8u})
+        for (const std::uint32_t lamps : lampCounts)
             for (const std::uint32_t layers : {1u, 3u, 6u, 9u})
             {
                 const card::Mesh mesh = PieceAt(0, 0, layers, laid);
@@ -489,7 +587,7 @@ int TimeNear(card::Card& card, const char* path)
                 Numbers there = numbers;
                 for (auto& r : there.toScreen)
                     r[3] -= 1024 * r[0] + 300 * r[1];
-                Make(draw, from, mesh, {layers, lamps, false}, there, 0, 0);
+                Make(draw, from, mesh, {layers, lamps, false, crownPath ? &crowned : nullptr}, there, 0, 0);
                 std::vector<float> depth;
                 double nanoseconds = 0;
                 if (!card.Render(WIDE, HIGH, {0, 0, WIDE, HIGH}, {draw}, nullptr, depth, error) ||
@@ -594,6 +692,8 @@ int main(int count, char** words)
         return DrawOne(*card, words + 2);
     if (what == "light" && count == 4)
         return LightAll(*card, words[2], words[3]);
+    if (what == "crowns" && count == 4)
+        return CrownsAll(*card, words[2], words[3]);
     if (what == "time" && count > 2)
     {
         for (int i = 2; i < count; ++i)
@@ -601,9 +701,10 @@ int main(int count, char** words)
                 return 1;
         return 0;
     }
-    if (what == "near" && count == 3)
-        return TimeNear(*card, words[2]);
+    if (what == "near" && (count == 3 || count == 4))
+        return TimeNear(*card, words[2], count == 4 ? words[3] : nullptr);
     if (what == "field" && count == 3)
         return TimeField(*card, words[2]);
-    return Fail("ground_case draw CASE RESULT SEEN, light LIGHT RESULT, time CASE..., near CASE or field CASE");
+    return Fail("ground_case draw CASE RESULT SEEN, light LIGHT RESULT, crowns POINTS RESULT, time CASE..., near CASE "
+                "or field CASE");
 }
