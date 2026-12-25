@@ -150,13 +150,14 @@ bool Sound(const Tree& t)
             small(p.position, 3e9f);
             small(p.normal, 1.01f);
             good = good && p.shade >= 0 && p.shade <= 1;
+            good = good && std::isfinite(p.across) && std::isfinite(p.along) && std::isfinite(p.windWeight);
         }
     }
     for (const Leaf& l : t.leaves)
     {
         small(l.centre, 1e9f);
         small(l.normal, 1.01f);
-        good = good && l.card < t.cards.size() && l.shade >= 0 && l.shade <= 1;
+        good = good && l.card < t.cards.size() && l.shade >= 0 && l.shade <= 1 && std::isfinite(l.windWeight);
     }
     return good;
 }
@@ -647,6 +648,27 @@ TEST_CASE("tree: leaves that crowd together do not take for ever")
     f.general.levels[2].children = 1e5f;
     std::string error;
     CHECK(!GrowTree(f, 1, {}, error) && !error.empty());
+}
+
+TEST_CASE("tree: bulges and places in the picture that are far too large")
+{
+    constexpr float MOST = std::numeric_limits<float>::max();
+    TreeFile f = Made();
+    Level16000& foot = f.levels16000[0];
+    foot.bulges = 3;
+    foot.bulgeWidth = 40;
+    foot.bulgeLength = 0.5f;
+    foot.bulgeHeight = 0.2f;
+    CHECK(Sound(Grown(f, 1)));
+    foot.bulgeHeight = MOST;
+    std::string error;
+    CHECK(!GrowTree(f, 1, {}, error) && !error.empty());
+
+    foot.bulgeHeight = 0.2f;
+    f.general.levels[0].repeatAcross = MOST;
+    f.levels15000[0].twist = MOST;
+    error.clear();
+    CHECK(!GrowTree(f, 2, {}, error) && !error.empty());
 }
 
 TEST_CASE("tree: strange values give a tree or an error, never more")

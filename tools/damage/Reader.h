@@ -19,7 +19,7 @@ public:
 
     bool read = false;
     std::string reason, wrong;
-    std::size_t memory = 0; // That was asked for while reading, in bytes, also when it was given back.
+    std::size_t memory = 0; // The most that was held at one moment while reading, in bytes.
     std::size_t least = 0;  // So much memory is fine for any file.
     std::size_t times = 0;  // And so many times the size of the file on top of that.
     std::size_t size = 0;

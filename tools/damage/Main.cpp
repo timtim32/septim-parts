@@ -52,7 +52,7 @@ struct Wish
 char present[4000] = "before the first try";
 std::atomic<long long> began{-1}; // In milliseconds, or -1 between two tries.
 
-// Memory for everything that is done with one file after reading, in bytes, also what was given back in between.
+// The most memory for what is done with one file after reading, in bytes.
 constexpr std::size_t MOST_LATER = std::size_t{1} << 30;
 
 long long Now()
@@ -128,9 +128,9 @@ void Try(const Reader& reader, const std::vector<Good>& files, std::uint64_t num
     answer.Begin();
     reader.read(files[which].name, exact.get(), bytes.size(), chance, answer);
     began = -1;
-    const std::size_t later = MemoryAsked();
+    const std::size_t later = MostMemory();
     if (later > MOST_LATER)
-        answer.Wrong("using it asked for " + std::to_string(later) + " bytes of memory");
+        answer.Wrong("using it took " + std::to_string(later) + " bytes of memory");
     const long long took = Now() - begin;
 
     if (whole && !answer.read)
@@ -282,11 +282,12 @@ void Answer::Wrong(const std::string& what)
         wrong += (wrong.empty() ? "" : ", ") + what;
 }
 
-void Answer::Begin() { MemoryAsked(); }
+void Answer::Begin() { BeginMemory(); }
 
 void Answer::Said(bool yes, const std::string& said)
 {
-    memory = MemoryAsked();
+    memory = MostMemory();
+    BeginMemory();
     read = yes;
     reason = said;
     if (!yes && said.empty())
@@ -294,7 +295,7 @@ void Answer::Said(bool yes, const std::string& said)
     if (yes && !said.empty())
         Wrong("read, and still a reason");
     if (memory > least + times * size)
-        Wrong("it asked for " + std::to_string(memory) + " bytes of memory for a file of " + std::to_string(size));
+        Wrong("it took " + std::to_string(memory) + " bytes of memory for a file of " + std::to_string(size));
 }
 
 int main(int count, char** arguments)
