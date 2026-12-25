@@ -12,9 +12,9 @@ Close by they are steeper than those of a runner, further away they fade sooner.
 - As short as that: straight along the dots no rings at all, below 120 units a second.
 - At least 0.75 dot long: rings at every speed, 10 to 40 % too strong.
 - At least 0.5 dot long: right along the dots, about 20 % too weak at a slant.
+- At least half a dot across or down, whichever is more: right along the dots, 6 to 14 % too strong at a slant within 16 dots. The part does this.
 
-So the part lets it go at least half a dot across or down, whichever is more. In a sum by hand, with somebody who sways a little, that is the nearest: 9 % off on average, where
-0.5 dot long gives 15 and 0.75 gives 21. `[own]` What the old game really does there is still open.
+What the old game really does there is still open, but nothing waits for it.
 
 ## The surface
 
