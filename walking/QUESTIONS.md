@@ -15,3 +15,6 @@ For the describing side, which answers by making its description clearer.
 11. (Answered: he can be set down with a speed.)
 12. (Answered: today with his feet at most 101 under the surface, and he rises as high as on land. The 35 may stay: the game itself asks only near the surface.)
 13. (Answered: no, each its own. The game knows half its breadth and its length, and can give both; see "How big the animals are".)
+14. How low a ceiling does each animal pass? Until that is known all have the height of a person, 135.7: a rat does not come under a table.
+15. How does a long animal turn round in a way that is narrower than it is long? No track shows it. Here it draws itself in, so that it always gets round
+    and out again, and part of it goes through the wall for a moment. If today's game lets it stand there, that need not be copied.
