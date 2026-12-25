@@ -16,6 +16,8 @@ constexpr std::uint32_t PICTURE = 0; // What the step before it made. The other 
 // The small picture has this many pixels across and down, whatever the shape of the screen. It may have more; see
 // SetGlow.
 constexpr std::uint32_t SMALL = 256;
+// The average is taken of a picture of this size, that is made of the small one.
+constexpr std::uint32_t SMALLEST = 16;
 
 // ---- The push constants of each step, for the pixel half ----
 
@@ -42,8 +44,10 @@ struct AverageNumbers
 {
     Where where{1, 1};
     float left = 0; // AverageLeft, or 0 for the first picture.
+    float size = 1; // The small picture that it reads has so many pixels across and down, in the corner where the
+                    // picture that holds them begins. 16 is quick, and far more than that is slow.
 };
-static_assert(sizeof(AverageNumbers) == 20, "the shaders count on this");
+static_assert(sizeof(AverageNumbers) == 24, "the shaders count on this");
 
 // brightness.frag. 1: the average, 2: the glow, with -DGLOW.
 struct BrightnessNumbers
@@ -53,7 +57,7 @@ struct BrightnessNumbers
 };
 static_assert(sizeof(BrightnessNumbers) == 20, "the shaders count on this");
 
-// bright_part.frag.
+// bright_part.frag, and smaller.frag with -DBRIGHT.
 struct BrightPartNumbers
 {
     Where where;
