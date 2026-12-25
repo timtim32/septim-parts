@@ -104,7 +104,7 @@ TEST_CASE("stones that start inside each other fall apart without a jump and wit
     }
     std::printf("stones inside each other: at most %.2f in a step, %.1f faster than their fall, %.1f sideways\n",
                 furthest, fastest, sideways);
-    CHECK(furthest < 3); // It was 10 and more.
+    CHECK(furthest < 1); // 10.6 when Jolt may take a fifth of the whole depth at once.
     CHECK(fastest < 5);
     CHECK(sideways < 20);
     CHECK(inside < 1); // The thinnest way through two of them is 20.
