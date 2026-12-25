@@ -139,7 +139,7 @@ Staying at the surface is better. Coming up faster than 17 a second while he sta
 
 ## How big the animals are
 
-Measured at 30 frames a second [measured]. The game knows two numbers of each animal, and they are all it takes: half its breadth, and its length when
+Measured at 30 frames a second, the imp and the ogre twice and the others once [measured]. The game knows two numbers of each animal, and they are all it takes: half its breadth, and its length when
 it goes on four legs. For who goes upright the first one does alone.
 
 | | Half its breadth, from the game | Walks through a way of | Not through | Length, from the game | From a wall ahead to its middle |
@@ -150,13 +150,13 @@ it goes on four legs. For who goes upright the first one does alone.
 | Rat | 20 | 35 | 13 | 112 | 57 |
 | Bear | 21.4 | 48 | 44 | 158 | 82 |
 | Horse | 36 | not measured | | 220 | 114 to 121 |
-| Imp | 16 | 33 | 30 | upright | 20 |
+| Imp | 16 | 33 to 38 | 30 to 35 | upright | 20 |
 | Wisp | 20.4 | 42 | 40 | upright | 24 |
 | Ghost | 30 | 60 | 56 | upright | 34 |
 | Wraith | 30 | 62 | 60 | upright | 32 |
-| Ogre | 51.8 | 93 | 90 | upright | 56 |
+| Ogre | 51.8 | 93 to 96 | 90 to 93 | upright | 56 |
 
-- So a way of twice the first number and 4 more is wide enough for everybody. Some push at its mouth for a second or so before they are in; that need not be.
+- So a way of twice the first number and 6 more is wide enough for everybody. Some push at its mouth for a second or so before they are in; that need not be.
 - Ahead he keeps half his length and up to 4 from a wall; upright, the first number and 2 to 4.
 - The numbers are of this one animal: the game counts his own scale in.
 - A horse with a rider slid along a wall that stood 10 degrees aside with its middle 58.6 from it. 80 broad and 114 to each end fits that.
