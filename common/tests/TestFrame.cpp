@@ -56,6 +56,21 @@ TEST_CASE("frame: the shadow of crowns keeps its place far from the middle of th
     CHECK(rows.Put(near) == NONE);
 }
 
+TEST_CASE("frame: the shadow of crowns on a thing that stands turned in the world")
+{
+    // Up of the thing goes east, its right goes north, and it is twice as large. It stands far away.
+    const float toWorld[3][4] = {{0, 0, 2, 200000}, {2, 0, 0, -300000}, {0, 2, 0, 50}};
+    const TurnedCrowns c = TurnedCrownsOf(toWorld, {190000, -310000}, 20480, {1.5, 0}, 512, 0.5f);
+    CHECK_EQ(c.crowns.corner[0], -10000.0f);
+    CHECK_EQ(c.crowns.corner[1], -10000.0f);
+    CHECK_EQ(c.crowns.sway[0], static_cast<float>(std::fmod(200001.5, 512)));
+    CHECK_EQ(c.crowns.sway[1], static_cast<float>(std::fmod(-300000.0, 512)));
+    CHECK_EQ(c.crowns.strength, 0.5f);
+    CHECK_EQ(c.east[2], 2.0f);
+    CHECK_EQ(c.north[0], 2.0f);
+    CHECK_EQ(c.north[2], 0.0f);
+}
+
 TEST_CASE("frame: light and bones stand behind each other, and nothing is written that does not fit")
 {
     std::vector<float> memory(3 * 4 + 2 * 12 + 4, -1.0f), bones(MOST_BONES * 12, 5.0f);

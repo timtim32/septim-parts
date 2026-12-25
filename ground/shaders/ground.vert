@@ -46,9 +46,10 @@ void main()
     upThere = up;
 #endif
 #if LAYERS > 1
-    weights[0] = weightsLow;
+    // Some meshes of the game have weights above 1. They are held here, before they are spread over the triangle.
+    weights[0] = min(weightsLow, 1.0);
 #endif
 #if LAYERS > 5
-    weights[1] = weightsHigh;
+    weights[1] = min(weightsHigh, 1.0);
 #endif
 }

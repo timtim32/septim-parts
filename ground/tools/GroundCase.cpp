@@ -11,6 +11,7 @@
 //   ground_case near CASE CROWNS         the same under tree crowns, with the pictures of the case CROWNS
 //   ground_case field CASE               all pieces of a loaded square in one pass
 #include "CrownCase.h"
+#include "septim/ground/Ground.h"
 
 #include <algorithm>
 #include <cmath>

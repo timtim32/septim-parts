@@ -5,9 +5,11 @@
 //     foliage_case light LIGHT RESULT
 //         The light on the single points of light.json, three floats each. For those of trees that are one flat picture
 //         eight: where the corner lands, 1 when it is shown, and the light.
+//     foliage_case crowns POINTS RESULT
+//         The trunks among the "places" of crown-shadow-more.json: seven numbers for each, see CrownCase.h.
 //     foliage_case time CASE...
 //         The time on the card for one draw of each.
-#include "Recording.h"
+#include "CrownCase.h"
 #include "septim/foliage/Foliage.h"
 
 #include <cmath>
@@ -426,6 +428,76 @@ int TimeOne(card::Card& card, const char* path)
                 one.mesh.Rows() * (one.draw.copies ? one.trees.Rows() : 1), pixels, nanoseconds / 1000);
     return 0;
 }
+
+// Bark in white light from straight above, that faces up: its two other ways count for nothing here.
+struct CrownRow
+{
+    Three place, facing{0, 0, 1}, right{}, up{};
+    float picture[2] = {0.5f, 0.5f}, share = 0, group = 0, shade = 1, unused = 0;
+};
+
+int CrownsAll(card::Card& card, const char* from, const char* to)
+{
+    json::Value all;
+    if (!json::Reader::Read(Load(from), all))
+        return Fail("no crown-shadow-more.json");
+    std::vector<const json::Value*> points;
+    for (const json::Value& p : all["places"].list)
+        if (p["kind"].text == "trunk")
+            points.push_back(&p);
+    const std::size_t count = points.size() * crowns::LOOKS;
+    const std::uint32_t width = static_cast<std::uint32_t>(count);
+    const card::Picture white = OneDot({1, 1, 1, 1}), flat = OneDot({0.5f, 0.5f, 1, 0});
+    std::vector<card::Mesh> meshes(count);
+    std::vector<card::Draw> draws(count);
+    std::vector<crowns::Look> looks(count);
+    for (std::size_t i = 0; i < count; ++i)
+    {
+        const json::Value& p = *points[i / crowns::LOOKS];
+        looks[i] = crowns::LookOf(p, i % crowns::LOOKS);
+        looks[i].mask.repeats = false;
+        CrownRow row;
+        for (std::size_t k = 0; k < 3; ++k)
+            row.place[k] = p["place in the model"].list.at(k).Float();
+        row.share = p["share"].Float();
+        meshes[i] = made::MeshOf(std::vector<CrownRow>{row}, {{PLACE, 3, offsetof(CrownRow, place)},
+                                                              {PICTURE_PLACE, 2, offsetof(CrownRow, picture)},
+                                                              {TREE_VALUES, 4, offsetof(CrownRow, share)},
+                                                              {FACING, 3, offsetof(CrownRow, facing)},
+                                                              {BARK_RIGHT, 3, offsetof(CrownRow, right)},
+                                                              {BARK_UP, 3, offsetof(CrownRow, up)}});
+        card::Draw& draw = draws[i];
+        draw.rows.assign(200, 0.0f);
+        Rows rows(draw.rows.data(), draw.rows.size() * 4);
+        Wind wind = NoWind();
+        FillRows(wind.group[0], p["bent wholly"]);
+        Light light{};
+        light.sun[0] = light.sun[1] = light.sun[2] = 1;
+        TreeLight tree{};
+        tree.sunWay[2] = 1;
+        const TurnedCrowns turned = crowns::ReadTurned(p["crown shadow"], p["stands"]);
+        Numbers numbers{};
+        LandOn(numbers.toScreen, i, width, {}, {});
+        numbers.wind = rows.Put(wind);
+        numbers.light = rows.Put(light);
+        numbers.tree = rows.Put(tree, &turned);
+        draw.numbers = BytesOf(numbers);
+        draw.vertex = "seen_trunk.vert";
+        draw.pixel = "trunk_crowns.frag";
+        draw.points = true;
+        draw.mesh = &meshes[i];
+        draw.pictures.assign(CROWN_PATTERN + 1, nullptr);
+        draw.pictures[0] = &white;
+        draw.pictures[1] = &flat;
+        draw.pictures[CROWN_MASK] = &looks[i].mask;
+        draw.pictures[CROWN_PATTERN] = &looks[i].pattern;
+    }
+    std::vector<float> colour, depth;
+    std::string error;
+    if (!card.Render(width, 1, {0, 0, width, 1}, draws, &colour, depth, error))
+        return Fail(error);
+    return Save(to, crowns::Answers(colour)) ? 0 : Fail("cannot write");
+}
 } // namespace
 
 int main(int count, char** words)
@@ -440,6 +512,8 @@ int main(int count, char** words)
                        count == 7 ? std::strtof(words[6], nullptr) : 0);
     if (what == "light" && count == 4)
         return LightAll(*card, words[2], words[3]);
+    if (what == "crowns" && count == 4)
+        return CrownsAll(*card, words[2], words[3]);
     if (what == "time" && count > 2)
     {
         for (int i = 2; i < count; ++i)
@@ -447,6 +521,7 @@ int main(int count, char** words)
                 return 1;
         return 0;
     }
-    return Fail("foliage_case draw CASE RESULT SEEN [ROCK RUSTLE], foliage_case light LIGHT RESULT, or foliage_case "
+    return Fail("foliage_case draw CASE RESULT SEEN [ROCK RUSTLE], foliage_case light LIGHT RESULT, foliage_case "
+                "crowns POINTS RESULT, or foliage_case "
                 "time CASE...");
 }

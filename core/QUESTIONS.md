@@ -14,6 +14,11 @@ Each has a choice that works now, so nothing waits for the answers.
 3. **Does somebody open files by name longer than 260 letters on Windows?** Windows refuses those unless the game says in its
    manifest that it knows them.
 
+## Locks and signals, answered
+
+On 2026-12-25: **the oldest Mac that must run the game** is 13.3, so the way to sleep on a Mac before 14.4 stays. **The oldest
+Windows** is 10, and a signal needs 8.
+
 ## The lists, answered
 
 On 2026-12-24:

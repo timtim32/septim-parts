@@ -11,7 +11,7 @@ import struct
 import sys
 import tempfile
 
-sys.path[:0] = [os.path.dirname(os.path.abspath(__file__)), os.path.join(os.path.dirname(os.path.abspath(__file__)), '../../common/tools')]
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '../../common/tools'))
 import comparing
 import crowns
 from comparing import cut, dot, dots, held, read, run, unit
@@ -100,7 +100,7 @@ def seen(program, folder, path):
     rows = [struct.unpack_from('<%df' % each, data, i) for i in range(0, len(data), 4 * each)]
     if case['kind'] == 'ground':
         values = [[*v, *value(case, r, 'right'), *value(case, r, 'up'),
-                   *(value(case, r, 'weights') if 'weights' in case['values'] else ())] for v, r in zip(values, rows)]
+                   *(min(w, 1) for w in (value(case, r, 'weights') if 'weights' in case['values'] else ()))] for v, r in zip(values, rows)]
     card = dots(case, colours)
     slow = compare.draw(case, places, values, shader(case, compare))
     corners = ('corners', *compare.corners(case, places))

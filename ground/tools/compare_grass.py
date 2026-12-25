@@ -4,7 +4,7 @@ pictures. The recordings come from the game and are not in this repository."""
 import os
 import sys
 
-sys.path[:0] = [os.path.dirname(os.path.abspath(__file__)), os.path.join(os.path.dirname(os.path.abspath(__file__)), '../../common/tools')]
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '../../common/tools'))
 import comparing
 import crowns
 from comparing import cut, dots, run

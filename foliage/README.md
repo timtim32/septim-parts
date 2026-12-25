@@ -75,6 +75,19 @@ begins half a pixel to the right and down with up being up, and the scissor is t
 
 In the picture the alpha is not written: leave it out of the colour mask. No mixing.
 
+### Under trees
+
+`trunk.frag` with `-DCROWNS` has the shadow of tree crowns of the old game; without that word it is byte for byte what it was. Leaves and flat trees do not have it.
+The tree brings one row more, of 64 bytes, right behind its `TreeLight`:
+
+```cpp
+const TurnedCrowns crowns = septim::common::TurnedCrownsOf(toWorld, corner, 20480, sway, 512); // Corner and sway in the world.
+numbers.tree = rows.Put(tree, &crowns);
+```
+
+Its two pictures are at `CROWN_MASK` and `CROWN_PATTERN` (10 and 11), as for `things`, and their samplers too: see "Under trees" in
+[things/README.md](../things/README.md).
+
 ### Woods far away
 
 ```cpp
@@ -106,7 +119,7 @@ write an `openings.glsl` of your own and name its folder first:
 
     glslc -I my/shaders -I foliage/shaders foliage/shaders/leaves.frag -o leaves.frag.spv
 
-It may use set 1 from binding 2 on, which stays free, the sets from 2 on, and more push constants behind the 88 bytes, or 92 for flat
+It may use set 1 from binding 2 on, which stays free but for 10 and 11 with `-DCROWNS`, the sets from 2 on, and more push constants behind the 88 bytes, or 92 for flat
 trees. An output of its own, such as one for what `End` is given, goes to location 1 or later.
 
 ## Design
@@ -162,6 +175,9 @@ The 80 single points of light for leaves, put through both halves on the card, a
 
 Of the 80 single points of light for trunks two are more than 2 % off, by 8.6 % at most. Both lie where the shine ends, which is
 smooth here; four were allowed.
+
+**Under trees:** the 12 places of trunks in `crown-shadow-more.json` are right, at most 0.00006 off in both pictures, where 0.0001 is allowed. No recorded draw has that
+shadow yet, there are no points for its light on bark, and its time on the card is not measured. `common/tools/compare_crowns.py` compares them.
 
 | Trees that are one flat picture, 13 cases, as parts of the middle brightness | Allowed | Worst |
 |---|---:|---:|
