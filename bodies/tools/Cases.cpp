@@ -1,6 +1,7 @@
 // Lets scenes of the describing side go on in this part, and writes the way of each body as they do.
 //
-// bodies_cases LIST: a file with a line "SCENE OUT STEPS" for each case.
+// bodies_cases LIST: a file with a line "SCENE OUT STEPS" for each case. With "far X Y Z" after it the thing is held by
+// telekinesis, and leaves with that speed.
 #include "Scene.h"
 
 #include <algorithm>
@@ -41,7 +42,7 @@ Vec Middle(const Place& place, const Vec& m)
             place.at.z + m.z + 2 * (t.x * once.y - t.y * once.x)};
 }
 
-std::string Run(const std::string& file, const std::string& out, int steps)
+std::string Run(const std::string& file, const std::string& out, int steps, const Vec* thrown)
 {
     scene::Scene scene;
     std::ifstream in(file);
@@ -125,7 +126,7 @@ std::string Run(const std::string& file, const std::string& out, int steps)
                     }
                 }
             }
-            Grip grip;
+            Grip grip = thrown != nullptr ? Grip::Far() : Grip();
             grip.point = scene.holds[hold].point;
             for (const auto& [i, id] : loose)
                 if (id == held && scene.items[i].layer == DEAD)
@@ -136,6 +137,8 @@ std::string Run(const std::string& file, const std::string& out, int steps)
         else if (held)
         {
             world.LetGo(held);
+            if (thrown != nullptr)
+                world.SetSpeed(held, *thrown, {});
             held = BodyId();
         }
         if (step > 0)
@@ -169,10 +172,11 @@ int main(int argc, char** argv)
     while (std::getline(list, text))
     {
         std::istringstream line(text);
-        std::string file, out;
+        std::string file, out, how;
         int steps = 0;
-        line >> file >> out >> steps;
-        const std::string wrong = Run(file, out, steps);
+        Vec speed;
+        line >> file >> out >> steps >> how >> speed.x >> speed.y >> speed.z;
+        const std::string wrong = Run(file, out, steps, how == "far" && line ? &speed : nullptr);
         if (!wrong.empty())
         {
             std::fprintf(stderr, "%s: %s\n", file.c_str(), wrong.c_str());
