@@ -39,6 +39,10 @@ constexpr std::uint32_t GlowOf(std::uint32_t layer) { return 3 + 3 * layer; }
 constexpr std::uint32_t FAR_COLOUR = 28; // For the far ground, and for ground with -DFAR.
 constexpr std::uint32_t FAR_BUMPS = 29;
 constexpr std::uint32_t FAR_NOISE = 30;
+// Only with -DCROWNS. The compiler can be given another place for the two: -DCROWN_BINDING=n, and the pattern comes
+// behind it.
+constexpr std::uint32_t CROWN_MASK = 31;
+constexpr std::uint32_t CROWN_PATTERN = 32;
 
 // ---- The numbers of a draw ----
 
@@ -63,14 +67,16 @@ static_assert(sizeof(Numbers) == 80, "the shaders count on this");
 
 // ---- What stands in the rows ----
 
-using common::Light; // One for all that lies under one sky.
+using common::Crowns; // From common::CrownsOf.
+using common::Light;  // One for all that lies under one sky.
 using common::NONE;
 using common::SetFog;
 
 // One for each piece of ground.
 struct Piece
 {
-    float sunWay[3], unused1; // Toward the sun, 1 long.
+    float sunWay[3]; // Toward the sun, 1 long.
+    float crowns;    // Only with -DCROWNS: the row of Crowns, from Rows::Put. SetCrowns fills it in.
     // From here on only with -DFAR. All in the space of the piece.
     float middle[2];         // Of the loaded square, on the flat.
     float farStart, farRise; // From SetFar.
@@ -85,6 +91,9 @@ inline void SetFar(Piece& piece, float begins, float full) noexcept
     piece.farStart = begins;
     piece.farRise = 1 / std::max(full - begins, 1e-3f);
 }
+
+// For a Piece or a Grass. Many can share one row: all that have their places in the same space.
+template <class T> void SetCrowns(T& to, std::uint32_t row) noexcept { to.crowns = static_cast<float>(row); }
 
 struct Lamp
 {
@@ -125,7 +134,8 @@ struct Grass
     float eye[3];
     float windStrength;                         // How far the tip goes, in units.
     float nearStart, nearRise, farEnd, farRise; // From SetFade.
-    float windWay[2], unused[2];                // 1 long.
+    float windWay[2];                           // 1 long.
+    float crowns, unused;                       // As in Piece.
 };
 static_assert(sizeof(Grass) == 64, "the shaders count on this");
 
@@ -134,7 +144,7 @@ class Rows : public common::Rows
 public:
     using common::Rows::Rows;
 
-    using common::Rows::Put; // Light.
+    using common::Rows::Put; // Light and Crowns.
     std::uint32_t Put(const Hills& hills) noexcept { return PutBytes(&hills, sizeof(hills)); }
     std::uint32_t Put(const Grass& grass) noexcept { return PutBytes(&grass, sizeof(grass)); }
     // A piece and the lamps that shine on it, at most MOST_LAMPS. NONE, with nothing written, with more.

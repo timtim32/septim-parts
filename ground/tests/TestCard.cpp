@@ -60,6 +60,11 @@ struct Square
                         *layerPicture = nullptr; // In place of one colour.
     int layerRoom = 0, lampRoom = -1;            // Of the shaders; else the smallest.
     bool far = false, isHills = false;
+    bool crowned = false; // With the shadow of tree crowns, and a mask and a pattern of one colour or a picture.
+    Crowns crowns{};
+    float mask = 1;
+    Three pattern = BLACK;
+    const card::Picture *maskPicture = nullptr, *patternPicture = nullptr;
     bool bare = false; // Lamps, glow and the far picture are there, and the draw does without.
     std::string pixel; // Else the one that fits.
 
@@ -90,6 +95,18 @@ struct Square
         l.perUnit = 1 / reach;
         Set(l.light, strength);
         lamps.push_back(l);
+    }
+    // The loaded square is `size` wide from this corner on, and the leaves repeat every `every`.
+    void Crowned(const float (&corner)[2], float size, const double (&sway)[2], float every, float strength = 1)
+    {
+        crowned = true;
+        crowns = septim::common::CrownsOf(corner, size, sway, every, strength);
+    }
+    void Crowned(float maskThere, const Three& patternThere)
+    {
+        Crowned({-10, -10}, 20, {0, 0}, 4);
+        mask = maskThere;
+        pattern = patternThere;
     }
     // So far from the middle of the loaded square, all of it.
     void Away(float distance)
@@ -132,6 +149,8 @@ struct Square
         Rows to(draw.rows.data(), draw.rows.size() * 4);
         to.Put(Light{});
         const std::uint32_t count = static_cast<std::uint32_t>(lamps.size());
+        if (crowned)
+            SetCrowns(piece, to.Put(crowns));
         numbers.piece = isHills ? to.Put(hills) : to.Put(piece, lamps.data(), count);
         numbers.has = (numbers.has & 0xFFFF) | HasLamps(bare ? 0 : count);
         numbers.light = to.Put(light);
@@ -142,7 +161,8 @@ struct Square
         draw.vertex = isHills ? "hills.vert" : Name() + ".vert";
         draw.pixel = !pixel.empty() ? pixel
                      : isHills      ? "hills.frag"
-                                    : Name() + (Glows() ? "_glow" : "") + (far && !bare ? "_far" : "") + ".frag";
+                                    : Name() + (Glows() ? "_glow" : "") + (far && !bare ? "_far" : "") +
+                                     (crowned ? "_crowns" : "") + ".frag";
         draw.mesh = &mesh;
         draw.oneSampler = true;
         return numbers.piece != NONE && numbers.light != NONE;
@@ -155,7 +175,7 @@ struct Pictures
     std::vector<card::Picture> own;
     Pictures(const Square& s, card::Draw& draw)
     {
-        own.assign(FAR_NOISE, OneDot({1000, 0, 0, 1}));
+        own.assign(CROWN_PATTERN, OneDot({1000, 0, 0, 1}));
         const auto put = [&](std::uint32_t binding, const Four& four) { own[binding - 1] = OneDot(four); };
         for (std::uint32_t k = 0; k < s.layers.size(); ++k)
         {
@@ -173,6 +193,12 @@ struct Pictures
             put(FAR_BUMPS, s.farBump);
             put(FAR_NOISE, {s.noise, 0, 0, 1});
         }
+        if (s.crowned)
+        {
+            put(CROWN_MASK, {s.mask, 1000, 1000, 1}); // Only its red counts.
+            if (s.mask > 0)
+                put(CROWN_PATTERN, {s.pattern[0], s.pattern[1], s.pattern[2], 1});
+        }
         own[0].smooth = true;
         for (const card::Picture& p : own)
             draw.pictures.push_back(&p);
@@ -180,6 +206,10 @@ struct Pictures
             draw.pictures[FAR_COLOUR - 1] = s.farPicture;
         if (s.noisePicture)
             draw.pictures[FAR_NOISE - 1] = s.noisePicture;
+        if (s.maskPicture)
+            draw.pictures[CROWN_MASK - 1] = s.maskPicture;
+        if (s.patternPicture)
+            draw.pictures[CROWN_PATTERN - 1] = s.patternPicture;
         if (s.layerPicture)
             draw.pictures[ColourOf(0) - 1] = s.layerPicture;
     }
@@ -684,6 +714,134 @@ TEST_CASE("a program can hang in shadows and light, once for all layers")
     s.pixel = "opened_hills.frag";
     CHECK(Near(Seen(*card, s, 2), 0.575f, 0.7f, 0.95f));
     CHECK(Near(Seen(*card, s, 6), 1.2f));
+}
+
+TEST_CASE("crowns of trees take light of the sun, by the mask and the pattern")
+{
+    card::Card* card = Here();
+    if (!card)
+        return;
+    const float table[][3] = {{0, 0, 1.2f},    {0, 1, 1.2f},        {1, 0, 0.2f},    {1, 0.5f, 0.7f},    {1, 1, 1.2f},
+                              {0.5f, 0, 0.7f}, {0.5f, 0.5f, 0.95f}, {0.5f, 1, 1.2f}, {0.8f, 0.25f, 0.6f}};
+    for (const auto& t : table)
+        for (const int layers : {1, 3, 5, 9})
+        {
+            Square s;
+            s.Sky(0.2f);
+            // The same for all layers.
+            s.layers.assign(static_cast<std::size_t>(layers), {WHITE, 0.5f});
+            s.Crowned(t[0], {t[1], t[1], t[1]});
+            CHECK(Near(Seen(*card, s), t[2]));
+        }
+    // Each colour apart, and half as strong.
+    Square s;
+    s.Crowned(1, {0, 0.5f, 1});
+    CHECK(Near(Seen(*card, s), 0, 0.5f, 1));
+    s.crowns.strength = 0.5f;
+    CHECK(Near(Seen(*card, s), 0.5f, 0.75f, 1));
+    // The setting of the player that takes it away.
+    s.Crowned({0, 0}, 20480, {0, 0}, 0);
+    CHECK(Near(Seen(*card, s), 1));
+}
+
+TEST_CASE("crowns of trees leave the sky, lamps, glow and the far picture as they are")
+{
+    card::Card* card = Here();
+    if (!card)
+        return;
+    const float table[][2] = {{8000, 0}, {8704, 0.25f}, {9216, 0.5f}, {10240, 1}};
+    for (const auto& t : table)
+    {
+        Square s;
+        s.layerRoom = 3;
+        s.Sky(0.1f);
+        s.Sun(East(0), {0.5f, 0.5f, 0.5f});
+        s.layers = {{WHITE, 1, FLAT, {0.25f, 0.25f, 0.25f}}};
+        for (int i = 0; i < 4; ++i)
+            s.Shine({0, 0, 5000}, 10000, {0.1f, 0.1f, 0.1f});
+        s.farColour = BLUE;
+        s.Away(t[0]);
+        s.Crowned(1, {0, 0.5f, 1});
+        const float rest = 0.1f + 0.25f + 0.2f, share = 1 - t[1];
+        CHECK(Near(Seen(*card, s), share * rest, share * (rest + 0.25f), share * (rest + 0.5f) + t[1] * 0.6f));
+    }
+}
+
+TEST_CASE(
+    "the mask lies once over the loaded square with north at the top, and the pattern repeats with south at the top")
+{
+    card::Card* card = Here();
+    if (!card)
+        return;
+    const card::Picture places = Places(1, 256);
+    constexpr float HALF = 0.5f / 256; // A dot tells the place of its corner.
+    // Pieces of 2000 wide, in a space of their own or in that of the world, near its middle and far from it.
+    for (const double away : {0.0, 60000.0, 1000000.0})
+        for (const bool own : {false, true})
+            for (std::size_t y = 1; y < SIDE; y += 3)
+                for (std::size_t x = 1; x < SIDE; x += 3)
+                {
+                    const double middle[2] = {away + 300, -away - 730}, shift = own ? 1 : 0;
+                    Square s;
+                    for (Row& row : s.rows)
+                        for (std::size_t k = 0; k < 2; ++k)
+                            row.place[k] = static_cast<float>(row.place[k] * 1000 + (1 - shift) * middle[k]);
+                    for (int k = 0; k < 2; ++k)
+                    {
+                        s.numbers.toScreen[k][k] = 0.001f;
+                        s.numbers.toScreen[k][3] = static_cast<float>(-0.001 * (1 - shift) * middle[k]);
+                    }
+                    const double corner[2] = {middle[0] - 3000, middle[1] - 1500}, sway[2] = {5, -14};
+                    s.Crowned({static_cast<float>(corner[0] - shift * middle[0]),
+                               static_cast<float>(corner[1] - shift * middle[1])},
+                              5000, {sway[0] + shift * middle[0], sway[1] + shift * middle[1]}, 512);
+                    const double at[2] = {middle[0] + 1000 * (2.0 * static_cast<double>(x) / SIDE - 1),
+                                          middle[1] + 1000 * (1 - 2.0 * static_cast<double>(y) / SIDE)};
+                    // A float knows places in the world to a sixteenth of a unit at a million.
+                    const float room = away > 100000 && !own ? 0.0006f : 0.0002f;
+
+                    s.patternPicture = &places;
+                    const Three pattern = Seen(*card, s, x, y);
+                    const auto round = [](double v) { return static_cast<float>(v - std::floor(v)); };
+                    CHECK(Near(pattern[0] + HALF, round((at[0] + sway[0]) / 512), room));
+                    CHECK(Near(pattern[1] + HALF, round((at[1] + sway[1]) / 512), room));
+
+                    s.patternPicture = nullptr;
+                    s.maskPicture = &places;
+                    const float right = 1 - Seen(*card, s, x, y)[0];
+                    CHECK(Near(right + HALF, static_cast<float>((at[0] - corner[0]) / 5000), room));
+                    std::vector<Four> dots;
+                    for (int i = 0; i < 64 * 64; ++i)
+                        dots.push_back({static_cast<float>(i / 64) / 64, 0, 0, 1});
+                    const card::Picture down = PictureOf(64, 64, dots, true);
+                    s.maskPicture = &down;
+                    CHECK(Near(1 - Seen(*card, s, x, y)[0] + 0.5f / 64,
+                               1 - static_cast<float>((at[1] - corner[1]) / 5000), room));
+                }
+    // Beyond the square its edge goes on, though the one sampler of the ground repeats.
+    const card::Picture two = PictureOf(2, 1, std::vector<Four>{{0, 0, 0, 1}, {1, 0, 0, 1}}, true);
+    for (const bool west : {false, true})
+    {
+        Square s;
+        s.Crowned({west ? 1.1f : -11.0f, -5}, 10, {0, 0}, 4);
+        s.maskPicture = &two;
+        for (const std::size_t x : {0u, 4u, 8u})
+            CHECK(Near(Seen(*card, s, x), west ? 1.0f : 0.0f));
+    }
+}
+
+TEST_CASE("the shadow of crowns and that of a program both count, and the openings hear what they did")
+{
+    card::Card* card = Here();
+    if (!card)
+        return;
+    Square s;
+    s.layerRoom = 3;
+    s.lampRoom = 4;
+    s.pixel = "opened_crowns_ground.frag";
+    s.Crowned(1, {0.5f, 0.5f, 0.5f});
+    CHECK(Near(Seen(*card, s, 6), 0.5f));
+    CHECK(Near(Seen(*card, s, 2), 0.125f + 0.125f, 0.25f, 0.375f)); // With light from below on red.
 }
 
 TEST_CASE("the rows take no more lamps than the shaders, and tell when they are full")

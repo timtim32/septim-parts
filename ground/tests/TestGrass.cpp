@@ -57,6 +57,8 @@ struct Tuft
     std::vector<Stands> copies{Upright()};
     Four colour{1, 1, 1, 1};
     const card::Picture* picture = nullptr;
+    const card::Picture *mask = nullptr, *pattern = nullptr; // Of the shadow of tree crowns, when they are there.
+    Crowns crowns{};
     std::string vertex = "grass.vert", pixel = "grass.frag";
 
     Tuft()
@@ -102,12 +104,20 @@ struct Tuft
         draw.rows.assign(100, 1e9f);
         Rows to(draw.rows.data(), draw.rows.size() * 4);
         to.Put(Light{});
+        if (mask)
+            SetCrowns(grass, to.Put(crowns));
         numbers.grass = to.Put(grass);
         numbers.light = to.Put(light);
         draw.numbers = BytesOf(numbers);
         draw.vertex = vertex;
         draw.pixel = pixel;
         draw.pictures = {picture ? picture : &g->dot};
+        if (mask)
+        {
+            draw.pictures.insert(draw.pictures.end(), {mask, pattern});
+            if (draw.pixel == "grass.frag")
+                draw.pixel = "grass_crowns.frag";
+        }
         draw.mesh = &g->mesh;
         draw.copies = &g->copies;
         return g;
@@ -344,6 +354,109 @@ TEST_CASE("a program can put its shadow of the sun on grass")
     CHECK(Near(Seen(*card, make(2), 2), 0.45f, 0.7f, 0.95f));
     CHECK(Near(Seen(*card, make(3), 2), 1));
     CHECK(Near(Seen(*card, make(5), 2), 0.25f, 1, 0));
+}
+
+TEST_CASE("crowns of trees take light of the sun from grass, and not of the sky")
+{
+    card::Card* card = Here();
+    if (!card)
+        return;
+    const float table[][4] = {{0, 0, 1, 1.2f},        {1, 0, 1, 0.2f},    {1, 0.5f, 1, 0.7f}, {1, 1, 1, 1.2f},
+                              {0.5f, 0.5f, 1, 0.95f}, {1, 0, 0, 1.2f},    {1, 0, 0.5f, 0.7f}, {0.5f, 0, 0.5f, 0.95f},
+                              {0.8f, 0.25f, 1, 0.6f}, {0.8f, 1, 0, 1.2f}, {0, 1, 0.5f, 1.2f}};
+    for (const auto& t : table)
+    {
+        const card::Picture mask = Dots(1, {t[0], 1000, 1000, 1}), pattern = Dots(1, {t[1], t[1], t[1], 1});
+        Tuft tuft;
+        tuft.light.sky[0] = tuft.light.sky[1] = tuft.light.sky[2] = 0.2f;
+        tuft.mask = &mask;
+        tuft.pattern = &pattern;
+        tuft.crowns = septim::common::CrownsOf({-10, -10}, 20, {0, 0}, 4, t[2]);
+        CHECK(Near(Seen(*card, tuft), t[3]));
+        // And with a shadow of the program, that takes three quarters of the red on the left.
+        tuft.pixel = "opened_crowns_grass.frag";
+        CHECK(Near(Seen(*card, tuft, 2)[0], 0.2f + (t[3] - 0.2f) / 4));
+    }
+}
+
+// The recordings do not notice the difference, because a tuft is small beside a spot of the mask.
+TEST_CASE("the shadow of crowns falls on each spot of a blade, after its turn and the wind, and not on the whole tuft")
+{
+    card::Card* card = Here();
+    if (!card)
+        return;
+    // Dark in the east half of a square of 100, that begins at -50, -50. Its two dots are sharp.
+    card::Picture mask = Dots(2, {0, 0, 0, 1, 1, 0, 0, 1, 0, 0, 0, 1, 1, 0, 0, 1});
+    const card::Picture pattern = Dots(1, {0, 0, 0, 1});
+    const auto make = [&](float root)
+    {
+        Tuft tuft;
+        tuft.mask = &mask;
+        tuft.pattern = &pattern;
+        tuft.crowns = septim::common::CrownsOf({-50, -50}, 100, {0, 0}, 4);
+        Set(tuft.copies[0].place, {root, 0, 0});
+        for (Row& row : tuft.rows)
+            row.place[0] -= root; // So the blade is seen where it always is, around 0.
+        return tuft;
+    };
+    for (const float root : {-20.0f, 0.0f, 20.0f})
+    {
+        const Tuft tuft = make(root);
+        CHECK(Near(Seen(*card, tuft, 2), 1)); // One tuft, half in the light.
+        CHECK(Near(Seen(*card, tuft, 7), 0));
+    }
+    // A tuft that is turned: what is north of its root in the mesh is west of it in the world.
+    for (const float root : {-20.0f, 20.0f})
+    {
+        Tuft tuft = make(0);
+        Set(tuft.copies[0].place, {root, 0, 0});
+        Set(tuft.copies[0].right, {0, 1, 0});
+        for (Row& row : tuft.rows)
+            row.place = {row.place[1], root - row.place[0], 0};
+        CHECK(Near(Seen(*card, tuft, 2), 1));
+        CHECK(Near(Seen(*card, tuft, 7), 0));
+    }
+    // The wind blows the tips 30 to the east, out of the light, or to the west and into it.
+    for (const float way : {-1.0f, 1.0f})
+    {
+        Tuft tuft = make(0);
+        tuft.grass.windStrength = 30;
+        tuft.grass.moment = 0.25f;
+        tuft.grass.windWay[0] = way;
+        tuft.grass.windWay[1] = 0;
+        for (Row& row : tuft.rows)
+            row.colour[3] = 1;
+        tuft.numbers.toScreen[0][3] = -30 * way;
+        for (const std::size_t x : {2u, 7u})
+            CHECK(Near(Seen(*card, tuft, x), way < 0 ? 1.0f : 0.0f));
+    }
+}
+
+TEST_CASE("the pattern of leaves repeats over grass, and the picture of the tuft does not")
+{
+    card::Card* card = Here();
+    if (!card)
+        return;
+    const card::Picture mask = Dots(1, {1, 1, 1, 1});
+    card::Picture pattern = Places(1, 256);
+    // Solid on the left and a hole on the right: repeated, the hole would show at the left edge.
+    card::Picture blade = Dots(2, {1, 1, 1, 1, 1, 1, 1, 0, 1, 1, 1, 1, 1, 1, 1, 0});
+    blade.smooth = true;
+    for (const float shift : {0.0f, 40.0f, -40.0f}) // Whole repeats of the pattern.
+    {
+        Tuft tuft;
+        tuft.mask = &mask;
+        tuft.pattern = &pattern;
+        tuft.picture = &blade;
+        tuft.crowns = septim::common::CrownsOf({-50, -50}, 100, {1 + double{shift}, 1 + double{shift}}, 4);
+        for (Row& row : tuft.rows)
+            row.picture[0] = row.picture[0] / 2 - 0.25f; // From a quarter left of the picture to its middle fourth.
+        const Four seen = Seen(*card, tuft, 1);
+        // Pixel 1 lies at x = 2 / 9 - 1, and row 4 at y = 1 / 9.
+        CHECK(Near(seen[0] + 0.5f / 256, (1 + 2.0f / 9 - 1) / 4, 0.0005f));
+        CHECK(Near(seen[1] + 0.5f / 256, (1 + 1.0f / 9) / 4, 0.0005f));
+        CHECK(seen[3] == 1);
+    }
 }
 
 TEST_CASE("a copy that makes no sense is packed as something that does no harm")

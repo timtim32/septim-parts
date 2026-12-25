@@ -23,8 +23,11 @@ constexpr std::uint32_t COPY_TURN = 11;  // Four numbers of 16 bits, -1 to 1 ("S
 constexpr std::uint32_t COPY_SIZE = 12;  // Four numbers of 16 bits, 0 to 1 ("UNORM").
 constexpr std::uint32_t COPY_LIGHT = 13; // Four numbers of 8 bits, -1 to 1 ("SNORM").
 
-constexpr std::uint32_t GRASS_PICTURE =
-    0; // In PICTURES_SET, with its own sampler. Its edge goes on and it does not repeat.
+// In PICTURES_SET, each with its own sampler.
+constexpr std::uint32_t GRASS_PICTURE = 0; // Its edge goes on and it does not repeat, or there are blades too many.
+// Only with -DCROWNS. The pattern does repeat, so the sampler of the tuft does not do for it.
+constexpr std::uint32_t GRASS_CROWN_MASK = 1;
+constexpr std::uint32_t GRASS_CROWN_PATTERN = 2;
 
 // Grass comes between the first two distances from the eye and goes between the last two. The game's own numbers are
 // not distances: see GameFade.
