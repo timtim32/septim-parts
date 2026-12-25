@@ -106,6 +106,36 @@ template <class Lock> bool Counts(unsigned threads, std::uint64_t rounds, unsign
     return number == rounds * threads;
 }
 
+// A lock that is held so long that the others really fall asleep, all of them at once. Each has to be woken again.
+template <class Lock> bool WakesAll(unsigned threads, std::uint32_t rounds)
+{
+    const Watch watch("threads that sleep for a lock", std::chrono::seconds(60));
+    Lock lock;
+    std::uint64_t number = 0;
+    for (std::uint32_t round = 0; round < rounds; ++round)
+    {
+        lock.lock();
+        std::atomic<unsigned> here{0};
+        std::vector<std::thread> all;
+        for (unsigned i = 0; i < threads; ++i)
+            all.emplace_back(
+                [&]
+                {
+                    ++here;
+                    lock.lock();
+                    ++number;
+                    lock.unlock();
+                });
+        while (here < threads)
+            std::this_thread::yield();
+        std::this_thread::sleep_for(std::chrono::microseconds(500));
+        lock.unlock(); // And nobody comes after them who could wake one that was forgotten.
+        for (std::thread& thread : all)
+            thread.join();
+    }
+    return number == std::uint64_t{threads} * rounds;
+}
+
 // 2. One thread puts work in a list and signals, one takes out all there is. Highest value 1, without a pause.
 inline bool HandsOver(std::uint32_t rounds)
 {
@@ -178,7 +208,14 @@ inline bool ThrownAway(std::uint32_t rounds)
         Signal* const signal = isOnHeap ? new Signal() : new (place) Signal();
         work.done = signal;
         begins.Give();
-        signal->Wait();
+        // Who sleeps comes back long after the other one is done. Half of them stay awake, so that the signal is gone
+        // while the other thread may still be in Give.
+        if (i % 4 < 2)
+            signal->Wait();
+        else
+            for (int looks = 0; !signal->Try(); ++looks)
+                if (looks > 10000)
+                    std::this_thread::yield();
         good = work.number == i + 1 && good;
         if (isOnHeap)
             delete signal;

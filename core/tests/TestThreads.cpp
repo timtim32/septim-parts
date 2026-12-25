@@ -172,6 +172,12 @@ TEST_CASE("threads (1): threads that lock, sometimes three deep, and count in a 
     CHECK(trials::Counts<trials::SleepLock>(2, 100000, 1));
 }
 
+TEST_CASE("threads: everyone who sleeps for a lock wakes")
+{
+    CHECK(trials::WakesAll<ThreadLock>(6, 50));
+    CHECK(trials::WakesAll<trials::SleepLock>(6, 50));
+}
+
 TEST_CASE("threads (2): work in a list with a signal, and it always ends") { CHECK(trials::HandsOver(100000)); }
 
 TEST_CASE("threads (3): a signal is thrown away right after the wait") { CHECK(trials::ThrownAway(20000)); }
@@ -184,6 +190,6 @@ TEST_CASE("threads (4): a hundred that give up while signals come: none is lost 
 
 TEST_CASE("threads: what was written before a signal is seen after the wait") { CHECK(trials::TakeTurns(20000)); }
 
-TEST_CASE("threads: a signal at the highest value hands over as well") { CHECK(trials::GivenAtTheTop(50000)); }
+TEST_CASE("threads: a signal at the highest value hands over as well") { CHECK(trials::GivenAtTheTop(300000)); }
 
 TEST_CASE("threads: everyone who sleeps on one signal wakes") { CHECK(trials::AllWake(8, 5000)); }

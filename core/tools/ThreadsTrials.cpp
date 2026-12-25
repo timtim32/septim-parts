@@ -31,6 +31,9 @@ int main(int count, char** arguments)
         good &= Do("1. 8 threads lock up to 3 deep, 10 million rounds",
                    [] { return trials::Counts<ThreadLock>(8, 1250000, 3); });
         good &= Do("   the lock of Linux, not deep", [] { return trials::Counts<trials::SleepLock>(8, 1250000, 1); });
+        good &=
+            Do("   7 threads sleep for one lock, 1,000 times", [] { return trials::WakesAll<ThreadLock>(7, 1000); });
+        good &= Do("   the same with the lock of Linux", [] { return trials::WakesAll<trials::SleepLock>(7, 1000); });
         good &= Do("2. work in a list, a million", [] { return trials::HandsOver(1000000); });
         good &=
             Do("3. a signal thrown away for each piece of work, a million", [] { return trials::ThrownAway(1000000); });
