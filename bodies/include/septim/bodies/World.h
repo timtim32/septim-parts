@@ -141,6 +141,19 @@ struct Grip
     float braking = 40;    // Speed lost in a second for each unit a second.
     float most = 9000; // It never pulls harder than this: speed gained in a second. With `loses` it gives 450 at most.
     float loses = 0.25f; // The share of its speed that a held thing loses in a step. It turns freely.
+
+    // Telekinesis: softer, for what is far away. In the same turn a thing trails three times as far behind, it
+    // hangs 1.4 under the place, and goes up to about 1,000. To throw it: LetGo, then SetSpeed. To drop it: the same
+    // with speed 0.
+    // The game holds a thing at its middle: held anywhere else it swings.
+    static Grip Far()
+    {
+        Grip grip;
+        grip.stiffness = 363;
+        grip.braking = 22;
+        grip.most = 18000;
+        return grip;
+    }
 };
 
 // What a body moves in, instead of air: water.

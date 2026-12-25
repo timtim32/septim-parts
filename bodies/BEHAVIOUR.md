@@ -52,6 +52,11 @@ The rest is feel: a player would call it the same as today.
 - **Held**: a point of the body is pulled softly to a place that moves. It hangs 0.7 units under it, a light thing like a heavy one. In a quarter turn in half a
   second it trails 23 to 25 units. It never goes faster than about 450 units a second. It does not go through a wall. Let go, it keeps its speed: that is how
   players throw.
+- **Held by telekinesis**, at its middle, far away and more softly (`Grip::Far`): in the same quarter turn it trails 75 to 78 units, three times as far as in the hand.
+  Lifted 124 in 0.4 second it trails 36. It goes up to 701 to 725 units a second, is within 3 of the place 0.32 second after a move, never goes past it, and hangs still
+  a little under it (the game 1.9, here 1.4). It keeps the way it lay, and its weight makes no difference. 30, 60 and 144 frames a second give the same.
+  - Thrown, it leaves with the speed that the game gives, 1,377 along the view, and loses only its damping. That is 23 in a step, and no wall, floor or person lets it through.
+  - Let go, it stops and falls straight down from no speed: 9, 17, 26 and 34 units a second in the first four steps. It falls also when it hung still for long.
 - **In water** the game gives a body its own share of gravity, and brakes for up and down, sideways and spin. The water may carry it beside its middle, and then
   it turns.
 - **Driven** to a place, at the speed that takes, and nothing stops it. Then let go with that speed. Persons are driven too.

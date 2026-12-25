@@ -49,6 +49,7 @@ struct Rules : Meetings                             // What meets. Asked often, 
 
 world.Push(id, {0, 300, 0}, point);                 // A blow.
 world.Hold(id, grip, hand);                         // In the hand; MoveHold in each step, then LetGo.
+world.Hold(id, Grip::Far(), place);                 // By telekinesis; to throw it LetGo, then SetSpeed.
 for (const Touch& touch : world.Touches())          // After each step.
     if (touch.begins && !touch.zone)
         PlaySound(touch.one.material, touch.other.material, touch.speed, touch.point);
