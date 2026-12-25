@@ -28,8 +28,8 @@ struct Wind
 constexpr std::uint32_t MOST_WAVES = 32; // So many lengths of a wave at most go in a picture.
 constexpr std::uint32_t ACROSS_HEIGHT = 2 * MOST_WAVES + 1;
 constexpr std::uint32_t WAVE_ROWS = ACROSS_HEIGHT * (MOST_WAVES + 1); // Rows of four floats.
-// Of the fixed sets of chance numbers this one looks right in every wind of the game.
-constexpr std::uint32_t CHANCE = 12;
+// Of the fixed sets of chance numbers this one looks right in every wind of the game, for long waves and short ones.
+constexpr std::uint32_t CHANCE = 3729;
 
 // How strong each wave is, for waves_across.frag. Only once for each other wind; the same one gives the same rows.
 void WaveRows(const Wind& wind, float (*rows)[4], std::uint32_t chance = CHANCE);

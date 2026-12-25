@@ -28,7 +28,7 @@ def main():
         return compare.waves(kind, rows)
 
     good = True
-    for chance in chances or ['12']:
+    for chance in chances or ['3729']:
         for kind, wind in WINDS.items():
             for time in TIMES:
                 fine, text = judge(kind, 128, 'waves', *wind, time, '128', chance)

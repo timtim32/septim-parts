@@ -187,13 +187,13 @@ On an Apple M5 Pro, through MoltenVK. `water_card_tests` holds the waves, the ri
 
 | Share of what is allowed | At once | After 600 s | After 3600 s |
 |---|---:|---:|---:|
-| Day | 0.55 | 0.59 | 0.60 |
-| Caves | 0.41 | 0.58 | 0.44 |
-| Lava | 0.51 | 0.52 | 0.53 |
+| Day | 0.43 | 0.33 | 0.38 |
+| Caves | 0.43 | 0.71 | 0.54 |
+| Lava | 0.34 | 0.32 | 0.34 |
 | Full rain on the sea, 266 drops a second, 5 seconds after it began | 0.12 | | |
 | The recorded rain, 1200 drops a second | 0.21 | | |
 
-Of twelve sets of chance numbers seven pass in every wind; set 12 is the best.
+Those are for set 3729 of the chance numbers. The first choice, set 12, passes as well, but the describing side found its waves of 100 to 150 units 50 % too strong.
 
 | Time on the card, microseconds | |
 |---|---:|
