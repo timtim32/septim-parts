@@ -34,6 +34,12 @@ DEAD = ("man", "deer", "rat", "manslope", "manstairs", "pushed", "deadbladetrunk
 TIED = ("hanging", "mace", "traplogs")
 # In the folder arrows/ of the measurements: what bounced off something.
 ARROWS = ("floor75", "floor45", "floor25", "floor12", "far200", "far600", "cloth", "lamp")
+# In the folder traps/: held still by an animation, and let go in one step. In hanging/ the same stones hang in today's game.
+TRAPS = ("swinglog", "bridge", "plank", "cavein")
+HANGING = ("cavein", "cavein250", "cavein300", "cavein350", "cavein400", "cavein450")
+OF_FOLDER = {"arrows": ARROWS, "traps": TRAPS, "hanging": HANGING}
+HELD = 45  # Steps. Long enough to fall asleep, if that time would count.
+BELOW = 1000  # What falls further went over the edge of the floor.
 # Margin as a size and as a share: how far outside today's spread still looks the same.
 NUMBERS = {
     "still after, s": (0.35, 0.2),
@@ -59,7 +65,7 @@ def rows(path, loose=False):
         elif not line.startswith("step"):
             v = line.split(",")
             f = [float(x) for x in v[2:16]]
-            if loose and v[16] == "6":  # Driven by the game: an arrow in flight.
+            if loose and v[16] == "6":  # Driven by the game: an arrow in flight, a trap that waits.
                 continue
             ways[int(v[1])].append((int(v[0]), f[0:3], f[3:7], f[7:10], f[10:13], f[13] != 0))
     return ways, heads
@@ -149,7 +155,7 @@ def as_one(ways):
 def scenes(measured, case, rate):
     """Each start of a case with the bodies it has: scene, and for each of its bodies which one it is in today's way."""
     name = f"{case}-{rate}"
-    today, heads = rows(measured / f"{name}.csv", case in ARROWS)
+    today, heads = rows(measured / f"{name}.csv", measured.name in OF_FOLDER)
     later = measured / "jolt" / f"{name}.scene.held"
     if not later.exists():
         later = measured / "jolt" / f"{name}.scene.later"
@@ -206,7 +212,7 @@ def main():
         print(__doc__)
         return 2
     program, measured, out = sys.argv[1], pathlib.Path(sys.argv[2]), pathlib.Path(sys.argv[3])
-    cases = sys.argv[4].split(",") if len(sys.argv) == 5 else ARROWS if measured.name == "arrows" else CASES + DEAD + TIED
+    cases = sys.argv[4].split(",") if len(sys.argv) == 5 else OF_FOLDER.get(measured.name, CASES + DEAD + TIED)
     out.mkdir(parents=True, exist_ok=True)
     jobs, lines = [], []
     for case in cases:
@@ -232,10 +238,11 @@ def main():
                     scene = from_the_blow(scene, pairs[0][1], out / scene.name)
                 steps = max((len(way) for _, way in pairs), default=0)
                 new = out / f"{scene.name}.csv"
-                lines.append(f"{scene} {new} {steps}\n")
+                held = f" held {HELD}" if measured.name in ("traps", "hanging") else ""
+                lines.append(f"{scene} {new} {steps}{held}\n")
                 jobs.append((case, rate, new, pairs))
     # In a few programs beside each other, the longest cases spread over them.
-    lines.sort(key=lambda line: -int(line.split()[-1]))
+    lines.sort(key=lambda line: -int(line.split()[2]))
     running = []
     for i in range(AT_ONCE):
         (out / f"list{i}.txt").write_text("".join(lines[i::AT_ONCE]))
@@ -251,6 +258,12 @@ def main():
         start = first_step(pairs) if pairs else 0
         pairs = [(way[start:], mine[:len(way) - start]) for way, mine in pairs]
         both = [(numbers(way), numbers(mine)) for way, mine in pairs]
+        if measured.name in ("traps", "hanging"):
+            both = [(old, mine) for old, mine in both if max(old["fell"], mine["fell"]) < BELOW]
+        if measured.name == "hanging":
+            print(f"{case}-{rate}: {sum(old['fell'] < 1 for old, _ in both)} of {len(both)} stones hang in the game, "
+                  f"{sum(mine['fell'] < 1 for _, mine in both)} here")
+            both = [(old, mine) for old, mine in both if old["fell"] >= 1]
         if case in DEAD:
             both = [(as_one([way for way, _ in pairs]), as_one([mine for _, mine in pairs]))] if pairs else []
         for old, new in both:

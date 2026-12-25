@@ -1,7 +1,8 @@
 // Lets scenes of the describing side go on in this part, and writes the way of each body as they do.
 //
 // bodies_cases LIST: a file with a line "SCENE OUT STEPS" for each case. With "far X Y Z" after it the thing is held by
-// telekinesis, and leaves with that speed.
+// telekinesis, and leaves with that speed. With "held N" an animation holds everything still for N steps and then lets
+// it go in one step, as a trap does.
 #include "Scene.h"
 
 #include <algorithm>
@@ -41,7 +42,7 @@ Vec Middle(const Place& place, const Vec& m)
             place.at.z + m.z + 2 * (t.x * once.y - t.y * once.x)};
 }
 
-std::string Run(const std::string& file, const std::string& out, int steps, const Vec* thrown)
+std::string Run(const std::string& file, const std::string& out, int steps, const Vec* thrown, int still)
 {
     scene::Scene scene;
     std::ifstream in(file);
@@ -56,6 +57,9 @@ std::string Run(const std::string& file, const std::string& out, int steps, cons
     settings.meetings = &apart;
     World world(settings);
     std::vector<BodyId> all;
+    for (scene::Item& item : scene.items)
+        if (still > 0 && item.body.weight > 0)
+            item.body.motion = Motion::Driven;
     wrong = scene::Fill(world, scene, all);
     if (!wrong.empty())
         return wrong;
@@ -63,6 +67,13 @@ std::string Run(const std::string& file, const std::string& out, int steps, cons
     for (size_t i = 0; i < all.size(); ++i)
         if (all[i] && scene.items[i].body.weight > 0)
             loose.emplace_back(i, all[i]);
+    for (int step = 0; step < still; ++step)
+        if (!world.Step())
+            return "too little room in the world";
+    for (const auto& [i, id] : loose)
+        if (still > 0 && !(world.SetMotion(id, Motion::Loose) &&
+                           world.SetSpeed(id, scene.items[i].body.speed, scene.items[i].body.spin)))
+            return "it cannot be let go";
 
     std::FILE* csv = std::fopen(out.c_str(), "w");
     if (csv == nullptr)
@@ -146,8 +157,10 @@ int main(int argc, char** argv)
         std::string file, out, how;
         int steps = 0;
         Vec speed;
-        line >> file >> out >> steps >> how >> speed.x >> speed.y >> speed.z;
-        const std::string wrong = Run(file, out, steps, how == "far" && line ? &speed : nullptr);
+        line >> file >> out >> steps >> how >> speed.x;
+        const int still = how == "held" ? static_cast<int>(speed.x) : 0;
+        line >> speed.y >> speed.z;
+        const std::string wrong = Run(file, out, steps, how == "far" && line ? &speed : nullptr, still);
         if (!wrong.empty())
         {
             std::fprintf(stderr, "%s: %s\n", file.c_str(), wrong.c_str());
