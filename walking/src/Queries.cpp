@@ -244,6 +244,9 @@ bool Queries::PushOut(const JPH::Shape& shape, const Vec& middle, float most, Ve
         if (!hits.HadHit())
             return true;
         float deep = hits.mHit.mPenetrationDepth / world.unit;
+        // Of what he only just does not touch Jolt sometimes says that it is deep in him, and he would leap away.
+        if (gap > 0 && deep > gap)
+            deep = std::min(deep, Depth(shape, middle + out, who));
         const JPH::Vec3 normal = -hits.mHit.mPenetrationAxis.NormalizedOr(JPH::Vec3::sZero());
         // Beside a wall he gets the whole gap back: of two shapes that just touch, a cast does not know the normal.
         if (gap > 0 && std::abs(normal.GetZ()) < 0.1f)
