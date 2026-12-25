@@ -196,6 +196,8 @@ void World::Remove(BodyId body, Others others)
         return;
     TakeOut(body, others);
     inside->pulls.all.erase(body.value);
+    inside->Loosen(*inside->Find(body));
+    inside->Drop(*inside->Find(body));
     while (!inside->Of(*inside->Find(body)).joints.empty())
         RemoveJoint({inside->Of(*inside->Find(body)).joints.back()});
     inside->Of(*inside->Find(body)).shape = nullptr;
@@ -281,9 +283,17 @@ bool World::Step(JPH::JobSystem* workers)
     in.movedLast.clear();
     const auto tell = [&](const JPH::Body& body)
     {
+        if (in.Of(body).in)
+            return; // It comes with what it sticks in.
         in.Of(body).step = in.steps;
         in.movedLast.push_back(body.GetID());
         moved.push_back(in.Tell(body));
+        in.Carry(body);
+        for (const BodyId& id : in.Of(body).carries)
+        {
+            in.movedLast.push_back(Id(id));
+            moved.push_back(in.Tell(*in.Find(id)));
+        }
     };
     active(
         [&](JPH::Body& body)
@@ -321,6 +331,13 @@ Place World::Between(BodyId body, float share) const
         return {};
     const Inside::Kept& before = inside->Of(*its);
     const float part = std::isfinite(share) ? std::clamp(share, 0.0f, 1.0f) : 1.0f;
+    if (before.in)
+    {
+        const Place in = Between(before.in, part);
+        const JPH::Quat turn = To(in.turn);
+        return {From(To(in.at, inside->settings.unit) + turn * before.inAt, inside->settings.unit),
+                From((turn * before.inTurn).Normalized())};
+    }
     if (its->IsStatic() || part == 1.0f)
         return {From(its->GetPosition(), inside->settings.unit), From(its->GetRotation())};
     // The middle goes straight on while the rest turns about it.
@@ -353,6 +370,9 @@ bool World::Put(BodyId body, const Place& place, Others others)
         Inside::Settle(kept, *its);
     }
     Inside::Remember(kept, *its);
+    if (const BodyId in = kept.in)
+        Stick(body, in);
+    inside->Carry(*its);
     return true;
 }
 
@@ -450,10 +470,52 @@ bool World::SetSize(BodyId body, float size)
     for (const std::uint32_t number : kept.joints)
         inside->Tie(number, inside->joints.at(number));
     Inside::Remember(kept, *its);
+    for (const BodyId id : kept.carries)
+        inside->Of(*inside->Find(id)).inAt *= grown;
+    inside->Carry(*its);
     if (its->IsDynamic())
         inside->WakeIt(*its);
     inside->Stir(*its);
     return true;
+}
+
+bool World::SetMiddle(BodyId body, const Vec& middle)
+{
+    JPH::Body* its = inside->Find(body);
+    if (its == nullptr || !inside->Of(*its).canFall || !Sane(middle))
+        return false;
+    Inside::Kept& kept = inside->Of(*its);
+    const JPH::Shape* bare = kept.shape;
+    if (bare->GetSubType() == JPH::EShapeSubType::OffsetCenterOfMass)
+        bare = static_cast<const JPH::OffsetCenterOfMassShape*>(bare)->GetInnerShape();
+    const JPH::RefConst<JPH::Shape> shape =
+        new JPH::OffsetCenterOfMassShape(bare, To(middle, inside->settings.unit) - bare->GetCenterOfMass());
+    const JPH::Shape::ShapeResult made = shape->ScaleShape(JPH::Vec3::sReplicate(kept.size));
+    if (made.HasError())
+        return false;
+    const JPH::Vec3 further = made.Get()->GetCenterOfMass() - its->GetShape()->GetCenterOfMass();
+    // It goes on as it went: its new middle has the speed that the thing has there.
+    if (!its->IsStatic())
+        its->SetLinearVelocityClamped(its->GetLinearVelocity() +
+                                      its->GetAngularVelocity().Cross(its->GetRotation() * further));
+    inside->Bodies().SetShape(its->GetID(), made.Get(), false, JPH::EActivation::DontActivate);
+    inside->touching.Changed(its->GetID());
+    kept.shape = shape;
+    kept.middle += kept.turn * further;
+    kept.core -= further;
+    kept.reach = Inside::Reach(*made.Get());
+    Inside::Settle(kept, *its);
+    for (const std::uint32_t number : kept.joints)
+        inside->Tie(number, inside->joints.at(number));
+    if (its->IsDynamic())
+        inside->WakeIt(*its);
+    return true;
+}
+
+Vec World::Middle(BodyId body) const
+{
+    const JPH::Body* its = inside->Find(body);
+    return its != nullptr ? From(inside->Of(*its).shape->GetCenterOfMass(), inside->settings.unit) : Vec();
 }
 
 bool World::SetShape(BodyId body, const Shape& shape)
@@ -503,18 +565,26 @@ bool World::SetMotion(BodyId body, Motion motion)
         return false;
     if (kept.motion == Motion::Loose)
         LetGo(body);
+    const State before = inside->Tell(*its);
+    const bool stuck = static_cast<bool>(kept.in);
+    inside->Loosen(*its);
     kept.motion = motion;
     inside->Bodies().SetMotionType(its->GetID(), TypeOf(motion), JPH::EActivation::DontActivate);
     inside->Bodies().SetObjectLayer(its->GetID(), LayerOf(motion));
     if (motion == Motion::Loose)
         inside->WakeIt(*its);
+    if (motion == Motion::Loose && stuck)
+    {
+        its->SetLinearVelocityClamped(To(before.speed, inside->settings.unit));
+        its->SetAngularVelocityClamped(To(before.spin));
+    }
     return true;
 }
 
 bool World::Drive(BodyId body, const Place& place)
 {
     JPH::Body* its = inside->Find(body);
-    if (its == nullptr || !its->IsKinematic() || !its->IsInBroadPhase() || !Sane(place))
+    if (its == nullptr || !its->IsKinematic() || !its->IsInBroadPhase() || !Sane(place) || inside->Of(*its).in)
         return false;
     inside->Bodies().MoveKinematic(its->GetID(), To(place.at, inside->settings.unit), To(place.turn), STEP);
     Inside::Kept& kept = inside->Of(*its);

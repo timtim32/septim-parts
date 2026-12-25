@@ -4,6 +4,7 @@
 #include <Jolt/Physics/Collision/CastResult.h>
 #include <Jolt/Physics/Collision/RayCast.h>
 #include <Jolt/Physics/Collision/Shape/MeshShape.h>
+#include <Jolt/Physics/Collision/Shape/SphereShape.h>
 #include <Jolt/Physics/Collision/ShapeCast.h>
 
 #include <tuple>
@@ -17,6 +18,7 @@ namespace
 // A shape that touches something slides along it when it goes in by less than this: in game units, or as a share of its
 // way.
 constexpr float SLIDES = 0.01f, SLIDES_ALONG = 5e-4f;
+constexpr float POINT = 1e-4f; // Metres: a ball that is as good as a point.
 
 class Chosen final : public JPH::BodyFilter
 {
@@ -44,9 +46,10 @@ public:
     using Hit = typename Collector::ResultType;
     Keeper(bool wantsAll, const Counts& its) : all(wantsAll), counts(its) {}
 
-    void AddHit(const Hit& hit) override
+    void AddHit(const Hit& its) override
     {
-        if (!counts(*this->GetContext(), hit))
+        Hit hit = its;
+        if (!counts(*this->GetContext(), hit)) // It may put its direction right.
             return;
         if (all)
             hits.push_back(hit);
@@ -75,6 +78,34 @@ bool FromFront(const JPH::TransformedShape& shape, JPH::SubShapeID where, JPH::V
     return front == 0 || (shape.mShapeRotation * Unpack(front)).Dot(way) < 0;
 }
 
+// Whether a shape that seems to slide along a solid piece, or to leave it, goes further in after all. Jolt stops a
+// little before a face, and there it can take the edge of a thin sheet for the nearest place. How deep two solid things
+// are in each other only grows until it only shrinks, so it is enough to look ever further along the way. The direction
+// off the piece is then the one from where the shape is just in it.
+bool GoesIn(const JPH::RShapeCast& cast, const JPH::TransformedShape& other, JPH::ShapeCastResult& hit, float slides)
+{
+    JPH::SubShapeID rest;
+    const JPH::TransformedShape piece = other.GetSubShapeTransformedShape(hit.mSubShapeID2, rest);
+    if (piece.mShape == nullptr || piece.mShape->GetType() != JPH::EShapeType::Convex)
+        return false;
+    const float length = cast.mDirection.Length(),
+                before = hit.mFraction > 0 ? 0 : std::max(hit.mPenetrationDepth, 0.0f);
+    const float left = length * (1 - hit.mFraction);
+    for (float gone = std::min(slides * 4, left); gone > 0; gone = gone < left ? std::min(gone * 2, left) : 0)
+    {
+        const JPH::Vec3 further = cast.mDirection * (hit.mFraction + gone / length);
+        JPH::ClosestHitCollisionCollector<JPH::CollideShapeCollector> deepest;
+        piece.CollideShape(cast.mShape, cast.mScale, cast.mCenterOfMassStart.PostTranslated(further),
+                           JPH::CollideShapeSettings(), cast.mCenterOfMassStart.GetTranslation(), deepest);
+        if (deepest.HadHit() && deepest.mHit.mPenetrationDepth > before + slides)
+        {
+            hit.mPenetrationAxis = deepest.mHit.mPenetrationAxis;
+            return true;
+        }
+    }
+    return false;
+}
+
 Found Tell(const World::Inside& inside, const JPH::Body& body, JPH::SubShapeID where, JPH::Vec3 point, JPH::Vec3 away,
            float share)
 {
@@ -99,8 +130,9 @@ void Sort(std::vector<Found>& all)
     std::stable_sort(all.begin(), all.end(), [](const Found& a, const Found& b) { return a.share < b.share; });
 }
 
+// In the whole world, or in one body only.
 void LookRay(const World::Inside& inside, const Vec& from, const Vec& to, const Choice* choice, bool all,
-             std::vector<Found>& found)
+             std::vector<Found>& found, const JPH::Body* only = nullptr)
 {
     const float unit = inside.settings.unit;
     if (!Sane(from) || !Sane(to))
@@ -115,7 +147,10 @@ void LookRay(const World::Inside& inside, const Vec& from, const Vec& to, const 
     const auto counts = [&](const JPH::TransformedShape& shape, const JPH::RayCastResult& hit)
     { return FromFront(shape, hit.mSubShapeID2, ray.mDirection); };
     Keeper<JPH::CastRayCollector, decltype(counts)> keeper(all, counts);
-    inside.system.GetNarrowPhaseQueryNoLock().CastRay(ray, settings, keeper, {}, {}, Chosen(inside, choice));
+    if (only != nullptr)
+        only->GetTransformedShape().CastRay(ray, settings, keeper);
+    else
+        inside.system.GetNarrowPhaseQueryNoLock().CastRay(ray, settings, keeper, {}, {}, Chosen(inside, choice));
     for (const JPH::RayCastResult& hit : keeper.hits)
     {
         const JPH::Body& body = *inside.Find(hit.mBodyID);
@@ -140,12 +175,12 @@ void LookSweep(const World::Inside& inside, const Shape& shape, const Place& fro
     const auto away = [&](const JPH::ShapeCastResult& hit)
     { return -hit.mPenetrationAxis.NormalizedOr(way.NormalizedOr(JPH::Vec3::sAxisZ())); };
     const float slides = std::max(SLIDES * unit, SLIDES_ALONG * way.Length());
-    const auto counts = [&](const JPH::TransformedShape& other, const JPH::ShapeCastResult& hit)
+    const auto slidesAlong = [&](const JPH::TransformedShape& other, const JPH::ShapeCastResult& hit)
     {
         JPH::Vec3 out = away(hit);
         // Behind it already. Of a triangle that it touches and leaves, Jolt can tell the wrong side.
         if (out.Dot(middle + hit.mFraction * way - hit.mContactPointOn2) < 0)
-            return false;
+            return true;
         if (hit.mFraction == 0)
         {
             // The way out is right to a degree; the surface itself is exact.
@@ -153,10 +188,14 @@ void LookSweep(const World::Inside& inside, const Shape& shape, const Place& fro
             if (flat.Dot(out) > 0.999f)
                 out = flat;
         }
-        return way == JPH::Vec3::sZero() || -out.Dot(way) > slides;
+        return -out.Dot(way) <= slides;
     };
+    const auto counts = [&](const JPH::TransformedShape& other, JPH::ShapeCastResult& hit)
+    { return way == JPH::Vec3::sZero() || !slidesAlong(other, hit) || GoesIn(cast, other, hit, slides); };
     JPH::ShapeCastSettings settings;
     settings.mReturnDeepestPoint = true;
+    // Jolt would leave out what the shape seems to leave, and near a thin edge it is wrong in that: see GoesIn.
+    settings.mBackFaceModeConvex = JPH::EBackFaceMode::CollideWithBackFaces;
     Keeper<JPH::CastShapeCollector, decltype(counts)> keeper(all, counts);
     inside.system.GetNarrowPhaseQueryNoLock().CastShape(cast, settings, start, keeper, {}, {}, Chosen(inside, choice));
     for (const JPH::ShapeCastResult& hit : keeper.hits)
@@ -177,6 +216,39 @@ Found World::Sweep(const Shape& shape, const Place& from, const Vec& to, const C
     std::vector<Found> found;
     LookSweep(*inside, shape, from, to, choice, false, found);
     return found.empty() ? Found() : found.front();
+}
+
+Found World::RayOn(BodyId body, const Vec& from, const Vec& to) const
+{
+    const JPH::Body* its = inside->Find(body);
+    std::vector<Found> found;
+    if (its != nullptr && its->IsInBroadPhase())
+        LookRay(*inside, from, to, nullptr, false, found, its);
+    return found.empty() ? Found() : found.front();
+}
+
+Found World::Nearest(const Vec& point, float reach, const Choice* choice) const
+{
+    const float unit = inside->settings.unit;
+    if (!Sane(point) || !Size(reach) || reach > LARGEST)
+        return {};
+    JPH::SphereShape ball(POINT);
+    ball.SetEmbedded();
+    const JPH::Vec3 at = To(point, unit);
+    JPH::CollideShapeSettings settings;
+    settings.mMaxSeparationDistance = reach * unit;
+    settings.mBackFaceMode = JPH::EBackFaceMode::CollideWithBackFaces;
+    JPH::ClosestHitCollisionCollector<JPH::CollideShapeCollector> nearest;
+    // About the point, for the sake of the last digits.
+    inside->system.GetNarrowPhaseQueryNoLock().CollideShape(&ball, JPH::Vec3::sOne(), JPH::Mat44::sTranslation(at),
+                                                            settings, at, nearest, {}, {}, Chosen(*inside, choice));
+    if (!nearest.HadHit())
+        return {};
+    const JPH::CollideShapeResult& hit = nearest.mHit;
+    const JPH::Vec3 away = -hit.mPenetrationAxis.NormalizedOr(-JPH::Vec3::sAxisZ());
+    const float far = hit.mPenetrationDepth > POINT ? 0 : hit.mContactPointOn2.Length() / unit;
+    return Tell(*inside, *inside->Find(hit.mBodyID2), hit.mSubShapeID2, at + hit.mContactPointOn2, away,
+                reach > 0 ? std::min(far / reach, 1.0f) : 0);
 }
 
 void World::RayThrough(const Vec& from, const Vec& to, std::vector<Found>& all, const Choice* choice) const
