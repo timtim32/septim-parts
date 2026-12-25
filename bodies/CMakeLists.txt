@@ -4,7 +4,7 @@ if(NOT TARGET septim_jolt)
     return()
 endif()
 
-add_library(septim_bodies STATIC src/Joining.cpp src/Looking.cpp src/Pulls.cpp src/Shape.cpp src/Touching.cpp src/Turning.cpp src/World.cpp)
+add_library(septim_bodies STATIC src/Joining.cpp src/Looking.cpp src/Pulls.cpp src/Shape.cpp src/Sticking.cpp src/Touching.cpp src/Turning.cpp src/World.cpp)
 target_include_directories(septim_bodies PUBLIC include)
 target_link_libraries(septim_bodies PRIVATE septim_jolt)
 
