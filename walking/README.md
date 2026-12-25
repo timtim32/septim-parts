@@ -45,6 +45,9 @@ const Outcome& now = person.Step(world, ask, seconds);
 - **Set down** he is at that place to the unit, and at the first step after it he is let out of what he is inside of, if anything. So whatever stands
   there must be in the world by then. Where room is hard to find that takes some steps more; until then he stands still and does nothing that is asked. With a speed he is in the air: a saved game can go on in the middle of a fall. How long he had already fallen too fast
   is not known then, and does not count for damage.
+- **Water walking** is `Ask::onWater`, with the height of the water in `Ask::surface`. The game says it as long as he has it and there is water where he is, and then
+  does not ask whether he swims. When it ends, it keeps giving `surface` until he swims or stands. His state is "water" in both, so `Outcome::swims` says whether the 97 of
+  a swimmer count in his place.
 - **Out of the water** he jumps with `Ask::jump` while his place is less than 35 under `Ask::surface`; `Outcome::mayJump` says so. While he rises,
   `Ask::swims` does not count.
 - **What is long** may turn less far than asked, or later, when a wall is in the way: `Outcome::heading` says how it stands. Set it down with its heading.
@@ -83,6 +86,10 @@ open, somebody who stands is as firm as a wall.
 
 Out of somebody who came to stand in him he goes at most 240 a second, and with what he runs himself no more than 14 units in a frame of a 30th. Out of a thing, such as a
 door, he goes at once.
+
+**Who walks on water** has a floor 5 under its surface that only carries. He walks into it from the shore, a fall ends on it without harm, and he jumps from it as on land. Who is under it
+comes up at 17 a second at every frame rate, also while he goes, and sinks as fast when it ends, until he swims or stands. Meanwhile he goes as asked. Where he looks does not count, so he
+does not dive. A steep shore is a wall to him, and he goes along it.
 
 Jolt's own classes for characters are not used. They hold a person up in another way at edges and on steps, and those are what the
 limits are about.
@@ -155,6 +162,8 @@ What the comparison says now of 1217 tracks. "Same" means within the difference 
 - In a way that is only just wide enough the ogre, the rat, the boar, the mudcrab and the ghost need up to 11 more than in today's game. A bear gets through one 4
   narrower. Twice the breadth and 4 more is enough for all.
 - Of 299 tracks through real places none reaches something else.
+- Of the 26 tracks of water walking and of animals over deep water 5 are the same, and none reaches something else. On the water he goes level with today's, 3 to 5 higher. The others
+  differ because he does not dip after a fall or dive when he looks down, comes up at an even 17 a second, or because the rat and the wolf swim another way.
 - One step of a person takes 2.4 to 3 microseconds on an Apple M-series, the time for reading and writing the files included.
 
 `tools/WanderMain.cpp` lets people wander at random through a scene: they walk, run, jump, turn round and get knocks, at even and uneven frames up
@@ -186,6 +195,9 @@ With `set-down` at the end the same tool sets persons down where there is no roo
 | Steps until he is out | 1 or 2 in the middle, 4 to 20 in the slowest of a hundred, 34 at most |
 | Such a step | 0.2 to 0.4 ms in the middle, 0.7 to 2.5 in the slowest of a hundred, 4.1 at most |
 | A step after it | 0.004 to 0.010 ms |
+
+At a lake 800 persons and 160 ghosts wandered so with water walking, half of them with it going on and off at random. Nobody went through a surface or got stuck, no feet came above 5
+under the water, and no fall on it hurt. From sinking to swimming the feet go 2 down in one frame; no other leap was seen.
 
 Two more trials were done with others, at 30, 60, 144 and uneven frames:
 

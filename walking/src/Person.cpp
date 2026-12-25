@@ -52,6 +52,7 @@ constexpr float GETS_OUT = 240.0f;  // by itself no faster than this,
 constexpr float LEAST = 75.0f;      // and never slower than this.
 constexpr float FAR = 200.0f;       // What carries him takes him along unless it goes this far at once.
 constexpr float UNDER = 5.0f;       // Who begins to swim has his place this far under the surface,
+constexpr float COMES_UP = 17.0f;   // Who walks on water comes up so fast from under it, and sinks so when that ends.
 constexpr float RAISED = 35.0f;     // when that is not further than this. From there he can jump out, too.
 constexpr float CLEAR = 8.0f;       // A broad belly stays this far over a slope, so that a quick step does not hit it.
 constexpr float TURNS = 0.2f;       // A long animal turns in pieces of this many radians.
@@ -170,7 +171,7 @@ public:
     void Jump(const Ask& ask, float height)
     {
         person.leaps = person.inWater;
-        person.inWater = false;
+        person.inWater = person.afloat = false;
         person.speed = {ask.speed.x, ask.speed.y, std::sqrt(2 * gravity * height * JUMP)};
         Leave();
         person.steer = STEER_JUMP;
@@ -288,20 +289,101 @@ public:
             Sink(person.feet.z + up);
     }
 
+    // Where the water carries his feet.
+    float Level(const Ask& ask) const { return ask.surface - UNDER + shape.sink; }
+
+    void OntoWater()
+    {
+        Leave();
+        person.speed = {};
+        person.inWater = false;
+        person.afloat = true;
+    }
+
+    // The water carries him, or lets him sink when he can no longer walk on it. Where he looks does not count.
+    void Float(const Ask& ask, float t)
+    {
+        const Vec before = person.feet, way = Flat(ask.speed) + Pushed(ask, t);
+        const auto to = [&]
+        {
+            const float most = COMES_UP * t;
+            return person.feet.z + (ask.onWater ? std::clamp(Level(ask) - person.feet.z, -most, most) : -most);
+        };
+        Hit ground = Along(way, t);
+        if (ground.found && steepHit && HeightOf(ground) > to())
+        {
+            // A steep shore is a wall to him.
+            const Vec away = Flat(ground.normal);
+            const float steep = Length(away), into = steep > 0 ? Dot(way, away) / steep : 0;
+            person.feet = before;
+            ground = Along(into < 0 ? way - away * (into / steep) : way, t);
+            if (ground.found && steepHit && HeightOf(ground) > to())
+            {
+                person.feet = before;
+                ground = {};
+            }
+        }
+        const float z = to(), up = z - person.feet.z;
+        if (ground.found && HeightOf(ground) >= z)
+        {
+            const float height = HeightOf(ground);
+            if (height > person.feet.z && !Lift(height - person.feet.z))
+            {
+                person.feet = before;
+                return;
+            }
+            person.feet.z = height;
+            if (ask.onWater && height < Level(ask))
+                return; // A bottom that comes up under him, still in the water.
+            person.afloat = false;
+            Stand(ground);
+        }
+        else if (up > 0)
+        {
+            const Hit hit = query.Cast(*person.body, BodyAt(person.feet), {0, 0, up + GAP});
+            person.feet.z += hit.found ? std::max(0.0f, hit.part * (up + GAP) - GAP) : up;
+        }
+        else if (up < 0)
+            Sink(z);
+    }
+
+    // On the way over the ground into the water it carries him from its level on.
+    void WalksIn(const Ask& ask, float before)
+    {
+        const float up = Level(ask) - person.feet.z;
+        if (!ask.onWater || !person.onGround || up <= 0.01f)
+            return;
+        if (before >= Level(ask) - 0.01f && Lift(up))
+            person.feet.z += up;
+        OntoWater();
+    }
+
     // Into the water, or out of it.
     void Water(const Ask& ask)
     {
         person.leaps = person.leaps && !person.onGround && person.speed.z > 0;
-        const bool swims = ask.swims && !person.leaps;
+        if (ask.onWater && person.inWater)
+            OntoWater();
+        // The water is gone, or far under him: he falls.
+        if (person.afloat && person.feet.z > (ask.onWater ? Level(ask) + UNDER : ask.surface + shape.sink))
+        {
+            person.afloat = false;
+            person.speed = Flat(ask.speed);
+            person.steer = STEER_JUMP;
+        }
+        const bool swims = ask.swims && !ask.onWater && !person.leaps;
         if (swims == person.inWater)
             return;
+        const bool wasIn = person.afloat;
         person.inWater = swims;
+        person.afloat = false;
         if (swims)
         {
             Leave();
             person.speed = {};
             const float up = ask.surface - UNDER - (person.feet.z - shape.sink + shape.swims);
-            if (up > 0 && up < RAISED && Lift(up))
+            // Who was in the water already swims on from where he is.
+            if (up > 0 && up < RAISED && !wasIn && Lift(up))
                 person.feet.z += up;
             else if (up < 0 && up > -RAISED)
             {
@@ -566,8 +648,13 @@ public:
                       0};
         v.x = wish.x + (v.x - wish.x) * left;
         v.y = wish.y + (v.y - wish.y) * left;
-        const float rise = v.z * t - gravity * t * t / 2;
-        CountHardFall(t);
+        float rise = v.z * t - gravity * t * t / 2;
+        // Water that carries him ends a fall, and that never hurts.
+        meetsWater = ask.onWater && rise <= 0 && person.feet.z + rise <= Level(ask);
+        if (meetsWater)
+            rise = std::min(0.0f, Level(ask) - person.feet.z);
+        else
+            CountHardFall(t);
         v.z -= gravity * t;
 
         const Vec before = person.feet;
@@ -740,8 +827,12 @@ public:
         return his;
     }
 
+    bool InTheWater() const { return person.inWater || person.afloat; }
+
     bool NearSurface(const Ask& ask) const
     {
+        if (person.afloat)
+            return ask.onWater && person.feet.z > Level(ask) - RAISED;
         return person.inWater && person.feet.z - shape.sink + shape.swims > ask.surface - RAISED;
     }
 
@@ -915,7 +1006,7 @@ private:
         if (deep > TOUCHES)
             return std::max(1.0f, 0.9f * deep);
         person.feet = at;
-        if (!person.inWater && !query.Ray(BodyAt(at), {0, 0, -DEEPEST}).found)
+        if (!InTheWater() && !query.Ray(BodyAt(at), {0, 0, -DEEPEST}).found)
             return ELSEWHERE;
         left -= ALL;
         Vec wall;
@@ -955,7 +1046,7 @@ private:
         person.held = 0;
         person.carried = person.wedged = person.stairs = false;
         float ground = 0;
-        if (!person.inWater && (!Below(CARRIED, ground) || ground < person.feet.z - CARRIED))
+        if (!InTheWater() && (!Below(CARRIED, ground) || ground < person.feet.z - CARRIED))
             Leave();
     }
 
@@ -1025,7 +1116,7 @@ private:
         float low = 0;
         if (InSomebody(person.feet))
             return false;
-        if (person.onGround || person.inWater || !Below(UNDER_HIM, low) || low > person.feet.z - 1)
+        if (person.onGround || InTheWater() || !Below(UNDER_HIM, low) || low > person.feet.z - 1)
             return true;
         return !query.Cast(*person.body, BodyAt(person.feet), {0, 0, low - person.feet.z}, Who::Firm).found;
     }
@@ -1043,7 +1134,7 @@ private:
         };
         constexpr int WAYS = 12;
         float low = 0;
-        if (person.onGround || person.inWater || !Below(UNDER_HIM, low))
+        if (person.onGround || InTheWater() || !Below(UNDER_HIM, low))
             low = person.feet.z;
         low = std::min(low, person.feet.z);
         const float wish = Length(wanted);
@@ -1177,7 +1268,7 @@ private:
             }
             Vec wall = Flat(Straight(hit, person.feet + way * ((length + GAP) / length * hit.part)));
             const float flat = Length(wall);
-            if (!person.onGround && !person.inWater && hit.normal.z < -0.2f && hit.part > 0 && ducked < 2)
+            if (!person.onGround && !InTheWater() && hit.normal.z < -0.2f && hit.part > 0 && ducked < 2)
             {
                 // In the air a ceiling that comes lower takes him down with it, and hardly any speed.
                 const float go = std::max(0.0f, hit.part * (length + GAP) - GAP);
@@ -1593,6 +1684,7 @@ private:
 public:
     Vec wanted;
     bool landed = false;
+    bool meetsWater = false; // In this piece he fell onto water that carries him.
     float gravity = 515, hardSpeed = 600;
     JPH::BodyID met; // Somebody who gives way,
     Vec push;        // and how far he pushed into that one.
@@ -1640,7 +1732,7 @@ void Person::SetDown(const Vec& place, bool swims, float to, const Vec& his)
     drawsIn = false;
     inside = 0;
     wayOut = {};
-    leaps = false;
+    leaps = afloat = false;
     inWater = swims;
     through = carried = wedged = stairs = false;
     slide = {};
@@ -1651,6 +1743,7 @@ void Person::SetDown(const Vec& place, bool swims, float to, const Vec& his)
     outcome.place = place;
     outcome.heading = to;
     outcome.state = swims ? State::Water : falls ? State::Air : State::Ground;
+    outcome.swims = swims;
 }
 
 const Outcome& Person::Step(const World& world, const Ask& ask, float seconds)
@@ -1705,15 +1798,26 @@ const Outcome& Person::Step(const World& world, const Ask& ask, float seconds)
     for (int i = 0; i < pieces && !goesBack; ++i)
     {
         const Ask his = move.Asked(ask);
+        const float height = feet.z;
+        move.meetsWater = false;
+        if (ask.onWater && onGround && height < move.Level(ask) - 0.01f)
+            move.OntoWater(); // It begins while he stands on the bottom.
         if (inWater)
             move.Swim(his, t);
+        else if (afloat)
+            move.Float(his, t);
         else if (onGround)
+        {
             move.Ground(his, t);
+            move.WalksIn(his, height);
+        }
         else
         {
             airTime += t;
             move.Air(his, t);
         }
+        if (move.meetsWater && !onGround)
+            move.OntoWater();
         if (move.landed)
         {
             outcome.hardTime += hardTime;
@@ -1730,22 +1834,24 @@ const Outcome& Person::Step(const World& world, const Ask& ask, float seconds)
     outcome.place = {feet.x, feet.y, feet.z - settings.shape.sink + (inWater ? settings.shape.swims : 0)};
     outcome.heading = heading;
     outcome.speed = (feet - before) * (1 / seconds);
-    outcome.state = inWater ? State::Water : jumps ? State::JumpBegins : onGround ? State::Ground : State::Air;
+    const bool wet = inWater || afloat;
+    outcome.swims = inWater;
+    outcome.state = wet ? State::Water : jumps ? State::JumpBegins : onGround ? State::Ground : State::Air;
     wedged = Length(feet - before) < settings.creep / 2 * seconds && move.Wedged();
     if (!goesBack)
     {
         const float asked = Length(move.wanted) * seconds, came = Length(feet - before);
         // He stood well where he could go on.
-        if (inWater || (onGround && !support.steep && support.touches && asked > 0 && came > asked / 2))
+        if (wet || (onGround && !support.steep && support.touches && asked > 0 && came > asked / 2))
             stood = feet;
-        held = !slide.now && (onGround || inWater) && asked > 0 && came < asked / 10 ? held + seconds : 0;
+        held = !slide.now && (onGround || wet) && asked > 0 && came < asked / 10 ? held + seconds : 0;
     }
     outcome.mayJump = (onGround && (!support.steep || wedged)) || move.NearSurface(ask);
     outcome.pushes = move.met;
     outcome.push = move.push * (PUSHES / seconds);
     if (settings.leans)
         outcome.lean = move.Lean(outcome.lean, seconds);
-    outcome.airTime = onGround || inWater ? 0 : airTime;
+    outcome.airTime = onGround || wet ? 0 : airTime;
     outcome.standsOn = onGround ? support.body : JPH::BodyID();
     outcome.standsOnPart = support.part;
     return outcome;
@@ -1754,7 +1860,8 @@ const Outcome& Person::Step(const World& world, const Ask& ask, float seconds)
 // While he looks for a way out.
 const Outcome& Person::StandsStill()
 {
-    outcome.state = inWater ? State::Water : onGround ? State::Ground : State::Air;
+    outcome.swims = inWater;
+    outcome.state = inWater || afloat ? State::Water : onGround ? State::Ground : State::Air;
     outcome.speed = outcome.push = {};
     outcome.pushes = {};
     outcome.mayJump = false;
