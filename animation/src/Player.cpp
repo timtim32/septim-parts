@@ -1031,6 +1031,20 @@ double Player::UntilHit(const Slot& slot) const noexcept
     return until;
 }
 
+// The longest that a fade or change goes on for a bone, seen from `since` seconds before the last step. Everything with
+// a track for it counts, also what another one with a higher priority lies over.
+double Player::StillFades(std::size_t bone, double since) const noexcept
+{
+    double longest = 0;
+    for (const Slot& slot : m_slots)
+    {
+        const Playing& p = slot.playing;
+        if (slot.binding && p.state != State::Off && p.state != State::On && TrackOfBone{bone}(slot) >= 0)
+            longest = std::max(longest, std::min(p.length - p.passed + since, p.length));
+    }
+    return longest;
+}
+
 bool Player::IsFresh() const noexcept { return m_shownAt && m_clock - *m_shownAt <= FORGOTTEN + NEARLY; }
 
 // Before an animation is started, stopped or changed: how fast do the bones go that this may change?
@@ -1040,7 +1054,7 @@ void Player::BeforeChange(Id id, double length) noexcept
         return;
     const std::uint32_t bit = BitOf(id);
     m_changed |= bit;
-    m_lengths[id] = std::max(m_lengths[id], length);
+    m_lengths[id] = length; // The last one counts: it took the place of those before it.
     if (!IsFresh())
         return;
     std::array<Part, 2 * MOST> parts;
@@ -1050,13 +1064,17 @@ void Player::BeforeChange(Id id, double length) noexcept
     for (std::size_t i = 0; i < m_shown.size(); ++i)
     {
         Shown& bone = m_shown[i];
-        if (bone.hasSpeed || bone.aims == 0 || ((bone.aims & bit) == 0 && TrackOfBone{i}(m_slots[id]) < 0))
-            continue;
-        const std::size_t all = Gather<Asks::Aim>(parts.data(), TrackOfBone{i}, i);
-        Pose before, now;
-        Mix(before, parts.data(), all, i, weightsEarly.data(), &early);
-        Mix(now, parts.data(), all, i, weightsLate.data(), &late);
         const Remainder& left = bone.remainder;
+        const bool isStill = bone.aims == 0 && !(left.length > 0);
+        if (bone.hasSpeed || isStill || ((bone.aims & bit) == 0 && TrackOfBone{i}(m_slots[id]) < 0))
+            continue;
+        Pose before = bone.rest, now = bone.rest;
+        if (bone.aims != 0)
+        {
+            const std::size_t all = Gather<Asks::Aim>(parts.data(), TrackOfBone{i}, i);
+            Mix(before, parts.data(), all, i, weightsEarly.data(), &early);
+            Mix(now, parts.data(), all, i, weightsLate.data(), &late);
+        }
         bone.speed = ToFloats(StepTo(Moved(before, StepAt(left, static_cast<double>(left.passed) - SPEED_OVER)),
                                      Moved(now, StepAt(left, left.passed))));
         bone.hasSpeed = true;
@@ -1162,19 +1180,22 @@ void Player::ShownPoses(Pose* bones, std::size_t count) noexcept
         Pose& aim = bones[i];
         Mix(aim, parts.data(), all, i, weights.data());
         Remainder& left = bone.remainder;
-        if (aims == 0 || (changed & m_atOnce) != 0 || (changed == 0 && aims != bone.aims))
+        if (aims == 0 && bone.aims == 0 && left.length > 0)
+            aim = bone.rest;
+        if ((changed & m_atOnce) != 0 || (changed == 0 && aims != bone.aims))
             left = {};
         else if (changed != 0)
         {
             Pose from = bone.pose;
-            double length = 0;
+            const bool wasStill = bone.aims == 0 && !(left.length > 0);
+            double length = StillFades(i, passed) * m_soft;
             for (std::size_t slot = 0; slot < m_slots.size(); ++slot)
             {
                 if ((changed & BitOf(slot)) == 0)
                     continue;
                 length = std::max(length, m_lengths[slot] * m_soft);
                 // Nobody moved it, so the pose that the caller gave says best where it is.
-                if (bone.aims == 0 && i < m_slots[slot].frozen.size())
+                if (wasStill && i < m_slots[slot].frozen.size())
                     from = Over(from, m_slots[slot].frozen[i]);
             }
             constexpr double LONGEST = 1000; // Of a change that makes sense.
@@ -1183,8 +1204,13 @@ void Player::ShownPoses(Pose* bones, std::size_t count) noexcept
             if (length > 0)
             {
                 Pose before, after;
-                Mix(before, parts.data(), all, i, weightsEarly.data(), &early);
-                Mix(after, parts.data(), all, i, weightsLate.data(), &late);
+                if (aims == 0) // Only what stopped moved it. It comes to rest where it is.
+                    aim = before = after = bone.rest = from;
+                else
+                {
+                    Mix(before, parts.data(), all, i, weightsEarly.data(), &early);
+                    Mix(after, parts.data(), all, i, weightsLate.data(), &late);
+                }
                 const Step7 aimSpeed = StepTo(before, after);
                 left =
                     BeginRemainder(from, bone.hasSpeed ? ToStep(bone.speed) : Step7{}, passed, aim, aimSpeed, length);

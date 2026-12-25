@@ -376,7 +376,7 @@ choice of which animation to play. The game does those itself, before or after t
 ## 11. Softer changes between movements (new behaviour)
 
 **The present program does not do this.** It is new, off unless asked for, and from the describing side
-(`SOFT-CHANGES.md`, draft 1, 2026-12-24). The measurements in it are of the present program `[measured]`; the rest is a
+(`SOFT-CHANGES.md`, draft 2, 2026-12-25). The measurements in it are of the present program `[measured]`; the rest is a
 choice.
 
 Now, when a movement changes, the bones go in a straight line from the old pose to the new one in 0.1 s. They start and stop
@@ -403,11 +403,33 @@ out smoothly on top of it.
 4. **How it runs out.** From that difference and that speed to nothing, without a jump in the pose or its speed at the
    begin, and without one in pose, speed or acceleration at the end. At the end it is exactly nothing.
 5. **How long.** The length of the change of today, times a factor: 1.5 unless told otherwise, 1 to 3. A change with length 0
-   stays at once. An animation with a `Hit` has no remainder left at its `Hit`: shorten it when needed.
+   stays at once. An animation with a `Hit` has no remainder left at its `Hit`: shorten it when needed. More below.
 6. **A new change while a remainder still runs:** begin again from what was last shown, remainder included. Remainders do
-   not pile up.
+   not pile up. The new one takes no less time than point 5 says for everything that still fades, also what began to fade
+   earlier.
 7. **Growing.** A fast bone first goes on a little, so its remainder grows before it shrinks. Limit the speed taken along so
    that it grows at most 15 degrees (or 5 units).
+
+**How long, for each bone.** The factor times the longest time that a fade or change of today still goes on for this bone,
+seen from the moment the remainder begins. Every animation that has a track for the bone and still fades in or out counts,
+with what is left of its time:
+
+- also when its fade began in an earlier step;
+- also when another animation with a higher priority was over it in the last shown pose, or is over it now.
+
+The `Hit` of point 5 still cuts it short. A change of length 0 with nothing else fading stays at once.
+
+Why: in a fight a block of 0.2 s fades out while a blow starts with a change of 0.023 s. Today the block has the higher
+priority on the shield arm, so that arm takes the whole 0.2 s. It must take as long here, also when the block stops one step
+before the blow, or a block hit was shown over it. The largest turn of the left upper arm in one step of 1/60 s, in degrees
+`[measured]`:
+
+| Order | Now | With 0.023 s only | With this rule |
+|---|---|---|---|
+| block stops and blow starts in the same step | 12.6 | | 10.0 |
+| a block hit was shown one step first | 12.6 | 38.8 | as the first |
+| the block stops one step before the blow | 12.1 | 38.8 | as the first |
+| no block that fades (stopped with 0) | 51.1 | 38.8 | 38.8 |
 
 ### 11.3 When there is no remainder
 
@@ -415,7 +437,10 @@ out smoothly on top of it.
 - The clock stands still or was set: no time passes for a remainder either. Speeds count in clock time, so 30, 60 and 144
   pictures a second give the same curve.
 - A loaded save, and a new binding for a bone that was not there before: at once.
-- A bone about which the aim says nothing: stays as it is, as in 6.3.
+
+**A bone about which the aim says nothing,** because only the old animation moved it: its aim is the pose it has at the
+change, standing still. The speed that was in it runs out as a remainder, so it comes to rest instead of halting. It goes on a
+little and comes back. After that nothing moves it, as in 6.3.
 
 ### 11.4 What the game asks for
 
@@ -454,4 +479,5 @@ From walking to running is not softer: the jolts there belong to running itself.
 3. No change more than 5% above the largest of "now" and "movement alone".
 4. At every `Hit` the pose with and without the remainder is the same within the limits of chapter 4.
 5. 30, 60 and 144 steps a second: the shown pose at the same moment within 1 degree.
-6. How it looks is for the maintainer to say.
+6. A block that ends and a blow that starts, in the first three orders of 11.2: no step of either arm larger than now.
+7. How it looks is for the maintainer to say.

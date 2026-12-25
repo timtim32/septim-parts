@@ -743,9 +743,172 @@ TEST_CASE("soft: between a start and its first step a bone stays, and one that n
     player.Stop(1);
     player.Step(0.05);
     Shown(player);
-    player.Stop(3, 0.1);
+    player.Stop(3, 0);
     player.Step(0.06);
     CHECK(!Shown(player)[ARM].hasTurn);
+}
+
+TEST_CASE("soft: a bone that only the old movement had comes to rest where it was, and does not halt")
+{
+    const auto fast = Made({2, true, 0, 60, 1, {ROOT, BODY, ARM, HAND, LEG}, 20, 0, {}}),
+               legs = Made({1, true, 0, 5, 1, {ROOT, BODY, LEG}, 20, 0, {}}),
+               other = Made({1, true, 40, 5, 1, {ROOT, BODY, ARM, HAND, LEG}, 20, 0, {}});
+    std::vector<double> farthest;
+    for (const int rate : {30, 60, 144})
+    {
+        Player player;
+        const Id a = player.Add(fast), b = player.Add(legs), c = player.Add(other);
+        player.SetSoftChanges(1.5);
+        player.Start(a);
+        Bones before, last;
+        const int stops = rate * 3 / 2; // There the arm goes fast.
+        for (int i = 0; i <= stops; ++i)
+        {
+            player.Step(static_cast<double>(i) / rate);
+            before = last;
+            last = Shown(player);
+        }
+        const Pose begins = last[ARM];
+        Vector speed = Turned(before[ARM].turn, last[ARM].turn);
+        CHECK(Length(speed) * rate > 150);
+        player.CrossFade(a, b, Over(0.2));
+        player.Step(1.5); // The same moment again, so that it begins here.
+        CHECK(Apart(Shown(player)[ARM], begins) < 0.001);
+        double far = 0;
+        int steps = 0;
+        for (int i = stops + 1; i <= stops + rate; ++i)
+        {
+            player.Step(static_cast<double>(i) / rate);
+            const Bones shown = Shown(player);
+            CHECK(!Aims(player)[ARM].hasTurn); // The animations say nothing about it.
+            if (!shown[ARM].hasTurn)
+                break; // And then the bone stays as it is.
+            const Vector now = Turned(last[ARM].turn, shown[ARM].turn);
+            CHECK(Length({now[0] - speed[0], now[1] - speed[1], now[2] - speed[2]}) * rate * rate < 4500);
+            speed = now;
+            far = std::max(far, Apart(shown[ARM], begins));
+            last = shown;
+            ++steps;
+        }
+        CHECK(std::abs(steps - 0.3 * rate) <= 1);
+        CHECK(Apart(last[ARM], begins) < 0.001);
+        CHECK(far > 3);
+        CHECK(far < 15.01);
+        farthest.push_back(far);
+
+        // Something moves it again while it still comes to rest: it goes on from there, at the speed it had.
+        player.Start(a, Over(0));
+        for (int i = 0; i <= stops; ++i)
+        {
+            player.Step(3 + static_cast<double>(i) / rate);
+            Shown(player);
+        }
+        player.CrossFade(a, b, Over(0.2));
+        player.Step(4.5);
+        Shown(player);
+        player.Step(4.51);
+        const Pose one = Shown(player)[ARM];
+        player.Step(4.52);
+        const Pose two = Shown(player)[ARM];
+        player.Start(c, Over(0.2));
+        player.Step(4.53);
+        const Pose three = Shown(player)[ARM];
+        const Vector was = Turned(one.turn, two.turn), is = Turned(two.turn, three.turn);
+        CHECK(Length(was) > 0.7);
+        CHECK(Length({was[0] - is[0], was[1] - is[1], was[2] - is[2]}) < 0.4);
+    }
+    CHECK(std::fabs(farthest[0] - farthest[2]) < 0.5);
+    CHECK(std::fabs(farthest[1] - farthest[2]) < 0.5);
+}
+
+// A block fades out while a blow starts with a much shorter change. Today the block lies over the blow on this arm.
+TEST_CASE("soft (6): a change takes as long as anything still fades, in whatever order a block ends and a blow starts")
+{
+    const auto stands = Made({2, true, 0, 2, 1, {ROOT, BODY, ARM, HAND, LEG}, 20, 0, {}}),
+               block = Made({1, true, -60, 2, 1, {ARM, HAND}, 40, 0, {}}),
+               blockHit = Made({0.6f, false, -58, 4, 1, {ARM, HAND}, 45, 0, {}}),
+               blow = Made({0.9f, false, 50, 20, 1, {ARM, HAND}, 30, 0, {{0.6f, "Hit"}}});
+    enum Order
+    {
+        TOGETHER,
+        HIT_SHOWN_FIRST,
+        BLOCK_ENDS_FIRST,
+        NO_FADE,
+    };
+    std::array<double, 4> now{}, softer{};
+    std::array<int, 4> steps{};
+    for (const Order order : {TOGETHER, HIT_SHOWN_FIRST, BLOCK_ENDS_FIRST, NO_FADE})
+        for (const double factor : {0.0, 1.5})
+        {
+            Player player;
+            player.Add(stands);
+            for (const auto& movement : {block, blockHit, blow})
+                player.Add(movement);
+            player.SetSoftChanges(factor);
+            player.Start(0);
+            player.Start(1);
+            Bones last;
+            double most = 0;
+            for (int i = 0; i < 90; ++i)
+            {
+                if (i == 59 && order == HIT_SHOWN_FIRST)
+                    player.ChangeFromPose(2, last.data(), last.size(), Over(0.1));
+                if (i == 59 && order == BLOCK_ENDS_FIRST)
+                    player.Stop(1, 0.2);
+                if (i == 60)
+                {
+                    if (order != BLOCK_ENDS_FIRST)
+                        player.Stop(1, order == NO_FADE ? 0 : 0.2);
+                    player.Stop(2, 0);
+                    player.ChangeFromPose(3, last.data(), last.size(), Over(0.023));
+                }
+                player.Step(i / 60.0);
+                const Bones shown = Shown(player);
+                most = i > 0 ? std::max(most, Apart(shown[ARM], last[ARM])) : 0;
+                if (factor > 0 && i >= 60)
+                    steps[order] += Same(shown[ARM], Aims(player)[ARM]) ? 0 : 1;
+                last = shown;
+            }
+            (factor > 0 ? softer : now)[order] = most;
+        }
+    for (const Order order : {TOGETHER, HIT_SHOWN_FIRST, BLOCK_ENDS_FIRST})
+    {
+        CHECK(softer[order] <= now[order]);
+        CHECK(std::fabs(softer[order] - softer[TOGETHER]) < 1);
+        CHECK(std::abs(steps[order] - 18) <= 1); // 1.5 times 0.2 seconds.
+    }
+    CHECK(steps[NO_FADE] <= 3);
+    CHECK(softer[NO_FADE] > 2 * softer[TOGETHER]);
+}
+
+TEST_CASE("soft: a fade that ends sooner does not make a change longer, and none at all leaves it at once")
+{
+    const auto movements = Movements();
+    const auto stepsApart = [&](double fadeOfLegs, int stepsBefore, double length)
+    {
+        Player player;
+        for (const auto& movement : movements)
+            player.Add(movement);
+        player.SetSoftChanges(1.5);
+        player.Start(0);
+        int apart = 0;
+        for (int i = 0; i < 160; ++i)
+        {
+            if (i == 60 - stepsBefore)
+                player.CrossFade(0, 1, Over(fadeOfLegs)); // Of the whole body, so of the arms as well.
+            if (i == 60)
+                player.Start(4, Over(length));
+            player.Step(i / 60.0);
+            const Bones shown = Shown(player);
+            apart += i >= 60 && !Same(shown[ARM], Aims(player)[ARM]) ? 1 : 0;
+        }
+        return apart;
+    };
+    const auto near = [](int steps, double seconds) { return std::abs(steps - seconds * 60) <= 1.5; };
+    CHECK(near(stepsApart(0.1, 3, 0.2), 0.3));
+    CHECK(near(stepsApart(0.4, 6, 0.1), 0.475)); // 0.317 seconds of it were left at the last pose before.
+    CHECK(near(stepsApart(0.4, 6, 0), 0.475));
+    CHECK_EQ(stepsApart(0.1, 20, 0), 0);
 }
 
 TEST_CASE("soft: from a pose that nobody made, a bone comes from where the caller says it is")

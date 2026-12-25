@@ -205,6 +205,7 @@ private:
         bool hasSpeed = false;  // A change comes, and this is how fast it went before that.
         std::array<float, 7> speed{};
         detail::Remainder remainder;
+        Pose rest; // Where it comes to rest, when nothing says where it should be any more.
     };
     using Moments = std::array<double, MOST>;
 
@@ -234,6 +235,7 @@ private:
     void KeepPace(double passed) noexcept;
     void Around(bool ahead, Moments& early, Moments& late) const noexcept;
     double UntilHit(const Slot& slot) const noexcept;
+    double StillFades(std::size_t bone, double since) const noexcept;
     bool IsFresh() const noexcept;
     void BeforeChange(Id id, double length) noexcept;
     void Renumber(const std::vector<std::int32_t>& before, const std::vector<std::int32_t>& now) noexcept;
