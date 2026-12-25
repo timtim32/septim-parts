@@ -27,6 +27,7 @@ themselves, as long as the folders of this repository stay together.
 | `-DLAMPS=n`, 1 to 8, the same for both halves | room for so many lamps. A draw says how many there are |
 | `-DGLOW`, pixel half of the ground | layers can have a glow picture |
 | `-DFAR`, pixel half of the ground | the far picture comes over the piece. Only for the pieces that reach that far: see "Use" |
+| `-DCROWNS`, pixel half of the ground and of grass | the shadow of tree crowns of the old game: see "Under trees" |
 | `-DOWN_FACING`, vertex half of grass | light by how the tuft's own corner faces, which it then reads, and not by the slope below the tuft |
 | `-DMIRROR`, pixel half of the far ground | the middle of the loaded square is left out. For the mirror of water |
 
@@ -47,6 +48,7 @@ themselves, as long as the folders of this repository stay together.
 | `GrassNumbers` | 80 | draw of grass |
 | `Grass` | 64 | kind of grass and frame |
 | `Copy` | 32 | tuft that stands somewhere, when the grass is made |
+| `Crowns` | 32 | frame, or piece when each has a space of its own. Only with `-DCROWNS` |
 
 **The rows of a mesh** can be smaller than the 104 bytes of the game. The shader reads floats, and the card makes them out of anything: weights
 of one byte (`R8G8B8A8_UNORM`), the ways and the colour of four bytes. That is 40 bytes for a corner. Bind no weights when a piece has one
@@ -112,6 +114,27 @@ vkCmdDrawIndexed(commands, corners, copies.size(), 0, 0, 0); // The tuft itself 
   and how late the tuft is.
 - A size over 16 is held at 16. A number that makes no sense gives a tuft that is wrong or not there, and nothing worse.
 
+### Under trees
+
+The shadow of tree crowns is for the old look only. A program that has shadows of its own leaves `-DCROWNS` out, and then the shaders are byte for
+byte what they were without it. It gives two pictures, the mask and the pattern, and these numbers:
+
+```cpp
+const float corner[2] = {west - pieceX, south - pieceY}; // Of the loaded square, in the space of the piece.
+const double sway[2] = {swayX + pieceX, swayY + pieceY}; // Whole repeats are taken off, so it stays sharp far away.
+SetCrowns(piece, rows.Put(septim::common::CrownsOf(corner, 20480, sway, 512)));
+// Before rows.Put(piece). The same for a Grass, with the strength behind the 512.
+```
+
+- **Ground** reads both with its one sampler, at `CROWN_MASK` and `CROWN_PATTERN` (31 and 32). The openings of a program that also uses those numbers can move
+  the two: `-DCROWN_BINDING=40` puts them at 40 and 41.
+- **Grass** has a sampler for each picture, because the pattern repeats and the tuft does not. They are at `GRASS_CROWN_MASK` and `GRASS_CROWN_PATTERN`.
+- **No trees, no shadow:** where there is no mask, or the player has set the repeat to 0, take the shader without `-DCROWNS`. With it, a repeat of 0
+  gives no shadow either, but both pictures must be there.
+- It comes on top of `SunLeft` of the program, and `End` gets the sun with both in it. `sunLeft` is only what the program gave.
+- **For other parts:** the sum and both places are in [common/shaders/crowns.glsl](../common/shaders/crowns.glsl), and the numbers in
+  `Frame.h`. In the old game things, bark and people have the same shadow.
+
 ### What a program can hang in
 
 `openings.glsl` holds functions for what Septim adds itself: a shadow of the sun that may tint what is left, the shadow of each lamp, light of
@@ -124,7 +147,7 @@ By itself all this adds nothing. To add something, write an `openings.glsl` of y
 
     glslc -I my/shaders -I ground/shaders ground/shaders/ground.frag -o ground.frag.spv
 
-It may use the sets from 2 on, the bindings of set 1 from 31 on, and more push constants behind the 80 bytes. An output of its own goes to
+It may use the sets from 2 on, the bindings of set 1 from 31 on (from 33 on with `-DCROWNS`), and more push constants behind the 80 bytes. An output of its own goes to
 location 1 or later. It differs from the one of `things` in one way: `SunLeft` gives a colour and not one number.
 
 ## Design
@@ -169,28 +192,33 @@ drew it, and worked out slowly from what the vertex half gives.
 
     python3 -I ground/tools/compare_cases.py build/ground/ground_case FOLDER
 
-| Recorded draws: 13 of ground, 5 of far ground, as parts of the middle brightness | Allowed | Worst on the card |
+| Recorded draws: 17 of ground, 5 of far ground, as parts of the middle brightness | Allowed | Worst on the card |
 |---|---:|---:|
 | Covered pixels that differ | 1 % | 0 % |
-| The colour of the whole | 2 % | 1.0 % (`ground-torch-two`), all others 0.3 % |
-| Blocks of 8 x 8 pixels | 2.5 % | 1.0 %, all others 0.3 % |
-| Single pixels | 7 % | 1.1 %, all others 0.4 % |
+| The colour of the whole | 2 % | 1.8 % (`ground-crowns-layers`), 1.0 % (`ground-torch-two`), all others 0.3 % |
+| Blocks of 8 x 8 pixels | 2.5 % | 1.9 % and 1.0 %, all others 0.3 % |
+| Single pixels | 7 % | 1.9 % and 1.1 %, all others 0.4 % |
 | Corners | 0.01 pixel | 0.0022 |
+
+The 1.8 % is one spot around four corners with a weight above 1, and not the shadow: 0.05 % without it. See [QUESTIONS.md](QUESTIONS.md).
 
 With lamps and glow that means with the one difference above put in. All 360 single points are right: the worst is 0.4 % off, in fog, where 2 % is
 allowed.
 
-| Recorded draws of grass, 5 | Allowed | Worst on the card |
+| Recorded draws of grass, 7 | Allowed | Worst on the card |
 |---|---:|---:|
 | Covered pixels that differ | 8 % | 2.5 % |
 | The colour of the whole | 3.5 % | 0.5 % |
 | Blocks of 8 x 8 pixels | 4 % | 1.4 % |
 | Single pixels | 10 % | 4.2 % |
-| Corners | 0.01 pixel | 0.0079 |
+| Corners | 0.01 pixel | 0.0080 |
 
 All 100 single points of grass are right: at most 0.4 % off, and corners at most 0.009 units, where 0.1 is allowed. The program for them is `grass_case`:
 
     python3 -I ground/tools/compare_grass.py build/ground/grass_case FOLDER
+
+**Under trees:** four of the draws of ground and two of grass have the shadow of tree crowns. The 120 single points for it are right too: their
+colour at most 0.1 % off, and the places in both pictures at most 0.00006, where 0.0001 is allowed.
 
 **Time on the card,** M5 Pro. One made-up piece close by that fills a picture of 1920 x 1080, so 2,073,600 pixels, with pictures of 512 x 512
 from the game. "Patches": each layer lies in patches of its own, as in most of the game. "Everywhere": every layer above the lowest
@@ -210,6 +238,17 @@ covers half of what is below it, in every pixel, which is the worst.
 - Nine layers in patches cost no more than six: more of them lie over the lower ones, and those are not read then.
 - The loops over the lamps have a fixed length, also when a draw has fewer lamps than there is room for. A loop that stopped at the number of the draw
   took 1.3 to 1.5 times as long with 1 lamp and 2.5 to 5 times as long with 8.
+
+The shadow of tree crowns over the same picture, no lamp. Measured on a busier card, two rounds, so both numbers are given:
+
+| Microseconds | 1 layer | 3 | 6 | 9 |
+|---|---:|---:|---:|---:|
+| Patches, without it | 30 and 39 | 58 and 76 | 101 and 150 | 114 and 159 |
+| Patches, with it | 52 and 50 | 79 and 92 | 185 and 180 | 188 and 189 |
+| Everywhere, without it | 31 and 34 | 72 and 92 | 154 and 217 | 232 and 284 |
+| Everywhere, with it | 63 and 59 | 125 and 124 | 246 and 250 | 313 and 312 |
+
+That is `ground_case near` with `ground-nine` and `ground-crowns`. A recorded draw of grass takes 0.3 to 1.1 microseconds more with it.
 
 A whole field: 100 pieces of 17 x 17 corners around the eye, five by five cells, that cover 1,244,404 pixels of the same picture. The pieces at
 the edge go over into the far picture.
@@ -236,6 +275,7 @@ each. Every one is the quickest of 15 passes, and for the field the middle one o
 
 So drawing it solid is no quicker on this card. While other programs kept the card busier, all four took 0.74 to 0.80 ms. One recorded draw of 228 copies takes 9 to 25 microseconds.
 
-**No recording has** the hills in the mirror of water, more than one lamp, glow with a lamp, or grass that fades. `ground_card_tests` has made-up ones of each.
+**No recording has** the hills in the mirror of water, more than one lamp, glow with a lamp, or grass that fades, nor the shadow of tree crowns together with lamps, glow or the far picture.
+`ground_card_tests` has made-up ones of each, but for the shadow of crowns in the mirror.
 
 **Not checked:** in the game, on another real card, and next to the old shaders for time.
