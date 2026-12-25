@@ -32,7 +32,9 @@ namespace bodies
 constexpr int PARTS = 2;             // Of a step. With whole steps thin floors do not hold what falls fast.
 constexpr float SPINS_OVER = 3;      // Things pass the top spin of their file in today's game, up to this many times.
 constexpr float LEAST_BOUNCE = 0.2f; // Metres a second: what comes down slower does not come up again.
-constexpr float SLACK = 0.001f;      // Metres that things may stay in each other. With 0.005 a high stack slides apart.
+// Units. What is deeper in each other goes apart no faster than from this depth: it slides, and does not jump.
+constexpr float EASES_FROM = 0.5f;
+constexpr float SLACK = 0.001f; // Metres that things may stay in each other. With 0.005 a high stack slides apart.
 // Metres and radians that two bodies may move while Jolt uses their old touches again. Its own 0.001 and 0.035 make
 // everything round roll on for ever, and with 0 a high stack slides apart.
 constexpr float SAME_PLACE = 2e-5f, SAME_TURN = 3.5e-3f;
@@ -248,6 +250,7 @@ struct World::Inside
         physics.mMinVelocityForRestitution = LEAST_BOUNCE;
         physics.mNumVelocitySteps = ROUNDS;
         physics.mPenetrationSlop = SLACK;
+        physics.mMaxPenetrationDistance = EASES_FROM * its.unit;
         physics.mSpeculativeContactDistance = LOOKS_FURTHEST;
         physics.mLinearCastThreshold = LOOKS_FROM;
         physics.mLinearCastMaxPenetration = SINKS;
@@ -326,11 +329,13 @@ struct World::Inside
         return JPH::Vec3::sMax(bounds.mMin.Abs(), bounds.mMax.Abs()).Length();
     }
 
-    static void Settle(Kept& its, const JPH::Body& body)
+    static void Settle(Kept& its, JPH::Body& body)
     {
         its.restMiddle = body.GetCenterOfMassPosition();
         its.restTurn = body.GetRotation();
         its.restFor = 0;
+        if (!body.IsStatic())
+            body.ResetSleepTimer(); // Jolt counts too.
     }
 
     void Deepen(const JPH::Body& body, float depth)

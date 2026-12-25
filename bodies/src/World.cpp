@@ -572,7 +572,10 @@ bool World::SetMotion(BodyId body, Motion motion)
     inside->Bodies().SetMotionType(its->GetID(), TypeOf(motion), JPH::EActivation::DontActivate);
     inside->Bodies().SetObjectLayer(its->GetID(), LayerOf(motion));
     if (motion == Motion::Loose)
+    {
+        Inside::Settle(kept, *its); // The time in which it was held is no time at rest, or it falls asleep in the air.
         inside->WakeIt(*its);
+    }
     if (motion == Motion::Loose && stuck)
     {
         its->SetLinearVelocityClamped(To(before.speed, inside->settings.unit));

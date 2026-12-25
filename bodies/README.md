@@ -118,6 +118,8 @@ world.AddJoint(knee);
   for what stands still, because the two have nothing to tell each other.
 - **Zones** remember who is near them. After a step only who moved or was changed is measured again; of the others only `Meetings` is asked. So a zone in
   which nothing happens costs next to nothing.
+- **What starts deep in each other** goes apart by about 0.6 units in a step ([Inside.h](src/Inside.h), `EASES_FROM`). Jolt would take a fifth of the depth at once, again and again, and
+  the stones of a bridge jumped 6 units when they were let go.
 - **Falling asleep**: Jolt has one time for everything; here each body has its own. The part looks itself how long each body stayed in its place, or crept
   so slowly that nobody sees it, and Jolt only sees to it that what touches falls asleep together.
 - **Touches are used again only while two bodies hardly moved**, 0.02 millimetre: of something that rolls the old point lies behind its middle and

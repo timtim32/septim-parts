@@ -267,6 +267,7 @@ public:
     bool SetShape(BodyId body, const Shape& shape);
 
     // Still, or let go: with the speed that it had when it was driven. To loose only what has a weight, and no mesh.
+    // The parts of a trap are let go one after the other between two steps, and then fall together.
     bool SetMotion(BodyId body, Motion motion);
     // Only of what is driven: be there after the next step, at the speed that takes. Without it, it stands.
     bool Drive(BodyId body, const Place& place);
