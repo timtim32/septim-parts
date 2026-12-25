@@ -22,3 +22,7 @@ shader_compile(${from}/smaller.frag smaller_along.frag -DINTO=1)
 shader_compile(${from}/average.frag average_along.frag -DINTO=1)
 end_shaders(after_effects tests/TestCard.cpp)
 shader_tool(after_effects_case after_effects tools/AfterEffectsCase.cpp)
+# Draws the steps that run in every picture as a program does, pass after pass: whether fewer passes give the same, and the time.
+shader_tool(after_effects_row after_effects tools/AfterEffectsRow.cpp)
+target_link_libraries(after_effects_row PRIVATE Vulkan::Vulkan)
+add_test(NAME after_effects_row COMMAND after_effects_row same)

@@ -354,6 +354,7 @@ One row per source file. "Contact" is any earlier contact of the author with the
 | `after-effects/tests/TestCard.cpp` | timtim32, with Claude, session `render-part` | Own, begun as `sky/tests/TestCard.cpp`; what it expects follows from `after-effects/BEHAVIOUR.md` | None |
 | `after-effects/tests/Steps.h` | timtim32, with Claude, session `render-part` | Own | None |
 | `after-effects/tools/AfterEffectsCase.cpp` | timtim32, with Claude, session `render-part` | Own, begun as `sky/tools/SkyCase.cpp`; the layout of the recordings of the describing side | None |
+| `after-effects/tools/AfterEffectsRow.cpp` | timtim32, with Claude, session `render-part` | Own, begun as `common/tests/card/Card.cpp`; the public specification of Vulkan | None |
 | `after-effects/tools/compare_cases.py` | timtim32, with Claude, session `render-part` | Own, begun as `sky/tools/compare_cases.py`; calls the `compare.py` of the describing side, nothing copied from it | None |
 | `overlays/include/septim/overlays/Overlays.h` | timtim32, with Claude, session `render-part` | `overlays/BEHAVIOUR.md` | None |
 | `overlays/shaders/small.glsl` | timtim32, with Claude, session `render-part` | `overlays/BEHAVIOUR.md`; the public specification of GLSL | None |
