@@ -110,6 +110,36 @@ same one, so waves run over the field. The strength is 5 to 125 units, by the we
 - Fog is worked out at the corners and lies over the light. It leaves the alpha alone. `[point]`
 - Grass is mixed over what is there, is tested for depth and writes depth. Both sides are drawn. `[code]`
 
+## The shadow of tree crowns
+
+Under trees the old game lays a picture of leaves over ground and grass, that takes light of the sun away. It is not a real shadow: it does
+not know which tree stands where the sun comes from. It belongs to the old look only, where Septim's own shadows of the sun are off. So
+it is off unless the program asks for it, and then nothing else changes. `[own]`
+
+For red, green and blue apart: **what is left of the sun = 1 + strength x mask x (pattern - 1)**. The **mask** says from 0 to 1 how much crown there
+is above a place, and the **pattern** is a colour from 0 to 1: leaves with light between them. The strength is 1 on ground, and on grass a
+number of the player. `[code]`
+
+| Sun 1 from straight above, sky 0.2, all white, strength 1 | Comes out |
+|---|---:|
+| Mask 0, any pattern | 1.2 |
+| Mask 1, pattern 0, 0.5, 1 | 0.2, 0.7, 1.2 |
+| Mask 0.5, pattern 0, 0.5, 1 | 0.7, 0.95, 1.2 |
+| Mask 0.8, pattern 0.25 | 0.6 |
+
+- **Only the sun gets less:** not the sky, lamps, glow or fog. `[point]` `[code]`
+- The same for all layers of a piece. `[card]` The far picture and the far ground do not have it. `[code]`
+- In the mirror of water it is there as outside it. `[code]`
+
+Both pictures lie flat on the world, seen from above; height and slope do not count. `[point]`
+
+- **Mask:** once over the loaded square, usually 20480 units wide, with north at the top. Smooth, without smaller sizes, held at the edges. `[counted]`
+- **Pattern:** repeats every 512 units, or what the player has set, and lies the other way round: down goes north. Smooth, also between the sizes,
+  with up to 8 samples when seen on edge. `[card]` It sways a little, by two numbers that are the same for the whole picture. The program
+  works them out. When the 512 is 0 there is no shadow. `[code]`
+- **On grass** the place is that of the blade, after its turn and the wind, and not that of the root. One tuft can be half in the light. `[point]`
+- The picture of a tuft does not repeat, or there are blades that do not belong there. That holds for all grass. `[card]`
+
 ## What Septim adds itself
 
 A shadow of the sun that may tint what is left, shadows of the lamps, light of the sky by direction, and light such as that of lava. They are
