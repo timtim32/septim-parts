@@ -348,6 +348,7 @@ One row per source file. "Contact" is any earlier contact of the author with the
 | `after-effects/shaders/local_map.frag` | timtim32, with Claude, session `render-part` | `after-effects/BEHAVIOUR.md`; the public specification of GLSL | None |
 | `after-effects/shaders/functions.glsl` | timtim32, with Claude, session `render-part` | `after-effects/BEHAVIOUR.md` | None |
 | `after-effects/shaders/where.glsl` | timtim32, with Claude, session `render-part` | Own | None |
+| `after-effects/shaders/mean.glsl` | timtim32, with Claude, session `render-part` | Own, taken out of `after-effects/shaders/smaller.frag`; the public specification of GLSL | None |
 | `after-effects/shaders/whole.vert` | timtim32, with Claude, session `render-part` | Own | None |
 | `after-effects/tests/TestAfterEffects.cpp` | timtim32, with Claude, session `render-part` | Own; what it expects follows from `after-effects/BEHAVIOUR.md` | None |
 | `after-effects/tests/TestCard.cpp` | timtim32, with Claude, session `render-part` | Own, begun as `sky/tests/TestCard.cpp`; what it expects follows from `after-effects/BEHAVIOUR.md` | None |
