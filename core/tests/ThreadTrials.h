@@ -1,4 +1,4 @@
-// The trials of core/THREADS.md for locks and signals, and three of our own. The tests do them in short, and the
+// The trials of core/THREADS.md for locks and signals, and four of our own. The tests do them in short, and the
 // program threads_trials does them for as long as you like. Each says whether it went well, and ends the program when
 // it stands still.
 #ifndef SEPTIM_CORE_THREAD_TRIALS_H
