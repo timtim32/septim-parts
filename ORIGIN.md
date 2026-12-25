@@ -417,6 +417,7 @@ One row per source file. "Contact" is any earlier contact of the author with the
 | `bodies/tools/Shots.cpp` | timtim32, with Claude (session `bodies-part`) | The describing side's chapter on arrows, and how its files are laid out | None |
 | `bodies/tools/Cases.cpp` | timtim32, with Claude (session `bodies-part`) | The describing side's page about its files | None |
 | `bodies/tools/compare.py` | timtim32, with Claude (session `bodies-part`) | The describing side's page about its files | None |
+| `bodies/tools/far.py` | timtim32, with Claude (session `bodies-part`) | The describing side's page about its files | None |
 | `bodies/tests/Places.h` | timtim32, with Claude (session `bodies-part`) | Own; the places are made up | None |
 | `bodies/tests/Man.h` | timtim32, with Claude (session `bodies-part`) | Own; the man is made up | None |
 | `bodies/tests/TestArrows.cpp` | timtim32, with Claude (session `bodies-part`) | Own; the size, weight and speeds of an arrow are those of the describing side's chapter | None |
@@ -425,6 +426,7 @@ One row per source file. "Contact" is any earlier contact of the author with the
 | `bodies/tests/TestWorld.cpp` | timtim32, with Claude (session `bodies-part`) | `bodies/BEHAVIOUR.md`; the places are made up | None |
 | `bodies/tests/TestThrows.cpp` | timtim32, with Claude (session `bodies-part`) | `bodies/BEHAVIOUR.md`; the places are made up | None |
 | `bodies/tests/TestPeople.cpp` | timtim32, with Claude (session `bodies-part`) | `bodies/BEHAVIOUR.md`; the places are made up | None |
+| `bodies/tests/TestFar.cpp` | timtim32, with Claude (session `bodies-part`) | `bodies/BEHAVIOUR.md`; the places are made up | None |
 | `bodies/tests/TestPulls.cpp` | timtim32, with Claude (session `bodies-part`) | `bodies/BEHAVIOUR.md`; the places are made up | None |
 | `bodies/tests/TestSaves.cpp` | timtim32, with Claude (session `bodies-part`) | `bodies/BEHAVIOUR.md`; the places are made up | None |
 | `bodies/tests/TestJoints.cpp` | timtim32, with Claude (session `bodies-part`) | `bodies/BEHAVIOUR.md`; the man and the chains are made up | None |
