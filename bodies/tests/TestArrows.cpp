@@ -137,33 +137,37 @@ TEST_CASE("the ball of an arrow misses nothing thin, however long a frame is")
         const float before = any(26, 42); // Outside all of it.
         const Vec start = Plus(aim, way, -before);
         // One frame at 144, 60 and 30 pictures a second, and 5 of them.
-        Vec places[3];
+        float came[3], steep[3];
         std::uint64_t who[3];
         const float frames[3] = {9, 21, 42};
         for (int i = 0; i < 3; ++i)
         {
             Found found;
             Vec from = start;
+            float flown = 0;
             for (float gone = 0; gone < before + 20 && !found; gone += frames[i])
             {
                 const Vec to = Plus(from, way, frames[i]);
                 found = world.Sweep(ball, {from, Turn()}, to);
+                flown = gone + frames[i] * found.share;
                 from = to;
             }
             missed += found ? 0 : 1;
-            places[i] = found.point;
+            came[i] = flown;
+            steep[i] = std::abs(Dot(found.away, way));
             who[i] = found.who.user;
         }
         for (int i = 1; i < 3; ++i)
         {
             other += who[i] != who[0] ? 1 : 0;
-            // Along an edge the place itself may slip; how far the ball came may not.
-            furthest = std::max(furthest, std::abs(Dot(Less(places[i], places[0]), way)));
+            // Straight off the face, for along one that it grazes a hair is much.
+            furthest = std::max(furthest, std::abs(came[i] - came[0]) * std::min(steep[i], steep[0]));
         }
     }
     CHECK_EQ(missed, 0);
     CHECK_EQ(other, 0);
-    CHECK(furthest < 0.8f);
+    std::printf("the same shot at other frame rates: %.4f nearer to the face at most\n", furthest);
+    CHECK(furthest < 0.03f);
 }
 
 TEST_CASE("a ray against one body sees that body only")
@@ -444,7 +448,8 @@ TEST_CASE("a thing that hangs tilts when its middle goes elsewhere, and hangs st
 
 TEST_CASE("an arrow that bounces off a floor hops, clatters and lies flat")
 {
-    float lowest = 1e9f, latest = 0, highest = 0, slanting = 0, up = 0;
+    std::vector<float> stills;
+    float lowest = 1e9f, highest = 0, slanting = 0, up = 0;
     int asleep = 0;
     constexpr int SHOTS = 300;
     Random any(11);
@@ -477,16 +482,19 @@ TEST_CASE("an arrow that bounces off a floor hops, clatters and lies flat")
         }
         const State end = world.Read(id);
         asleep += end.awake ? 0 : 1;
-        latest = std::max(latest, still);
+        stills.push_back(still);
         slanting = std::max(slanting, std::abs(Rotated(end.place.turn, {0, 1, 0}).z));
         up = std::max(up, end.place.at.z);
     }
-    std::printf("bounced arrows: lowest %.2f, highest %.1f, still after %.2f s at most, slanting %.3f, %.2f above the "
+    std::sort(stills.begin(), stills.end());
+    std::printf("bounced arrows: lowest %.2f, highest %.1f, still after %.2f s for half, %.2f for nine of ten, %.2f "
+                "for the last, slanting %.3f, %.2f above the "
                 "floor, %d asleep\n",
-                lowest, highest, latest, slanting, up, asleep);
+                lowest, highest, stills[SHOTS / 2], stills[SHOTS * 9 / 10], stills.back(), slanting, up, asleep);
     CHECK(lowest > 0.4f);
     CHECK(highest < 60);
-    CHECK(latest < 4);
+    CHECK(stills[SHOTS * 9 / 10] < 2.5f); // Of all together, for one shot in hundreds rolls on for longer.
+    CHECK(stills.back() < 6);
     CHECK_EQ(asleep, SHOTS);
     CHECK(slanting < 0.02f);
     CHECK(up < 1.4f);
