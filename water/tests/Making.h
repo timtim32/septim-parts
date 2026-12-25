@@ -69,11 +69,11 @@ public:
         return rows;
     }
 
-    Dots Waves(const std::vector<float>& rows, float now, std::uint32_t dots = 128)
+    Dots Waves(const std::vector<float>& rows, float now, std::uint32_t dots = 128, const char* pixel = "waves.frag")
     {
         const Dots across = Draw(DrawOf("waves_across.frag", Across{0, dots, now}, {}, rows), dots, ACROSS_HEIGHT);
         const card::Picture picture = PictureOf(across, dots);
-        return Draw(DrawOf("waves.frag", septim::water::Waves{dots}, {&picture}), dots, dots);
+        return Draw(DrawOf(pixel, septim::water::Waves{dots}, {&picture}), dots, dots);
     }
 
     Dots Next(const Dots& sheet, Step step, const std::vector<Press>& presses, bool wading)
@@ -88,18 +88,19 @@ public:
                     RINGS_DOTS);
     }
 
-    Dots RainOver(const Dots& sheet, const Dots& waves, std::uint32_t wavesDots, float show, float share)
+    Dots RainOver(const Dots& sheet, const Dots& waves, std::uint32_t wavesDots, float show, float share,
+                  const char* pixel = "rings.frag")
     {
         const card::Picture rings = PictureOf(sheet, RINGS_DOTS);
         card::Picture under = PictureOf(waves, wavesDots);
         under.smooth = true;
-        return Draw(DrawOf("rings.frag", Rings{show, share}, {&rings, &under}), RINGS_DOTS, RINGS_DOTS);
+        return Draw(DrawOf(pixel, Rings{show, share}, {&rings, &under}), RINGS_DOTS, RINGS_DOTS);
     }
 
-    Dots WadingRings(const Dots& sheet, float show)
+    Dots WadingRings(const Dots& sheet, float show, const char* pixel = "rings_wading.frag")
     {
         const card::Picture rings = PictureOf(sheet, RINGS_DOTS);
-        return Draw(DrawOf("rings_wading.frag", Rings{show, 1}, {&rings}), RINGS_DOTS, RINGS_DOTS);
+        return Draw(DrawOf(pixel, Rings{show, 1}, {&rings}), RINGS_DOTS, RINGS_DOTS);
     }
 
     Dots Raining(const RingKind& kind, float dropsInSecond, int steps)

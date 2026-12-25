@@ -11,6 +11,7 @@ It is 4096/3 units wide, so that three fit one piece of land exactly `[card]`, a
 - Stronger wind makes longer and steeper waves. They run with the wind, never against it, most of them straight along.
 - The height is folded: what comes below 0 is turned up, so that round hills lie between sharp creases.
 - 128 by 128 dots, or 256 by 256 for fine water: the same waves.
+- In the pictures of the old game green is turned round, to -y, for waves and for rings. Here that is a choice.
 
 How much it leans, within 25 %, and how alike the dots are, within 0.12, at 8 dots 0.25: `[card]`
 

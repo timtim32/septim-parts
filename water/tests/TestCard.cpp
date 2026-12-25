@@ -332,6 +332,32 @@ TEST_CASE("the arms behind somebody who swims are soft")
     CHECK(!maker.failed);
 }
 
+TEST_CASE("green can be turned round, for waves and for rings, and nothing else changes")
+{
+    if (!Here())
+        return;
+    Maker maker(*Here());
+    const auto turned = [](const Dots& is, const Dots& plain)
+    {
+        float worst = 0, most = 0;
+        for (std::size_t i = 0; i < is.size(); ++i)
+        {
+            worst = std::max({worst, std::fabs(is[i][0] - plain[i][0]), std::fabs(is[i][1] + plain[i][1] - 1),
+                              std::fabs(is[i][2] - plain[i][2])});
+            most = std::max(most, std::fabs(plain[i][1] - 0.5f));
+        }
+        return worst < 1e-5f && most > 0.01f;
+    };
+    const std::vector<float> rows = maker.RowsOf(DAY);
+    const Dots waves = maker.Waves(rows, 0), down = maker.Waves(rows, 0, 128, "waves_green_down.frag");
+    CHECK(turned(down, waves));
+    const Dots sheet = maker.Raining(SEA, FULL_RAIN, 40);
+    CHECK(turned(maker.RainOver(sheet, down, 128, SEA.show, 0.6f, "rings_green_down.frag"),
+                 maker.RainOver(sheet, waves, 128, SEA.show, 0.6f)));
+    CHECK(turned(maker.WadingRings(sheet, 5, "rings_wading_green_down.frag"), maker.WadingRings(sheet, 5)));
+    CHECK(!maker.failed);
+}
+
 TEST_CASE("full rain on the sea leans as in the game, and runs over from the waves")
 {
     if (!Here())

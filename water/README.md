@@ -20,6 +20,8 @@ GLSL for Vulkan 1.0 and later, in [shaders](shaders). Compile them with `glslc`,
 | `rings.frag` | 256 x 256, a colour | the sheet, and the picture of waves (smoothed, repeating) |
 
 - For who wades compile the last two with `-DWADING`; `rings.frag` then reads no waves.
+- `-DGREEN_DOWN` for `waves.frag` and `rings.frag` turns green round, as in the pictures of the old game. Take it for all of them or for none: rain is
+  mixed with the picture of waves.
 - A colour is 8 bits for each of red, green and blue, or more. The dots of the two sheets are fetched, so they need no smoothing.
 - The rows stand in the storage buffer of set 0, one for the whole frame; the pictures are the bindings of set 1; the numbers are push constants, 36 bytes at most.
 - A step reads one sheet and draws the other: keep two of them, and change them round after each step.
