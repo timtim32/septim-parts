@@ -37,6 +37,10 @@ constexpr std::uint32_t FACE_DETAIL = 9;
 // repeats.
 constexpr std::uint32_t LAYER = 8;
 constexpr std::uint32_t BAND = 9;
+// The two more of a shader with -DCROWNS: the shadow of tree crowns. The mask does not repeat and the pattern does. The
+// compiler can be given another place for the two: -DCROWN_BINDING=n, and the pattern comes behind it.
+constexpr std::uint32_t CROWN_MASK = 10;
+constexpr std::uint32_t CROWN_PATTERN = 11;
 constexpr std::uint32_t MIRROR = 1; // Of mirror.frag, in place of BUMPS: a cube.
 
 // ---- The numbers of a draw ----
@@ -69,6 +73,7 @@ using common::CutOffFor;
 // One for all things in the same place and light.
 using common::Light;
 using common::SetFog;
+using common::TurnedCrowns; // From common::TurnedCrownsOf.
 
 // One for each thing.
 struct Thing
@@ -114,12 +119,14 @@ public:
     using common::Rows::Rows;
 
     using common::Rows::Put; // Light.
-    // A thing and the lamps that shine on it, at most MOST_LAMPS. NONE, with nothing written, with more.
-    std::uint32_t Put(const Thing& thing, const Lamp* lamps = nullptr, std::uint32_t count = 0) noexcept
+    // A thing and the lamps that shine on it, at most MOST_LAMPS. NONE, with nothing written, with more. `crowns`: for
+    // a shader with -DCROWNS, which looks for it right behind as many lamps as HasLamps says.
+    std::uint32_t Put(const Thing& thing, const Lamp* lamps = nullptr, std::uint32_t count = 0,
+                      const TurnedCrowns* crowns = nullptr) noexcept
     {
         return count > MOST_LAMPS || (count > 0 && !lamps)
                    ? NONE
-                   : PutBytes(&thing, sizeof(thing), lamps, count * sizeof(Lamp));
+                   : PutBytes(&thing, sizeof(thing), lamps, count * sizeof(Lamp), crowns);
     }
     std::uint32_t Put(const Mirror& mirror) noexcept { return PutBytes(&mirror, sizeof(mirror)); }
 };

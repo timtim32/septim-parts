@@ -38,6 +38,7 @@ lies behind something else, but not when the shader may throw pixels away.
 | `-DSKIN`, the same for both halves | skin: light along its edges, and two pictures more. No shine. Not with `-DDEPTH` |
 | `-DSHINY`, beside `-DSKIN`, the same for both halves | skin that shines when the draw says `SHINE`. Not with `-DMATT` |
 | `-DHAIR`, pixel half | hair, with two pictures more. Its vertex half is one with `-DFINE`. Goes with `-DLAMPS`, `-DHOLES` and `-DADDED` only |
+| `-DCROWNS`, pixel half | the shadow of tree crowns of the old game. See "Under trees". Not with `-DHAIR` |
 | `-DMATT`, the same for both halves | no shine from the lamps; the sun still shines. Quicker for a thing without shine and with many lamps |
 
 **Room for lamps costs room between the two halves:** 22 locations for 8 lamps, 88 numbers, or 14 with `-DMATT` or with `-DSKIN` alone; `-DDEPTH` and `-DSKIN` take one more.
@@ -60,6 +61,7 @@ than in the game, and in draws of the same thing the two must not be mixed.
 | `Numbers` | 84 | draw |
 | `Light` | 48 | place: the same for all things under one sky |
 | `Thing` | 48, and 32 for each lamp | thing and frame |
+| `TurnedCrowns` | 64, right behind the thing and its lamps | the same, only with `-DCROWNS` |
 | Bones | 48 each | body and frame; the shadow maps use the same rows |
 
 ## Use
@@ -141,6 +143,23 @@ read the light, for the fog, and the bones, and **nothing at the row `thing`**. 
 on the same spot to the last bit as all others here. Tests hold both. A vertex half of your own can include `corner.glsl` and call `Give`,
 `Surface` and `SeenFrom`; those names stay.
 
+### Under trees
+
+The shadow of tree crowns is for the old look only. A program that has shadows of its own leaves `-DCROWNS` out, and then the shaders are byte for byte what they were
+without it. With it a thing brings one row more:
+
+```cpp
+// toWorld: how the thing or the body stands in the world, row by row. A size in it is fine.
+const TurnedCrowns crowns = septim::common::TurnedCrownsOf(toWorld, corner, 20480, sway, 512); // Corner and sway in the world.
+numbers.thing = rows.Put(thing, lamps, 3, &crowns); // And HasLamps(3), or the shader looks for it in the wrong place.
+```
+
+- **Its two pictures** are the mask and the pattern of `ground`, at `CROWN_MASK` and `CROWN_PATTERN` (10 and 11). The sampler of the mask stops at the edge, that of the
+  pattern repeats, is smooth between the sizes too, and takes 8 samples on edge. `-DCROWN_BINDING=n` puts them at n and n + 1.
+- **A draw that is added on top** takes `-DCROWNS` too when it has light or shine of the sun.
+- **It comes on top of `SunLeft`** of the program, and `End` gets the sun with both in it. `sunLeft` is only what the program gave.
+- **Hair, and all that is indoors,** takes the shader without it.
+
 ### What a program can hang in
 
 `openings.glsl` holds functions for what Septim adds itself: the shadow of the sun and of each lamp, light of the sky by direction, and more
@@ -202,6 +221,11 @@ a whole and 7.3 % in single pixels, where 10 % is allowed. All 210 single points
 
 **Hair,** 5 recorded draws: all right on the card, 0.4 % off or less as a whole for the three that are close by. `hair-1`, of 2,612 pixels, is 1.8 % off as a whole and 3.1 %
 in single pixels. `hair-shop`, a head far away of 109 pixels, is 8.3 % off as a whole, where its wider limits allow 15 %. All 135 single points are right.
+
+**Under trees:** the 120 single points of light of `crown-shadow-more.json` are right, less than 0.01 % off where 2 % is allowed. Its 36 places of things and bodies are too: at most
+0.00006 off in both pictures, where 0.0001 is allowed. No recorded draw has this shadow yet, and its time on the card is not measured. Both programs in one go:
+
+    python3 -I common/tools/compare_crowns.py build/things/things_case build/foliage/foliage_case FOLDER
 
 The 340 single points of light of plain things, put through both halves on the card, are all right. The worst are 6.3 % off, where the shine
 ends; 20 % is allowed there.

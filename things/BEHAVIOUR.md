@@ -124,6 +124,22 @@ The eye itself is a plain thing. On top comes a draw that adds what it mirrors: 
 - How the ball faces, the way to the eye and what is left are worked out at the corners and spread; the way to the eye is made 1 long again at the
   pixel. `[card]`
 
+## The shadow of tree crowns
+
+For the old look only, and off unless the program asks for it. The two pictures, the sum and where they are read stand in
+[ground/BEHAVIOUR.md](../ground/BEHAVIOUR.md#the-shadow-of-tree-crowns). For each colour some of the sun is left, and with that:
+
+    colour = without the sun + what is left x (with the whole sun - without the sun)
+
+- **All that comes from the sun gets less:** its light, its shine and, on skin, its light along the edge. `[point]` The shine is held at 1 first and gets less
+  after that. `[code]` Fog comes over the result.
+- **Nothing else does:** the sky, glow, and the light of lamps `[point]`; the shine of lamps, and what an eye or a thing mirrors `[code]`.
+- **Where:** at the place in the world where the corner is drawn, for a body after its bones. `[point]` So a thing that moves goes through a
+  pattern that lies still. For stone with depth it is the surface, and not where its picture is read. `[code]`
+- **Not for** hair, nor indoors, nor in a world without trees. Eyes and clothes have it. `[code]`
+
+In the old game a thing that is made larger or smaller has its shadow a little beside the true place, and larger or smaller. Here it lies right. `[own]`
+
 ## Fog
 
 From its near to its far end the thing gives way to the colour of the fog, light, shine and glow alike. Alpha does not change. The distance

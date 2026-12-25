@@ -16,6 +16,7 @@ const int WAYS = 2;
 // With -DHAIR, for the pixel half alone, it is hair; its vertex half is one with -DFINE.
 // With -DSKIN, for both halves too, it is skin: light along its edges, two pictures more, and no shine.
 // With -DSHINY beside -DSKIN, for both halves too, that skin can shine as any other thing.
+// With -DCROWNS, for the pixel half alone, it has the shadow of tree crowns.
 #ifdef HAIR
 #define FINE
 #endif
@@ -55,3 +56,4 @@ vec3 OneLong(vec3 way) { return way * inversesqrt(max(dot(way, way), 1e-12)); }
 int LampCount() { return min(int(has >> 16), LAMPS); }
 vec4 LampPlace(int lamp) { return rows[thing + 3u + 2u * uint(lamp)]; } // With 1 / the square of its reach.
 vec3 LampLight(int lamp) { return rows[thing + 4u + 2u * uint(lamp)].rgb; }
+uint Crowns() { return thing + 3u + 2u * (has >> 16); } // Behind all lamps, also those for which there is no room.
