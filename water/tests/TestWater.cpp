@@ -137,6 +137,16 @@ TEST_CASE("who wades is always in the middle of the sheet, and presses over the 
 
     CHECK(wader.Go(x + 0.4, y, line, moved)); // A tenth of a dot: still long enough to press.
     CHECK(std::fabs(line.from[0] - (128 - SHORTEST_LINE)) < 1e-4f && line.from[1] == 128);
+    x += 0.4;
+    const double root = std::sqrt(0.5); // At a slant each of the two parts is long enough, so the strip is longer.
+    CHECK(wader.Go(x - 0.4 * root, y + 0.4 * root, line, moved));
+    CHECK(std::fabs(line.from[0] - (128 + SHORTEST_LINE)) < 1e-4f);
+    CHECK(std::fabs(line.from[1] - (128 - SHORTEST_LINE)) < 1e-4f);
+    x -= 0.4 * root;
+    y += 0.4 * root;
+    CHECK(wader.Go(x + 0.2, y - 0.4, line, moved)); // The larger part counts, the other goes along.
+    CHECK(std::fabs(line.from[0] - (128 - SHORTEST_LINE / 2)) < 1e-4f);
+    CHECK(std::fabs(line.from[1] - (128 + SHORTEST_LINE)) < 1e-4f);
 
     CHECK(!wader.Go(1e6, 50, line, moved)); // Through a door: no line across the water.
     CHECK_EQ(moved[0], 256.0f);

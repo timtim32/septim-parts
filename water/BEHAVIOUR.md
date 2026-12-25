@@ -50,8 +50,8 @@ A sheet of 256 by 256 heights. In each step a dot is pulled towards its four nei
   they went, in parts of a dot, mixed between the four dots around, height and speed alike. So the rings stay where they are in the world, and get a
   little softer at each step: that makes the older arms behind a swimmer soft. Who stands still moves nothing, and nothing gets softer. `[code]`
 - They press a strip over the last half of the way of that step, with straight ends. It is 3.8 dots wide, 15 units, for every kind of water; who stands still
-  presses nothing. `[code]` It is never shorter than 0.75 dot: straight along the dots half a way of less than half a dot would lie between them, and
-  somebody slower than 120 units a second would make no rings. `[own]` In the old game they do make them, down to 45 units a second at least. `[measured]`
+  presses nothing. `[code]` It always goes at least half a dot across or down, whichever is more: straight along the dots a shorter one would lie between
+  them, and somebody slower than 120 units a second would make no rings. `[own]` In the old game they do make them, down to 45 units a second at least. `[measured]`
 - Towards the edge of the sheet, from 0.4 to 0.5 of its width from the middle, it is held flat.
   Fresh rings are steep, more than 80 degrees at the line itself; a second after somebody stops in the sea at most about 30 to 50 are left. `[own]` How much
   of it is seen is up to the surface.
