@@ -5,6 +5,9 @@
 //         The single points of light.json, group after group as they stand there: colour and alpha, four floats each.
 //     things_case moves LIGHT RESULT
 //         How far the pictures of the stones with depth in light.json move, two floats each: across and down.
+//     things_case crowns POINTS RESULT
+//         Those of crown-shadow-more.json that are no trunk, first all of "light" and then of "places": seven numbers
+//         for each, see CrownCase.h.
 //     things_case time CASE...
 //         The time on the card for one draw of each.
 //     things_case lamps CASE...
@@ -14,7 +17,7 @@
 //         The time for 500 things in one pass, made of these cases in turn and spread over a picture of 1920 x 1080:
 //         without lamps, half of them with 4 lamps, and all with 4; with one room for all or the smallest that is
 //         enough; in a random order and sorted by shader.
-#include "Recording.h"
+#include "CrownCase.h"
 #include "septim/things/Things.h"
 
 #include <algorithm>
@@ -576,6 +579,182 @@ int TimeMany(card::Card& card, char** paths, std::size_t count)
     }
     return 0;
 }
+
+// White light from straight above for a corner that faces up: its two other ways count for nothing here.
+struct CrownRow
+{
+    Three place, facing{0, 0, 1}, right{}, up{}, colour{1, 1, 1}, weights{};
+    float picture[2] = {0.5f, 0.5f};
+    std::uint8_t bones[4] = {0, 1, 2, 3};
+};
+
+struct CrownPoint
+{
+    CrownRow row{};
+    Light light{};
+    Thing thing{};
+    TurnedCrowns crowns{};
+    Lamp lamp{};
+    std::vector<float> bones;
+    std::string kind; // Of the shader.
+    Four colour{1, 1, 1, 0.5f}, bump{0.5f, 0.5f, 1, 0};
+    bool lit = false, shines = false;
+    float less = 0; // To be taken off the colour that comes out.
+};
+
+// What the point says about the light, given to the sun, the sky, a lamp and a glow as its kind has them.
+CrownPoint LightPoint(const json::Value& p)
+{
+    CrownPoint c;
+    const std::string& kind = p["kind"].text;
+    const auto has = [&](const char* word) { return kind.find(word) != std::string::npos; };
+    const bool skin = has("skin"), glows = has("glow");
+    c.lit = has("lamp");
+    c.shines = has("shine");
+    c.kind = skin ? "_skin" : has("depth") ? "_depth" : glows ? "_glow" : has("all lamps") ? "_fine" : "";
+    // Some colours are below zero, where light may not go. So there is more of it, and the same is taken off again.
+    c.less = c.shines ? 0.0f : 4.0f;
+    // A quarter of the sun comes from the shine.
+    const float part = c.shines ? 0.75f : 1.0f;
+    c.colour[0] = c.colour[1] = c.colour[2] = part;
+    c.bump[3] = c.shines ? 0.25f : 0.0f;
+    // Skin is seen from its edge, where every light counts for half more.
+    const float more = skin ? 1.5f : 1.0f;
+    c.thing.eye[skin ? 0 : 2] = 1e7f;
+    c.thing.sunWay[2] = 1;
+    c.thing.shinePower = 30;
+    c.lamp.place[2] = 1000;
+    float full[3] = {}, without[3] = {};
+    Fill(full, p["with full sun"]);
+    Fill(without, p["without the sun"]);
+    for (int k = 0; k < 3; ++k)
+    {
+        const float rest = c.lit || glows ? without[k] / 2 : 0;
+        c.light.sun[k] = (full[k] - without[k]) / more;
+        c.light.sky[k] = (without[k] - rest) / part + c.less;
+        c.lamp.light[k] = c.lit ? rest / more : 0;
+        c.thing.ownLight[k] = glows ? rest : 0;
+    }
+    c.crowns.crowns = septim::common::CrownsOf({-10, -10}, 20, {0, 0}, 4);
+    return c;
+}
+
+// A corner where the point says, in white light.
+CrownPoint PlacePoint(const json::Value& p)
+{
+    CrownPoint c;
+    c.kind = p["kind"].text == "skin" ? "_skin" : "";
+    c.crowns = crowns::ReadTurned(p["crown shadow"], p["stands"]);
+    for (std::size_t k = 0; k < 3; ++k)
+    {
+        c.row.place[k] = p["place in the model"].list.at(k).Float();
+        c.light.sun[k] = 1;
+    }
+    Three faces = c.row.facing;
+    if (!p["bones"].list.empty())
+    {
+        faces = {};
+        for (std::size_t bone = 0; bone < 4; ++bone)
+            for (std::size_t r = 0; r < 3; ++r)
+            {
+                float row[4] = {};
+                Fill(row, p["bones"].list.at(bone).list.at(r));
+                c.bones.insert(c.bones.end(), row, row + 4);
+                faces[r] += p["weights"].list.at(bone).Float() * row[2];
+            }
+        for (std::size_t k = 0; k < 3; ++k)
+            c.row.weights[k] = p["weights"].list.at(k).Float();
+    }
+    const float length = std::sqrt(faces[0] * faces[0] + faces[1] * faces[1] + faces[2] * faces[2]);
+    for (std::size_t k = 0; k < 3; ++k)
+    {
+        c.thing.sunWay[k] = faces[k] / length;
+        c.thing.eye[k] = 1e7f * faces[k] / length;
+    }
+    return c;
+}
+
+int CrownsAll(card::Card& card, const char* from, const char* to)
+{
+    json::Value all;
+    if (!json::Reader::Read(Load(from), all))
+        return Fail("no crown-shadow-more.json");
+    std::vector<CrownPoint> points;
+    std::vector<const json::Value*> origins;
+    for (const json::Value& p : all["light"].list)
+    {
+        points.push_back(LightPoint(p));
+        origins.push_back(&p);
+    }
+    for (const json::Value& p : all["places"].list)
+        if (p["kind"].text != "trunk")
+        {
+            points.push_back(PlacePoint(p));
+            origins.push_back(&p);
+        }
+    const std::size_t count = points.size() * crowns::LOOKS;
+    const std::uint32_t width = static_cast<std::uint32_t>(count);
+    const card::Picture white = OneDot({1, 1, 1, 1}), tone = OneDot({0.5f, 0.5f, 0.5f, 1}),
+                        detail = OneDot({0.25f, 0.25f, 0.25f, 1});
+    std::vector<card::Picture> colours, bumps;
+    std::vector<card::Mesh> meshes;
+    for (const CrownPoint& c : points)
+    {
+        colours.push_back(OneDot(c.colour));
+        bumps.push_back(OneDot(c.bump));
+        meshes.push_back(MeshOf(std::vector<CrownRow>{c.row}, {{PLACE, 3, offsetof(CrownRow, place)},
+                                                               {PICTURE_PLACE, 2, offsetof(CrownRow, picture)},
+                                                               {FACING, 3, offsetof(CrownRow, facing)},
+                                                               {RIGHT, 3, offsetof(CrownRow, right)},
+                                                               {UP, 3, offsetof(CrownRow, up)},
+                                                               {CORNER_COLOUR, 3, offsetof(CrownRow, colour)}}));
+        if (!c.bones.empty())
+        {
+            meshes.back().values.push_back({WEIGHTS, 3, offsetof(CrownRow, weights)});
+            meshes.back().values.push_back({BONES, 0, offsetof(CrownRow, bones)});
+        }
+    }
+    std::vector<card::Draw> draws(count);
+    std::vector<crowns::Look> looks(count);
+    for (std::size_t i = 0; i < count; ++i)
+    {
+        const std::size_t at = i / crowns::LOOKS;
+        const CrownPoint& c = points[at];
+        looks[i] = crowns::LookOf(*origins[at], i % crowns::LOOKS);
+        looks[i].mask.repeats = false;
+        card::Draw& draw = draws[i];
+        draw.rows.assign(200, 0.0f);
+        Rows rows(draw.rows.data(), draw.rows.size() * 4);
+        Numbers numbers{};
+        LandOn(numbers.toScreen, i, width, {}, {});
+        numbers.light = rows.Put(c.light);
+        numbers.thing = rows.Put(c.thing, &c.lamp, c.lit ? 1 : 0, &c.crowns);
+        numbers.firstBone = rows.PutBones(c.bones.data(), static_cast<std::uint32_t>(c.bones.size() / 12));
+        numbers.has = HasLamps(c.lit ? 1 : 0) | (c.shines ? SHINE : 0);
+        draw.numbers = BytesOf(numbers);
+        const std::string room = c.lit ? "_2" : "_0";
+        draw.vertex =
+            (c.bones.empty() ? "seen_thing" : "seen_body") + room + (c.kind == "_glow" ? "" : c.kind) + ".vert";
+        draw.pixel = "thing" + room + c.kind + "_crowns.frag";
+        draw.points = true;
+        draw.mesh = &meshes[at];
+        draw.pictures.assign(CROWN_PATTERN + 1, nullptr);
+        draw.pictures[PICTURE] = &colours[at];
+        draw.pictures[BUMPS] = &bumps[at];
+        draw.pictures[GLOW] = &white;
+        draw.pictures[FACE_TONE] = &tone;
+        draw.pictures[FACE_DETAIL] = &detail;
+        draw.pictures[CROWN_MASK] = &looks[i].mask;
+        draw.pictures[CROWN_PATTERN] = &looks[i].pattern;
+    }
+    std::vector<float> colour, depth;
+    std::string error;
+    if (!card.Render(width, 1, {0, 0, width, 1}, draws, &colour, depth, error))
+        return Fail(error);
+    for (std::size_t i = 0; i < colour.size(); ++i)
+        colour[i] -= points[i / (3 * crowns::LOOKS)].less;
+    return Save(to, crowns::Answers(colour)) ? 0 : Fail("cannot write");
+}
 } // namespace
 
 int main(int count, char** words)
@@ -589,6 +768,8 @@ int main(int count, char** words)
         return DrawOne(*card, words + 2);
     if ((what == "light" || what == "moves") && count == 4)
         return LightAll(*card, words[2], words[3], what == "moves");
+    if (what == "crowns" && count == 4)
+        return CrownsAll(*card, words[2], words[3]);
     if ((what == "time" || what == "lamps") && count > 2)
     {
         for (int i = 2; i < count; ++i)
@@ -598,7 +779,7 @@ int main(int count, char** words)
     }
     if (what == "many" && count > 2)
         return TimeMany(*card, words + 2, static_cast<std::size_t>(count - 2));
-    return Fail(
-        "things_case draw CASE RESULT SEEN, things_case light or moves LIGHT RESULT, or things_case time, lamps "
-        "or many CASE...");
+    return Fail("things_case draw CASE RESULT SEEN, things_case light or moves LIGHT RESULT, things_case crowns POINTS "
+                "RESULT, or things_case time, lamps "
+                "or many CASE...");
 }

@@ -269,7 +269,7 @@ One row per source file. "Contact" is any earlier contact of the author with the
 | `foliage/tests/TestFoliage.cpp` | timtim32, with Claude, session `tree-part` | Own; what it expects follows from `foliage/BEHAVIOUR.md` | None |
 | `foliage/tests/TestCard.cpp` | timtim32, with Claude, session `tree-part`, then `render-part` | Own; what it expects follows from `foliage/BEHAVIOUR.md` | None |
 | `foliage/tests/TestFlat.cpp` | timtim32, with Claude, session `tree-part` | Own; what it expects follows from `foliage/BEHAVIOUR.md` | None |
-| `foliage/tools/FoliageCase.cpp` | timtim32, with Claude, session `tree-part` | Own, begun as `shadows/tools/ShadowsCase.cpp`; the layout of the recordings of the describing side | None |
+| `foliage/tools/FoliageCase.cpp` | timtim32, with Claude, session `tree-part`, then `render-part` | Own, begun as `shadows/tools/ShadowsCase.cpp`; the layout of the recordings of the describing side | None |
 | `foliage/tools/compare_cases.py` | timtim32, with Claude, session `tree-part`, then `render-part` | Own; calls the `compare.py` of the describing side, nothing copied from it | None |
 | `things/include/septim/things/Things.h` | timtim32, with Claude, session `tree-part`, then `render-part` | `things/BEHAVIOUR.md` | None |
 | `ground/BEHAVIOUR.md` | None |
@@ -284,7 +284,7 @@ One row per source file. "Contact" is any earlier contact of the author with the
 | `things/shaders/openings.glsl` | timtim32, with Claude, session `tree-part` | Own | None |
 | `things/tests/openings/openings.glsl` | timtim32, with Claude, session `tree-part` | Own | None |
 | `things/tests/TestCard.cpp` | timtim32, with Claude, session `tree-part`, then `render-part` | Own; what it expects follows from `things/BEHAVIOUR.md` | None |
-| `things/tools/ThingsCase.cpp` | timtim32, with Claude, session `tree-part` | Own, begun as `foliage/tools/FoliageCase.cpp`; the layout of the recordings of the describing side | None |
+| `things/tools/ThingsCase.cpp` | timtim32, with Claude, session `tree-part`, then `render-part` | Own, begun as `foliage/tools/FoliageCase.cpp`; the layout of the recordings of the describing side | None |
 | `things/tools/compare_cases.py` | timtim32, with Claude, session `tree-part`, then `render-part` | Own, begun as `foliage/tools/compare_cases.py`; calls the `compare.py` of the describing side, nothing copied from it | None |
 | `ground/include/septim/ground/Ground.h` | timtim32, with Claude, session `tree-part`, then `render-part` | `ground/BEHAVIOUR.md`; begun as `things/include/septim/things/Things.h` | None |
 | `ground/shaders/numbers.glsl` | timtim32, with Claude, session `tree-part`, then `render-part` | `ground/BEHAVIOUR.md`; the public specification of GLSL | None |
@@ -385,6 +385,7 @@ One row per source file. "Contact" is any earlier contact of the author with the
 | `common/jolt/tests/TestTogether.cpp` | timtim32, with Claude (session `bodies-part`) | Own; calls Jolt Physics (MIT), nothing copied from it | None |
 | `common/tools/comparing.py` | timtim32, with Claude, session `render-part` | Own, begun as what the `compare_cases.py` of the parts had in common | None |
 | `common/tools/crowns.py` | timtim32, with Claude, session `render-part` | Own, begun in `ground`; `ground/BEHAVIOUR.md`; calls the `compare.py` of the describing side, nothing copied from it | None |
+| `common/tools/compare_crowns.py` | timtim32, with Claude, session `render-part` | Own; the layout of the points of the describing side | None |
 | `bodies/include/septim/bodies/Shape.h` | timtim32, with Claude (session `bodies-part`) | The describing side's page on loose things, and `bodies/BEHAVIOUR.md` | None |
 | `bodies/include/septim/bodies/Joint.h` | timtim32, with Claude (session `bodies-part`) | The describing side's page on loose things: what the joints of the files allow | None |
 | `bodies/include/septim/bodies/World.h` | timtim32, with Claude (session `bodies-part`) | The describing side's page on loose things, and `bodies/BEHAVIOUR.md` | None |
@@ -485,7 +486,7 @@ What could only be learned from the source of a replaced library is not passed o
 | `trees/MEASURED.md`, `trees/measured/` | timtim32, with Claude, 2026-12-23 | The present program as a closed box, with changed copies of tree files |
 | `trees/BEHAVIOUR.md` | timtim32, with Claude, 2026-12-23 | Project Septim's program, and the tree files and records of the game |
 | `models/BEHAVIOUR.md` | timtim32, with Claude, 2026-12-23 | Project Septim's program as a closed box and its behaviour, and the model files of the game |
-| `animation/BEHAVIOUR.md` chapter 11 | The describing side, 2026-12-24 | New behaviour, thought up there; its numbers are measured on the present program from outside |
+| `animation/BEHAVIOUR.md`, `animation/tests/cases/` | The describing side, 2026-12-23 | The present program from outside, made-up tracks, and the animation and model files of the game; each line there says which |
 | `animation/BEHAVIOUR.md` chapter 11 | The describing side, 2026-12-24 | New behaviour, thought up there; its numbers are measured on the present program from outside |
 | `particles/BEHAVIOUR.md`, `particles/measured/` | timtim32, with Claude, 2026-12-23 | Project Septim's program, the files of the game, and the present particles measured as a closed box |
 | `geometry/BEHAVIOUR.md`, `geometry/tests/cases.json`, `geometry/tests/layouts.csv` | timtim32, with Claude, 2026-12-23 | Project Septim's program and its behaviour, and the model files of the game; the cases are made up |
