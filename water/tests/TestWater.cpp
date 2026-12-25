@@ -111,31 +111,55 @@ TEST_CASE("so many drops fall as it rains")
     CHECK_EQ(rain.Step(1e9f, drops), MOST_DROPS_IN_STEP);
 }
 
-TEST_CASE("the sheet goes along with who wades, in whole dots")
+TEST_CASE("who wades is always in the middle of the sheet, and presses over the last half of the way")
 {
     Wader wader;
     Press line;
-    std::int32_t moved[2];
+    float moved[2];
     CHECK(!wader.Go(100, 50, line, moved)); // Somebody new.
-    CHECK_EQ(moved[0], 256);
+    CHECK_EQ(moved[0], 256.0f);
     CHECK(!wader.Go(100, 50, line, moved)); // Stands still.
     CHECK(moved[0] == 0 && moved[1] == 0);
 
-    double x = 100;
-    std::int32_t all = 0;
+    double x = 100, y = 50, all = 0;
     for (int i = 0; i < 100; ++i)
     {
-        const double before = x;
-        x += 1.7;
-        CHECK(wader.Go(x, 50, line, moved));
-        all += moved[0];
-        CHECK_EQ(moved[1], 0);
-        // The line lies in the world where they went.
-        CHECK(std::fabs(wader.Middle(0) + (line.from[0] - 128.0) * 4 - before) < 1e-3);
-        CHECK(std::fabs(wader.Middle(0) + (line.to[0] - 128.0) * 4 - x) < 1e-3);
+        x += 6.8; // 1.7 dots, and 1 down.
+        y -= 4;
+        CHECK(wader.Go(x, y, line, moved));
+        CHECK(wader.Middle(0) == x && wader.Middle(1) == y);
+        CHECK(std::fabs(moved[0] - 1.7f) < 1e-5f && std::fabs(moved[1] + 1) < 1e-5f);
+        CHECK(line.to[0] == 128 && line.to[1] == 128);
+        CHECK(std::fabs(line.from[0] - 127.15f) < 1e-4f && std::fabs(line.from[1] - 128.5f) < 1e-4f);
+        all += static_cast<double>(moved[0]);
     }
-    CHECK_EQ(all, 42); // From 100 to 268.
+    CHECK(std::fabs(all - 170) < 1e-3);
+
+    CHECK(wader.Go(x + 0.4, y, line, moved)); // A tenth of a dot: still long enough to press.
+    CHECK(std::fabs(line.from[0] - (128 - SHORTEST_LINE)) < 1e-4f && line.from[1] == 128);
 
     CHECK(!wader.Go(1e6, 50, line, moved)); // Through a door: no line across the water.
-    CHECK_EQ(moved[0], 256);
+    CHECK_EQ(moved[0], 256.0f);
+}
+
+TEST_CASE("the steps of a slow picture each take their part of the way")
+{
+    Wader wader;
+    Press line;
+    float moved[2];
+    wader.Go(1000, 0, line, moved);
+    for (std::uint32_t left = 3; left > 0; --left)
+    {
+        CHECK(wader.Go(1024, -12, line, moved, left)); // 6 dots and 3.
+        CHECK(std::fabs(moved[0] - 2) < 1e-5f && std::fabs(moved[1] + 1) < 1e-5f);
+        CHECK(std::fabs(line.from[0] - 127) < 1e-4f && std::fabs(line.from[1] - 128.5f) < 1e-4f);
+    }
+    CHECK(wader.Middle(0) == 1024 && wader.Middle(1) == -12);
+    // Far away at once they are there with the first step, however many there are.
+    CHECK(!wader.Go(2000, -12, line, moved, 8));
+    CHECK(wader.Middle(0) == 2000 && moved[0] == 256);
+    CHECK(!wader.Go(2000, -12, line, moved, 7));
+    CHECK(moved[0] == 0 && moved[1] == 0);
+    CHECK(wader.Go(2004, -12, line, moved, 0)); // As with 1.
+    CHECK_EQ(wader.Middle(0), 2004.0);
 }

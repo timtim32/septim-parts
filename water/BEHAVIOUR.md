@@ -45,8 +45,12 @@ A sheet of 256 by 256 heights. In each step a dot is pulled towards its four nei
 - **Drops:** 266 a second on the whole sheet in full rain, 224 in a thunderstorm, less in the same share while rain comes up or goes. `[counted]` The full rain in
   the table is worked out for that. The recorded one looks like 1200: in the old game everyone who stands in water seems to add drops, and that is not copied.
 - **Rain** fits to itself on all sides and lies where the waves lie. The waves run over into the rings when it starts, and back when it is over.
-- **Who wades** presses a line from their last place to the new one. It is 3.8 dots wide, 15 units, for every kind of water; who
-  stands still presses nothing. `[code]` Their sheet is 1024 units wide and goes along with them, while the rings stay where they
-  are in the world. Towards its edge, from 0.4 to 0.5 of its width from the middle, it is held flat.
+- **Who wades** is exactly in the middle of a sheet of their own, 1024 units wide, not on a whole dot. At a step the last sheet is read as far away as
+  they went, in parts of a dot, mixed between the four dots around, height and speed alike. So the rings stay where they are in the world, and get a
+  little softer at each step: that makes the older arms behind a swimmer soft. Who stands still moves nothing, and nothing gets softer. `[code]`
+- They press a strip over the last half of the way of that step, with straight ends. It is 3.8 dots wide, 15 units, for every kind of water; who stands still
+  presses nothing. `[code]` It is never shorter than 0.75 dot: straight along the dots half a way of less than half a dot would lie between them, and
+  somebody slower than 120 units a second would make no rings. `[own]`
+- Towards the edge of the sheet, from 0.4 to 0.5 of its width from the middle, it is held flat.
   Fresh rings are steep, more than 80 degrees at the line itself; a second after somebody stops in the sea at most about 30 to 50 are left. `[own]` How much
   of it is seen is up to the surface.

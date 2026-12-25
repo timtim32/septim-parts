@@ -1,6 +1,12 @@
 # Questions about water
 
-For the describing side, which answers by making its description clearer. Nothing is open now about the waves and the rings.
+For the describing side, which answers by making its description clearer.
+
+## The rings of who wades
+
+**Does somebody who goes slowly make rings in the old game?** A strip over the last half of the way of a step is shorter than half a dot below 120 units a second.
+Straight along the dots it then lies between them and presses nothing; at a slant it presses now and then. The part makes the strip at least 0.75 dot long, so that
+everybody who goes makes rings, about as strong at every speed. For 170 units a second that changes next to nothing.
 
 ## The surface
 

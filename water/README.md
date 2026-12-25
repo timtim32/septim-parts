@@ -48,9 +48,23 @@ for (std::uint32_t i = rainSteps.Go(seconds); i > 0; --i)
 }
 ```
 
-For who wades there is `Wader`, one for each, with a sheet and a `StepTime(WADING_STEPS)` of their own: it gives the line that they press, for `WadingStep`, and
-how many dots the sheet has to move. Both belong to the first step of a picture alone.
-When no step is due, keep the sheet, and do not call it: then nothing gets lost.
+For who wades there is `Wader`, one for each, with a sheet and a `StepTime(WADING_STEPS)` of their own. It gives the strip that they press, and how far the sheet has to
+move, in dots and parts of them:
+
+```cpp
+for (std::uint32_t left = wadingSteps.Go(seconds); left > 0; --left)
+{
+    Press line;
+    float moved[2];
+    const bool goes = wader.Go(x, y, line, moved, left); // Each step takes its part of the way.
+    Step step = WadingStep(kind, goes ? putInTheBuffer(&line, 1) : 0, goes);
+    step.moved[0] = moved[0];
+    step.moved[1] = moved[1];
+    ...                                                  // rings_step.frag with -DWADING
+}
+```
+
+When no step is due, keep the sheet, and do not call it: then nothing gets lost. The middle of the sheet is `Wader::Middle`, the place at the last step.
 
 ## The surface
 
@@ -161,8 +175,8 @@ Pictures that an opening needs itself, such as the depth of the world behind the
   fit with it.
 - **Time comes as a part of a loop** of nine hours, worked out in doubles. Each wave runs a whole number of times in it, so nothing trembles after a long game and
   nothing jumps at its end.
-- **The sheet of who wades moves by whole dots.** Then the rings stay sharp, however slowly somebody walks. Its middle is `Wader::Middle`, up to 4 units away
-  from the person.
+- **The sheet of who wades moves by parts of a dot.** Each step mixes the four dots around, so older rings get softer. Whole dots kept them sharp, and then the arms
+  behind a swimmer looked longer and sharper than in the game. Somebody whose way in a step is just a whole number of dots, both ways, still has sharp ones.
 
 ## Checked
 
@@ -184,6 +198,7 @@ Of twelve sets of chance numbers seven pass in every wind; set 12 is the best.
 | Waves of 128 dots, both passes | 54 |
 | Waves of 256 dots | 105 |
 | One step of rain with 7 drops, and its picture | 10 |
+| One step of who wades | 7 |
 
 - One drop gives the numbers of all four tables.
 - **Not checked:** in the game, on another real card, the swamp, and how the rings of who wades look: no recording says how deep they press.

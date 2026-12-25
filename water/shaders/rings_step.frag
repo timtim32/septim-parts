@@ -1,6 +1,6 @@
 #version 450
 // One step of the rings: every dot is pulled towards its four neighbours. Compiled with -DWADING the sheet goes along with who
-// wades, and is flat towards its edge.
+// wades, by parts of a dot, and is flat towards its edge.
 #include "../../common/shaders/rows.glsl"
 
 layout(set = 1, binding = 0) uniform sampler2D sheet; // The last one: height and speed. Not smoothed.
@@ -9,23 +9,33 @@ layout(push_constant) uniform Step
 {
     float pull, speedToHeight, left;
     float size;
-    ivec2 moved;
+    vec2 moved;
     float height;
     uint firstRow, presses;
 };
 
 layout(location = 0) out vec2 next;
 
+#ifdef WADING
+vec2 Dot(ivec2 at)
+{
+    return any(lessThan(at, ivec2(0))) || any(greaterThanEqual(at, textureSize(sheet, 0))) ? vec2(0.0) : texelFetch(sheet, at, 0).xy;
+}
+
+// Between the four dots around. Who stands still has moved by 0, and that gives the dot itself.
+vec2 Last(ivec2 at)
+{
+    const vec2 whole = floor(moved), part = moved - whole;
+    at += ivec2(whole);
+    return mix(mix(Dot(at), Dot(at + ivec2(1, 0)), part.x), mix(Dot(at + ivec2(0, 1)), Dot(at + ivec2(1, 1)), part.x), part.y);
+}
+#else
 vec2 Last(ivec2 at)
 {
     const ivec2 side = textureSize(sheet, 0);
-#ifdef WADING
-    at += moved;
-    return any(lessThan(at, ivec2(0))) || any(greaterThanEqual(at, side)) ? vec2(0.0) : texelFetch(sheet, at, 0).xy;
-#else
     return texelFetch(sheet, (at + side) % side, 0).xy;
-#endif
 }
+#endif
 
 void main()
 {
@@ -42,8 +52,10 @@ void main()
         vec2 away = gl_FragCoord.xy - press.xy;
 #ifdef WADING
         const vec2 way = press.zw - press.xy;
-        away -= way * clamp(dot(away, way) / max(dot(way, way), 1e-6), 0.0, 1.0);
-        const float far = length(away);
+        const float along = dot(away, way) / max(dot(way, way), 1e-6);
+        if (along < 0.0 || along > 1.0) // Straight ends.
+            continue;
+        const float far = length(away - way * along);
 #else
         away = abs(away - side * round(away / side)); // A square. Over the edge it comes in at the other side.
         const float far = max(away.x, away.y);
