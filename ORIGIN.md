@@ -188,6 +188,7 @@ One row per source file. "Contact" is any earlier contact of the author with the
 | `core/tests/TestSight.cpp` | timtim32, with Claude, session `render-part` | Own; what it expects follows from `core/SIGHT.md` | None |
 | `core/tools/SightTime.cpp` | timtim32, with Claude, session `render-part` | Own | None |
 | `core/include/septim/core/Files.h` | timtim32, with Claude, session `render-part` | `core/FILES.md` | None |
+| `core/THREADS.md` | The describing side, 2026-12-24 | What the present program does, written down as behaviour, and own choices; each line there says which |
 | `core/src/Files.cpp` | timtim32, with Claude, session `render-part` | `core/FILES.md`; the public documentation of POSIX and of Windows | None |
 | `core/tests/TempFolder.h` | timtim32, with Claude, session `render-part` | Own | None |
 | `core/tests/TestFiles.cpp` | timtim32, with Claude, session `render-part` | Own; what it expects follows from `core/FILES.md`; the public documentation of POSIX and of Windows | None |
