@@ -221,6 +221,143 @@ TEST_CASE("rings stay in the world when who wades goes on, and end before the ed
     CHECK(!maker.failed);
 }
 
+TEST_CASE("the sheet of who wades is read between the four dots around, and stands still with them")
+{
+    if (!Here())
+        return;
+    Maker maker(*Here());
+    RingKind still{0, 0, 1, 10, 0.01f}; // Nothing is pulled, and nothing gets lost.
+    Dots sheet(256 * 256);
+    sheet[120 * 256 + 100] = {0.8f, -0.4f, 0, 1};
+    Step step = WadingStep(still, 0, 0);
+    CHECK(maker.Next(sheet, step, {}, true)[120 * 256 + 100] == sheet[120 * 256 + 100]);
+    step.moved[0] = 2.25f;
+    step.moved[1] = -1.5f;
+    const Dots next = maker.Next(sheet, step, {}, true); // It lies 2.25 to the left now, and 1.5 up.
+    const struct
+    {
+        std::size_t x, y;
+        float share;
+    } parts[] = {{97, 121, 0.125f}, {98, 121, 0.375f}, {97, 122, 0.125f}, {98, 122, 0.375f}};
+    float sum = 0;
+    for (const auto& dot : next)
+        sum += dot[0];
+    CHECK(std::fabs(sum - 0.8f) < 1e-5f);
+    for (const auto& part : parts)
+    {
+        CHECK(std::fabs(next[part.y * 256 + part.x][0] - 0.8f * part.share) < 1e-6f);
+        CHECK(std::fabs(next[part.y * 256 + part.x][1] + 0.4f * part.share) < 1e-6f);
+    }
+    CHECK(!maker.failed);
+}
+
+TEST_CASE("the strip of who wades has straight ends, and is there however slowly and whichever way they go")
+{
+    if (!Here())
+        return;
+    Maker maker(*Here());
+    const RingKind kind{0.4f, 0.6f, 0.94f, 10, 0.01f};
+    const auto pressed = [&](const Press& line)
+    {
+        const Dots sheet = maker.Next(Dots(256 * 256), WadingStep(kind, 0, 1), {line}, true);
+        std::vector<std::size_t> dots;
+        for (std::size_t i = 0; i < sheet.size(); ++i)
+            if (sheet[i][0] != 0)
+            {
+                CHECK(sheet[i][0] == 0.4f && sheet[i][1] == 0);
+                dots.push_back(i);
+            }
+        return dots;
+    };
+    // Six dots long and four wide. With round ends more would lie before and behind it.
+    const std::vector<std::size_t> dots = pressed({{122, 128}, {128, 128}});
+    CHECK_EQ(dots.size(), 24u);
+    for (const std::size_t dot : dots)
+        CHECK(dot % 256 >= 122 && dot % 256 < 128 && dot / 256 >= 126 && dot / 256 < 130);
+
+    for (int degrees = 0; degrees < 360; degrees += 15)
+        for (const double units : {0.1, 2.0, 5.7})
+        {
+            Wader wader;
+            Press line;
+            float moved[2];
+            wader.Go(500, 700, line, moved);
+            const double way = degrees * 3.14159265358979 / 180;
+            CHECK(wader.Go(500 + units * std::cos(way), 700 + units * std::sin(way), line, moved));
+            const std::size_t count = pressed(line).size();
+            CHECK(count >= 2 && count <= 6);
+        }
+    CHECK(!maker.failed);
+}
+
+TEST_CASE("the arms behind somebody who swims are soft")
+{
+    if (!Here())
+        return;
+    Maker maker(*Here());
+    const RingKind kind{0.4f, 0.6f, 0.94f, 5, 0.01f};
+    // How much a height differs from its neighbours, 16 to 32 dots away, as a share of the heights there.
+    const auto rough = [&](bool parts)
+    {
+        Wader wader;
+        Press line;
+        float moved[2];
+        Dots sheet(256 * 256);
+        const double way = 17 * 3.14159265358979 / 180, step = 170 / 30.0;
+        for (int i = 0; i < 60; ++i)
+        {
+            const bool goes = wader.Go(i * step * std::cos(way), i * step * std::sin(way), line, moved);
+            Step next = WadingStep(kind, 0, goes);
+            for (int axis = 0; axis < 2; ++axis)
+                next.moved[axis] = parts ? moved[axis] : std::round(moved[axis]);
+            sheet = maker.Next(sheet, next, goes ? std::vector<Press>{line} : std::vector<Press>(), true);
+        }
+        double differs = 0, all = 0;
+        for (std::size_t y = 90; y < 166; ++y)
+            for (std::size_t x = 90; x < 166; ++x)
+            {
+                const double far = std::hypot(static_cast<double>(x) - 127.5, static_cast<double>(y) - 127.5);
+                if (far < 16 || far > 32)
+                    continue;
+                const std::size_t i = y * 256 + x;
+                const float d =
+                    sheet[i][0] - (sheet[i - 1][0] + sheet[i + 1][0] + sheet[i - 256][0] + sheet[i + 256][0]) / 4;
+                differs += static_cast<double>(d * d);
+                all += static_cast<double>(sheet[i][0] * sheet[i][0]);
+            }
+        return std::sqrt(differs / all);
+    };
+    const double soft = rough(true), sharp = rough(false);
+    CHECK(soft > 0 && soft < sharp / 2);
+    CHECK(!maker.failed);
+}
+
+TEST_CASE("green can be turned round, for waves and for rings, and nothing else changes")
+{
+    if (!Here())
+        return;
+    Maker maker(*Here());
+    const auto turned = [](const Dots& is, const Dots& plain)
+    {
+        float worst = 0, most = 0;
+        for (std::size_t i = 0; i < is.size(); ++i)
+        {
+            worst = std::max({worst, std::fabs(is[i][0] - plain[i][0]), std::fabs(is[i][1] + plain[i][1] - 1),
+                              std::fabs(is[i][2] - plain[i][2])});
+            most = std::max(most, std::fabs(plain[i][1] - 0.5f));
+        }
+        return worst < 1e-5f && most > 0.01f;
+    };
+    const std::vector<float> rows = maker.RowsOf(DAY);
+    const Dots waves = maker.Waves(rows, 0), down = maker.Waves(rows, 0, 128, "waves_green_down.frag");
+    CHECK(turned(down, waves));
+    const Dots sheet = maker.Raining(SEA, FULL_RAIN, 40);
+    CHECK(turned(maker.RainOver(sheet, down, 128, SEA.show, 0.6f, "rings_green_down.frag"),
+                 maker.RainOver(sheet, waves, 128, SEA.show, 0.6f)));
+    CHECK(turned(maker.WadingRings(sheet, 5, "rings_wading_green_down.frag"), maker.WadingRings(sheet, 5)));
+    CHECK(!maker.failed);
+}
+
 TEST_CASE("full rain on the sea leans as in the game, and runs over from the waves")
 {
     if (!Here())

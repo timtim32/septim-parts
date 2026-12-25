@@ -19,6 +19,9 @@ endforeach()
 foreach(name rings_step rings)
     shader_compile(${from}/${name}.frag ${name}_wading.frag -DWADING)
 endforeach()
+shader_compile(${from}/waves.frag waves_green_down.frag -DGREEN_DOWN)
+shader_compile(${from}/rings.frag rings_green_down.frag -DGREEN_DOWN)
+shader_compile(${from}/rings.frag rings_wading_green_down.frag -DWADING -DGREEN_DOWN)
 # The surface.
 shader_vertex(surface surface 6 "at.x, at.y, at.z, onScreen.x, onScreen.y, onScreen.z")
 # Each kind with and without what may go with it. The `shown` ones show what an opening was given.

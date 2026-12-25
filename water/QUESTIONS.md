@@ -1,6 +1,15 @@
 # Questions about water
 
-For the describing side, which answers by making its description clearer. Nothing is open now about the waves and the rings.
+For the describing side, which answers by making its description clearer.
+
+## The rings of who wades
+
+**Does somebody who goes slowly make rings in the old game?** Answered: yes, from the first step into the water, down to the slowest that was tried, 45 units a second.
+Close by they are steeper than those of a runner, further away they fade sooner. Who stands still makes none. `[measured]`
+
+**How long is the strip of somebody slow?** Half the way of a step is then less than half a dot, and straight along the dots such a strip would lie between them and press
+nothing. The part makes it at least 0.75 dot long. That gives rings at every speed, but below about 120 units a second they are too strong: see the table in
+[README.md](README.md). Perhaps the old game has no shortest length, and somebody who walks sways enough to press dots now and then. Not tried yet.
 
 ## The surface
 

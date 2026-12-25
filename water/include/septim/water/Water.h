@@ -28,8 +28,8 @@ struct Wind
 constexpr std::uint32_t MOST_WAVES = 32; // So many lengths of a wave at most go in a picture.
 constexpr std::uint32_t ACROSS_HEIGHT = 2 * MOST_WAVES + 1;
 constexpr std::uint32_t WAVE_ROWS = ACROSS_HEIGHT * (MOST_WAVES + 1); // Rows of four floats.
-// Of the fixed sets of chance numbers this one looks right in every wind of the game.
-constexpr std::uint32_t CHANCE = 12;
+// Of the fixed sets of chance numbers this one looks right in every wind of the game, for long waves and short ones.
+constexpr std::uint32_t CHANCE = 3729;
 
 // How strong each wave is, for waves_across.frag. Only once for each other wind; the same one gives the same rows.
 void WaveRows(const Wind& wind, float (*rows)[4], std::uint32_t chance = CHANCE);
@@ -85,6 +85,7 @@ private:
 };
 
 // Something that presses on the sheet: a row for rings_step.frag, in dots. A drop begins and ends at the same place.
+// The strip of who wades has straight ends; without any length it is round.
 struct Press
 {
     float from[2], to[2];
@@ -105,31 +106,35 @@ private:
 // recorded in the game looks like RECORDED_RAIN: everyone who stood in the water there added drops.
 constexpr float FULL_RAIN = 266, THUNDER_RAIN = 224, RECORDED_RAIN = 1200;
 
-constexpr float WADING_LINE = 1.9f; // Dots to each side of the way of who wades, for every kind of water.
+constexpr float WADING_LINE = 1.9f;    // Dots to each side of the way of who wades, for every kind of water.
+constexpr float SHORTEST_LINE = 0.75f; // Dots. A shorter one could lie between the dots and press nothing.
 
 // Push constants of rings_step.frag. It reads one sheet and draws the next: height and speed, two floats per dot.
 struct Step
 {
     float pull, speedToHeight, left;
-    float size;            // In dots, from the middle of a drop or a line to its side.
-    std::int32_t moved[2]; // Of who wades, in dots. 0 for rain, and after the first step for a picture.
-    float height;          // What a drop or a line makes of the height. The speed there becomes 0.
+    float size;     // In dots, from the middle of a drop or a line to its side.
+    float moved[2]; // Of who wades, in dots and parts of them. 0 for rain, and when nobody went on.
+    float height;   // What a drop or a line makes of the height. The speed there becomes 0.
     std::uint32_t firstRow, presses;
 };
 Step RainStep(const RingKind& kind, std::uint32_t firstRow, std::uint32_t drops);
 Step WadingStep(const RingKind& kind, std::uint32_t firstRow, std::uint32_t lines); // `moved` is up to you.
 
-// Somebody who wades. Their sheet goes along with them in whole dots, so that the rings never blur.
+// Somebody who wades. They are always exactly in the middle of their sheet. It goes along by parts of a dot, and that
+// makes the older rings a little softer at each step.
 class Wader
 {
 public:
-    // Before the steps for a picture. True when they went on: then `line` is what they press, for the first step alone.
-    // Somebody new, or far away at once, begins with an empty sheet: `moved` is then larger than the sheet.
-    bool Go(double x, double y, Press& line, std::int32_t (&moved)[2]);
+    // Before a step, with where they are now. True when they went on: then `line` is what they press in this step, over
+    // the last half of the way. `stepsLeft`: how many steps this picture still has, this one too; each takes its part
+    // of the way. With 1 the step takes all of it, and those after it are given no line and no `moved`. Somebody new,
+    // or far away at once, begins with an empty sheet: `moved` is then larger than the sheet.
+    bool Go(double x, double y, Press& line, float (&moved)[2], std::uint32_t stepsLeft = 1);
     double Middle(int axis) const { return middle[axis]; } // Of the sheet, in the world.
 
 private:
-    double last[2] = {}, middle[2] = {};
+    double middle[2] = {};
     bool known = false;
 };
 

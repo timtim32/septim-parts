@@ -37,6 +37,13 @@ int Time(Maker& maker)
         !maker.card.Time(RINGS_DOTS, RINGS_DOTS, rings, true, two, error))
         return recording::Fail(error);
     std::printf("rain: a step %.1f, the picture %.1f microseconds\n", one / 1000, two / 1000);
+    Step goes = WadingStep(RingKind(), 0, 1);
+    goes.moved[0] = 1.3f;
+    goes.moved[1] = 0.4f;
+    const card::Draw wades = maker.DrawOf("rings_step_wading.frag", goes, {&sheet}, {127, 127.5f, 128, 128});
+    if (!maker.card.Time(RINGS_DOTS, RINGS_DOTS, wades, true, one, error))
+        return recording::Fail(error);
+    std::printf("who wades: a step %.1f microseconds\n", one / 1000);
     return 0;
 }
 } // namespace

@@ -88,25 +88,28 @@ Step WadingStep(const RingKind& kind, std::uint32_t firstRow, std::uint32_t line
     return {kind.pull, kind.speedToHeight, kind.left, WADING_LINE, {0, 0}, 0.4f, firstRow, lines};
 }
 
-bool Wader::Go(double x, double y, Press& line, std::int32_t (&moved)[2])
+bool Wader::Go(double x, double y, Press& line, float (&moved)[2], std::uint32_t stepsLeft)
 {
-    constexpr double DOT = WADING_SIZE / RINGS_DOTS;
+    constexpr double DOT = WADING_SIZE / RINGS_DOTS, HALF = RINGS_DOTS / 2.0;
     const double at[2] = {x, y};
-    const bool goesOn = known && std::hypot(x - last[0], y - last[1]) < WADING_SIZE / 4;
-    bool went = false;
+    const bool goesOn = known && std::hypot(x - middle[0], y - middle[1]) < WADING_SIZE / 4;
+    double way[2] = {};
     for (int axis = 0; axis < 2; ++axis)
     {
-        const double now = std::floor(at[axis] / DOT) * DOT, half = RINGS_DOTS / 2.0;
-        moved[axis] = goesOn ? static_cast<std::int32_t>(std::lround((now - middle[axis]) / DOT))
-                             : static_cast<std::int32_t>(RINGS_DOTS);
-        middle[axis] = now;
-        line.from[axis] = static_cast<float>((last[axis] - now) / DOT + half);
-        line.to[axis] = static_cast<float>((at[axis] - now) / DOT + half);
-        went = went || last[axis] != at[axis];
-        last[axis] = at[axis];
+        const double before = middle[axis], part = (at[axis] - before) / std::max(stepsLeft, 1u);
+        middle[axis] = goesOn && stepsLeft > 1 ? before + part : at[axis];
+        way[axis] = goesOn ? (middle[axis] - before) / DOT : 0;
+        moved[axis] = goesOn ? static_cast<float>(way[axis]) : static_cast<float>(RINGS_DOTS);
     }
     known = true;
-    return goesOn && went;
+    const double length = std::hypot(way[0], way[1]);
+    for (int axis = 0; axis < 2; ++axis)
+    {
+        const double back = length > 0 ? way[axis] * std::max(0.5, SHORTEST_LINE / length) : 0;
+        line.from[axis] = static_cast<float>(HALF - back);
+        line.to[axis] = static_cast<float>(HALF);
+    }
+    return length > 0;
 }
 } // namespace water
 } // namespace septim
