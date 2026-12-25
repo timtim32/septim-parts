@@ -83,6 +83,19 @@ The rest is feel: a player would call it the same as today.
 - A moved shape that touches something at its start is stopped by it only when it goes further in, not when it leaves or slides along.
 - **Everything on the way** can be asked too, from near to far: each piece once, where it is met first.
 
+## Arrows
+
+The game flies an arrow itself and decides what a hit means: it sticks, or it bounces off. The part answers on the way, and moves the arrow once it is loose.
+
+- **In flight** a ball of 0.7 goes from one frame to the next, up to 42 far. What it meets first may not depend on how long a frame is, and nothing thin is missed.
+- **Where it goes in**: a ray against that one body. In somebody: the first limb on a ray, or else the limb nearest to a point.
+- **While it sticks** it keeps its place in what it hit, also when that swings, falls or is moved by the game. It does not push it and is not pushed. A ray finds it, so that it can
+  be taken.
+- **In a thing that hangs** the game puts the middle of the weight of that thing where the arrow is, and puts it back when the arrow goes. The weight stays.
+- **Its body** is a box of 3.5 x 45.8 x 0.5 with a rounding of 0.7, weight 0.5. It never goes through a floor and never ends behind the face that it hit.
+- **After a bounce** (44 to 125 units a second, turning end over end at 7.5 radians a second) it makes a small hop, clatters, turns less than 10 degrees from the floor after 0.7 to
+  1.7 seconds, and lies flat on its broad side within about 2.5. How far it hops is a guide and no goal.
+
 ## Joints
 
 All angles are in radians, as the files have them [measured: a shoulder with 1.0 stops at 57 degrees].
