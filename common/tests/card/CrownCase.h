@@ -1,9 +1,9 @@
-// The shadow of tree crowns in the recordings and points of the describing side, for ground_case and grass_case.
-#ifndef SEPTIM_GROUND_CROWN_CASE_H
-#define SEPTIM_GROUND_CROWN_CASE_H
+// The shadow of tree crowns in the recordings and points of the describing side, for the tools that draw them.
+#ifndef SEPTIM_CROWN_CASE_H
+#define SEPTIM_CROWN_CASE_H
 
 #include "Recording.h"
-#include "septim/ground/Ground.h"
+#include "septim/common/Frame.h"
 
 #include <string>
 #include <vector>
@@ -13,7 +13,7 @@ namespace crowns
 using namespace made;
 
 // `from`: the "crown shadow" of a case or a point, which must be there.
-inline septim::ground::Crowns Read(const json::Value& from)
+inline septim::common::Crowns Read(const json::Value& from)
 {
     float corner[2] = {};
     recording::Fill(corner, from["corner"]);
@@ -21,6 +21,16 @@ inline septim::ground::Crowns Read(const json::Value& from)
     const json::Value& strength = from["strength"]; // Ground has none in the points: it is 1 there.
     return septim::common::CrownsOf(corner, from["size"].Float(), sway, from["repeats every"].Float(),
                                     strength.kind == json::Value::Kind::Number ? strength.Float() : 1);
+}
+
+// The same for a thing of which `stands` says how it stands in the world.
+inline septim::common::TurnedCrowns ReadTurned(const json::Value& from, const json::Value& stands)
+{
+    float corner[2] = {}, toWorld[3][4] = {};
+    recording::Fill(corner, from["corner"]);
+    recording::FillRows(toWorld, stands);
+    const double sway[2] = {from["sway"].list.at(0).number, from["sway"].list.at(1).number};
+    return septim::common::TurnedCrownsOf(toWorld, corner, from["size"].Float(), sway, from["repeats every"].Float());
 }
 
 // What a point is drawn with, one after another: what it has read there itself, for its colour, and then pictures that

@@ -1,4 +1,4 @@
-"""What compare_cases.py and compare_grass.py share for the shadow of tree crowns."""
+"""What the comparisons of ground, grass, things and bark share for the shadow of tree crowns."""
 import os
 
 from comparing import cut, load, read, run
@@ -22,18 +22,23 @@ def left(case, compare, pictures):
     return look
 
 
+def places(group, points, mine):
+    """Where both pictures are read: `mine` has it from the fourth number on."""
+    worst, looked, bad = 0, 0, 0
+    for point, got in zip(points, mine):
+        for name, seen in (('place in pattern', got[3:5]), ('place in mask', got[5:7])):
+            for want, there in zip(point[name], seen):
+                if EDGE < want % 1 < 1 - EDGE and (name != 'place in mask' or 0 < want < 1):
+                    off = abs(there + EDGE / 2 - want % 1)
+                    worst, looked, bad = max(worst, off), looked + 1, bad + (off > NEAR)
+    return 'crowns', not bad and looked > 0, '%-10s %d places in the pictures, %d wrong; at most %.6f off' % (group, looked, bad, worst)
+
+
 def points(program, folder, group):
     """The single points of crown-shadow.json: their colour, and where both pictures are read."""
     path = os.path.join(folder, 'crown-shadow.json')
     mine = cut(run(program, 'crowns', path)[0], 7)
     each = iter(mine)
     judged = [('crowns', *load(folder).light(group, lambda _: next(each)[:3], path))]
-    worst, looked, bad = 0, 0, 0
-    for point, got in zip(read(path)[group], mine):
-        for name, seen in (('place in pattern', got[3:5]), ('place in mask', got[5:7])):
-            for want, there in zip(point[name], seen):
-                if EDGE < want % 1 < 1 - EDGE and (name != 'place in mask' or 0 < want < 1):
-                    off = abs(there + EDGE / 2 - want % 1)
-                    worst, looked, bad = max(worst, off), looked + 1, bad + (off > NEAR)
-    judged.append(('crowns', not bad and looked > 0, '%-10s %d places in the pictures, %d wrong; at most %.6f off' % (group, looked, bad, worst)))
+    judged.append(places(group, read(path)[group], mine))
     return judged

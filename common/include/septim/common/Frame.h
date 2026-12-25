@@ -69,6 +69,32 @@ inline Crowns CrownsOf(const float (&corner)[2], float size, const double (&sway
     return c;
 }
 
+// The same for a thing, a body or a tree, that stands turned in the world. It lies right behind the row of its thing.
+struct TurnedCrowns
+{
+    Crowns crowns;           // From the middle of the thing, along the axes of the world.
+    float east[3], unused1;  // How far east a place of the thing lies from there: this times the place.
+    float north[3], unused2; // The same for north.
+};
+static_assert(sizeof(TurnedCrowns) == 64, "the shaders count on this");
+
+// `toWorld`: from the space of the thing, where the bones or the wind have put the place, to the world, row by row. Its
+// turn may hold a size. The other numbers as in CrownsOf, but in the world.
+inline TurnedCrowns TurnedCrownsOf(const float (&toWorld)[3][4], const float (&corner)[2], float size,
+                                   const double (&sway)[2], float repeatsEvery, float strength = 1) noexcept
+{
+    const float cornerThere[2] = {corner[0] - toWorld[0][3], corner[1] - toWorld[1][3]};
+    const double swayThere[2] = {sway[0] + toWorld[0][3], sway[1] + toWorld[1][3]};
+    TurnedCrowns c{};
+    c.crowns = CrownsOf(cornerThere, size, swayThere, repeatsEvery, strength);
+    for (int i = 0; i < 3; ++i)
+    {
+        c.east[i] = toWorld[0][i];
+        c.north[i] = toWorld[1][i];
+    }
+    return c;
+}
+
 constexpr std::uint32_t MOST_BONES = 18; // In one draw.
 constexpr std::uint32_t BONE_BYTES = 48;
 constexpr std::uint32_t NONE = 0xFFFFFFFF;
@@ -98,16 +124,18 @@ public:
     std::size_t BytesUsed() const noexcept { return used; }
 
 protected:
-    // Whole rows: 16 bytes each. What stands in `list` comes right behind it.
-    std::uint32_t PutBytes(const void* from, std::size_t bytes, const void* list = nullptr,
-                           std::size_t listBytes = 0) noexcept
+    // Whole rows: 16 bytes each. What stands in `list` comes right behind it, and `last` behind that.
+    std::uint32_t PutBytes(const void* from, std::size_t bytes, const void* list = nullptr, std::size_t listBytes = 0,
+                           const TurnedCrowns* last = nullptr) noexcept
     {
-        const std::size_t all = bytes + listBytes, first = used / 16;
+        const std::size_t lastBytes = last ? sizeof(*last) : 0, all = bytes + listBytes + lastBytes, first = used / 16;
         if (size - used < all || first >= NONE)
             return NONE;
         std::memcpy(data + used, from, bytes);
         if (listBytes > 0)
             std::memcpy(data + used + bytes, list, listBytes);
+        if (last)
+            std::memcpy(data + used + bytes + listBytes, last, lastBytes);
         used += all;
         return static_cast<std::uint32_t>(first);
     }

@@ -133,7 +133,7 @@ SetCrowns(piece, rows.Put(septim::common::CrownsOf(corner, 20480, sway, 512)));
   gives no shadow either, but both pictures must be there.
 - It comes on top of `SunLeft` of the program, and `End` gets the sun with both in it. `sunLeft` is only what the program gave.
 - **For other parts:** the sum and both places are in [common/shaders/crowns.glsl](../common/shaders/crowns.glsl), and the numbers in
-  `Frame.h`. In the old game things, bark and people have the same shadow.
+  `Frame.h`. `things` and `foliage` use it as well.
 
 ### What a program can hang in
 
