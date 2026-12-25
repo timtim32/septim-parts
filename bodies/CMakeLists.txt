@@ -11,6 +11,8 @@ target_link_libraries(septim_bodies PRIVATE septim_jolt)
 if(PROJECT_IS_TOP_LEVEL)
     add_executable(bodies_cases tools/Cases.cpp tools/Scene.cpp)
     target_link_libraries(bodies_cases PRIVATE septim_bodies)
+    add_executable(bodies_shots tools/Shots.cpp tools/Scene.cpp)
+    target_link_libraries(bodies_shots PRIVATE septim_bodies)
     target_compile_definitions(bodies_cases PRIVATE _CRT_SECURE_NO_WARNINGS) # For fopen with MSVC.
 endif()
 

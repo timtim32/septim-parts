@@ -32,6 +32,8 @@ DEAD = ("man", "deer", "rat", "manslope", "manstairs", "pushed", "deadbladetrunk
         "deadhandfoot")
 # Several bodies that are one thing, and hang.
 TIED = ("hanging", "mace", "traplogs")
+# In the folder arrows/ of the measurements: what bounced off something.
+ARROWS = ("floor75", "floor45", "floor25", "floor12", "far200", "far600", "cloth", "lamp")
 # Margin as a size and as a share: how far outside today's spread still looks the same.
 NUMBERS = {
     "still after, s": (0.35, 0.2),
@@ -47,8 +49,8 @@ NUMBERS = {
 }
 
 
-def rows(path):
-    """For each body the list of (step, place, turning, speed, spin, awake)."""
+def rows(path, loose=False):
+    """For each body the list of (step, place, turning, speed, spin, awake), or only from where the game lets it go."""
     ways = collections.defaultdict(list)
     heads = []
     for line in path.read_text().splitlines():
@@ -57,6 +59,8 @@ def rows(path):
         elif not line.startswith("step"):
             v = line.split(",")
             f = [float(x) for x in v[2:16]]
+            if loose and v[16] == "6":  # Driven by the game: an arrow in flight.
+                continue
             ways[int(v[1])].append((int(v[0]), f[0:3], f[3:7], f[7:10], f[10:13], f[13] != 0))
     return ways, heads
 
@@ -145,7 +149,7 @@ def as_one(ways):
 def scenes(measured, case, rate):
     """Each start of a case with the bodies it has: scene, and for each of its bodies which one it is in today's way."""
     name = f"{case}-{rate}"
-    today, heads = rows(measured / f"{name}.csv")
+    today, heads = rows(measured / f"{name}.csv", case in ARROWS)
     later = measured / "jolt" / f"{name}.scene.held"
     if not later.exists():
         later = measured / "jolt" / f"{name}.scene.later"
@@ -202,7 +206,7 @@ def main():
         print(__doc__)
         return 2
     program, measured, out = sys.argv[1], pathlib.Path(sys.argv[2]), pathlib.Path(sys.argv[3])
-    cases = sys.argv[4].split(",") if len(sys.argv) == 5 else CASES + DEAD + TIED
+    cases = sys.argv[4].split(",") if len(sys.argv) == 5 else ARROWS if measured.name == "arrows" else CASES + DEAD + TIED
     out.mkdir(parents=True, exist_ok=True)
     jobs, lines = [], []
     for case in cases:
@@ -210,6 +214,10 @@ def main():
             if not (measured / f"{case}-{rate}.csv").exists():
                 continue
             today, starts = scenes(measured, case, rate)
+            if case in ARROWS:  # What it hit is pushed, and the push is not in its scene.
+                shot = {line.split()[3] for line in (measured / f"{case}-{rate}.arrows").read_text().splitlines()
+                        if line.startswith("# met")}
+                starts = [one for one in starts if one[0].name.split(".")[-1] in shot]
             for scene, bodies in starts:
                 pairs = []  # Body in the scene, today's way.
                 inside = in_scene(scene)

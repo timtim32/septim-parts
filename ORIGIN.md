@@ -403,6 +403,7 @@ One row per source file. "Contact" is any earlier contact of the author with the
 | `bodies/src/World.cpp` | timtim32, with Claude (session `bodies-part`) | The describing side's page on loose things; calls Jolt Physics (MIT), nothing copied from it | None |
 | `bodies/tools/Scene.h` | timtim32, with Claude (session `bodies-part`) | The describing side's page about its files | None |
 | `bodies/tools/Scene.cpp` | timtim32, with Claude (session `bodies-part`) | The describing side's page about its files | None |
+| `bodies/tools/Shots.cpp` | timtim32, with Claude (session `bodies-part`) | The describing side's chapter on arrows, and how its files are laid out | None |
 | `bodies/tools/Cases.cpp` | timtim32, with Claude (session `bodies-part`) | The describing side's page about its files | None |
 | `bodies/tools/compare.py` | timtim32, with Claude (session `bodies-part`) | The describing side's page about its files | None |
 | `bodies/tests/Places.h` | timtim32, with Claude (session `bodies-part`) | Own; the places are made up | None |

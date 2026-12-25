@@ -12,6 +12,7 @@
 
 namespace scene
 {
+constexpr int DEAD = 8;               // The layer of limbs.
 constexpr float FILE_UNIT = 6.99904f; // Game units in one length of the files.
 
 struct Item
@@ -48,6 +49,10 @@ struct Scene
 
 // What is wrong, or nothing.
 std::string Read(std::istream& in, Scene& scene);
+
+// Puts its bodies and joints into the world. What a body is called there is its number in the scene, for `user` too;
+// what has no shape gets none. Says what is wrong, or nothing.
+std::string Fill(septim::bodies::World& world, Scene& scene, std::vector<septim::bodies::BodyId>& all);
 } // namespace scene
 
 #endif

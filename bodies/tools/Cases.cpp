@@ -13,7 +13,6 @@ using namespace septim::bodies;
 
 namespace
 {
-constexpr int DEAD = 8;             // The layer of limbs.
 constexpr float DEAD_PULL = 225000; // Weight times speed gained in a second: the hand pulls each limb equally hard.
 
 // Its number in the scene is what the world calls the user.
@@ -55,42 +54,14 @@ std::string Run(const std::string& file, const std::string& out, int steps)
     Settings settings;
     settings.meetings = &apart;
     World world(settings);
-    for (const scene::Scene::Tie& tie : scene.ties)
-        if (std::max(tie.one, tie.other) >= static_cast<int>(scene.items.size()))
-            return "a joint to a body that is not there";
-    std::vector<BodyId> all(scene.items.size());
+    std::vector<BodyId> all;
+    wrong = scene::Fill(world, scene, all);
+    if (!wrong.empty())
+        return wrong;
     std::vector<std::pair<size_t, BodyId>> loose;
-    for (size_t i = 0; i < scene.items.size(); ++i)
-    {
-        scene::Item& item = scene.items[i];
-        if (item.pieces.empty())
-            continue;
-        const bool moves = item.body.weight > 0;
-        item.body.shape = Shape::Make(item.pieces, moves ? Shape::For::Loose : Shape::For::Still, &wrong);
-        item.body.user = i;
-        if (item.layer == DEAD)
-        {
-            item.body.awake = item.body.awake || item.recorded; // The scenes say that all limbs sleep; the ways do not.
-            item.body.rounds = 4;
-            item.body.rest.seconds = 0.5f;
-            item.body.rest.way = 3; // Limbs stir a little for long.
-        }
-        const BodyId id = item.body.shape ? world.Add(item.body, &wrong) : BodyId();
-        if (!id)
-            return item.reference + " " + item.name + ": " + wrong;
-        all[i] = id;
-        if (moves)
-            loose.emplace_back(i, id);
-    }
-    for (scene::Scene::Tie& tie : scene.ties)
-    {
-        tie.joint.one = all[static_cast<size_t>(tie.one)];
-        tie.joint.other = tie.other >= 0 ? all[static_cast<size_t>(tie.other)] : BodyId();
-        const bool still = scene.items[static_cast<size_t>(tie.one)].body.weight <= 0 &&
-                           (tie.other < 0 || scene.items[static_cast<size_t>(tie.other)].body.weight <= 0);
-        if (!still && !world.AddJoint(tie.joint, &wrong))
-            return "a joint: " + wrong;
-    }
+    for (size_t i = 0; i < all.size(); ++i)
+        if (all[i] && scene.items[i].body.weight > 0)
+            loose.emplace_back(i, all[i]);
 
     std::FILE* csv = std::fopen(out.c_str(), "w");
     if (csv == nullptr)
@@ -128,7 +99,7 @@ std::string Run(const std::string& file, const std::string& out, int steps)
             Grip grip;
             grip.point = scene.holds[hold].point;
             for (const auto& [i, id] : loose)
-                if (id == held && scene.items[i].layer == DEAD)
+                if (id == held && scene.items[i].layer == scene::DEAD)
                     grip.most = DEAD_PULL / scene.items[i].body.weight;
             if (!world.Hold(held, grip, scene.holds[hold].to))
                 return "nothing to hold";
