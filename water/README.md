@@ -203,7 +203,27 @@ Those are for set 3729 of the chance numbers. The first choice, set 12, passes a
 | One step of who wades | 7 |
 
 - One drop gives the numbers of all four tables.
-- **Not checked:** in the game, on another real card, the swamp, and how the rings of who wades look: no recording says how deep they press.
+- **Not checked:** on another real card, and the swamp.
+
+The rings of who wades were measured in the game, next to those of the old game. `[measured]` How much they lean, in degrees; "the steepest" is the mean of the steepest 3 of 100 dots:
+
+| Swims, 133 units a second, dots away | 8 to 16 | 16 to 24 | 24 to 32 | 32 to 48 | 48 to 64 |
+|---|---:|---:|---:|---:|---:|
+| At a slant, steepest: old game | 50.5 | 32.4 | 14.3 | 4.2 | 1.5 |
+| The part | 51.3 | 32.0 | 14.2 | 4.7 | 1.9 |
+| Straight along the dots, steepest: old game | 62.5 | 50.9 | 21.5 | 7.8 | 2.6 |
+| The part | 65.9 | 55.0 | 27.7 | 10.0 | 3.1 |
+
+Who runs, 284 to 374 units a second, is mostly within 10 %. **Who goes slowly makes rings that are too strong:**
+
+| The mean, old game / the part, dots away | 0 to 8 | 8 to 16 | 16 to 32 |
+|---|---:|---:|---:|
+| 133 units a second, at a slant | 27.3 / 29.1 | 9.4 / 10.5 | 2.6 / 3.5 |
+| 118, along the dots | 29.2 / 32.8 | 10.3 / 14.5 | 3.6 / 6.2 |
+| 75, at a slant | 31.9 / 36.1 | 5.9 / 7.6 | 1.2 / 1.5 |
+| 72, along the dots | 34.3 / 40.5 | 7.1 / 9.7 | 1.5 / 1.9 |
+| 48, at a slant | 45.2 / 50.1 | 11.7 / 13.9 | 2.2 / 2.6 |
+| 45, along the dots | 46.6 / 52.8 | 12.1 / 15.5 | 2.1 / 2.7 |
 
 ### The surface
 
@@ -233,5 +253,4 @@ and lets the `compare.py` of the describing side judge them, each twice: as the 
 
 **Not checked:** in the game, on another real card, the mark of a patch, a draw in its two halves over a real world, and next to the old shaders for time. No recording has water
 outside without a mirror, or somebody who wades in a cave or in rain; the first has single points, the others follow the same rules.
-- **Not checked:** in the game, on another real card, the swamp, and fresh rings of who wades: the one recording has old ones, about a second
-  after somebody stopped.
+The swamp was not checked either. The one recording of who wades has old rings, about a second after somebody stopped; fresh ones were measured in the game, see above.
