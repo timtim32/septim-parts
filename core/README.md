@@ -1,13 +1,14 @@
 # Core
 
 Points, matrices, turns, placements, colours, balls and planes: the mathematics under everything in the game, with what a
-camera sees and what a ray hits. The lists that hold everything: array, set, list, table and pool. And files. Plain data, no
-dependencies, no global state. The headers can be read by C++14, and everything short is inline.
+camera sees and what a ray hits. The lists that hold everything: array, set, list, table and pool. Files. And a lock and a signal
+for threads. Plain data, no dependencies, no global state. The headers can be read by C++14, and everything short is inline.
 
 - [BEHAVIOUR.md](BEHAVIOUR.md): what the mathematics must do.
 - [SIGHT.md](SIGHT.md): the same for sight, camera, ray and box.
 - [LISTS.md](LISTS.md): what the lists must do.
 - [FILES.md](FILES.md): what the files must do.
+- [THREADS.md](THREADS.md): what the lock and the signal must do.
 - [QUESTIONS.md](QUESTIONS.md): what is open.
 
 ## Use
@@ -239,3 +240,94 @@ made.PutText("from here");
 | The same with four threads at once, for each | 0.6 µs | |
 
 - Not checked: in the game, the speed of the present files, and the time on Windows and Linux.
+
+## Locks and signals
+
+```cpp
+#include "septim/core/Threads.h"
+
+ThreadLock g_lock;                                // All zeros is free: may stand loose, and be used before `main`.
+{
+    const std::lock_guard<ThreadLock> held(g_lock); // Its holder may lock it again.
+    g_list.push_back(work);
+}
+g_signal.Give();                                  // Always, also when the count may be up already.
+
+// In the other thread. One signal can stand for several pieces of work, so take all there is.
+g_signal.Wait();
+```
+
+- **`WaitAtMost`** says whether it took a signal or gave up. **`Give`** says whether the count went up.
+- **`TimesHeld`** is about the thread that asks. It is 0 when another one holds the lock.
+- **On the Mac** the lock is `os_unfair_lock`, so a thread that waits lends its priority to the holder. On Windows it is an
+  `SRWLOCK`. Linux has none that is all zeros by promise, so there it is a number to sleep on.
+- **A signal sleeps** with `futex` on Linux, `WaitOnAddress` on Windows (from 8 on) and `os_sync_wait_on_address` on the Mac. A Mac
+  before 14.4 does not have that: there 64 fixed places to sleep, each a mutex and a condition, are shared by all signals.
+- Neither changes `errno`, and neither asks for memory.
+
+### Why the order of memory is right
+
+A processor, and most of all ARM, may let another thread see two writes in another order. Two words prevent that. A write with
+**release** says: who reads this value also sees all that I wrote before it. A read with **acquire** is the other half: from here on
+I see it. One without the other does nothing. **Relaxed** promises only that this one number itself is whole, and that a
+thread never sees it go back in time.
+
+**The lock**
+
+1. `m_holder` is relaxed. Only a thread itself writes its own number there, and it writes 0 before it lets go. A thread always
+   sees its own last write or a later one. So when it reads its own number it holds the lock, and when it reads anything
+   else, old or new, it does not. Which other thread it saw does not matter.
+2. `m_times` is a plain number. Only the holder touches it, so it is guarded by the lock like everything else.
+3. What one holder wrote, the next one sees: the locks of the Mac and of Windows promise that. The lock of Linux does it
+   itself: `Leave` writes FREE with release, and every way to get the lock reads that FREE with acquire. The other reads
+   there only decide whether to look again, so they are relaxed.
+4. Nobody sleeps for ever in the lock of Linux. A thread writes WANTED before it sleeps, and the system only lets it sleep while
+   it says WANTED. `Leave` swaps the number in one go, so it finds that WANTED and wakes one. The woken one takes the lock as
+   WANTED again, because others may still sleep, so the next `Leave` wakes the next.
+
+**The signal**
+
+Its state is one number of 64 bits: the count in the low half, and how many threads sleep in the high half. Every change is one swap
+"if it is still what I saw", so nobody ever works with half of it.
+
+1. **Work is seen.** `Give` writes the number with release, and whoever takes one off reads it with acquire. Changes by others in
+   between, such as a thread that goes to sleep, do not break that: the rules of C++ let a release count on through every
+   such swap after it.
+2. **Also at the highest value.** `Give` then writes the number as it was. That looks useless, but it is not. If it only looked,
+   a processor could show the count to `Give` while the work is still on its way. The other thread could then take that count, not see
+   the work, and sleep, with nobody left to wake it. As both write the same number, one comes first. If `Give` was
+   first, the other reads what it wrote and sees the work. If the other was first, `Give` finds room and the count goes up.
+3. **A signal is not lost.** A thread makes itself known as a sleeper in one swap that only works while the count is 0. A `Give`
+   after that sees the sleeper and wakes. A `Give` before that makes the swap fail, and the thread takes the signal. Between
+   the swap and the sleep nothing gets lost either: the system looks at the count again in the same go in which it falls asleep.
+4. **Who gives up takes nothing along.** It stops being a sleeper in one swap that also only works while the count is 0. When a
+   signal came at the last moment, it takes that one. So the wake that was meant for it is never wasted.
+5. **It may be thrown away.** That swap is the last time `Give` touches the object: it reads the highest value before it, and
+   finds out in the swap itself whether somebody sleeps. After it only the address goes to the system, which looks for sleepers by
+   address and does not read there. If something new stands there by then, a thread may wake once for nothing, and everyone
+   who sleeps on an address looks again after waking.
+6. Everything else is relaxed: it only decides what the next swap expects, and the swap fails when that was old.
+
+**Checked**
+
+- The four trials of [THREADS.md](THREADS.md) and four of our own. The tests do them in short, also with the checkers for data
+  races, for memory and for undefined behaviour. `threads_trials` does them in full: fifteen times over on an Apple M5 Pro, with
+  no fault. That is 150 million rounds with a lock and 15 million signals that were thrown away.
+- The trials themselves: seven faults were put in on purpose, such as a signal that writes nothing at the highest value, or a
+  lock that forgets a sleeper. The trials notice each of them, some only with a checker. **One kind stays unseen:** a `Give`
+  that reads the signal once more right after its swap. That takes a nanosecond, and never went wrong here. So whoever changes
+  `Give` must see to that by reading.
+- The lock of Linux and the way to sleep of an older Mac were tried on a new Mac as well.
+- The time, with `threads_time`, on an Apple M5 Pro with much other work running, the best of five:
+
+| | Here | The standard library |
+|---|---|---|
+| A free lock, taken and given back | 5.5 ns | `std::mutex` 5.9 ns, `std::recursive_mutex` 8.4 ns |
+| Once more by its holder, and given back | 2.0 ns | |
+| Four threads that want it all the time, for each | 30 ns | 19 ns, 27 ns |
+| Four threads that do something short in between, for each | 131 ns | 253 ns, 294 ns |
+| Give a signal and take it, nobody sleeps | 5.3 ns | a mutex and a condition 10.9 ns |
+| Two threads that wake each other, there and back | 4.5 µs | 5.9 µs |
+
+- The lock of Linux, tried on the same Mac: 5.3 ns when it is free, and 41 and 130 ns with four threads.
+- Not checked: in the game, the time on Windows and Linux, and a real Mac before 14.4.
