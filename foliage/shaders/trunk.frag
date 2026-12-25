@@ -1,11 +1,20 @@
 #version 450
 #extension GL_GOOGLE_include_directive : require
-// Trunk and branches in the picture: light with bumps, shine and fog in one draw.
+// Trunk and branches in the picture: light with bumps, shine and fog in one draw. With -DCROWNS the shadow of tree crowns lies over them,
+// and takes light and shine of the sun away.
 #include "numbers.glsl"
 #include "light.glsl"
 
 layout(set = 1, binding = 0) uniform sampler2D picture;
 layout(set = 1, binding = 1) uniform sampler2D bumps; // The way a pixel faces; in alpha how much it shines.
+#ifdef CROWNS
+#include "../../common/shaders/crowns.glsl"
+#ifndef CROWN_BINDING
+#define CROWN_BINDING 10
+#endif
+layout(set = 1, binding = CROWN_BINDING) uniform sampler2D crownMask;
+layout(set = 1, binding = CROWN_BINDING + 1) uniform sampler2D crownPattern;
+#endif
 layout(location = 0) in vec2 at;
 layout(location = 1) in vec2 shadeAndFog;
 layout(location = 2) in vec3 spot;
@@ -42,6 +51,12 @@ void main()
     }
     const float left = SunLeft(spot, sun + shine).x;
     sun *= left;
+#ifdef CROWNS
+    // Behind the row of the tree, and by where the wind has put the bark.
+    const vec3 crownsLeft = CrownsLeftAt(tree + 6u, LeavesAt(tree + 6u, OnFlat(tree + 6u, spot)), crownMask, crownPattern);
+    sun *= crownsLeft;
+    shine *= crownsLeft; // It has been held at 1 already.
+#endif
 
     vec3 light = SkyOn(barkFacing, spot, SkyLight()) + sun;
     if (rows[tree + 3u].w > 0.0) // There is a lamp.

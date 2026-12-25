@@ -51,6 +51,12 @@ struct Square
     std::string pixel = "thing_0.frag";
     card::Laid laid = card::Laid::Covers;
     bool backs = false;
+    // The shadow of tree crowns, for a shader with "_crowns": a mask and a pattern of one colour, or a picture.
+    TurnedCrowns crowns{};
+    float mask = 1;
+    Three pattern{0, 0, 0};
+    const card::Picture *maskPicture = nullptr, *patternPicture = nullptr;
+    bool Crowned() const { return pixel.find("_crowns") != std::string::npos; }
 
     Square()
     {
@@ -111,7 +117,7 @@ struct Square
         Rows to(draw.rows.data(), draw.rows.size() * 4);
         to.Put(Light{});
         const std::uint32_t count = static_cast<std::uint32_t>(lamps.size());
-        numbers.thing = to.Put(thing, lamps.data(), count);
+        numbers.thing = to.Put(thing, lamps.data(), count, Crowned() ? &crowns : nullptr);
         numbers.has = (numbers.has & 0xFFFF) | HasLamps(count);
         numbers.light = to.Put(light);
         numbers.firstBone = to.PutBones(bones.data(), static_cast<std::uint32_t>(bones.size() / 12));
@@ -136,7 +142,9 @@ Four Seen(card::Card& card, Square square, std::size_t x = SIDE / 2, std::size_t
     card::Mesh mesh;
     card::Draw draw;
     const card::Picture colour = OneDot(square.colour), bump = OneDot(square.bump), glow = OneDot(square.glow),
-                        tone = OneDot(square.tone), detail = OneDot(square.detail), layer = OneDot(square.layer);
+                        tone = OneDot(square.tone), detail = OneDot(square.detail), layer = OneDot(square.layer),
+                        mask = OneDot({square.mask, 1000, 1000, 1}), // Only its red counts.
+        pattern = OneDot({square.pattern[0], square.pattern[1], square.pattern[2], 1});
     CHECK(square.Give(mesh, draw));
     draw.pictures = {square.picture ? square.picture : &colour, square.bumps ? square.bumps : &bump, &glow};
     if (square.pixel.find("_skin") != std::string::npos)
@@ -151,8 +159,21 @@ Four Seen(card::Card& card, Square square, std::size_t x = SIDE / 2, std::size_t
         draw.pictures[LAYER] = &layer;
         draw.pictures[BAND] = square.band;
     }
+    if (square.Crowned())
+    {
+        draw.pictures.resize(CROWN_PATTERN + 1, nullptr);
+        draw.pictures[CROWN_MASK] = square.maskPicture ? square.maskPicture : &mask;
+        draw.pictures[CROWN_PATTERN] = square.patternPicture ? square.patternPicture : &pattern;
+    }
     return Pixel(card, draw, SIDE, x, y);
 }
+
+// Under a mask of 200 wide around the middle of the world, with leaves that repeat every 8.
+TurnedCrowns CrownsAt(const float (&toWorld)[3][4], const double (&sway)[2] = {0, 0})
+{
+    return septim::common::TurnedCrownsOf(toWorld, {-100, -100}, 200, sway, 8);
+}
+constexpr float STILL[3][4] = {{1, 0, 0, 0}, {0, 1, 0, 0}, {0, 0, 1, 0}};
 
 // The place that such a colour stands for.
 float PlaceOf(float part) { return part + 0.5f / 64; }
@@ -570,6 +591,171 @@ TEST_CASE("a program can hang in shadows, a sky of its own and more light")
     s.Shine({0, 0, 1000}, 1e6f, {0, 0, 1});
     CHECK(Near(Seen(*card, s, 6), 0.5f, 2.5f, 2.5f));
     CHECK(Near(Seen(*card, s, 2), 0.625f, 0.5f, 1.5f));
+}
+
+TEST_CASE("crowns of trees take light and shine of the sun, and nothing else")
+{
+    card::Card* card = Here();
+    if (!card)
+        return;
+    // Mask, pattern, and what is left of the sun.
+    const float table[][3] = {{0, 0, 1},       {1, 0, 0},           {1, 0.5f, 0.5f}, {1, 1, 1},
+                              {0.5f, 0, 0.5f}, {0.5f, 0.5f, 0.75f}, {0.5f, 1, 1},    {0.8f, 0.25f, 0.4f}};
+    for (const auto& t : table)
+        for (const char* kind : {"", "_glow", "_depth", "_fine", "_holes", "_matt", "_skin", "_skin_shiny"})
+        {
+            const std::string name = kind;
+            Square s;
+            s.Room(2, (name + "_crowns").c_str());
+            s.crowns = CrownsAt(STILL);
+            s.mask = t[0];
+            s.pattern = {t[1], t[1], t[1]};
+            s.glow = {1, 1, 1, 1};
+            Set(s.thing.ownLight, {0.0625f, 0.0625f, 0.0625f});
+            Set(s.light.sky, {0.125f, 0.125f, 0.125f});
+            s.Sun({0, 0, 1}, {0.5f, 0.5f, 0.5f});
+            s.Shine({0, 0, 1000}, 1e6f, {0.25f, 0.25f, 0.25f});
+            const float rest = 0.375f + (name == "_glow" ? 0.0625f : 0);
+            CHECK(Near(Seen(*card, s), rest + 0.5f * t[2]));
+            // With shine, also of the lamp, which is left alone. Plain skin has none, and a dull thing only of the sun.
+            s.numbers.has = SHINE;
+            const float sun = name == "_skin" ? 0.5f : 1, lamp = name == "_skin" || name == "_matt" ? 0 : 0.25f;
+            CHECK(Near(Seen(*card, s), rest + lamp + sun * t[2]));
+        }
+    // Each colour apart.
+    Square s;
+    s.Room(0, "_crowns");
+    s.crowns = CrownsAt(STILL);
+    s.pattern = {0, 0.5f, 1};
+    s.Sun({0, 0, 1});
+    CHECK(Near(Seen(*card, s), 0, 0.5f, 1));
+    // Fog lies over what is left.
+    s.numbers.has = FOG;
+    Set(s.light.fog, {0.5f, 0.5f, 0.5f});
+    SetFog(s.light, -1, 3); // The square is about 1.4 away in the measure of the fog.
+    const Four there = Seen(*card, s);
+    s.Room(0);
+    const float share = 2 * (1 - Seen(*card, s)[0]);
+    CHECK(share > 0.3f && share < 0.9f);
+    CHECK(Near(there, 0.5f * share, 0.5f, 1 - 0.5f * share));
+}
+
+TEST_CASE("under crowns the shine is held at 1 first, and the light along the edge of skin gets less too")
+{
+    card::Card* card = Here();
+    if (!card)
+        return;
+    Square s;
+    s.Room(0, "_crowns");
+    s.crowns = CrownsAt(STILL);
+    s.numbers.has = SHINE;
+    s.colour = {0, 0, 0, 1};
+    s.pattern = {0.5f, 0.5f, 0.5f};
+    s.Sun({0, 0, 1}, {4, 1, 0.5f});
+    CHECK(Near(Seen(*card, s), 0.5f, 0.5f, 0.25f)); // Not 1 for the red.
+    s.Room(0, "_added_crowns");                     // The same in a draw that adds the shine alone.
+    CHECK(Near(Seen(*card, s), 0.5f, 0.5f, 0.25f));
+
+    Square skin;
+    skin.Room(0, "_skin_crowns");
+    skin.crowns = CrownsAt(STILL);
+    skin.pattern = {0.5f, 0.5f, 0.5f};
+    Set(skin.light.sky, {0.25f, 0.25f, 0.25f});
+    skin.Look(Right(90));
+    skin.Sun({0, 0, 1});
+    CHECK(Near(Seen(*card, skin), 0.25f + 0.5f * 1.5f));
+    skin.Sun({0, 0, -1}); // From behind there is the edge alone.
+    CHECK(Near(Seen(*card, skin), 0.25f + 0.5f * 0.5f));
+}
+
+TEST_CASE("the shadow of crowns lies still in the world, however a thing stands, and where its bones have put it")
+{
+    card::Card* card = Here();
+    if (!card)
+        return;
+    const card::Picture leaves = Places(1, 256);
+    const auto part = [](double v) { return static_cast<float>(v - std::floor(v)); };
+    // Pixel (2, 6) of nine: here the square itself is, before anything moves it.
+    const double x = 2 * 2.5 / SIDE - 1 - 1.0 / SIDE, y = 1 - 2 * 6.5 / SIDE + 1.0 / SIDE;
+    // Turned about all three axes, and once twice as large.
+    const float a = 0.6f, b = 0.8f;
+    for (const float size : {1.0f, 2.0f})
+        for (const float away : {0.0f, 20000.0f, -160000.0f})
+            for (const bool body : {false, true})
+            {
+                const float turn[3][3] = {{a, -b * a, b * b}, {b, a * a, -a * b}, {0, b, a}};
+                float toWorld[3][4] = {};
+                for (int r = 0; r < 3; ++r)
+                    for (int k = 0; k < 3; ++k)
+                        toWorld[r][k] = size * turn[r][k];
+                toWorld[0][3] = away + 3;
+                toWorld[1][3] = 5 - away;
+                Square s;
+                s.Room(0, "_crowns");
+                s.Sun({0, 0, 1});
+                s.patternPicture = &leaves;
+                double place[3] = {x, y, 0};
+                if (body)
+                {
+                    // Its one bone moves it, and the screen follows, so that the same pixel sees the same corner.
+                    s.bones = {1, 0, 0, 1.5f, 0, 1, 0, -0.75f, 0, 0, 1, 2};
+                    s.numbers.toScreen[0][3] = -1.5f;
+                    s.numbers.toScreen[1][3] = 0.75f;
+                    for (Row& row : s.rows)
+                        row.bones[0] = 0;
+                    place[0] += 1.5;
+                    place[1] -= 0.75;
+                    place[2] += 2;
+                }
+                const double sway[2] = {0.5, -1.25};
+                s.crowns = CrownsAt(toWorld, sway);
+                double world[2];
+                for (int r = 0; r < 2; ++r)
+                    world[r] = double{toWorld[r][0]} * place[0] + double{toWorld[r][1]} * place[1] +
+                               double{toWorld[r][2]} * place[2] + double{toWorld[r][3]};
+                const Four seen = Seen(*card, s, 2, 6);
+                CHECK(Near(seen[0] + 0.5f / 256, part((world[0] + sway[0]) / 8), 0.001f));
+                CHECK(Near(seen[1] + 0.5f / 256, part((world[1] + sway[1]) / 8), 0.001f));
+            }
+    // A thing half under a crown: dark in the east.
+    card::Picture mask = PictureOf(2, 1, std::vector<Four>{{0, 0, 0, 1}, {1, 0, 0, 1}});
+    mask.repeats = false;
+    for (const float turned : {1.0f, -1.0f})
+        for (const char* kind : {"_crowns", "_holes_crowns"})
+        {
+            const float toWorld[3][4] = {{turned, 0, 0, 0}, {0, turned, 0, 0}, {0, 0, 1, 0}};
+            Square s;
+            s.Room(0, kind);
+            s.Sun({0, 0, 1});
+            s.maskPicture = &mask;
+            s.crowns = CrownsAt(toWorld);
+            CHECK(Near(Seen(*card, s, 1), turned > 0 ? 1.0f : 0.0f));
+            CHECK(Near(Seen(*card, s, 7), turned > 0 ? 0.0f : 1.0f));
+        }
+}
+
+TEST_CASE("the shadow of crowns is found behind lamps for which a shader has no room, and goes with that of a program")
+{
+    card::Card* card = Here();
+    if (!card)
+        return;
+    Square s;
+    s.Room(2, "_crowns");
+    s.crowns = CrownsAt(STILL);
+    s.pattern = {0.5f, 0.5f, 0.5f};
+    s.Sun({0, 0, 1});
+    for (int i = 0; i < 5; ++i)
+        s.Shine({0, 0, 1000}, 1e6f, {0.125f, 0.125f, 0.125f});
+    CHECK(Near(Seen(*card, s), 0.5f + 2 * 0.125f));
+
+    Square both;
+    both.slots = 2;
+    both.pixel = "opened_crowns_thing.frag";
+    both.crowns = CrownsAt(STILL);
+    both.pattern = {0.5f, 0.5f, 0.5f};
+    both.Sun({0, 0, 1});
+    CHECK(Near(Seen(*card, both, 6), 0.5f));
+    CHECK(Near(Seen(*card, both, 2), 0.125f + 0.125f, 0.125f, 0.125f)); // With light from below on red.
 }
 
 TEST_CASE("a lamp counts by its distance and its angle")

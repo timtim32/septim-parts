@@ -22,8 +22,7 @@ void main()
 {
     Begin();
 #ifdef CROWNS
-    // How the place changes to the pixels beside this one is only known as long as none of them has been left out.
-    const vec2 leaves = InCrownPattern(Crowns(), spot.xy), across = dFdx(leaves), down = dFdy(leaves);
+    const Leaves leaves = LeavesAt(Crowns(), spot.xy);
 #endif
     const vec4 seen = texture(picture, atAndFade.xy);
     if (!(seen.a > cutOff))
@@ -32,9 +31,7 @@ void main()
     vec3 sun = bySun * left;
 #ifdef CROWNS
     // By where this spot of the blade is, and not by where the tuft stands: one tuft can be half in the light.
-    const float mask = textureLod(crownMask, InCrownMask(Crowns(), spot.xy, vec2(textureSize(crownMask, 0))), 0.0).r;
-    if (mask > 0.0)
-        sun *= CrownsLeft(Crowns(), mask, textureGrad(crownPattern, leaves, across, down).rgb);
+    sun *= CrownsLeftAt(Crowns(), leaves, crownMask, crownPattern);
 #endif
     // The part of the sky takes neither the corner colour nor the brightness of the tuft.
     const vec3 light = max(SkyLight() + sun, 0.0);

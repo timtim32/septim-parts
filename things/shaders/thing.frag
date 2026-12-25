@@ -5,6 +5,7 @@
 // a glow picture. For -DLAMPS, -DMATT, -DDEPTH, -DFINE, -DSKIN, -DSHINY and -DHAIR see numbers.glsl.
 // With -DADDED it is for a draw that is added on top of another one of the same thing: with more lamps, or with shine alone. It
 // leaves out all that must count once for a pixel, so the light of the sky, and fades out in the fog.
+// With -DCROWNS the shadow of tree crowns lies over it: less of the light of the sun, its shine and its edge on skin, and of nothing else.
 #if defined(DEPTH) && (defined(HOLES) || defined(SKIN))
 #error "The alpha of a stone with depth is a height: it makes no holes and is no skin."
 #endif
@@ -13,6 +14,9 @@
 #endif
 #if defined(SHINY) && (!defined(SKIN) || defined(MATT))
 #error "SHINY is for skin alone, and not with MATT: any other thing can shine without it."
+#endif
+#if defined(HAIR) && defined(CROWNS)
+#error "Hair does not have the shadow of tree crowns."
 #endif
 #if defined(FINE) && defined(MATT)
 #error "Leave out MATT: with FINE a thing without shine takes no less room."
@@ -32,6 +36,14 @@ layout(set = 1, binding = 9) uniform sampler2D faceDetail; // Times the colour.
 #ifdef HAIR
 layout(set = 1, binding = 8) uniform sampler2D layer; // Lies over the colour, by its alpha.
 layout(set = 1, binding = 9) uniform sampler2D band;  // How strong the shine of the sun is, in its alpha.
+#endif
+#ifdef CROWNS
+#include "../../common/shaders/crowns.glsl"
+#ifndef CROWN_BINDING
+#define CROWN_BINDING 10
+#endif
+layout(set = 1, binding = CROWN_BINDING) uniform sampler2D crownMask;
+layout(set = 1, binding = CROWN_BINDING + 1) uniform sampler2D crownPattern;
 #endif
 layout(location = 0) in vec3 atAndFog;
 layout(location = 1) in vec3 tint;
@@ -163,6 +175,9 @@ Shed ShedOn(Spot s, Ways ways, vec3 strength, float edge, bool shines, bool lamp
 void main()
 {
     Begin();
+#ifdef CROWNS
+    const Leaves leaves = LeavesAt(Crowns(), OnFlat(Crowns(), spot)); // Where the corner is drawn, after its bones.
+#endif
     const vec2 at = PicturePlace();
     vec4 seen = texture(picture, at);
 #ifdef DEPTH
@@ -193,6 +208,11 @@ void main()
     Shed sun = ShedOn(s, SunWays(), SunLight(), edge, Shines(), false);
     const float left = SunLeft(spot, sun.light + sun.shine);
     sun.light *= left;
+#ifdef CROWNS
+    const vec3 crownsLeft = CrownsLeftAt(Crowns(), leaves, crownMask, crownPattern);
+    sun.light *= crownsLeft;
+    sun.shine *= crownsLeft; // It has been held at 1 already.
+#endif
     vec3 light = sun.light;
 #ifndef ADDED
     light += SkyOn(facingThere, spot, SkyLight()) + MoreLight(gl_FrontFacing ? facingThere : -facingThere, spot);
