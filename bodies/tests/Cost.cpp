@@ -104,9 +104,64 @@ void MeasureRays()
                     took.count() / static_cast<double>(rays.size()), found, rays.size());
     }
 }
+
+// The question of an arrow in flight at 60 pictures a second: a ball of 0.7 that goes 21, among 400 thin sheets.
+void MeasureSweeps()
+{
+    std::mt19937 random(2);
+    std::uniform_real_distribution<float> any(-1, 1);
+    constexpr float HALF = 0.3f, BALL = 0.7f;
+    World world;
+    for (int i = 0; i < 400; ++i) // They lie flat, so that it is known how the ball meets them.
+        AddStill(world, Box({12, 12, HALF}), {static_cast<float>(i % 20) * 60, static_cast<float>(i / 20) * 60, 0});
+    world.Step();
+    Piece piece;
+    piece.kind = Piece::Kind::Sphere;
+    piece.radius = BALL;
+    const Shape ball = Shape::Make({piece}, Shape::For::Loose);
+    struct Kind
+    {
+        const char* name;
+        float least, most; // How steeply it comes down, up and down for each 1 along the sheet.
+        float height;      // Of its middle over that of the sheet, halfway.
+    };
+    const Kind kinds[] = {{"past the sheets", 0, 0, 5},
+                          {"straight at one", 1, 3, 0},
+                          {"nearly along one, into it", 0.02f, 0.1f, 0.5f},
+                          {"exactly along one, touching", 0, 0, HALF + BALL - 0.005f}};
+    for (const Kind& kind : kinds)
+    {
+        std::vector<std::array<Vec, 2>> ways(20000);
+        for (std::array<Vec, 2>& way : ways)
+        {
+            const float about = 3.14159265f * any(random),
+                        down = kind.least + (kind.most - kind.least) * std::abs(any(random));
+            const float size = 10.5f / std::sqrt(1 + down * down);
+            const Vec half = {std::cos(about) * size, std::sin(about) * size, -down * size};
+            const Vec at = {60 * std::floor(10 + 9.9f * any(random)) + 6 * any(random),
+                            60 * std::floor(10 + 9.9f * any(random)) + 6 * any(random), kind.height};
+            way = {Less(at, half), Vec{at.x + half.x, at.y + half.y, at.z + half.z}};
+        }
+        size_t found = 0;
+        double least = 1e9;
+        for (int round = 0; round < 7; ++round)
+        {
+            found = 0;
+            const auto start = std::chrono::steady_clock::now();
+            for (const std::array<Vec, 2>& way : ways)
+                found += static_cast<bool>(world.Sweep(ball, {way[0], Turn()}, way[1]));
+            const std::chrono::duration<double, std::micro> took = std::chrono::steady_clock::now() - start;
+            least = std::min(least, took.count() / static_cast<double>(ways.size()));
+        }
+        std::printf("a ball that goes %s: %.2f millionths of a second, %zu of %zu meet one\n", kind.name, least, found,
+                    ways.size());
+    }
+}
 } // namespace
 
 TEST_CASE("what a ray costs") { MeasureRays(); }
+
+TEST_CASE("what a sweep costs") { MeasureSweeps(); }
 
 TEST_CASE("what zones cost")
 {

@@ -91,6 +91,9 @@ world.AddJoint(knee);
   shapes too, is stopped from both sides. It does not meet a solid piece that it begins in.
 - **A moved shape** (`Sweep`, `SweepThrough`) that touches something at its start is stopped by it only when it goes further in, by more than a hundredth of a
   unit or a two thousandth of its way.
+  When it seems to slide along a solid piece or to leave it, the part looks further along its way whether it goes in after all: near a thin edge Jolt can be
+  wrong in that. A sweep that grazes nothing pays nothing for it. For the ball of an arrow at 60 frames a second (`bodies_cost "a sweep"`, Apple M5 Pro): 0.04
+  millionths of a second past everything, 0.4 into a sheet, both as without the look, and 1.6 instead of 0.4 when it slides exactly along a sheet.
 - **After adding many bodies**, rays are slow until the next step: 25 millionths of a second in a place of 2,500 bodies, and 0.4 to 0.5 after it. Jolt sorts them in a step.
 - Other parts may put bodies of their own into the world. They stop these and are stopped, but nothing is told of them and no ray finds them.
 
