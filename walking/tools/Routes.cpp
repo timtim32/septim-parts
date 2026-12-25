@@ -69,7 +69,8 @@ constexpr float TALL = 130, WIDE = 20; // How others meet a person.
 // Somebody on his way, and the track that he follows.
 struct Walker
 {
-    Walker(const std::string& route, const Table& t, const Settings& his) : asks(t), person(his), horse(route[0] == 'h')
+    Walker(const std::string& route, const Table& t, const Settings& his)
+        : name(route), asks(t), person(his), horse(route[0] == 'h')
     {
     }
 
@@ -81,7 +82,7 @@ struct Walker
         const Vec from{asks(0, "x"), asks(0, "y"), asks(0, "z")};
         Vec ground;
         const bool deep = asks(0, "state") == 5 || std::fabs(from.z + 5 - Surface(scene)) < 0.1f;
-        const bool swims = deep && !person.FindPlace(scene.World(), from, 95, ground);
+        const bool swims = deep && !OnWater(0) && !person.FindPlace(scene.World(), from, 95, ground);
         person.SetDown(from, swims);
         Write(0, person.Now());
         world = scene.World();
@@ -95,6 +96,19 @@ struct Walker
             if (asks(at, "state") == 5 && asks(at, "time") > asks(0, "time") + 0.5f)
                 return asks(at, "z") + 5;
         return scene.Water();
+    }
+
+    // Water walking has no column. The page about the files says from when until when he has it.
+    bool OnWater(float time) const
+    {
+        if (name.rfind("on-water", 0) == 0)
+            return name.find("ends") != std::string::npos     ? time < 2.67f
+                   : name.find("begins") != std::string::npos ? time > 2.6f
+                                                              : true;
+        for (const char* who : {"imp", "ghost", "wraith", "wisp"})
+            if (name == std::string("water-") + who)
+                return true;
+        return false;
     }
 
     void Write(std::size_t at, const Outcome& o)
@@ -118,15 +132,17 @@ struct Walker
         if (horse && std::hypot(ask.speed.x, ask.speed.y) > 400)
             ask.gravity *= 3;
         // He swims from 100 deep on, and stands again a little sooner.
-        const bool swam = person.Now().state == State::Water;
+        const bool swam = person.Now().swims;
         const float feet = person.Now().place.z - (swam ? person.Rules().shape.swims : 0);
         ask.swims = water - feet > (swam ? 95 : 100);
         ask.surface = water;
+        ask.onWater = OnWater(asks(row, "time"));
         Write(row, person.Step(world, ask, asks(row, "time") - asks(row - 1, "time")));
         ++row;
     }
     bool Done() const { return row >= asks.rows.size(); }
 
+    const std::string name;
     const Table& asks;
     Person person;
     const bool horse;

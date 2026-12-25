@@ -1281,6 +1281,200 @@ TEST_CASE("Set down in the middle of a fall he falls on")
     }
 }
 
+namespace
+{
+// Somebody who may walk on water, or not, and the water at a height.
+struct OnWater
+{
+    OnWater(const std::string& place, int rate, float water, bool floor = false)
+        : stage(place, rate, floor), surface(water)
+    {
+    }
+
+    // What he does at least and at most is kept from here on.
+    void Goes(Vec speed, float seconds, float jump = 0)
+    {
+        lowest = 1e9f;
+        highest = -1e9f;
+        fastest = furthest = hard = air = 0;
+        for (stage.time = 0; stage.time < seconds;)
+        {
+            const Outcome was = person.Now();
+            Ask ask = Asks(speed, jump);
+            ask.onWater = walks;
+            ask.surface = surface;
+            const float feet = Feet();
+            ask.swims = surface - feet > (was.swims ? 95.0f : 100.0f);
+            const float frame = stage.Frame();
+            const Outcome& now = person.Step(stage.scene.World(), ask, frame);
+            jump = 0;
+            lowest = std::min(lowest, Feet());
+            highest = std::max(highest, Feet());
+            fastest = std::max(fastest, std::fabs(Feet() - feet) / frame);
+            furthest = std::max(furthest, std::hypot(now.place.x - was.place.x, now.place.y - was.place.y) / frame);
+            hard += now.hardTime;
+            air += now.state == State::Air ? frame : 0;
+        }
+    }
+    float Feet() const { return person.Now().place.z - (person.Now().swims ? 97.0f : 0.0f); }
+    bool Wet() const { return person.Now().state == State::Water; }
+
+    Stage stage;
+    Person person;
+    float surface;
+    bool walks = true;
+    float lowest = 0, highest = 0, fastest = 0, furthest = 0, hard = 0, air = 0;
+};
+const std::string DEEP = Box({0, 0, -650}, {2000, 2000, 50});
+} // namespace
+
+TEST_CASE("Who walks on water goes over it from the shore and back without a halt")
+{
+    for (int rate : RATES)
+        for (const float speed : {100.0f, 334.0f})
+            for (const float up : {0.0f, 500.0f, -500.0f}) // Where he looks does not count.
+            {
+                // A beach of 20 degrees; the water stands at 150.
+                OnWater he(Slope(20), rate, 150, true);
+                const float slope = std::tan(20 * 3.14159265f / 180), shore = 145 / slope;
+                he.person.SetDown({0, shore + 100, (shore + 100) * slope});
+                he.Goes({0, -speed, up}, 300 / speed);
+                CHECK(he.Wet() && !he.person.Now().swims && he.person.Now().mayJump);
+                CHECK(std::fabs(he.Feet() - 145) < 0.1f && he.lowest > 144.9f);
+                CHECK(he.person.Now().place.y < shore - 150);
+                CHECK((he.air == 0.0f || speed > 200)); // At a run down a slope he leaves the ground a moment.
+                he.Goes({0, 0, up}, 1);
+                CHECK(he.furthest < 0.01f && std::fabs(he.Feet() - 145) < 0.1f);
+                he.Goes({0, speed, up}, 0.2f);
+                CHECK(std::fabs(he.furthest - speed) < 0.2f);
+                he.Goes({0, speed, up}, 300 / speed);
+                CHECK(he.person.Now().state == State::Ground && he.air == 0.0f);
+                CHECK(he.person.Now().place.y > shore + 50);
+            }
+}
+
+TEST_CASE("Who walks on water jumps from it as on land, and a fall ends on it without harm")
+{
+    for (int rate : RATES)
+        for (const float speed : {0.0f, 334.0f})
+        {
+            const float land = Walk("", {0, 0, ON}, 2, rate, JumpsOnce(69, {0, speed, 0})).highest.z - ON;
+            OnWater he(DEEP, rate, 0);
+            he.person.SetDown({0, -500, -5});
+            he.Goes({}, 0.5f);
+            CHECK(he.Wet() && std::fabs(he.Feet() + 5) < 0.1f);
+            he.Goes({0, speed, 0}, 1.5f, 69);
+            CHECK(std::fabs(he.highest + 5 - land) < (rate ? 2.0f : 12.0f));
+            CHECK(he.Wet() && he.lowest > -5.1f && std::fabs(he.Feet() + 5) < 0.1f);
+        }
+    for (int rate : RATES)
+        for (const float high : {50.0f, 400.0f, 1500.0f})
+        {
+            OnWater he(DEEP, rate, 0);
+            he.person.SetDown({0, 0, high}, false, 0, {0, 0, -1});
+            he.Goes({0, 100, 0}, 4);
+            CHECK(he.Wet() && he.hard == 0.0f && he.air > 0.2f);
+            CHECK(he.lowest > -5.1f && std::fabs(he.Feet() + 5) < 0.1f);
+        }
+}
+
+TEST_CASE("Who begins to walk on water comes up slowly, and sinks when it ends")
+{
+    for (int rate : RATES)
+        for (const float speed : {0.0f, 150.0f})
+        {
+            // He swims with his feet at 97 and deeper. His feet make no leap.
+            OnWater he(DEEP, rate, 0);
+            he.walks = false;
+            he.person.SetDown({0, -1200, -20}, true);
+            he.Goes({}, 0.5f);
+            CHECK(he.person.Now().swims && std::fabs(he.Feet() + 117) < 0.1f);
+            he.walks = true;
+            he.Goes({0, speed, 0}, 3);
+            CHECK(he.Wet() && !he.person.Now().swims && !he.person.Now().mayJump);
+            CHECK(std::fabs(he.Feet() + 117 - 17 * 3) < 2 && he.fastest < 17.1f);
+            he.Goes({0, speed, 0}, 4.5f);
+            CHECK(std::fabs(he.Feet() + 5) < 0.1f && he.highest < -4.9f && he.person.Now().mayJump);
+            // It ends: he sinks and goes on as asked, until he swims.
+            he.walks = false;
+            he.Goes({0, speed, 0}, 3);
+            CHECK(he.Wet() && !he.person.Now().swims && !he.person.Now().mayJump);
+            CHECK(std::fabs(he.Feet() + 5 + 17 * 3) < 2 && he.fastest < 17.1f);
+            CHECK(std::fabs(he.furthest - speed) < 0.2f);
+            he.Goes({}, 4);
+            CHECK(he.person.Now().swims && he.Feet() < -98 && he.Feet() > -106);
+            // It begins and ends again while he is deep: he swims on from there, and is not set at the surface.
+            he.Goes({0, 0, -100}, 0.3f);
+            const float deep = he.Feet();
+            CHECK(deep < -125);
+            he.walks = true;
+            he.Goes({}, 0.3f);
+            CHECK(!he.person.Now().swims);
+            he.walks = false;
+            he.Goes({}, 0.3f);
+            CHECK(he.person.Now().swims && he.Feet() < deep + 17 * 0.4f + 0.1f);
+        }
+}
+
+TEST_CASE("Who walks on water meets what stands in it")
+{
+    for (int rate : RATES)
+    {
+        // A quay 20 high, a wall, and a bank that lies 60 deep.
+        const std::string place = DEEP + Box({0, 400, -40}, {900, 100, 60}) + Box({700, 0, 0}, {10, 2000, 300}) +
+                                  Box({0, -400, -110}, {900, 100, 50});
+        OnWater he(place, rate, 0);
+        he.person.SetDown({0, 0, -5});
+        he.Goes({0, 200, 0}, 2);
+        CHECK(he.person.Now().state == State::Ground && std::fabs(he.Feet() - 20 - ON) < 0.1f);
+        he.Goes({0, -200, 0}, 2.5f);
+        CHECK(he.Wet() && std::fabs(he.Feet() + 5) < 0.1f && he.lowest > -5.1f);
+        he.Goes({300, 0, 0}, 4);
+        CHECK(he.Wet() && std::fabs(he.person.Now().place.x - 666) < 1);
+        // It begins while he stands on the bank under water: he comes up.
+        OnWater under(place, rate, 0);
+        under.walks = false;
+        under.person.SetDown({0, -400, -60 + ON});
+        under.Goes({}, 0.5f);
+        CHECK(under.person.Now().state == State::Ground);
+        under.walks = true;
+        under.Goes({}, 2);
+        CHECK(under.Wet() && under.Feet() < -20 && under.fastest < 17.1f);
+        under.Goes({}, 3);
+        CHECK(std::fabs(under.Feet() + 5) < 0.1f);
+        // It ends there: he sinks to the bank, and stands.
+        under.walks = false;
+        under.Goes({}, 5);
+        CHECK(under.person.Now().state == State::Ground && std::fabs(under.Feet() + 60 - ON) < 0.1f);
+        CHECK(under.fastest < 17.1f && under.hard == 0.0f);
+    }
+}
+
+TEST_CASE("On land water walking changes nothing, and over the edge of the water he falls")
+{
+    for (int rate : RATES)
+    {
+        const std::string place = Box({0, 300, 10}, {900, 100, 10}) + Slope(20);
+        OnWater with(place, rate, -5000, true), without(place, rate, -5000, true);
+        without.walks = false;
+        for (OnWater* he : {&with, &without})
+        {
+            he->person.SetDown({0, -200, ON});
+            he->Goes({30, 200, 0}, 2);
+            he->Goes({30, 200, 0}, 2, 69);
+        }
+        const Vec a = with.person.Now().place, b = without.person.Now().place;
+        CHECK(a.x == b.x && a.y == b.y && a.z == b.z);
+        // The water ends, as at the top of a fall of water: from there on it is 300 lower.
+        OnWater he(DEEP, rate, 0);
+        he.person.SetDown({0, 0, -5});
+        he.Goes({0, 200, 0}, 1);
+        he.surface = -300;
+        he.Goes({0, 200, 0}, 3);
+        CHECK(he.air > 0.5f && he.Wet() && std::fabs(he.Feet() + 305) < 0.1f && he.hard == 0.0f);
+    }
+}
+
 TEST_CASE("Near the surface he jumps out of the water")
 {
     for (int rate : RATES)
