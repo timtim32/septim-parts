@@ -23,6 +23,8 @@ shader_vertex(trunk trunk 16
 shader_vertex(trunk_shadow trunk_shadow 1 "0.0")
 shader_compile(${from}/trunk.frag trunk.frag)
 shader_compile(${from}/trunk.frag opened_trunk.frag ${openings})
+shader_compile(${from}/trunk.frag trunk_crowns.frag -DCROWNS)
+shader_compile(${from}/trunk.frag opened_crowns_trunk.frag -DCROWNS ${openings})
 foreach(show 1 2 3 4 5)
     shader_compile(${from}/trunk.frag shown${show}_trunk.frag -DSHOW=${show} ${openings})
 endforeach()

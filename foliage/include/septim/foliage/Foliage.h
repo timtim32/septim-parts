@@ -28,6 +28,10 @@ constexpr std::uint32_t TREE_BRIGHTNESS = 7; // One: its brightness.
 constexpr std::uint32_t ROWS_SET = 0; // Binding 0: a storage buffer with the rows of the whole frame. Bind it once.
 constexpr std::uint32_t PICTURES_SET =
     1; // Binding 0: the colour picture with its sampler; 1: the bump picture of bark.
+// For bark with -DCROWNS: the shadow of tree crowns. The mask does not repeat and the pattern does. The compiler can be
+// given another place for the two: -DCROWN_BINDING=n, and the pattern comes behind it.
+constexpr std::uint32_t CROWN_MASK = 10;
+constexpr std::uint32_t CROWN_PATTERN = 11;
 
 // ---- The numbers of a draw ----
 
@@ -84,6 +88,7 @@ static_assert(sizeof(Corners) == 384, "the shaders count on this");
 // these in a frame.
 using common::Light;
 using common::SetFog;
+using common::TurnedCrowns; // From common::TurnedCrownsOf.
 
 // The light on one tree. All zero is a tree without a lamp, without shine, and without our own light on leaves.
 struct TreeLight
@@ -161,7 +166,11 @@ public:
     std::uint32_t Put(const Wind& wind) noexcept { return PutBytes(&wind, sizeof(wind)); }
     std::uint32_t Put(const Card& card) noexcept { return PutBytes(&card, sizeof(card)); }
     std::uint32_t Put(const Corners& corners) noexcept { return PutBytes(&corners, sizeof(corners)); }
-    std::uint32_t Put(const TreeLight& tree) noexcept { return PutBytes(&tree, sizeof(tree)); }
+    // `crowns`: for bark with -DCROWNS, which looks for it right behind the tree.
+    std::uint32_t Put(const TreeLight& tree, const TurnedCrowns* crowns = nullptr) noexcept
+    {
+        return PutBytes(&tree, sizeof(tree), nullptr, 0, crowns);
+    }
     std::uint32_t Put(const Woods& woods) noexcept { return PutBytes(&woods, sizeof(woods)); }
 };
 } // namespace foliage

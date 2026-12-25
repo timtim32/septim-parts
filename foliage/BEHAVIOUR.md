@@ -68,6 +68,11 @@ What a leaf gives back is its picture times the light on it. `[code]` `[card]` C
 - **All in one draw.** Today a trunk is now and then drawn as light, then shine, then fog. Those must land on exactly the same
   depth, so replace all draws of a trunk at once. `[own]`
 
+**The shadow of tree crowns** falls on bark too: for the old look only, and off unless the program asks for it. The two pictures, the sum and where they
+are read stand in [ground/BEHAVIOUR.md](../ground/BEHAVIOUR.md#the-shadow-of-tree-crowns). The light and the shine of the sun get less, the shine after it is held
+at 1, and the light of the sky and of the lamp do not. `[code]` It is read where the wind has put the bark. `[point]` In the old game some draws of a trunk take the place before
+the wind; here all of it takes the true one. `[own]` Leaves, flat branches with leaves, and trees that are one flat picture do not have it: a crown does not shade itself. `[code]`
+
 ## Trees that are one flat picture
 
 An upright rectangle with a picture of the whole tree: no bumps, no shine, no lamp, no wind. `[counted]` There are two kinds.

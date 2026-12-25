@@ -93,6 +93,7 @@ struct Tree
     Corners corners = List();
     Light light{};
     TreeLight tree{};
+    TurnedCrowns crowns{};
 
     // To screen as pixels: x across, z up from the lower edge, y the depth from 0 to 100.
     Tree(float width, float height)
@@ -110,7 +111,7 @@ struct Tree
         numbers.wind = rows.Put(wind);
         numbers.card = rows.Put(card);
         numbers.light = rows.Put(light);
-        numbers.tree = rows.Put(tree);
+        numbers.tree = rows.Put(tree, &crowns);
         d.numbers = BytesOf(numbers);
         d.vertex = vertex;
         d.pixel = pixel;
@@ -691,5 +692,74 @@ TEST_CASE("a program hears how much a shadow can take, and at the end how much o
         REQUIRE(Colours(*card, d, pixels));
         CHECK(Between(pixels[MIDDLE + 5], lit[show]) < 1e-3f);
         CHECK(Between(pixels[MIDDLE - 5], shaded[show]) < 1e-3f);
+    }
+}
+
+TEST_CASE("crowns of trees take light and shine of the sun from bark, after the wind has bent it, and nothing else")
+{
+    card::Card* card = Here();
+    if (!card)
+        return;
+    const card::Picture white = OneDot({1, 1, 1, 1}), bumps = OneDot({0.5f, 0.5f, 1, 1}), all = OneDot({1, 0, 0, 1}),
+                        half = OneDot({0.5f, 0, 0, 1}), pattern = OneDot({0, 0.5f, 1, 1}), leaves = Places(1, 256);
+    Tree tree(32, 32);
+    // Seen from the front it faces up, as Bark says; the shade is 0.5.
+    tree.light = {{0.25f, 0.25f, 0.25f}, 0, {1, 1, 1}, 0, {0, 0, 0}, 0};
+    tree.tree.sunWay[2] = 1;
+    std::vector<Three> pixels;
+    card::Mesh mesh = Bark(32);
+    const auto draw = [&](const card::Picture& mask, const card::Picture& over, const char* pixel = "trunk_crowns.frag")
+    {
+        card::Draw d = tree.Draw(mesh, "trunk.vert", pixel);
+        d.pictures = {&white, &bumps};
+        d.pictures.resize(CROWN_PATTERN + 1, nullptr);
+        d.pictures[CROWN_MASK] = &mask;
+        d.pictures[CROWN_PATTERN] = &over;
+        return Colours(*card, d, pixels);
+    };
+    const float still[3][4] = {{1, 0, 0, 0}, {0, 1, 0, 0}, {0, 0, 1, 0}};
+    tree.crowns = septim::common::TurnedCrownsOf(still, {-100, -100}, 200, {0, 0}, 64);
+    REQUIRE(draw(all, pattern));
+    CHECK(Near(pixels[MIDDLE], 0.125f, 0.125f + 0.25f, 0.125f + 0.5f, 1e-4f));
+    REQUIRE(draw(half, pattern));
+    CHECK(Near(pixels[MIDDLE], 0.125f + 0.25f, 0.125f + 0.375f, 0.125f + 0.5f, 1e-4f));
+    // On top of the shadow of a program, which leaves a quarter where x is below 0.
+    mesh = Bark(32, -32);
+    tree.numbers.toScreen[0][3] = 1;
+    REQUIRE(draw(all, pattern, "opened_crowns_trunk.frag"));
+    CHECK(Near(pixels[MIDDLE], 0.125f, 0.125f + 0.0625f, 0.125f + 0.125f, 1e-4f));
+    tree.numbers.toScreen[0][3] = -1;
+    mesh = Bark(32);
+    // The lamp stays as it is, and the shine is held at 1 before it gets less.
+    SetLamp(tree.tree, {0.5f, 0.5f, 0.5f}, {16, 50, 1e4f}, 1e7f);
+    REQUIRE(draw(all, pattern));
+    CHECK(Near(pixels[MIDDLE], 0.125f + 0.25f, 0.125f + 0.25f + 0.25f, 0.125f + 0.5f + 0.25f, 1e-3f));
+    for (float& light : tree.tree.shineLight)
+        light = 4;
+    tree.tree.shinePower = 4;
+    tree.tree.eye[2] = 1e7f;
+    REQUIRE(draw(all, pattern));
+    CHECK(Near(pixels[MIDDLE], 0.375f, 0.625f + 0.5f, 0.875f + 1, 1e-3f));
+
+    // A tree that stands turned, far away: x of the tree goes north and y west. The wind moves the bark by 10 along
+    // both.
+    Tree bent(32, 32);
+    bent.light.sun[0] = bent.light.sun[1] = 1;
+    bent.tree.sunWay[2] = 1;
+    const float turned[3][4] = {{0, -1, 0, 90000}, {1, 0, 0, -120000}, {0, 0, 1, 7}};
+    bent.crowns = septim::common::TurnedCrownsOf(turned, {80000, -130000}, 20480, {3, -4}, 64);
+    for (const float share : {0.0f, 0.5f, 1.0f})
+    {
+        mesh = Bark(32, 0, share);
+        bent.wind.group[1][0][3] = bent.wind.group[1][1][3] = 10;
+        // The screen goes along with it.
+        bent.numbers.toScreen[0][3] = -1 - 10 * share / 16;
+        tree = bent;
+        REQUIRE(draw(all, leaves));
+        // The middle of pixel 16, which lies half a pixel to the left on the bark.
+        const double x = 16 + 10.0 * double{share}, y = 50 + 10.0 * double{share};
+        const double at[2] = {(90000 - y + 3) / 64, (-120000 + x - 4) / 64};
+        for (std::size_t k = 0; k < 2; ++k)
+            CHECK(Near(2 * pixels[MIDDLE][k] + 0.5f / 256, static_cast<float>(at[k] - std::floor(at[k])), 0.001f));
     }
 }
