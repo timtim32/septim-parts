@@ -190,10 +190,20 @@ One row per source file. "Contact" is any earlier contact of the author with the
 | `core/tests/TestSight.cpp` | timtim32, with Claude, session `render-part` | Own; what it expects follows from `core/SIGHT.md` | None |
 | `core/tools/SightTime.cpp` | timtim32, with Claude, session `render-part` | Own | None |
 | `core/include/septim/core/Files.h` | timtim32, with Claude, session `render-part` | `core/FILES.md` | None |
+| `core/THREADS.md` | The describing side, 2026-12-24 | What the present program does, written down as behaviour, and own choices; each line there says which |
 | `core/src/Files.cpp` | timtim32, with Claude, session `render-part` | `core/FILES.md`; the public documentation of POSIX and of Windows | None |
 | `core/tests/TempFolder.h` | timtim32, with Claude, session `render-part` | Own | None |
 | `core/tests/TestFiles.cpp` | timtim32, with Claude, session `render-part` | Own; what it expects follows from `core/FILES.md`; the public documentation of POSIX and of Windows | None |
 | `core/tools/FilesCompare.cpp` | timtim32, with Claude, session `render-part` | Own; `core/FILES.md`; the layout of the measurements of the describing side | None |
+| `core/include/septim/core/Threads.h` | timtim32, with Claude, session `tree-part` | `core/THREADS.md`; the public documentation of the three systems | None |
+| `core/src/Threads.cpp` | timtim32, with Claude, session `tree-part` | `core/THREADS.md`; the rules of C++ for the order of memory; the public documentation of the three systems | None |
+| `core/src/Sleep.h` | timtim32, with Claude, session `tree-part` | Own | None |
+| `core/src/Sleep.cpp` | timtim32, with Claude, session `tree-part` | The public documentation of `futex`, `WaitOnAddress`, `os_sync_wait_on_address` and POSIX threads | None |
+| `core/src/SleepLock.h` | timtim32, with Claude, session `tree-part` | The third lock of Ulrich Drepper, "Futexes are tricky" (2011), a published method, written anew | None |
+| `core/tests/ThreadTrials.h` | timtim32, with Claude, session `tree-part` | `core/THREADS.md`, own | None |
+| `core/tests/TestThreads.cpp` | timtim32, with Claude, session `tree-part` | `core/THREADS.md`, own | None |
+| `core/tools/ThreadsTrials.cpp` | timtim32, with Claude, session `tree-part` | `core/THREADS.md`, own | None |
+| `core/tools/ThreadsTime.cpp` | timtim32, with Claude, session `tree-part` | Own | None |
 | `core/tools/FilesTime.cpp` | timtim32, with Claude, session `render-part` | Own | None |
 | `pictures/include/septim/pictures/Format.h` | timtim32, with Claude, session in `~/Projects/septim-parts` | `pictures/BEHAVIOUR.md`; the public names of Vulkan | None |
 | `pictures/include/septim/pictures/Picture.h` | timtim32, with Claude, session in `~/Projects/septim-parts` | `pictures/BEHAVIOUR.md` | None |

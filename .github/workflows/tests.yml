@@ -117,3 +117,21 @@ jobs:
         run: cmake --build build --parallel
       - name: Test
         run: ctest --test-dir build --output-on-failure --parallel 2
+
+  # The locks and signals of the core with the checker for data races.
+  races:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      # The checker wants memory in fixed places, and stops when the system spreads it too widely.
+      - name: Less spread in memory
+        run: sudo sysctl vm.mmap_rnd_bits=28
+      - name: Configure with the checker for data races
+        run: >
+          cmake -S . -B build -DCMAKE_BUILD_TYPE=RelWithDebInfo -DSEPTIM_MOVIE_FFMPEG=OFF
+          -DCMAKE_CXX_FLAGS="-fsanitize=thread -fno-omit-frame-pointer"
+      - name: Build
+        run: cmake --build build --parallel --target core_tests
+      - name: Test
+        run: build/core/core_tests threads
