@@ -69,6 +69,9 @@ public:
         {
             if (!Sane(piece.half) || piece.half.x < 0 || piece.half.y < 0 || piece.half.z < 0)
                 return Fail("the size of a box is not a size");
+            // Thinner than its rounding, as an arrow is: with the corners of a box it would stay standing on its edge.
+            if (std::min({piece.half.x, piece.half.y, piece.half.z}) < piece.rounding)
+                return AddThinBox(piece, number);
             const JPH::Vec3 half = JPH::Vec3::sMax(To(piece.half, unit) + JPH::Vec3::sReplicate(rounding),
                                                    JPH::Vec3::sReplicate(THIN * unit));
             const float round = std::min({std::max(rounding, SKIN * unit), MOST_ROUND, half.ReduceMin() * 0.5f});
@@ -177,6 +180,15 @@ private:
         const float round =
             std::min({std::max(rounding, SKIN * unit), MOST_ROUND, half * 0.5f, (radius + rounding) * 0.5f});
         return Keep(JPH::CylinderShapeSettings(half, radius + rounding, round, material), piece, number, middle, turn);
+    }
+
+    bool AddThinBox(Piece piece, std::uint32_t number)
+    {
+        const Vec h = piece.half;
+        piece.points.clear();
+        for (int corner = 0; corner < 8; ++corner)
+            piece.points.push_back({corner & 1 ? h.x : -h.x, corner & 2 ? h.y : -h.y, corner & 4 ? h.z : -h.z});
+        return AddHull(piece, number);
     }
 
     bool AddHull(const Piece& piece, std::uint32_t number)
