@@ -94,11 +94,13 @@ if (inView)
 - In a matched change the foot marks are a scale: the first at 0, the next at 1, and on over the rounds. The old
   animation stays the same distance ahead on it.
 
-- **Softer changes:** for each bone a `Player` keeps what was last shown and what is left of its change. That is 136
-  bytes, 12 KB for 90 bones, and only once `ShownPoses` was asked. How fast a bone went is worked out when something is
+- **Softer changes:** for each bone a `Player` keeps what was last shown and what is left of its change. That is 172
+  bytes, 15 KB for 90 bones, and only once `ShownPoses` was asked. How fast a bone went is worked out when something is
   started or stopped, over the 1/60 s before it, so the curve does not depend on the number of pictures a second. The
   remainder is a curve of the fifth degree for the place, for the turn as its axis times its angle, and for the size.
-  When it would not be gone at a `Hit`, it runs faster.
+  When it would not be gone at a `Hit`, it runs faster. It takes as long as the slowest fade that still goes on for the
+  bone, times the factor, also when that fade began earlier or lies under something else.
+- **A bone that only the old animation moved** comes to rest. `ShownPoses` gives it until then, and `Poses` does not.
 
 ## Where it differs from the present program
 
@@ -179,6 +181,9 @@ moment where the plays look. The largest jump in turning speed of a bone in a st
 Running jolts more than walking by itself, so a change to it can only be as smooth as running is. The other plays have
 no change, or one over no time, and are the same. `animation_plays FOLDER --print 1.5` writes down both poses at each
 step of any plays, to compare them elsewhere.
+
+A block that ends while a blow with a much shorter change starts is a test of its own: whatever comes first, the arm takes
+the time of the block, and no step is larger than without softer changes.
 
 What it costs, for 60 made-up bones on an M5 Pro while other work was running, in microseconds for a step and a pose:
 
