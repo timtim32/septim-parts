@@ -12,6 +12,8 @@ Each has a choice that works now.
    shape, or the ball that the bone has in the world as a thing? The part takes those of the file.
 3. **A bone that comes later in the walk than the shape that it bends:** does the ball of the shape then come from the place of the pass before? In
    the part it does.
+4. **A shape with radius 0 goes in the list of what is seen.** Also when its middle is outside the view? The part leaves it out then, as page 1
+   puts the planes before the radius.
 
 ## Answered
 

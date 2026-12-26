@@ -6,7 +6,7 @@ no global state. The headers can be read by C++14.
 - [BEHAVIOUR.md](BEHAVIOUR.md): what the part must do, and how it is made.
 - [QUESTIONS.md](QUESTIONS.md): what is open.
 
-**Built:** places, balls, children, names, finding, bent shapes and copies. Sight, looks and lights are to come.
+**Built:** places, balls, children, names, finding, bent shapes, copies and sight. Looks and lights are to come.
 
 ## Use
 
@@ -40,6 +40,11 @@ door->Add(Held<Mover>(new Swings));
 Thing* hand = FindByName(*world, "Bip01 R Hand"); // Find.h. The first one in the order of the walk.
 
 const Held<Thing> another = Copy(*house); // Copy.h. On any thread, as long as nobody changes the house.
+
+SightList list;                      // Sight.h. Keep it, and Clear it for each view.
+See(*world, {camera, PlanesOf(view, camera.turn, camera.move), lastPass}, list);
+for (const Seen& shape : list.shapes) // Plain numbers. Another thread may draw them while the world goes on.
+    Draw(*shape.drawn, shape.place, shape.solid);
 ```
 
 - **A mover that stopped needs `Wake`** to go on. It is the one thing that a caller can forget.

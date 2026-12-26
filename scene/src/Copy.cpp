@@ -36,10 +36,12 @@ void* Copies::Find(const Pairs& pairs, const void* from) noexcept
 
 void Copies::Hang(Thing& parent, std::uint32_t at, Held<Thing> child) noexcept { parent.PutAt(at, std::move(child)); }
 
-void Copies::FollowBones(Thing& thing) const
+void Copies::FollowInside(Thing& thing) const
 {
     for (std::uint32_t i = 0; i < thing.bones.Size(); ++i)
         Follow(thing.bones[i]);
+    if (thing.watcher)
+        thing.watcher->Follow(*this);
 }
 
 // Without its children, but with room for them.
@@ -54,6 +56,7 @@ Held<Thing> Copies::CopyOne(const Thing& from)
     r->drawn = from.drawn;
     r->pulls = from.pulls;
     r->bones = from.bones;
+    r->watcher = from.watcher ? from.watcher->Copy() : nullptr;
     r->shown = from.shown;
     r->Put(from.marks & (Thing::HIDDEN | Thing::ONE_CHILD));
     r->Put(Thing::PLACE_OLD | Thing::BALL_OLD);
@@ -104,7 +107,7 @@ Held<Thing> Copy(const Thing& model)
     Copies::Sort(copies.movers);
     for (Thing* t = top.Get(); t != nullptr; t = NextOf(*t, *top))
     {
-        copies.FollowBones(*t);
+        copies.FollowInside(*t);
         for (std::uint32_t i = 0; i < t->Movers(); ++i)
             t->MoverAt(i).Follow(copies);
     }

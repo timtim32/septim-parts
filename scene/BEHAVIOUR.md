@@ -8,7 +8,7 @@ How many things there are, how many move and what it may cost is not known yet.
 Everything in the game world hangs in one tree: things under things. The part keeps the places and the balls right, and later says what a camera
 sees. It draws nothing and has no global state. The mathematics is that of [core](../core).
 
-**Built:** places, balls, children, names, finding, extra data, bent shapes, copies. **Designed only:** sight, looks, lights.
+**Built:** places, balls, children, names, finding, extra data, bent shapes, copies, sight. **Designed only:** looks, lights.
 
 ## A thing
 
@@ -25,6 +25,7 @@ One type for everything. `[own]` A group is a thing with children, a shape one w
 | A name | none | anybody; an empty one is none |
 | What it draws: then it is a shape | nothing | anybody |
 | Bones that bend it, and how much each pulls | none | anybody |
+| A watcher, for its turn in the walk of sight | none | anybody |
 | Extra data, by name; the first of a name stays `[own]` | none | anybody |
 
 ## Places
@@ -59,7 +60,7 @@ Then the balls of all above are made again where something changed. The world pl
 
 ## Balls
 
-- A thing without children: a ball of its own, placed in the world. Or one that is given in the world, as for grass and particles.
+- A thing without children: a ball of its own, placed in the world, for a shape also when its radius is 0. Or one that is given in the world, as for grass and particles.
 - **A bent shape** has the balls of its bones joined, not one of its own. `[own]`, to be confirmed: for each bone the ball that the model file gives
   with it, placed by the world place of the bone, in the order of the bones, without those of radius 0. It is made again in every pass that
   comes by. A bone that comes later in the walk than the shape counts with its place of the pass before.
@@ -88,12 +89,37 @@ Then the balls of all above are made again where something changed. The world pl
 - **By a ray:** what is hidden is left out with all below it, then the balls. The part gives the shapes that are left, by number; who asks holds
   the ray against their triangles. Only the child that is shown takes part. `[own]`
 
+## Sight
+
+For one view, from a thing that the caller picks. For each thing:
+
+1. hidden: stop, for all below too;
+2. its ball against the planes of the view, as [core](../core) does it. Outside: stop. A plane that has the whole ball on its inner side is not
+   looked at any more for what is below;
+3. it draws nothing and its ball has radius 0: stop;
+4. its watcher has its turn, and may say stop;
+5. a shape goes at the end of the list, then its children by number.
+
+Out comes the list of shapes **in the order of the walk**, with the places and balls of that moment as plain numbers. Who draws sorts them, and
+never looks in the tree. That one also copies nothing: what is drawn has to live until it is drawn.
+
+- A shape with radius 0 goes in the list when its middle is in sight. It does not count in the balls above it, so when those stand wholly on the
+  inner side of a plane, it is not held against that plane.
+- **A watcher** has the view in hand. It can:
+  - let the branch fade; what is said above and below it is multiplied;
+  - pick children, in an order of its own and each with its own fading: one by distance, two while one fades into the other, or
+    two with a plane between them;
+  - turn the thing, with all below it, until the next pass;
+  - say that what comes from the branch keeps its order;
+  - leave notes for the one who draws, before and after what is below.
+- A picked child that the last pass did not come by, because another one was shown, is updated right there with the time of that pass.
+
 ## Copies
 
 | The copy has its own | It shares |
 |---|---|
 | things, places, numbers, holes also at the end, which child is shown, what is hidden | names |
-| movers, in the state of those of the model | what is drawn |
+| movers and the watcher, in the state of those of the model | what is drawn |
 | the list of bones, pointing at the bones of the **copy** | how much each bone pulls |
 | extra data | extra data that says it is shared |
 
@@ -159,7 +185,10 @@ first time it makes the things and asks each mover for one of its own. It writes
 points the bones inside the copy and calls `Follow` on each mover, with that list in hand. A mover must say how it is copied, or it does not
 compile; so none is forgotten without anybody noticing.
 
-## Sight, later
+## The walk of sight
 
-A walk by number, hidden and balls first, that fills a list of the caller: for each shape its world place, its ball and what it is drawn
-with, as plain numbers. Who draws never looks in the tree.
+The list belongs to the caller, who fills it again for each frame and each view. It asks for memory only when there is more to see than ever
+before. The steps of the walk stand in it too, so there are no calls in calls. One watcher for a thing is enough: who wants two hangs one more
+thing in between.
+
+The walk may change the tree, by its watchers. So it runs on the thread that has the tree at that moment, and no two walk one tree at the same time.

@@ -157,6 +157,15 @@ void Thing::ReplaceWorldPlace(const Placement& to) noexcept
     TellParents();
 }
 
+void Thing::SetDrawn(Held<const Drawn> to) noexcept
+{
+    drawn = std::move(to);
+    if (own.radius != 0)
+        return;
+    Put(BALL_OLD);
+    TellParents();
+}
+
 void Thing::SetBall(const Ball& to) noexcept
 {
     if (from == From::Own && own == to)
@@ -227,7 +236,7 @@ void Thing::MakeBall() noexcept
     }
     else if (from == From::World)
         return;
-    else if (own.radius != 0)
+    else if (own.radius != 0 || drawn) // A shape has a middle that counts, also when it is one point.
         made = world * own;
     if (isAroundPlace && made.radius != 0)
         made = {world.move, Length(made.middle - world.move) + made.radius};

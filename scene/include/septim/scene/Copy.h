@@ -37,7 +37,7 @@ private:
     Copies() = default;
     Held<Thing> CopyOne(const Thing& from);
     static void Hang(Thing& parent, std::uint32_t at, Held<Thing> child) noexcept;
-    void FollowBones(Thing& thing) const;
+    void FollowInside(Thing& thing) const;
     static void Sort(Pairs& pairs);
     static void* Find(const Pairs& pairs, const void* from) noexcept;
 

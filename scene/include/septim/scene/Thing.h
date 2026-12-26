@@ -23,6 +23,7 @@ using core::Placement;
 
 class Thing;
 class Copies;
+class Sight;
 
 struct Pass
 {
@@ -54,6 +55,21 @@ public:
     // copy goes without. Several threads may ask at once.
     virtual Held<Mover> Copy() const = 0;
     // For the new one, when the whole branch has been copied: the moment to point inside the copy.
+    virtual void Follow(const Copies&) {}
+};
+
+// Has a turn when somebody looks at its thing: see Sight.h. It may change places, the child that is shown and what is
+// hidden, and it must not take out things.
+class Watcher : public Shared
+{
+public:
+    // Before the thing and its children are seen. False: they are not.
+    virtual bool Before(Thing&, Sight&) noexcept { return true; }
+    // When all of them have been, if Before said yes. Only Sight::Say has a meaning here.
+    virtual void After(Thing&, Sight&) noexcept {}
+
+    // As those of a mover.
+    virtual Held<Watcher> Copy() const = 0;
     virtual void Follow(const Copies&) {}
 };
 
@@ -135,7 +151,10 @@ public:
 
     // A thing with something to draw is a shape, and any other one a group.
     const Drawn* Draws() const noexcept { return drawn.Get(); }
-    void SetDrawn(Held<const Drawn> to) noexcept { drawn = std::move(to); }
+    void SetDrawn(Held<const Drawn> to) noexcept;
+
+    Watcher* Watches() const noexcept { return watcher.Get(); }
+    void SetWatcher(Held<Watcher> to) noexcept { watcher = std::move(to); }
 
     // What bends the shape. Its ball is then that of the balls of `pulls`, each where its bone stands in the world,
     // joined in this order. A bone that comes later in the walk counts there with its place of the pass before. No
@@ -179,6 +198,8 @@ public:
     // Only this child gets a pass and gives the ball. NOWHERE, or a hole: none.
     void ShowOnly(std::uint32_t at) noexcept;
     void ShowAll() noexcept;
+    bool ShowsOne() const noexcept { return Has(ONE_CHILD); }
+    std::uint32_t Shown() const noexcept { return shown; } // NOWHERE: none, or all.
     bool Shows(std::uint32_t at) const noexcept { return !Has(ONE_CHILD) || at == shown; }
 
     void Add(Held<Mover> mover) noexcept;
@@ -256,6 +277,7 @@ private:
     Thing* parent = nullptr; // While a thing ends: the next one that ends.
     Held<const Text> name;
     Held<const Drawn> drawn;
+    Held<Watcher> watcher;
     Held<const Pulls> pulls;
     core::Set<Link> bones;
     core::Set<Kept> extras;
