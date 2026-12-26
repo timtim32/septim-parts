@@ -269,24 +269,191 @@ public:
         person.support.touches = touches;
     }
 
-    // He hangs in the water and goes wherever he wants. What his feet meet is the bottom, which lifts him.
+    // He hangs in the water and goes wherever he wants. Nothing is a wall to him because it is steep: what he meets
+    // turns his way along its face, up and down too. So he comes over a rock. But that never takes him out of the
+    // water; only a bottom that he can walk on does.
     void Swim(const Ask& ask, float t)
     {
-        const Hit ground = Along(Flat(ask.speed) + Pushed(ask, t), t);
-        const float up = ask.speed.z * t;
-        const float bottom = ground.found ? HeightOf(ground) - person.feet.z : -reach;
-        if (up > 0 && up > bottom)
+        const Vec before = person.feet, way = Flat(ask.speed) + Pushed(ask, t);
+        const float up = ask.speed.z * t, rises = std::max(0.0f, up);
+        const float highest = std::max(ask.surface - UNDER + shape.sink - shape.swims, before.z + rises);
+        const Vec wish = way * t + Vec{0, 0, rises};
+        Glide(wish, highest);
+        Vec wall;
+        const Hit under = FindGround(person.feet.z, wall);
+        const float flat = Length(Flat(wish)), into = -Dot(Flat(wish), under.normal);
+        if (under.found && steepHit && HeightOf(under) > person.feet.z && into > 0)
         {
-            const Hit hit = query.Cast(*person.body, BodyAt(person.feet), {0, 0, up + GAP});
-            person.feet.z += hit.found ? std::max(0.0f, hit.part * (up + GAP) - GAP) : up;
+            // Steep ground lifts him too, and he keeps his line. But up along it he goes no faster than on his way.
+            person.feet = before;
+            Glide(wish * (1 / std::hypot(1.0f, into / (flat * std::max(under.normal.z, 0.1f)))), highest);
         }
-        else if (bottom >= up)
+        if (!OverTheBottom(highest))
         {
-            if (bottom <= 0 || Lift(bottom))
+            // Something over him leaves no room, or it is steep and the water ends: here it is a wall after all.
+            person.feet = before;
+            const Hit ground = Along(way, t);
+            const float bottom = ground.found ? HeightOf(ground) - person.feet.z : 0;
+            if (bottom > 0 && Lift(bottom))
                 person.feet.z += bottom;
         }
-        else if (up < 0)
-            Sink(person.feet.z + up);
+        if (up < 0)
+            Dive(up);
+    }
+
+    // His feet do not go into the bottom: it lifts him, or it pushes him aside where it is steep and the water ends.
+    // False when neither can be.
+    bool OverTheBottom(float highest)
+    {
+        Vec wall;
+        for (int tries = 0; tries < 4; ++tries)
+        {
+            const Hit ground = FindGround(person.feet.z, wall);
+            const float bottom = ground.found ? HeightOf(ground) - person.feet.z : 0;
+            if (bottom <= 0)
+                return true;
+            if (bottom > shape.step + 1)
+                return false;
+            const float room = highest - person.feet.z;
+            if (!steepHit || bottom <= room)
+            {
+                if (!Lift(bottom))
+                    return false;
+                person.feet.z += bottom;
+                return true;
+            }
+            const Vec aside = Flat(ground.normal);
+            const float flat = Length(aside), far = (bottom - room) * ground.normal.z / std::max(flat, 0.01f) + GAP;
+            if (flat < 0.01f || far > shape.radius)
+                return false;
+            SlideAlong(aside * (far / flat));
+        }
+        return false;
+    }
+
+    // Down, as far as the bottom, and along it where it is steep.
+    void Dive(float down)
+    {
+        Vec wall;
+        const Hit ground = FindGround(person.feet.z, wall);
+        const float bottom = ground.found ? HeightOf(ground) - person.feet.z : -reach;
+        if (bottom < down)
+        {
+            Sink(person.feet.z + down);
+            return;
+        }
+        const Vec before = person.feet;
+        if (bottom < 0)
+            person.feet.z += bottom;
+        if (!ground.found || !steepHit)
+            return;
+        const Vec left{0, 0, down - std::min(bottom, 0.0f)};
+        Glide(left - ground.normal * Dot(left, ground.normal), before.z);
+        if (!OverTheBottom(before.z))
+            person.feet = before;
+    }
+
+    // Moves who swims, along everything that he meets, in all three directions. Not higher than `highest`.
+    void Glide(const Vec& wish, float highest)
+    {
+        const Vec from = person.feet;
+        const float whole = Length(wish);
+        Vec walls[6], way = wish;
+        float left = 1; // Of the wish.
+        int count = 0;
+        for (int tries = 0; tries < 12; ++tries)
+        {
+            const float length = Length(way);
+            if (length < 1e-4f)
+                break;
+            // Where the water ends he goes on under its surface.
+            const float room = std::max(0.0f, highest - person.feet.z);
+            const float part = way.z > room ? room / way.z : 1, far = length * part;
+            Hit hit;
+            if (far > 1e-4f)
+                hit = query.Cast(*person.body, BodyAt(person.feet), way * ((far + GAP) / length),
+                                 person.slide.now ? Who::Nobody : Who::Everybody);
+            if (person.through || !hit.within.IsInvalid() || (hit.found && query.What(hit.body) != Meets::Thing))
+            {
+                // Nobody climbs over somebody, but he may swim up beside him.
+                Slide(Flat(way));
+                const float up = std::min(std::min(way.z, wish.z * left), highest - person.feet.z);
+                if (up <= 0)
+                    return;
+                hit = query.Cast(*person.body, BodyAt(person.feet), {0, 0, up + GAP});
+                person.feet.z += hit.found ? std::max(0.0f, hit.part * (up + GAP) - GAP) : up;
+                return;
+            }
+            Vec wall{0, 0, -1};
+            float go = far;
+            if (hit.found)
+            {
+                const Vec there = person.feet + way * ((far + GAP) / length * hit.part);
+                wall = Straight(hit, there);
+                if (Dot(wall, BodyAt(there) - hit.point) < 0)
+                {
+                    // A face always looks to his middle. This is one that he is leaving, and he grazes its edge.
+                    KeepOff(wall * -1);
+                    continue;
+                }
+                const float against = std::max(0.05f, -Dot(way, wall) / length);
+                go = std::max(0.0f, std::min(far, hit.part * (far + GAP) - GAP / against));
+            }
+            person.feet = person.feet + way * (go / length);
+            if (!hit.found && part >= 1)
+                break;
+            left *= 1 - go / length;
+            const auto same = std::find_if(walls, walls + count, [&](const Vec& w) { return Dot(w, wall) > 0.98f; });
+            if (same == walls + count)
+            {
+                if (count == 6)
+                    break;
+                ++count;
+            }
+            else if (hit.found)
+                KeepOff(wall);
+            *same = wall;
+            way = Past(wish * left, walls, count);
+        }
+        // Nothing turns him, but he may still come round it.
+        if (whole > 1e-3f && Length(person.feet - from) < 0.02f * whole)
+            Slide(Flat(wish));
+    }
+
+    // A little further away from a wall, so that he comes by along its corners.
+    void KeepOff(const Vec& wall)
+    {
+        if (!query.Cast(*person.body, BodyAt(person.feet), wall * (2 * GAP), Who::Everybody).found)
+            person.feet = person.feet + wall * GAP;
+    }
+
+    // The way nearest to a wish that goes into none of the walls: free, along one of them, or along the edge between
+    // two.
+    static Vec Past(const Vec& wish, const Vec* walls, int count)
+    {
+        Vec best;
+        float longest = 0;
+        const auto look = [&](const Vec& way)
+        {
+            const float length = Length(way);
+            if (length > longest &&
+                std::none_of(walls, walls + count, [&](const Vec& w) { return Dot(way, w) < -1e-3f * length; }))
+            {
+                best = way;
+                longest = length;
+            }
+        };
+        look(wish);
+        for (int i = 0; i < count; ++i)
+            look(wish - walls[i] * Dot(wish, walls[i]));
+        for (int i = 0; i < count; ++i)
+            for (int j = 0; j < i; ++j)
+            {
+                const Vec &a = walls[i], &b = walls[j];
+                const Vec edge{a.y * b.z - a.z * b.y, a.z * b.x - a.x * b.z, a.x * b.y - a.y * b.x};
+                look(edge * (Dot(wish, edge) / Dot(edge, edge)));
+            }
+        return best;
     }
 
     // Where the water carries his feet.
@@ -389,6 +556,7 @@ public:
             {
                 Ask down;
                 down.speed.z = up;
+                down.surface = ask.surface;
                 Swim(down, 1);
             }
             return;

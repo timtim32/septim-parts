@@ -95,6 +95,11 @@ went up 71 within half a second, once aside 20 and down off the rock within a se
 - The game says when he swims: when the water stands about 100 over his feet.
 - He goes exactly as asked, in all three directions, from the first frame, and stops at once. Asked nothing up or down, he keeps his height. A bottom that
   comes up lifts him.
+- For a swimmer nothing is a wall because it is steep. What he meets turns his way along its face in all three directions, also upward and downward.
+  Measured on 26 December 2026, the player at 120 units a second, asked straight ahead, over big rounded rocks on a bottom 480 deep: on lines 0 to 52 beside
+  each other, and turned 5 degrees, he rises up to 175, stays within 15 of his line and stands still nowhere. After the rock he keeps the height that he has.
+  Good enough: he comes over the rock, and nowhere he stands still while there is a way up along the face.
+- Not measured: faces that hang over, a rock met from above, upright walls, and other swimmers than the player.
 - In the frame in which he begins to swim his place becomes 5 under the surface. From then on it lies 97 higher over his feet than on land, so his feet meet
   things 100 under his place. When he stands again it goes back.
 - Water ends a fall at once, and it does not count as a hard one.

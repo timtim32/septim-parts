@@ -87,6 +87,12 @@ open, somebody who stands is as firm as a wall.
 Out of somebody who came to stand in him he goes at most 240 a second, and with what he runs himself no more than 14 units in a frame of a 30th. Out of a thing, such as a
 door, he goes at once.
 
+**Who swims** glides along what his cylinder meets, up and down too: of all the faces that he touches in a step he takes the way nearest to
+his wish that goes into none of them, along one or along the edge between two. Steep ground under his cone lifts him on his own line, but no faster than he
+goes. That ends with his place 5 under the surface: only a bottom that he can walk on lifts him further. So a steep rock does not take him out of the water,
+and he goes round it there. A face that stands upright to him, or the broadest edge of a rock against his side, stops him when he meets it square. He
+does not glide over somebody else.
+
 **Who walks on water** has a floor 5 under its surface that only carries. He walks into it from the shore, a fall ends on it without harm, and he jumps from it as on land. Who is under it
 comes up at 17 a second at every frame rate, also while he goes, and sinks as fast when it ends, until he swims or stands. Meanwhile he goes as asked. Where he looks does not count, so he
 does not dive. A steep shore is a wall to him, and he goes along it.

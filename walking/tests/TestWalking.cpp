@@ -1532,3 +1532,202 @@ TEST_CASE("Nothing around him is no reason to fail")
     std::istringstream wrong("body a still\nbox 1 2 3\n");
     CHECK(!scene.Read(wrong, "made up").empty());
 }
+
+namespace
+{
+float Dot(const Vec& a, const Vec& b) { return a.x * b.x + a.y * b.y + a.z * b.z; }
+
+// Somebody who swims at an even depth where the water stands at 0, and is asked nothing up or down.
+struct Swimmer
+{
+    Swimmer(const std::string& place, int rate, Vec at) : stage(place, rate, false), start(at)
+    {
+        person.SetDown(at, true);
+    }
+
+    // `way` is where he wants. `still` is the longest time that he stayed within 2 of a place.
+    void Goes(Vec way, float seconds)
+    {
+        float waits = 0;
+        Vec stays = At();
+        for (stage.time = 0; stage.time < seconds;)
+        {
+            const Outcome was = person.Now();
+            Ask ask = Asks(way);
+            ask.surface = 0;
+            const float feet = was.place.z - (was.swims ? 97.0f : 0.0f);
+            ask.swims = -feet > (was.swims ? 95.0f : 100.0f);
+            const float frame = stage.Frame();
+            const Outcome& now = person.Step(stage.scene.World(), ask, frame);
+            dry = dry || now.state != State::Water;
+            highest = std::max(highest, now.place.z);
+            lowest = std::min(lowest, now.place.z);
+            const Vec gone = Plus(now.place, was.place, -1);
+            const float came = std::sqrt(gone.x * gone.x + gone.y * gone.y + gone.z * gone.z);
+            fastest = std::max(fastest, came / frame);
+            // Back over more than a tenth of a unit, right after he went there.
+            shakes += Dot(gone, last) < 0 && came > 0.1f && std::sqrt(Dot(last, last)) > 0.1f;
+            last = gone;
+            const Vec off = Plus(now.place, stays, -1);
+            const bool moves = std::sqrt(off.x * off.x + off.y * off.y + off.z * off.z) > 2;
+            waits = moves ? 0 : waits + frame;
+            stays = moves ? now.place : stays;
+            still = std::max(still, waits);
+            // To the right of the line on which he began.
+            const Vec from = Plus(now.place, start, -1);
+            aside = std::max(aside, std::fabs(from.x * way.y - from.y * way.x) / std::hypot(way.x, way.y));
+        }
+    }
+    Vec At() const { return person.Now().place; }
+
+    Stage stage;
+    Person person;
+    Vec start;
+    float highest = -1e9f, lowest = 1e9f, still = 0, aside = 0, fastest = 0;
+    int shakes = 0;
+    Vec last;         // How far he came in the last frame.
+    bool dry = false; // He was out of the water.
+};
+
+// The bottom lies 480 deep.
+const std::string BOTTOM = Box({0, 0, -530}, {3000, 3000, 50});
+
+// A rounded rock of triangles on it, steeper the larger `round` is: with 2 it is half an egg.
+std::string Boulder(float radius, float height, float round, Vec middle = {})
+{
+    constexpr int AROUND = 28, UP = 14;
+    std::string text = "body boulder still\n";
+    const auto point = [&](int up, int around)
+    {
+        const float a = 6.2831853f * static_cast<float>(around % AROUND) / AROUND;
+        const float b = 1.5707963f * static_cast<float>(up) / UP;
+        const float out = radius * std::pow(std::max(0.0f, std::cos(b)), 2 / round);
+        // Not quite round, as in nature. Nowhere does it hang over.
+        const float bent = 1 + 0.06f * std::sin(3 * a + 1) + 0.03f * std::sin(5 * a);
+        return Number(middle.x + out * bent * std::sin(a)) + Number(middle.y + out * bent * std::cos(a)) +
+               Number(middle.z - 480 + height * std::pow(std::sin(b), 2 / round));
+    };
+    for (int up = 0; up < UP; ++up)
+        for (int around = 0; around < AROUND; ++around)
+        {
+            text += "triangle 1 " + point(up, around) + point(up, around + 1) + point(up + 1, around) + "\n";
+            if (up + 1 < UP)
+                text +=
+                    "triangle 1 " + point(up, around + 1) + point(up + 1, around + 1) + point(up + 1, around) + "\n";
+        }
+    return text;
+}
+} // namespace
+
+TEST_CASE("A swimmer comes over a rounded rock, however steep it is")
+{
+    const std::string place = BOTTOM + Boulder(250, 320, 2.5f);
+    for (int rate : RATES)
+        for (float degrees : {0.0f, 5.0f, -5.0f, 40.0f})
+            for (float line : {0.0f, 16.0f, 24.0f, 36.0f, 52.0f})
+            {
+                const float turned = degrees * 3.14159265f / 180, s = std::sin(turned), c = std::cos(turned);
+                Swimmer he(place, rate, {line * c - 400 * s, -line * s - 400 * c, -240});
+                he.Goes({120 * s, 120 * c, 0}, 7.5f);
+                CHECK(he.At().x * s + he.At().y * c > 250);
+                CHECK(he.highest > -120 && he.highest < -60);
+                // He nearly keeps his line, unless the rock stands aslant to him.
+                CHECK(he.aside < (degrees < 40 ? 45.0f : 70.0f) && he.still < 0.35f && !he.dry);
+                CHECK(he.shakes < 4);
+                // After the rock he keeps his height.
+                CHECK(std::fabs(he.At().z - he.highest) < 0.1f);
+            }
+}
+
+TEST_CASE("Nowhere does a rock hold up who swims")
+{
+    // Steeper and smaller ones, on lines on which he does not always come over it.
+    for (int rate : RATES)
+        for (const Vec& size : {Vec{150, 320, 2}, Vec{150, 320, 3}, Vec{110, 320, 4}})
+        {
+            const std::string place = BOTTOM + Boulder(size.x, size.y, size.z);
+            for (float line : {-36.0f, 0.0f, 16.0f, 24.0f, 36.0f, 52.0f})
+            {
+                Swimmer he(place, rate, {line, -300, -240});
+                he.Goes({0, 120, 0}, 6);
+                CHECK(he.still < 0.6f && he.At().y > -size.x && !he.dry);
+                CHECK(he.highest > -238 && he.lowest > -240.1f);
+            }
+        }
+}
+
+TEST_CASE("At an upright wall a swimmer stops, or goes along it at his height")
+{
+    const std::string place = BOTTOM + Box({0, 300, -240}, {900, 100, 240});
+    for (int rate : RATES)
+        for (float degrees : {0.0f, 5.0f, 40.0f})
+        {
+            const float turned = degrees * 3.14159265f / 180;
+            Swimmer he(place, rate, {0, 0, -240});
+            he.Goes({120 * std::sin(turned), 120 * std::cos(turned), 0}, 4);
+            CHECK(std::fabs(he.At().y - 176) < 0.7f && std::fabs(he.At().z + 240) < 0.1f);
+            CHECK(std::fabs(he.At().x - 120 * std::sin(turned) * he.stage.time) < 1);
+        }
+}
+
+TEST_CASE("A steep rock does not take a swimmer out of the water")
+{
+    // It ends 120 over the water.
+    const std::string place = BOTTOM + Boulder(200, 600, 2.5f);
+    for (int rate : RATES)
+        for (float line : {0.0f, 24.0f, 52.0f, 120.0f})
+        {
+            Swimmer he(place, rate, {line, -320, -120});
+            he.Goes({0, 120, 0}, 8);
+            CHECK(!he.dry && he.highest < -4.9f);
+        }
+}
+
+TEST_CASE("What hangs over turns a swimmer down, and a steep bottom takes him down along it")
+{
+    for (int rate : RATES)
+    {
+        // A wall whose top leans 30 degrees towards him.
+        Swimmer under(BOTTOM + Box({0, 200, -200}, {900, 50, 400}, 30), rate, {0, -150, -150});
+        under.Goes({0, 120, 0}, 3);
+        CHECK(under.lowest < -200 && under.highest < -149.9f && under.still < 0.35f);
+        Swimmer down(BOTTOM + Box({0, 200, -300}, {900, 50, 400}, -30), rate, {0, 100, -150});
+        const Vec from = down.At();
+        down.Goes({0, 0, -120}, 6);
+        CHECK(std::fabs(down.At().z - (-480 + ON + 97)) < 1 && down.At().y < from.y - 50);
+    }
+}
+
+TEST_CASE("A walker still climbs no steep rock")
+{
+    const std::string place = Boulder(150, 320, 3, {0, 0, 480});
+    for (int rate : RATES)
+        for (float line : {0.0f, 24.0f, 52.0f})
+            CHECK(Walk(place, {line, -300, ON}, 5, rate, Ahead(120)).highest.z < 30);
+}
+
+TEST_CASE("A swimmer does not climb over somebody, but may swim up beside him")
+{
+    for (int rate : RATES)
+        for (const bool rises : {false, true})
+        {
+            Stage stage(BOTTOM, rate, false);
+            Person person;
+            person.SetDown({0, -150, -240}, true);
+            const float feet = -240 - 97;
+            const JPH::BodyID one = stage.scene.Add(Person::BodyForOthers(20, TALL), TALL, {0, 0, feet});
+            Known known;
+            known.who = {{one, Meets::Stands}};
+            World world = stage.scene.World();
+            world.others = &known;
+            while (stage.time < 4)
+            {
+                Ask ask = Asks({0, 120, rises ? 30.0f : 0.0f});
+                ask.swims = true;
+                person.Step(world, ask, stage.Frame());
+            }
+            const Vec at = person.Now().place;
+            CHECK(std::fabs(at.z - (rises ? -240 + 30 * stage.time : -240)) < 0.5f);
+            CHECK(rises || at.y < -40);
+        }
+}
