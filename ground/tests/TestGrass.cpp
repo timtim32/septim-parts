@@ -296,21 +296,33 @@ TEST_CASE("grass comes and goes by its true distance, on every side alike")
     card::Card* card = Here();
     if (!card)
         return;
-    const float table[][2] = {{400, 0},      {750, 0.5f},  {1000, 1},     {2000, 1},
-                              {2250, 0.75f}, {2500, 0.5f}, {2750, 0.25f}, {3000, 0}};
-    for (const auto& t : table)
-        for (int side = 0; side < 4; ++side)
+    const float table[][2] = {{400, 0},      {499.99f, 0}, {750, 0.5f},   {1000, 1},    {2000, 1},
+                              {2250, 0.75f}, {2500, 0.5f}, {2750, 0.25f}, {3000.01f, 0}};
+    const auto from = [&](float distance, int side)
+    {
+        const float turn = TURN * static_cast<float>(side) / 4 + 0.3f;
+        Tuft tuft;
+        SetFade(tuft.grass, 500, 1000, 2000, 3000);
+        Set(tuft.grass.eye, {distance * std::cos(turn) * 0.8f, distance * std::sin(turn) * 0.8f, distance * 0.6f});
+        return Seen(*card, tuft);
+    };
+    for (int side = 0; side < 4; ++side)
+    {
+        for (const auto& t : table)
         {
-            const float turn = TURN * static_cast<float>(side) / 4 + 0.3f;
-            Tuft tuft;
-            SetFade(tuft.grass, 500, 1000, 2000, 3000);
-            Set(tuft.grass.eye, {t[0] * std::cos(turn) * 0.8f, t[0] * std::sin(turn) * 0.8f, t[0] * 0.6f});
-            const Four seen = Seen(*card, tuft);
+            const Four seen = from(t[0], side);
             if (t[1] == 0)
                 CHECK(seen[3] == -1); // Nothing is drawn at all.
             else
                 CHECK(Near(seen[3], t[1]) && Near(seen, 1));
         }
+        // Right on the edge a rounding decides whether it is there. In parts of 2^-24 the distance can be off by 5 from
+        // the numbers of the eye above, by 1.5 from the sum of three squares, and by 9 from the root, for which Vulkan
+        // allows 2 steps and a division of 2.5 steps. That is less than 16, so less than 0.003 at 3000. The tuft goes
+        // over 1000 units, so less than 0.000003 of it is left: a screen of 8 bits shows nothing below 0.00196. And
+        // 0.01 farther it must be gone, as the table asks.
+        CHECK(from(3000, side)[3] <= 3e-6f);
+    }
     // No near end: all of it, also at the eye.
     Tuft tuft;
     CHECK(Seen(*card, tuft)[3] == 1);
@@ -332,7 +344,11 @@ TEST_CASE("fog lies over the light of grass and leaves its alpha")
     const float share = (2000 * std::sqrt(3.0f) - 1000) / 4000; // At every corner alike.
     const Four seen = Seen(*card, tuft);
     CHECK(Near(seen, 1 - share, 0, share));
-    CHECK(seen[3] == 1);
+    // The card spreads alpha / depth and 1 / depth over the triangle and divides the two. Both are the same sum here,
+    // of three terms with two roundings each and two more to add them up: 4 parts of 2^-24 each at most. With 5 for the
+    // division that is 13, so less than 0.000001, when the card works in floats of 32 bits. A screen of 8 bits shows
+    // nothing below 0.00196.
+    CHECK(Near(seen[3], 1, 1e-6f));
 }
 
 TEST_CASE("a program can put its shadow of the sun on grass")
