@@ -54,34 +54,6 @@ void Lay(World& world, const Tiles* tiles)
     CHECK(static_cast<bool>(world.Add(floor)));
 }
 
-Turn Then(const Turn& a, const Turn& b) // First b.
-{
-    return {a.w * b.x + a.x * b.w + a.y * b.z - a.z * b.y, a.w * b.y - a.x * b.z + a.y * b.w + a.z * b.x,
-            a.w * b.z + a.x * b.y - a.y * b.x + a.z * b.w, a.w * b.w - a.x * b.x - a.y * b.y - a.z * b.z};
-}
-
-// The roll of cloth of the game. Its axis goes along y, beside its place. [measured]
-constexpr float THICK = 5.61f, BESIDE = 5.43f;
-Body Cloth(float weight = 34)
-{
-    Piece thick;
-    thick.kind = Piece::Kind::Capsule;
-    thick.radius = THICK;
-    thick.ends[0] = {0, -24.95f, BESIDE};
-    thick.ends[1] = {0, 24.95f, BESIDE};
-    Piece thin = thick;
-    thin.radius = 1.91f;
-    thin.ends[0].y = -34.4f;
-    thin.ends[1].y = 34.4f;
-    Body body = Thing({thick, thin}, {}, weight);
-    body.damping = 0.1f;
-    body.spinDamping = 0.05f;
-    body.middle = {0, 0.36f, BESIDE};
-    body.inertia[0] = body.inertia[8] = 9925;
-    body.inertia[4] = 494;
-    return body;
-}
-
 struct Way
 {
     float up = 0;   // The largest gain of speed upwards in a step while it is over a seam: landing is none.

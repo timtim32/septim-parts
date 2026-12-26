@@ -24,6 +24,8 @@
 #include <atomic>
 #include <cmath>
 #include <map>
+#include <mutex>
+#include <tuple>
 
 namespace septim
 {
@@ -189,6 +191,10 @@ struct World::Inside
         // The step before the last one.
         JPH::Vec3 middle = JPH::Vec3::sZero();
         JPH::Quat turn = JPH::Quat::sIdentity();
+        // How it went at the end of the last step, and what the game gave it between that and this one.
+        JPH::Vec3 speed = JPH::Vec3::sZero(), spin = JPH::Vec3::sZero();
+        JPH::Vec3 given = JPH::Vec3::sZero(), givenSpin = JPH::Vec3::sZero();
+        bool pushed = false; // It was given anything.
         // Where it began to lie still, and for how long it did.
         JPH::Vec3 restMiddle = JPH::Vec3::sZero();
         JPH::Quat restTurn = JPH::Quat::sIdentity();
@@ -302,6 +308,34 @@ struct World::Inside
 
     // See Seams.cpp. Whether a touch of a loose body, as Jolt tells it from the middle of that body, is none.
     bool Covered(const JPH::Body& body, const JPH::Body& other, const JPH::CollideShapeResult& hit) const;
+
+    // See Blows.cpp. What a floor still has to brake after a blow into it, as weight times metres a second.
+    struct Owed
+    {
+        JPH::BodyID body, floor;
+        JPH::SubShapeID piece, under;                                  // Of the body, of the floor.
+        JPH::Vec3 arm = JPH::Vec3::sZero(), away = JPH::Vec3::sZero(); // From the middle of the body; out of the floor.
+        float brake = 0;
+        std::size_t number = 0; // As they came.
+    };
+    std::vector<Owed> owes;
+    std::mutex owing;
+    void Soften(const JPH::Body& a, const JPH::Body& b, const JPH::ContactManifold& where,
+                JPH::ContactSettings& settingsOf) const;
+    void Answered(const JPH::Body& a, const JPH::Body& b, const JPH::SolvedContactManifold& answer);
+    void Brake();
+    void Forgive(const JPH::Body& body); // It is somewhere else now.
+    static void Given(Kept& its, const JPH::Body& body)
+    {
+        its.given = body.GetLinearVelocity() - its.speed;
+        its.givenSpin = body.GetAngularVelocity() - its.spin;
+        its.pushed = its.given != JPH::Vec3::sZero() || its.givenSpin != JPH::Vec3::sZero();
+    }
+    static void Went(Kept& its, const JPH::Body& body)
+    {
+        its.speed = body.IsStatic() ? JPH::Vec3::sZero() : body.GetLinearVelocity();
+        its.spin = body.IsStatic() ? JPH::Vec3::sZero() : body.GetAngularVelocity();
+    }
 
     struct Tied
     {

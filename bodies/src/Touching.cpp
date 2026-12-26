@@ -50,6 +50,17 @@ JPH::ValidateResult Touching::OnContactValidate(const JPH::Body& a, const JPH::B
     return inside.Covered(a, b, hit) ? JPH::ValidateResult::RejectContact : JPH::ValidateResult::AcceptContact;
 }
 
+void Touching::Hit(const JPH::Body& a, const JPH::Body& b, const JPH::ContactManifold& where, JPH::ContactSettings& how)
+{
+    Meet(a, b, where);
+    inside.Soften(a, b, where, how);
+}
+
+void Touching::OnContactSolved(const JPH::Body& a, const JPH::Body& b, const JPH::SolvedContactManifold& answer)
+{
+    inside.Answered(a, b, answer);
+}
+
 // Jolt gives the body with the lower number first.
 void Touching::Meet(const JPH::Body& a, const JPH::Body& b, const JPH::ContactManifold& where)
 {

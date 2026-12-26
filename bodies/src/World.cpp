@@ -180,6 +180,7 @@ BodyId World::Add(const Body& body, std::string* wrong)
     its.core = form.core - made->GetShape()->GetCenterOfMass();
     its.inner = form.inner;
     Inside::Remember(its, *made);
+    Inside::Went(its, *made);
     Inside::Settle(its, *made);
     inside->Bodies().AddBody(made->GetID(),
                              loose && body.awake ? JPH::EActivation::Activate : JPH::EActivation::DontActivate);
@@ -268,11 +269,13 @@ bool World::Step(JPH::JobSystem* workers)
         {
             in.awakeBefore.push_back(body.GetID());
             loose += body.IsDynamic() ? 1 : 0;
+            Inside::Given(in.Of(body), body);
             in.Of(body).looked = in.steps + 1;
             in.depths[body.GetID().GetIndex()].store(0, std::memory_order_relaxed);
         });
     remember(in.awakeBefore);
 
+    in.Brake();
     in.pulls.Listen(in.system);
     const JPH::EPhysicsUpdateError error = in.system.Update(
         STEP, PARTS, &in.temporary,
@@ -285,6 +288,7 @@ bool World::Step(JPH::JobSystem* workers)
     {
         if (in.Of(body).in)
             return; // It comes with what it sticks in.
+        Inside::Went(in.Of(body), body);
         in.Of(body).step = in.steps;
         in.movedLast.push_back(body.GetID());
         moved.push_back(in.Tell(body));
@@ -363,6 +367,7 @@ bool World::Put(BodyId body, const Place& place, Others others)
             inside->WakeOthers(*its);
         ++kept.puts;
         inside->Forget(*its);
+        inside->Forgive(*its);
         inside->Bodies().SetPositionAndRotation(its->GetID(), at, turn, JPH::EActivation::DontActivate);
         inside->touching.Changed(its->GetID());
         if (others == Others::Wake)
@@ -391,6 +396,7 @@ bool World::Load(const State& state)
     const float share = state.awake ? 1.0f : 0.0f;
     its->SetLinearVelocityClamped(To(state.speed, inside->settings.unit) * share);
     its->SetAngularVelocityClamped(To(state.spin) * share);
+    Inside::Went(inside->Of(*its), *its);
     return true;
 }
 

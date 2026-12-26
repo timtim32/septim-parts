@@ -27,15 +27,16 @@ public:
     JPH::ValidateResult OnContactValidate(const JPH::Body& a, const JPH::Body& b, JPH::RVec3Arg,
                                           const JPH::CollideShapeResult& hit) override;
     void OnContactAdded(const JPH::Body& a, const JPH::Body& b, const JPH::ContactManifold& where,
-                        JPH::ContactSettings&) override
+                        JPH::ContactSettings& how) override
     {
-        Meet(a, b, where);
+        Hit(a, b, where, how);
     }
     void OnContactPersisted(const JPH::Body& a, const JPH::Body& b, const JPH::ContactManifold& where,
-                            JPH::ContactSettings&) override
+                            JPH::ContactSettings& how) override
     {
-        Meet(a, b, where);
+        Hit(a, b, where, how);
     }
+    void OnContactSolved(const JPH::Body& a, const JPH::Body& b, const JPH::SolvedContactManifold& answer) override;
 
     void AddZone(JPH::BodyID zone) { zones.push_back({zone, {}, {}, true}); }
     void RemoveZone(JPH::BodyID zone);
@@ -95,6 +96,7 @@ private:
 
     static std::uint64_t Key(const JPH::Body& a, const JPH::Body& b);
     Table& TableOf(std::uint64_t key) { return tables[((key >> 32) * 31 + (key & 0xffffffff)) % TABLES]; }
+    void Hit(const JPH::Body& a, const JPH::Body& b, const JPH::ContactManifold& where, JPH::ContactSettings& how);
     void Meet(const JPH::Body& a, const JPH::Body& b, const JPH::ContactManifold& where);
     // `normal` goes from a to b.
     void Begin(Pair& pair, const JPH::Body& a, const JPH::Body& b, JPH::SubShapeID partA, JPH::SubShapeID partB,

@@ -410,6 +410,7 @@ One row per source file. "Contact" is any earlier contact of the author with the
 | `bodies/src/Seams.cpp` | timtim32, with Claude (session `bodies-roll-over-seam`) | The describing side's page on a roll that trips over a seam; the rule is own; calls Jolt Physics (MIT), nothing copied from it | None |
 | `bodies/src/Looking.cpp` | timtim32, with Claude (session `bodies-part`) | Own; calls Jolt Physics (MIT), nothing copied from it | None |
 | `bodies/src/Pulls.cpp` | timtim32, with Claude (session `bodies-part`) | The describing side's page on loose things: how hard a hand pulls; the soft spring is worked out by hand, calls Jolt Physics (MIT), nothing copied from it | None |
+| `bodies/src/Blows.cpp` | timtim32, with Claude (session `bodies-roll-over-seam`) | The describing side's page on a roll that is pushed, and its measurements; the rule is own; calls Jolt Physics (MIT), nothing copied from it | None |
 | `bodies/src/Joining.cpp` | timtim32, with Claude (session `bodies-part`) | The describing side's page on loose things; calls Jolt Physics (MIT), nothing copied from it | None |
 | `bodies/src/Turning.h` | timtim32, with Claude (session `bodies-part`) | The describing side's page on loose things: how far joints turn, and how they give | None |
 | `bodies/src/Turning.cpp` | timtim32, with Claude (session `bodies-part`) | The same page; the turns are worked out by hand and checked against the measured poses. What holds the point and the axis follows the sums of `PointConstraintPart.h` and `HingeRotationConstraintPart.h` of Jolt Physics (MIT, by Jorrit Rouwe), written anew; its notice is in `licenses/JoltPhysics.txt` | None |
@@ -428,6 +429,7 @@ One row per source file. "Contact" is any earlier contact of the author with the
 | `bodies/tests/TestArrows.cpp` | timtim32, with Claude (session `bodies-part`) | Own; the size, weight and speeds of an arrow are those of the describing side's chapter | None |
 | `bodies/tests/Cost.cpp` | timtim32, with Claude (session `bodies-part`) | Own; the rooms are made up, with as many things as the fullest ones of the describing side's page | None |
 | `bodies/tests/TestShapes.cpp` | timtim32, with Claude (session `bodies-part`) | Own; the shapes are made up | None |
+| `bodies/tests/TestBlows.cpp` | timtim32, with Claude (session `bodies-roll-over-seam`) | The describing side's page on a roll that is pushed: the roll, the pushes and the limits; the other places are made up | None |
 | `bodies/tests/TestSeams.cpp` | timtim32, with Claude (session `bodies-roll-over-seam`) | The describing side's page on a roll that trips over a seam: the roll, the floor and the ten starts; the other places are made up | None |
 | `bodies/tests/TestWorld.cpp` | timtim32, with Claude (session `bodies-part`) | `bodies/BEHAVIOUR.md`; the places are made up | None |
 | `bodies/tests/TestThrows.cpp` | timtim32, with Claude (session `bodies-part`) | `bodies/BEHAVIOUR.md`; the places are made up | None |
