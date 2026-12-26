@@ -41,6 +41,13 @@ std::uint64_t Touching::Key(const JPH::Body& a, const JPH::Body& b)
            b.GetID().GetIndexAndSequenceNumber();
 }
 
+// Jolt asks this before it takes a touch, also for one that it finds on the way of a fast body.
+JPH::ValidateResult Touching::OnContactValidate(const JPH::Body& a, const JPH::Body& b, JPH::RVec3Arg,
+                                                const JPH::CollideShapeResult& hit)
+{
+    return inside.Covered(a, b, hit) ? JPH::ValidateResult::RejectContact : JPH::ValidateResult::AcceptContact;
+}
+
 // Jolt gives the body with the lower number first.
 void Touching::Meet(const JPH::Body& a, const JPH::Body& b, const JPH::ContactManifold& where)
 {

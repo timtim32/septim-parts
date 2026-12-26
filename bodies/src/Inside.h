@@ -233,19 +233,10 @@ struct World::Inside
         system.SetCombineRestitution(
             [](const JPH::Body& a, const JPH::SubShapeID&, const JPH::Body& b, const JPH::SubShapeID&)
             { return Combine(a.GetRestitution(), b.GetRestitution()); });
-        // Jolt gives the one that moves first, and only the other one can have triangles.
         system.SetSimCollideBodyVsBody(
             [this](const JPH::Body& a, const JPH::Body& b, JPH::Mat44Arg placeA, JPH::Mat44Arg placeB,
                    JPH::CollideShapeSettings& how, JPH::CollideShapeCollector& found, const JPH::ShapeFilter& filter)
-            {
-                if (!a.IsSensor() && !b.IsSensor())
-                    how.mMaxSeparationDistance = std::min(LOOKS_AHEAD + Turns(a) + Turns(b), LOOKS_FURTHEST);
-                if (a.IsSensor() || b.IsSensor() || !Mine(b) || !(Of(b).rounding > 0))
-                    return JPH::PhysicsSystem::sDefaultSimCollideBodyVsBody(a, b, placeA, placeB, how, found, filter);
-                Rounding rounded(found, *b.GetShape(), Of(b).size, how.mMaxSeparationDistance);
-                how.mMaxSeparationDistance += Of(b).rounding;
-                JPH::PhysicsSystem::sDefaultSimCollideBodyVsBody(a, b, placeA, placeB, how, rounded, filter);
-            });
+            { Collide(a, b, placeA, placeB, how, found, filter); });
         JPH::PhysicsSettings physics;
         physics.mMinVelocityForRestitution = LEAST_BOUNCE;
         physics.mNumVelocitySteps = ROUNDS;
@@ -293,6 +284,24 @@ struct World::Inside
     JPH::BodyInterface& Bodies() { return system.GetBodyInterfaceNoLock(); }
     Kept& Of(const JPH::Body& body) { return kept[body.GetID().GetIndex()]; }
     const Kept& Of(const JPH::Body& body) const { return kept[body.GetID().GetIndex()]; }
+
+    // Where two bodies touch, or come near. Jolt gives the one that moves first, and only the other one can have
+    // triangles.
+    void Collide(const JPH::Body& a, const JPH::Body& b, JPH::Mat44Arg placeA, JPH::Mat44Arg placeB,
+                 JPH::CollideShapeSettings& how, JPH::CollideShapeCollector& found,
+                 const JPH::ShapeFilter& filter) const
+    {
+        if (!a.IsSensor() && !b.IsSensor())
+            how.mMaxSeparationDistance = std::min(LOOKS_AHEAD + Turns(a) + Turns(b), LOOKS_FURTHEST);
+        if (a.IsSensor() || b.IsSensor() || !Mine(b) || !(Of(b).rounding > 0))
+            return JPH::PhysicsSystem::sDefaultSimCollideBodyVsBody(a, b, placeA, placeB, how, found, filter);
+        Rounding rounded(found, *b.GetShape(), Of(b).size, how.mMaxSeparationDistance);
+        how.mMaxSeparationDistance += Of(b).rounding;
+        JPH::PhysicsSystem::sDefaultSimCollideBodyVsBody(a, b, placeA, placeB, how, rounded, filter);
+    }
+
+    // See Seams.cpp. Whether a touch of a loose body, as Jolt tells it from the middle of that body, is none.
+    bool Covered(const JPH::Body& body, const JPH::Body& other, const JPH::CollideShapeResult& hit) const;
 
     struct Tied
     {

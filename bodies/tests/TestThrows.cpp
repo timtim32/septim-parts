@@ -5,31 +5,6 @@
 
 using namespace places;
 
-namespace
-{
-// How low it comes. Of what is round, the middle of its lowest end.
-float Lowest(const Piece& piece, const Place& place)
-{
-    std::vector<Vec> points;
-    if (piece.kind == Piece::Kind::Hull || piece.kind == Piece::Kind::Mesh)
-        points = piece.points;
-    if (piece.kind == Piece::Kind::Box)
-        for (int i = 0; i < 8; ++i)
-            points.push_back({i & 1 ? piece.half.x : -piece.half.x, i & 2 ? piece.half.y : -piece.half.y,
-                              i & 4 ? piece.half.z : -piece.half.z});
-    if (piece.kind == Piece::Kind::Capsule || piece.kind == Piece::Kind::Cylinder)
-        points = {piece.ends[0], piece.ends[1]};
-    if (piece.kind == Piece::Kind::Sphere)
-        points = {{0, 0, 0}};
-    const Turn& t = place.turn;
-    float lowest = 1e9f;
-    for (const Vec& p : points)
-        lowest = std::min(lowest, 2 * (t.x * t.z - t.w * t.y) * p.x + 2 * (t.y * t.z + t.w * t.x) * p.y +
-                                      (1 - 2 * (t.x * t.x + t.y * t.y)) * p.z);
-    return place.at.z + lowest;
-}
-} // namespace
-
 // Thin floors whose triangles face any way, and things of every kind thrown at them as fast as the game can.
 TEST_CASE("nothing falls through a floor, blows up or stays awake for ever")
 {

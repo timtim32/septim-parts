@@ -24,6 +24,8 @@ class Touching final : public JPH::ContactListener
 public:
     explicit Touching(World::Inside& its) : inside(its) {}
 
+    JPH::ValidateResult OnContactValidate(const JPH::Body& a, const JPH::Body& b, JPH::RVec3Arg,
+                                          const JPH::CollideShapeResult& hit) override;
     void OnContactAdded(const JPH::Body& a, const JPH::Body& b, const JPH::ContactManifold& where,
                         JPH::ContactSettings&) override
     {

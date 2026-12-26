@@ -407,6 +407,7 @@ One row per source file. "Contact" is any earlier contact of the author with the
 | `bodies/src/Shape.cpp` | timtim32, with Claude (session `bodies-part`) | The describing side's page on loose things; calls Jolt Physics (MIT), nothing copied from it | None |
 | `bodies/src/Sticking.cpp` | timtim32, with Claude (session `bodies-part`) | The describing side's chapter on arrows; calls Jolt Physics (MIT), nothing copied from it | None |
 | `bodies/src/Rounding.h` | timtim32, with Claude (session `bodies-part`) | The describing side's answer that the rounding of triangles counts; calls Jolt Physics (MIT), nothing copied from it | None |
+| `bodies/src/Seams.cpp` | timtim32, with Claude (session `bodies-roll-over-seam`) | The describing side's page on a roll that trips over a seam; the rule is own; calls Jolt Physics (MIT), nothing copied from it | None |
 | `bodies/src/Looking.cpp` | timtim32, with Claude (session `bodies-part`) | Own; calls Jolt Physics (MIT), nothing copied from it | None |
 | `bodies/src/Pulls.cpp` | timtim32, with Claude (session `bodies-part`) | The describing side's page on loose things: how hard a hand pulls; the soft spring is worked out by hand, calls Jolt Physics (MIT), nothing copied from it | None |
 | `bodies/src/Joining.cpp` | timtim32, with Claude (session `bodies-part`) | The describing side's page on loose things; calls Jolt Physics (MIT), nothing copied from it | None |
@@ -427,6 +428,7 @@ One row per source file. "Contact" is any earlier contact of the author with the
 | `bodies/tests/TestArrows.cpp` | timtim32, with Claude (session `bodies-part`) | Own; the size, weight and speeds of an arrow are those of the describing side's chapter | None |
 | `bodies/tests/Cost.cpp` | timtim32, with Claude (session `bodies-part`) | Own; the rooms are made up, with as many things as the fullest ones of the describing side's page | None |
 | `bodies/tests/TestShapes.cpp` | timtim32, with Claude (session `bodies-part`) | Own; the shapes are made up | None |
+| `bodies/tests/TestSeams.cpp` | timtim32, with Claude (session `bodies-roll-over-seam`) | The describing side's page on a roll that trips over a seam: the roll, the floor and the ten starts; the other places are made up | None |
 | `bodies/tests/TestWorld.cpp` | timtim32, with Claude (session `bodies-part`) | `bodies/BEHAVIOUR.md`; the places are made up | None |
 | `bodies/tests/TestThrows.cpp` | timtim32, with Claude (session `bodies-part`) | `bodies/BEHAVIOUR.md`; the places are made up | None |
 | `bodies/tests/TestPeople.cpp` | timtim32, with Claude (session `bodies-part`) | `bodies/BEHAVIOUR.md`; the places are made up | None |
