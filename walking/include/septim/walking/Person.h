@@ -167,7 +167,7 @@ private:
         bool steep = false;  // Too steep to climb.
         bool climbs = false; // Up the edge.
         bool touches = true; // And does not hang a little over it.
-        Vec slips;           // Which way he slides off the sharp edge of something steep, or nothing.
+        Vec slips{};         // Which way he slides off the sharp edge of something steep, or nothing.
     };
 
     // A part of a line on which his middle would be in the open, and how far along it he looks next.
