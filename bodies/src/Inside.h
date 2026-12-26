@@ -338,6 +338,10 @@ struct World::Inside
         its.spin = body.IsStatic() ? JPH::Vec3::sZero() : body.GetAngularVelocity();
     }
 
+    // See Bounces.cpp. How much bounce makes a thing come up as fast as it does with whole steps.
+    void Bounce(const JPH::Body& a, const JPH::Body& b, const JPH::ContactManifold& where,
+                JPH::ContactSettings& settingsOf) const;
+
     struct Tied
     {
         Joint joint;

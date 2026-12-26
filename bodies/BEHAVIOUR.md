@@ -32,7 +32,8 @@ The rest is feel: a player would call it the same as today.
 ## Feel
 
 - Nearly everything has a friction and a bounce of 0.3; what differs is form and weight. Only how weights compare matters.
-- Little bounce: what lands on an edge or on two points comes up 1 to 3 units after a fall of 100, now and then 17 when a rim hits just right. A ball that lands on its middle comes up more.
+- Little bounce: what lands on an edge or on two points comes up 1 to 3 units after a fall of 100, now and then 17 when a rim hits just right. A ball that lands on its middle comes up more:
+  with 0.30 of its speed for 0.3 on 0.3, as the root of the two bounces says. That is told at the end of the step in which it lands, and its speed before is the last one in the air with one step of gravity more.
 - What lands slower than some 92 units a second does not bounce, however much bounce it has: a ball comes to rest in one to three steps. In the game it bounced in full at 98 and not at all at 85; between those
   nothing was measured.
 - Friction holds on 12 degrees and not on 25.

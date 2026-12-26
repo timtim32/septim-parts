@@ -73,3 +73,52 @@ TEST_CASE("what lands slowly does not come up again, whatever its bounce")
                     CHECK(landings[0].rests <= 3);
                 }
 }
+
+// The speeds right after the floor in the game, for landings of 111 to 325. [measured]
+TEST_CASE("a ball comes up as fast as the root of the two bounces says")
+{
+    const float lands[5] = {111, 136, 178, 236, 325};
+    struct Row
+    {
+        float own, after[5];
+    };
+    const Row rows[] = {{0.0f, {0.7f, 0.7f, 0.7f, 0.7f, 0.7f}},
+                        {0.1f, {19.7f, 24.0f, 31.2f, 41.1f, 56.4f}},
+                        {0.3f, {33.5f, 40.9f, 53.3f, 70.4f, 96.9f}},
+                        {0.6f, {47.2f, 57.9f, 75.4f, 99.8f, 137.4f}},
+                        {0.9f, {58.5f, 71.7f, 93.4f, 123.7f, 170.4f}}};
+    for (const bool triangles : {false, true})
+        for (const Row& row : rows)
+            for (int i = 0; i < 5; ++i)
+                for (const float part : {0.1f, 0.3f, 0.5f, 0.7f, 0.9f})
+                {
+                    const std::vector<Landing> landings = Falls(row.own, lands[i], part, triangles);
+                    REQUIRE(!landings.empty());
+                    if (row.own == 0)
+                    {
+                        CHECK(landings[0].after <= 2);
+                        continue;
+                    }
+                    // It may land a step sooner or later than was asked.
+                    const float ought = row.after[i] * landings[0].before / lands[i];
+                    CHECK(std::abs(landings[0].after / ought - 1) < 0.05f);
+                    // Each time after that goes by the same rule.
+                    for (const Landing& landing : landings)
+                        if (landing.before >= 98)
+                            CHECK(std::abs(landing.after / landing.before / std::sqrt(row.own * 0.3f) - 1) < 0.05f);
+                        else if (landing.before <= 85)
+                            CHECK(landing.after <= 2 && landing.rests <= 3);
+                }
+}
+
+TEST_CASE("the slowest landing that bounces in the game does so in full")
+{
+    for (const float own : {0.3f, 0.6f, 0.9f})
+        for (const float part : {0.1f, 0.3f, 0.5f, 0.7f, 0.9f})
+        {
+            const std::vector<Landing> landings = Falls(own, 98, part, false);
+            REQUIRE(!landings.empty());
+            CHECK(std::abs(landings[0].before - 98) < 1);
+            CHECK(std::abs(landings[0].after / landings[0].before / std::sqrt(own * 0.3f) - 1) < 0.05f);
+        }
+}

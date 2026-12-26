@@ -113,6 +113,9 @@ world.AddJoint(knee);
 - **A push into the floor** ([Blows.cpp](src/Blows.cpp)). Whoever walks into a thing also pushes it down. Jolt let the floor brake that in the same step: a roll lost a quarter of its speed at once, stayed behind, and was pushed a second time.
   Now the floor holds the thing up in that step and brakes it at the start of the next one, as hard as friction can after what the floor had to hold. It counts as a push when the game gave a thing more than 20 units a second into what stands still and it
   touches that. What fell there by itself, limbs, and what is held or in water are braked as before.
+- **A bounce** ([Bounces.cpp](src/Bounces.cpp)) comes out as with whole steps. A step has two parts here, and what landed in the first one lost some of its speed to the gravity of the second, and to Jolt, which
+  bounces without the gravity of the part itself. So a ball came up with 0.23 to 0.29 of its speed instead of 0.30, by when in a step it landed. Now the bounce for Jolt is worked out so that the speed after the step
+  is the root of the two bounces times the speed that a whole step of gravity gives. Only what lands on something that stands still, and not what the game pushed in the same step.
 - **The rounding** goes around a hull by moving each of its faces out, and so it does with a box that is thinner than its rounding: with square corners one arrow in nine stayed on its narrow edge. Triangles get theirs when something touches them ([Rounding.h](src/Rounding.h)), because those of
   Jolt have none. It is meant for something small, as the 0.7 of the files. `Ray` and `Sweep` find the triangle itself, without it.
 - **The hand** is a spring that is worked out from where it will be after the step, so that it never swings up, whatever its strength. A held thing loses

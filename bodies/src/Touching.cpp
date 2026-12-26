@@ -54,6 +54,7 @@ void Touching::Hit(const JPH::Body& a, const JPH::Body& b, const JPH::ContactMan
 {
     Meet(a, b, where);
     inside.Soften(a, b, where, how);
+    inside.Bounce(a, b, where, how);
 }
 
 void Touching::OnContactSolved(const JPH::Body& a, const JPH::Body& b, const JPH::SolvedContactManifold& answer)
