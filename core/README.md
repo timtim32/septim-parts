@@ -1,11 +1,12 @@
 # Core
 
 Points, matrices, turns, placements, colours, balls and planes: the mathematics under everything in the game, with what a
-camera sees and what a ray hits. The lists that hold everything: array, set, list, table and pool. Files. And a lock and a signal
+camera sees and what a ray hits, and how bones carry the corners of a body. The lists that hold everything: array, set, list, table and pool. Files. And a lock and a signal
 for threads. Plain data, no dependencies, no global state. The headers can be read by C++14, and everything short is inline.
 
 - [BEHAVIOUR.md](BEHAVIOUR.md): what the mathematics must do.
 - [SIGHT.md](SIGHT.md): the same for sight, camera, ray and box.
+- [BONES.md](BONES.md): the same for bones and corners.
 - [LISTS.md](LISTS.md): what the lists must do.
 - [FILES.md](FILES.md): what the files must do.
 - [THREADS.md](THREADS.md): what the lock and the signal must do.
@@ -109,6 +110,49 @@ if (Meets(ray, a, b, c, true, hit))
 
 - Not checked: the present speed of the same questions, so whether "in sight" is as fast as now; the time on Windows and
   Linux; GCC on ARM; and anything in the game.
+
+## Bones and corners
+
+```cpp
+#include "septim/common/Frame.h"
+#include "septim/core/Bones.h"
+
+// To draw: for each body once a picture, with one origin for all steps of it.
+BodyBones body;
+body.stands = stands; // How each bone stands in the world now.
+body.bones = body.fixedCount = 40;
+body.fixed = fixed;   // Out of the model.
+BoneRows bones[MOST_PIECE_BONES];
+if (const char* wrong = RowsOfBones(body, {Identity(), origin, 1}, list, count, bones, MOST_PIECE_BONES))
+    ... // Leave the body out of this picture, and tell.
+const std::uint32_t row = rows.PutBones(&bones[0].m[0][0], count);
+
+// Where the corners of a triangle are now, for a particle. `skin` holds the lists of the model as they are.
+const std::uint16_t corners[] = {12, 13, 40};
+Point3 places[3], facings[3];
+if (const char* wrong = CarryCorners(bones, count, skin, corners, 3, places, facings, 3))
+    ...
+```
+
+- **Nothing means good.** A text means that something is wrong, and then nothing was written.
+- **`RowsOfBones` may write to memory of the card itself:** it does so once, in rising order, and never reads it. `CarryCorners` reads the rows, so
+  keep a copy for that.
+
+**Checked**
+
+- The 17 cases of the describing side, and 5,000 corners held against a plain copy of the sum in `common/shaders/bones.glsl`: within 0.001 unit.
+- The time, with `bones_time`, on a Ryzen 9 5900HX laptop with Windows that other programs kept busy. The quickest and the middle round:
+
+| | Each |
+|---|---|
+| A bone, to draw | 18 to 20 ns, middle 23 |
+| A bone, into a space with a turn | 27 to 30 ns, middle 33 |
+| A corner with its facing | 31 ns, middle 35 |
+| A corner without | 20 to 21 ns, middle 25 |
+
+- So 2,500 bones take 0.05 ms, and a hit on a body of 3,000 corners 0.09 ms.
+- Clang compiles it for ARM and x86_64 without a warning, but was not run.
+- Not checked: on a processor that has nothing else to do, with GCC, on ARM, and anything in the game.
 
 ## Lists
 
