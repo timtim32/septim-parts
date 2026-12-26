@@ -64,8 +64,8 @@ Body Lying()
 } // namespace
 
 // What the roll got from somebody who runs into it, and how it goes in the game after that, at 60 and at 144 pictures a
-// second. [measured] The limits leave the room of the describing side's page. Not looked at is how fast it comes up: 72
-// here and 23 in the game, because of the bounce that BEHAVIOUR.md gives.
+// second. [measured] The limits leave the room of the describing side's page. How fast it comes up is accepted as it
+// is: 72 here and 23 in the game.
 TEST_CASE("a push goes on for one step before the floor brakes it")
 {
     struct Kind
@@ -81,6 +81,7 @@ TEST_CASE("a push goes on for one step before the floor brakes it")
             CHECK(rows[0].forward >= kind.first - 16 && rows[0].forward <= kind.first + 4);
             CHECK(rows[0].way >= kind.first / 60 - 0.3f && rows[0].way <= kind.first / 60 + 0.1f);
             CHECK(rows[0].spin < 20);
+            CHECK(rows[0].up < 80);
             CHECK(rows[1].forward >= kind.second - 15 && rows[1].forward <= kind.second + 5);
             CHECK(rows[1].spin >= kind.secondSpin - 5 && rows[1].spin <= kind.secondSpin + 20);
             for (std::size_t i = 1; i < 6; ++i)

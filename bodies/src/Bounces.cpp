@@ -16,7 +16,7 @@ void World::Inside::Bounce(const JPH::Body& a, const JPH::Body& b, const JPH::Co
     const JPH::Body& floor = a.IsStatic() ? a : b;
     if (!floor.IsStatic() || !Mine(body) || !body.IsDynamic() || !(settingsOf.mCombinedRestitution > 0))
         return;
-    if (Of(body).pushed) // How that bounces in the game is not known yet, so it stays with Jolt.
+    if (Of(body).pushed) // How that comes up is accepted as it is, so it stays with Jolt.
         return;
     JPH::Vec3 arm = JPH::Vec3::sZero();
     for (const JPH::Vec3 point : where.mRelativeContactPointsOn1)

@@ -56,7 +56,7 @@ The rest is feel: a player would call it the same as today.
 - **A push at a point**: so much weight times speed. Beside the middle it also turns the body. A blow, an arrow, a spell, somebody who walks into it.
   Pushed ahead and into the floor, a thing goes the first step with nearly all its speed and without a spin, and the floor brakes it in the step after. Somebody who runs into a roll of cloth gives it 399
   ahead and 255 down. It goes 6.6 far in the first step, and after the second goes on at some 310 with a spin of 35. That is what brings it out of the way of whoever pushed it.
-  It comes up at 23, which is 0.09 of its speed down. Here it comes up at 72, by the rule for two bounces above.
+  It comes up at 23, which is 0.09 of its speed down. Here it comes up at 72, by the rule for two bounces above. That is accepted as it is.
 - **A speed added**, whatever it weighs, and **a force for one step**: a blast, wind.
 - **Held**: a point of the body is pulled softly to a place that moves. It hangs 0.7 units under it, a light thing like a heavy one. In a quarter turn in half a
   second it trails 23 to 25 units. It never goes faster than about 450 units a second. It does not go through a wall. Let go, it keeps its speed: that is how
