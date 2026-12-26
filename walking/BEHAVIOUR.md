@@ -189,6 +189,20 @@ through each other after a second is better than today, and is wanted: nobody st
 A knock is a speed that dies away evenly in the time given: 292 a second for 0.2 s moves him 29. While it works another does nothing. It does not
 lift him.
 
+## Going after his body
+
+Somebody who was thrown down, is tired out or paralysed lies as a loose body that rolls. He still has a place, where he will get up, and that goes along
+with the body. The game says that it does so, for each frame. Measured on 26 December 2026, the player, at 30 and 60 frames a second [measured].
+
+- The game asks the speed that brings his place to the middle of his body within one frame, only sideways. On open ground that was 248 to 797 a second. When
+  something keeps him from his body it is 10,000 at 30 frames a second and 20,000 at 60.
+- He goes exactly that fast from the first frame on, **in the air too**. Up and down is as always: over an edge 129 high he fell 0.67 s. When it ends in the air he
+  goes on falling with the speed that he has.
+- A wall stops him 24 before it, as when he walks, and so does a block 32 high. He goes up a step of 16, and is 0.2 s in the air behind it.
+- Down a slope of 30 degrees he goes with a body that slides 40 to 50 a second, and stays on the ground.
+- Good enough: he ends within 5 of his body when nothing is between them. He gets up only where he could have walked to, whatever speed is asked.
+- Not measured: animals, somebody in the way, stairs, a lift, water. The dead do not do this.
+
 ## Others
 
 - Nobody stands on somebody else.

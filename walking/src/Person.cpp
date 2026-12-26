@@ -79,6 +79,9 @@ constexpr float AGAIN = 5.0f;   // and this many seconds later once more, when t
 constexpr int FULL = 10, EMPTY = 1, ALL = 10, IN_A_STEP = 240;
 constexpr float DEEPEST = 2000.0f; // There must be ground under that place, at most so far.
 constexpr float LEAN = 0.1f;       // Seconds until a third of a new lean is left.
+constexpr float AT_ONCE = 12.0f;   // Who goes after his body looks for ground after so much of his way at most,
+constexpr float MOST_PARTS = 64;   // but no more often than this in a piece of a step.
+constexpr float STOPPED = 0.05f;   // Something stops him when he comes no further than this part of what he asks.
 
 const float NOT_LONG = 0;
 
@@ -824,6 +827,11 @@ public:
         Vec& v = person.speed;
         const float slow = person.steer, left = std::exp(-t / slow);
         const Vec wish = Flat(ask.speed);
+        if (ask.afterBody)
+        {
+            v.x = wish.x;
+            v.y = wish.y;
+        }
         // The way under a speed that goes evenly towards what is asked, and under gravity.
         const Vec way{wish.x * t + (v.x - wish.x) * slow * (1 - left), wish.y * t + (v.y - wish.y) * slow * (1 - left),
                       0};
@@ -1969,6 +1977,8 @@ const Outcome& Person::Step(const World& world, const Ask& ask, float seconds)
         if (wayOut.looks)
             return StandsStill();
     }
+    if (ask.afterBody)
+        returns = forces = false;
     const Vec before = feet;
     move.wanted = Flat(ask.speed);
     move.gravity = ask.gravity;
@@ -1998,27 +2008,27 @@ const Outcome& Person::Step(const World& world, const Ask& ask, float seconds)
     outcome.hardTime = 0;
     const int pieces = std::max(1, static_cast<int>(std::ceil(seconds / LONGEST_STEP - 0.01f)));
     const float t = seconds / static_cast<float>(pieces);
-    const bool goesBack = !slide.now && move.Returns(seconds);
-    for (int i = 0; i < pieces && !goesBack; ++i)
+    const bool goesBack = !slide.now && !ask.afterBody && move.Returns(seconds);
+    const auto goes = [&](const Ask& all, float lasts)
     {
-        const Ask his = move.Asked(ask);
+        const Ask his = move.Asked(all);
         const float height = feet.z;
         move.meetsWater = false;
         if (ask.onWater && onGround && height < move.Level(ask) - 0.01f)
             move.OntoWater(); // It begins while he stands on the bottom.
         if (inWater)
-            move.Swim(his, t);
+            move.Swim(his, lasts);
         else if (afloat)
-            move.Float(his, t);
+            move.Float(his, lasts);
         else if (onGround)
         {
-            move.Ground(his, t);
+            move.Ground(his, lasts);
             move.WalksIn(his, height);
         }
         else
         {
-            airTime += t;
-            move.Air(his, t);
+            airTime += lasts;
+            move.Air(his, lasts);
         }
         if (move.meetsWater && !onGround)
             move.OntoWater();
@@ -2028,6 +2038,31 @@ const Outcome& Person::Step(const World& world, const Ask& ask, float seconds)
             hardTime = 0;
             move.landed = false;
         }
+    };
+    bool stopped = false, toAndFro = false;
+    for (int i = 0; i < pieces && !goesBack; ++i)
+    {
+        const float far = ask.afterBody ? Length(move.wanted) * t : 0;
+        const int parts = far > AT_ONCE ? static_cast<int>(std::ceil(std::min(far / AT_ONCE, MOST_PARTS))) : 1;
+        const float each = t / static_cast<float>(parts);
+        int left = parts;
+        Vec last = feet, first = feet; // Before the last part, and before the one before that.
+        for (; left > 0 && !stopped; --left)
+        {
+            first = last;
+            last = feet;
+            goes(ask, each);
+            const float least = STOPPED * far / static_cast<float>(parts);
+            toAndFro = left < parts && Length(Flat(feet - first)) < least;
+            stopped = parts > 1 && (toAndFro || Length(Flat(feet - last)) < least);
+        }
+        if (left <= 0)
+            continue;
+        // Something is in his way. For the rest of the frame he goes on trying, but at a speed that needs no parts. In
+        // a corner where he goes to and fro he stands still.
+        Ask slower = ask;
+        slower.speed = move.wanted * (toAndFro ? 0 : AT_ONCE / far);
+        goes(slower, each * static_cast<float>(left));
     }
 
     if (jumps && !goesBack)
@@ -2048,11 +2083,13 @@ const Outcome& Person::Step(const World& world, const Ask& ask, float seconds)
         // He stood well where he could go on.
         if (wet || (onGround && !support.steep && support.touches && asked > 0 && came > asked / 2))
             stood = feet;
-        held = !slide.now && (onGround || wet) && asked > 0 && came < asked / 10 ? held + seconds : 0;
+        held = !slide.now && !ask.afterBody && (onGround || wet) && asked > 0 && came < asked / 10 ? held + seconds : 0;
     }
     outcome.mayJump = (onGround && (!support.steep || wedged)) || move.NearSurface(ask);
     outcome.pushes = move.met;
     outcome.push = move.push * (PUSHES / seconds);
+    if (ask.afterBody && Length(outcome.push) > FASTEST)
+        outcome.push = outcome.push * (FASTEST / Length(outcome.push));
     if (settings.leans)
         outcome.lean = move.Lean(outcome.lean, seconds);
     outcome.airTime = onGround || wet ? 0 : airTime;
