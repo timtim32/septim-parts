@@ -18,6 +18,10 @@ namespace
 {
 constexpr float SAME_WAY = 1e-4f; // Two directions this close, or this opposite, do not say which way to turn.
 constexpr float TURNED = 0.05f;   // Radians: what turned less is as heavy about each axis as it was.
+// Further past a limit than this the spring may pull harder than `most`: for each radian more so many times that. With
+// a fixed most the trunk of a falling deer folded its neck all the way over, and beyond that the spring pushed it on.
+constexpr float FAR_PAST = 0.3f, HARDER = 10.0f;
+constexpr float QUIET = 7.0f; // Radians a second: no limit turns the two back faster than this.
 
 float Between(JPH::Vec3 from, JPH::Vec3 to, JPH::Vec3 about)
 {
@@ -144,11 +148,19 @@ void Turning::Limit(Row& row, JPH::Vec3 axis, float over, float time)
         row.pulled = 0;
         return;
     }
-    const float light = 1 / row.mass, hardest = joint.most * time * row.mass;
+    const float past = std::max(0.0f, std::abs(over) - FAR_PAST);
+    const float light = 1 / row.mass, hardest = joint.most * (1 + HARDER * past) * time * row.mass;
     JPH::SpringPart spring;
     spring.CalculateSpringPropertiesWithFrequencyAndDamping(time, light, 0, over, joint.swings, 1, row.mass);
     row.bias = spring.GetBias(0);
     row.softness = spring.GetBias(1) - row.bias;
+    if (const float fast = std::abs(row.bias); fast > QUIET)
+    {
+        // It still pulls as hard on what does not turn yet.
+        row.bias *= QUIET / fast;
+        row.softness *= QUIET / fast;
+        row.mass = 1 / (light + row.softness);
+    }
     row.least = over < 0 ? 0 : -hardest;
     row.most = over < 0 ? hardest : 0;
 }

@@ -136,6 +136,8 @@ All angles are in radians, as the files have them [measured: a shoulder with 1.0
 - Friction in a joint brakes every turning. A lamp swings once or twice and hangs still within 2 to 3 seconds.
 - **Limits give way.** In 13 dead men a joint at rest stood up to 0.05 past its limit, and up to 0.3 in the middle of the fall. With hard limits a dead deer stays up on
   stiff legs. The points stay together within a hair, also in the wind.
+- **No limit folds all the way over.** When the trunk of a dead deer falls on its neck, the joints of the neck open 34 to 101 degrees for a moment, and 21 to 34 at the
+  end, though the files allow 5 to 10 [measured: 12 deer]. What was pushed far past its limit comes back quietly: it does not throw the head up.
 - Two bodies that hang together do not touch each other, unless their joint says so.
 - Joints can be made stiff as they stand, and free again: somebody who is paralysed.
 
