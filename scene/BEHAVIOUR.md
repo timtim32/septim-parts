@@ -1,0 +1,119 @@
+# Scene: what the part must do, and how it is made
+
+Written by the builder in own words, after page 1 of the describing side (26 December 2026). Where the two differ, that page counts.
+
+Marks: `[code]` found in the present program by the describing side, `[own]` our choice. Without a mark: `[code]`. Nothing is measured yet.
+How many things there are, how many move and what it may cost comes with page 2.
+
+Everything in the game world hangs in one tree: things under things. The part keeps the places and the balls right, and later says what a camera
+sees. It draws nothing and has no global state. The mathematics is that of [core](../core).
+
+**Built:** places, balls, children. **Designed only:** sight, copies, finding, looks, lights, names, extra data.
+
+## A thing
+
+One type for everything. `[own]` A group is a thing with children, a shape one with a ball of its own.
+
+| Holds | New | Changed by |
+|---|---|---|
+| Its own place, under its parent: turn, move, size | none | anybody; a size is made positive |
+| Its place in the world | none | the pass |
+| Its ball in the world | radius 0 | the pass |
+| Hidden | no | anybody |
+| Children, with numbers | none | anybody |
+| Movers, in order | none | anybody |
+
+## Places
+
+- Place in the world = that of the parent, with the own place under it. Without a parent it is the own place.
+- It is worked out **in a pass only.** Who asks between a change and the pass gets the old one, and the game counts on that.
+- What nobody moves keeps its world place and its ball to the bit.
+- One in a million of the largest number is good enough.
+
+A pass goes over a branch that the game picks, at a time that the game gives. For each thing:
+
+1. its movers run, in order, unless the pass is one without movers;
+2. its world place is worked out;
+3. its movers hear that it is placed, also in a pass without movers. They may **replace** the world place, as a body of the physics does;
+4. its children, by number;
+5. its ball.
+
+Then the balls of all above are made again where something changed. The world places above stay.
+
+- A replaced place lasts until the next pass over that thing, which works it out anew and asks again.
+- A mover may say "leave this branch out". It is not asked at time 0. What is left out keeps its ball, which still counts, and nothing that
+  waited there is lost.
+- Hidden changes nothing in a pass.
+
+## Balls
+
+- A thing with a ball of its own: that ball, placed in the world. Or a mover gives the ball in the world, as for grass, particles and bent
+  shapes.
+- Otherwise: the balls of the children joined, by number. The first is copied. A child with radius 0 does not count, a hidden one does.
+- When no child counts the radius is 0 and the middle stays as it was.
+- A thing that shows one child has the ball of that child. Without a chosen child the ball stays as it was. Only the chosen child gets a pass.
+- Hiding, hanging and taking out change no ball before the next pass.
+
+## Children
+
+- They have numbers from 0. Taking one out leaves a hole. The row gets one shorter when it was the last one.
+- Hanging: at the end, in the first hole, or at a number. At a number, what was there is taken out. Past the end the row grows, with holes.
+- Closing the holes changes the numbers.
+- A hole, and a number past the end, give nothing.
+- A thing that hangs somewhere is taken out there first.
+- Under itself or under something below it: refused, and nothing changes. `[own]`
+
+## Life
+
+- A thing lives as long as somebody holds it. Its parent does; a child does not hold its parent.
+- It ends on the thread that lets go last, with all below it that nobody else holds.
+
+# The design
+
+All of this is `[own]`.
+
+## In memory
+
+Each thing is one object that never moves, and others hold it with `Held`, a pointer that counts. A child is held by the row of its parent and points
+back without holding. Ending goes from one thing to the next without calls in calls, and so does a pass, so no depth of a tree can break the
+stack.
+
+Not chosen: rows of plain numbers for the whole world, with a number for each thing. A pass over them would be faster when much moves. But a
+branch that was built elsewhere would have to be taken over thing by thing on the main thread, and most of the world stands still.
+
+## How a pass finds its work
+
+A thing **waits** when it has work: its place must be worked out, its ball must be made again, a mover wants another turn, or something below
+it waits. Each thing has one bit for each of its children that says whether that child waits.
+
+- A change sets the bit in the parent, then in the parent of that, and stops at the first bit that is set already.
+- A pass goes only where a bit is set, in order of number. A tree that stands still costs one look at its top. One thing that moves among
+  10,000 others in one group costs a look at 157 numbers of 64 bits, and the balls of its neighbours.
+- When a world place comes out other than it was, all children wait. When it comes out the same, nothing below needs to know.
+- When a ball comes out other than it was, the parent makes its ball again. Otherwise it stops there.
+- What was not visited still waits, because the bit goes off only when the work is done.
+- A mover says after each turn whether it wants another one. After it said no, somebody has to call `Wake`.
+- **Never memory:** the bits grow when a child is hung, not in a pass.
+
+What changes during a pass: a thing that comes later in the order is done in this pass, one that was done already in the next. What is just
+being passed over cannot be taken out of its parent.
+
+## Threads
+
+- A branch belongs to one thread at a time. There is no lock in it, and two branches that do not hang together share nothing but the count of
+  their holders. That count may go up and down on several threads.
+- **Handing over** is moving a `Held` through a queue with a lock. That lock also makes the other thread see all that was written.
+- The one who builds a branch does well to give its top the place that it will have in the world, and to update it. When it is hung under a
+  parent that stands at no place of its own, everything comes out the same, so the pass of the main thread works out the top alone.
+- Several threads may read one branch that nobody changes.
+
+## Copies, later
+
+A copy reads the model and writes nothing in it, so several threads can copy one model. The model itself is never given away. The copier keeps a
+table from each thing to its copy, and in a second round all that pointed inside the model is pointed inside the copy. Movers give a copy of
+themselves. Holes and numbers stay. Every thing of the copy waits for its first pass.
+
+## Sight, later
+
+A walk by number, hidden and balls first, that fills a list of the caller: for each shape its world place, its ball and what it is drawn
+with, as plain numbers. Who draws never looks in the tree.
