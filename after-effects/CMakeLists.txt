@@ -25,4 +25,5 @@ shader_tool(after_effects_case after_effects tools/AfterEffectsCase.cpp)
 # Draws the steps that run in every picture as a program does, pass after pass: whether fewer passes give the same, and the time.
 shader_tool(after_effects_row after_effects tools/AfterEffectsRow.cpp)
 target_link_libraries(after_effects_row PRIVATE Vulkan::Vulkan)
+target_compile_definitions(after_effects_row PRIVATE _CRT_SECURE_NO_WARNINGS) # For getenv with MSVC.
 add_test(NAME after_effects_row COMMAND after_effects_row same)

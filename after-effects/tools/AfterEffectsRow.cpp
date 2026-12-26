@@ -2,8 +2,8 @@
 // one before it made. The test card cannot do that. A pass has a price of its own, whatever is drawn in it, and most of
 // that is waiting for the pass before it.
 //     after_effects_row same
-//         Whether the short rows give the same picture and the same average as the long ones. A test; without a card it
-//         passes, unless SEPTIM_CARD is set.
+//         Whether the short rows give the same picture and the same average as the long ones, and hold it as told. A
+//         test; without a card it passes, unless SEPTIM_CARD is set.
 //     after_effects_row time WIDTH HEIGHT
 //         The time of each row up to each of its passes, with many pictures at once, and that of the whole rows with
 //         one picture in each 1/60 second.
@@ -657,7 +657,7 @@ struct Rows
     std::vector<Out> outs;
 };
 
-Rows MakeRows(Card& card, std::uint32_t width, std::uint32_t height, VkFormat format)
+Rows MakeRows(Card& card, std::uint32_t width, std::uint32_t height, VkFormat format, float longest = 1)
 {
     const auto small = [&] { return card.Make(SMALL, SMALL, format); };
     const auto dot = [&] { return card.Make(1, 1, format); };
@@ -669,6 +669,7 @@ Rows MakeRows(Card& card, std::uint32_t width, std::uint32_t height, VkFormat fo
     const Where all(width, height), little(SMALL, SMALL), sixteen(SMALLEST, SMALLEST);
     AverageNumbers one;
     one.left = AverageLeft(eye, 1.0f / 60);
+    one.longest = longest;
     AverageNumbers many = one;
     many.size = SMALLEST;
     const BrightnessNumbers brightness{all, eye.upTo};
@@ -746,35 +747,44 @@ int Same(Card& card)
     bool good = true;
     // A size that is a whole number of times the small one, one that is not, and one that is smaller.
     const std::uint32_t sizes[][2] = {{1024, 512}, {643, 361}, {200, 120}};
-    for (const auto& size : sizes)
+    // Once with an average that may stay as it is, and with one that is too long for each of these numbers.
+    const struct
     {
-        const Rows r = MakeRows(card, size[0], size[1], FLOATS);
-        card.Fill(*r.world, World(size[0], size[1]));
-        card.Fill(*r.was, {0.5f, 0.6f, 0.7f, 1});
-        std::vector<float> pictures[2], averages[2];
-        for (std::size_t i = 0; i < r.rows.size(); ++i)
+        float longest, was, held; // How long the average is at last, or 0 when nothing holds it.
+    } tries[] = {{1, 0.6f, 0}, {1, 9, 1}, {0, 9, 1}, {1.1f, 9, 1.1f}, {1.3f, 9, 1.3f}, {2, 9, 2}};
+    for (const auto& size : sizes)
+        for (const auto& t : tries)
         {
-            card.Fill(*r.outs[i].picture, std::vector<float>(std::size_t{size[0]} * size[1] * 4, 99.0f));
-            card.DrawAll(r.rows[i]);
-            pictures[i % 2] = card.Read(*r.outs[i].picture);
-            averages[i % 2] = card.Read(*r.outs[i].average);
-            averages[i % 2].resize(3); // Of the short row only the first pixel was drawn.
-            if (i % 2 == 0)
-                continue;
-            float off = 0;
-            bool numbers = true;
-            for (const auto* two : {pictures, averages})
-                for (std::size_t k = 0; k < two[0].size(); ++k)
-                {
-                    off = std::max(off, std::abs(two[0][k] - two[1][k]));
-                    numbers = numbers && std::isfinite(two[0][k]) && std::isfinite(two[1][k]);
-                }
-            const bool same = numbers && off < 0.0005f;
-            std::printf("%s %-36s %4u x %-4u at most %.1e off\n", same ? "good " : "WRONG", r.rows[i].name.c_str(),
-                        size[0], size[1], static_cast<double>(off));
-            good = good && same;
+            const Rows r = MakeRows(card, size[0], size[1], FLOATS, t.longest);
+            card.Fill(*r.world, World(size[0], size[1]));
+            card.Fill(*r.was, {0.8f * t.was, t.was, 1.2f * t.was, 1});
+            std::vector<float> pictures[2], averages[2];
+            for (std::size_t i = 0; i < r.rows.size(); ++i)
+            {
+                card.Fill(*r.outs[i].picture, std::vector<float>(std::size_t{size[0]} * size[1] * 4, 99.0f));
+                card.DrawAll(r.rows[i]);
+                pictures[i % 2] = card.Read(*r.outs[i].picture);
+                averages[i % 2] = card.Read(*r.outs[i].average);
+                averages[i % 2].resize(3); // Of the short row only the first pixel was drawn.
+                if (i % 2 == 0)
+                    continue;
+                float off = 0;
+                bool numbers = true;
+                for (const auto* two : {pictures, averages})
+                    for (std::size_t k = 0; k < two[0].size(); ++k)
+                    {
+                        off = std::max(off, std::abs(two[0][k] - two[1][k]));
+                        numbers = numbers && std::isfinite(two[0][k]) && std::isfinite(two[1][k]);
+                    }
+                const std::vector<float>& a = averages[1];
+                const float far = std::sqrt(a[0] * a[0] + a[1] * a[1] + a[2] * a[2]);
+                const bool same = numbers && off < 0.0005f && (t.held == 0 || std::abs(far - t.held) < 0.0005f);
+                std::printf("%s %-36s %4u x %-4u at most %.1e off, the average %.4f long, and it may be %.1f\n",
+                            same ? "good " : "WRONG", r.rows[i].name.c_str(), size[0], size[1],
+                            static_cast<double>(off), static_cast<double>(far), static_cast<double>(t.longest));
+                good = good && same;
+            }
         }
-    }
     return good ? 0 : 1;
 }
 

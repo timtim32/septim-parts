@@ -8,6 +8,7 @@ layout(push_constant) uniform Numbers
     WHERE
     float left; // AverageLeft. 0 for the first picture.
     float size; // So many pixels of `now` across and down hold this picture, from the first one on.
+    float longest; // The average is held no longer than this. 0 and less count as 1.
 };
 layout(set = 1, binding = 0) uniform sampler2D now; // This picture, made smaller.
 layout(set = 1, binding = 1) uniform sampler2D was; // What came out last time.
@@ -23,6 +24,6 @@ void main()
     vec3 to = Sound(fresh) ? mix(fresh, old, left) : old;
     if (!Sound(to))
         to = vec3(0.0);
-    const float far = length(to);
-    colour = vec4(to * (clamp(far, 0.01, 1.0) / max(far, 1e-6)), 1.0);
+    const float far = length(to), most = max(longest > 0.0 ? longest : 1.0, 0.01);
+    colour = vec4(to * (clamp(far, 0.01, most) / max(far, 1e-6)), 1.0);
 }

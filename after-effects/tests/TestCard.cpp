@@ -154,6 +154,45 @@ TEST_CASE("The average moves, is held between 0.01 and 1, and never keeps what i
     }
 }
 
+TEST_CASE("How long the average may be is a number of the game, and 1 without it")
+{
+    card::Card* const card = Here();
+    if (!card)
+        return;
+    CHECK(Close(AverageNumbers().longest, 1, 0));
+    const struct
+    {
+        Three small;
+        float longest, sum, factor;
+    } tries[] = {
+        {{1, 1, 1}, 1, 1.7321f, 0.6928f},    {{1, 1, 1}, 0, 1.7321f, 0.6928f},    {{1, 1, 1}, -3, 1.7321f, 0.6928f},
+        {{1, 1, 1}, 1.1f, 1.9053f, 0.6298f}, {{1, 1, 1}, 1.3f, 2.2517f, 0.5329f}, {{1, 1, 1}, 2, 3, 0.4f},
+        {{3, 0, 0}, 1.2f, 1.2f, 1},          {{0.2f, 0.2f, 0.2f}, 1.1f, 0.6f, 1}, {{0, 0, 0}, 1.1f, 0, 1},
+        {{1, 1, 1}, 0.1f, 0.1732f, 1},       {{9, 9, 9}, 10, 17.3205f, 0.0693f},  {{0.003f, 0, 0}, 1.1f, 0.01f, 1}};
+    const card::Picture picture = Plain(4, 4, {1, 0.5f, 0.25f, 1}), was = Plain(1, 1, {9, 9, 9, 1});
+    for (const auto& t : tries)
+    {
+        const card::Picture now = Plain(1, 1, {t.small[0], t.small[1], t.small[2], 1});
+        AverageNumbers numbers;
+        numbers.longest = t.longest;
+        const Seen average = Draw(*card, 1, 1, "average.frag", numbers, {&now, &was});
+        REQUIRE(average.good);
+        const Four a = average.At(0, 0);
+        CHECK(Close(a[0] + a[1] + a[2], t.sum, 0.0002f));
+        // The colour stays.
+        const float all = t.small[0] + t.small[1] + t.small[2], part = all > 0 ? t.sum / all : 0;
+        CHECK(Close(a, {t.small[0] * part, t.small[1] * part, t.small[2] * part}, 0.0002f));
+
+        const card::Picture used = Plain(1, 1, a);
+        BrightnessNumbers brightness;
+        brightness.where = Where(4, 4);
+        brightness.upTo = OUTSIDE.upTo;
+        const Seen s = Draw(*card, 4, 4, "brightness.frag", brightness, {&picture, &used});
+        REQUIRE(s.good);
+        CHECK(Close(s.At(1, 2), {t.factor, 0.5f * t.factor, 0.25f * t.factor}, 0.0002f));
+    }
+}
+
 TEST_CASE("The average of a picture of more pixels is their mean, and nothing beside its corner is read")
 {
     card::Card* const card = Here();

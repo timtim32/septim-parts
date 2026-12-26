@@ -42,8 +42,18 @@ The eye gets used to the light. It makes a picture darker, never brighter.
 - **The average** is the mean of the small picture. The first one counts at once. Then of the way to the new one this is
   left after 1/15 second: outside 0.7, inside 0.5; so it goes by time, not by the number of pictures. A picture that
   took longer counts as 1/15 second. `[code]`
-- It is held as an arrow: never longer than 1, never shorter than 0.01. The held one is kept. In a menu that stops the
-  time it stands still.
+- It is held as an arrow: never longer than a number that the game gives, never shorter than 0.01. What is longer keeps
+  its direction, so its colour. The held one is kept. In a menu that stops the time it stands still.
+- **How long it may be** is a number of the weather. `[file]` When the game gives nothing, or 0 or less, it is 1. While the
+  weather changes it may lie anywhere between two of these, and a mod may give another one, from 0.1 to 10.
+
+  | Where | The number |
+  |---|---:|
+  | Clear weather, the most common one, and the clear weathers of the Isles | 1.1 |
+  | Storms of Oblivion, and storms around the gates | 1.2 |
+  | The sky of one quest | 1.3 |
+  | All other weathers, and where no number is given | 1 |
+
 - **The picture** is multiplied by: a limit / the sum of the average, and never by more than 1. The limit is 1.2 outside
   and 1.0 inside. Inside is every place of its own behind a door.
 

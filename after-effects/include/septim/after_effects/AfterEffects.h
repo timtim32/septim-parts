@@ -43,11 +43,13 @@ static_assert(sizeof(Where) == 16, "the shaders count on this");
 struct AverageNumbers
 {
     Where where{1, 1};
-    float left = 0; // AverageLeft, or 0 for the first picture.
-    float size = 1; // The small picture that it reads has so many pixels across and down, in the corner where the
-                    // picture that holds them begins. 16 is quick, and far more than that is slow.
+    float left = 0;    // AverageLeft, or 0 for the first picture.
+    float size = 1;    // The small picture that it reads has so many pixels across and down, in the corner where the
+                       // picture that holds them begins. 16 is quick, and far more than that is slow.
+    float longest = 1; // The average is held no longer than this, as an arrow. A number of the weather; 0 and less
+                       // count as 1.
 };
-static_assert(sizeof(AverageNumbers) == 24, "the shaders count on this");
+static_assert(sizeof(AverageNumbers) == 28, "the shaders count on this");
 
 // brightness.frag. 1: the average, 2: the glow, with -DGLOW.
 struct BrightnessNumbers
