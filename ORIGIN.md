@@ -219,6 +219,26 @@ One row per source file. "Contact" is any earlier contact of the author with the
 | `core/tools/ThreadsTrials.cpp` | timtim32, with Claude, session `tree-part` | `core/THREADS.md`, own | None |
 | `core/tools/ThreadsTime.cpp` | timtim32, with Claude, session `tree-part` | Own | None |
 | `core/tools/FilesTime.cpp` | timtim32, with Claude, session `render-part` | Own | None |
+| `scene/include/septim/scene/Held.h` | timtim32, with Claude, session `tree-of-objects` | `scene/BEHAVIOUR.md` | None |
+| `scene/include/septim/scene/Thing.h` | timtim32, with Claude, session `tree-of-objects` | `scene/BEHAVIOUR.md` | None |
+| `scene/src/Thing.cpp` | timtim32, with Claude, session `tree-of-objects` | `scene/BEHAVIOUR.md` | None |
+| `scene/include/septim/scene/Text.h` | timtim32, with Claude, session `tree-of-objects` | `scene/BEHAVIOUR.md`; the sum of a text is FNV-1a, of Fowler, Noll and Vo, in the public domain | None |
+| `scene/include/septim/scene/Find.h` | timtim32, with Claude, session `tree-of-objects` | `scene/BEHAVIOUR.md` | None |
+| `scene/src/Text.cpp` | timtim32, with Claude, session `tree-of-objects` | `scene/BEHAVIOUR.md`; the sum of a text is FNV-1a, of Fowler, Noll and Vo, in the public domain | None |
+| `scene/src/Find.cpp` | timtim32, with Claude, session `tree-of-objects` | `scene/BEHAVIOUR.md` | None |
+| `scene/src/Walk.h` | timtim32, with Claude, session `tree-of-objects` | `scene/BEHAVIOUR.md` | None |
+| `scene/tests/Made.h` | timtim32, with Claude, session `tree-of-objects` | Own | None |
+| `scene/tests/TestFind.cpp` | timtim32, with Claude, session `tree-of-objects` | Own; what it expects follows from `scene/BEHAVIOUR.md` | None |
+| `scene/include/septim/scene/Copy.h` | timtim32, with Claude, session `tree-of-objects` | `scene/BEHAVIOUR.md` | None |
+| `scene/src/Copy.cpp` | timtim32, with Claude, session `tree-of-objects` | `scene/BEHAVIOUR.md` | None |
+| `scene/tests/TestCopy.cpp` | timtim32, with Claude, session `tree-of-objects` | Own; what it expects follows from `scene/BEHAVIOUR.md` | None |
+| `scene/include/septim/scene/Sight.h` | timtim32, with Claude, session `tree-of-objects` | `scene/BEHAVIOUR.md` | None |
+| `scene/src/Sight.cpp` | timtim32, with Claude, session `tree-of-objects` | `scene/BEHAVIOUR.md` | None |
+| `scene/tests/TestSight.cpp` | timtim32, with Claude, session `tree-of-objects` | Own; what it expects follows from `scene/BEHAVIOUR.md` | None |
+| `scene/tests/CountMemory.h` | timtim32, with Claude, session `tree-of-objects` | Own; after `faces/tests/CountMemory.h` | None |
+| `scene/tests/CountMemory.cpp` | timtim32, with Claude, session `tree-of-objects` | Own; after `faces/tests/CountMemory.cpp` | None |
+| `scene/tests/TestThing.cpp` | timtim32, with Claude, session `tree-of-objects` | Own; what it expects follows from `scene/BEHAVIOUR.md` | None |
+| `scene/tools/SceneTime.cpp` | timtim32, with Claude, session `tree-of-objects` | Own | None |
 | `pictures/include/septim/pictures/Format.h` | timtim32, with Claude, session in `~/Projects/septim-parts` | `pictures/BEHAVIOUR.md`; the public names of Vulkan | None |
 | `pictures/include/septim/pictures/Picture.h` | timtim32, with Claude, session in `~/Projects/septim-parts` | `pictures/BEHAVIOUR.md` | None |
 | `pictures/src/Format.cpp` | timtim32, with Claude, session in `~/Projects/septim-parts` | `pictures/BEHAVIOUR.md` | None |
@@ -549,3 +569,4 @@ What could only be learned from the source of a replaced library is not passed o
 | `water/BEHAVIOUR.md` | timtim32, with Claude, session `bodies-part`, 2026-12-24, then `render-part`, 2026-12-25: the builder, after a description by the describing side, and a message of it with behaviour and numbers of the rings of who wades | That description, which rests on Project Septim's program, on pictures that the graphics card made and on the game's files |
 | `water/SURFACE.md` | timtim32, with Claude, 2026-12-24: the builder, after a description by the describing side | That description, which rests on Project Septim's program and on draws recorded in the running game |
 | `faces/BEHAVIOUR.md`, `faces/tests/cases/` | The describing side, 2026-12-24; the page shortened and filled in by the builder, session `tree-part` | Project Septim's program, its functions as a closed box, and the face files of the game; the files in `cases` are made up |
+| `scene/BEHAVIOUR.md` | timtim32, with Claude, session `tree-of-objects`, 2026-12-26: the builder, after page 1 of a description by the describing side; the design is the builder's own | That description, which rests on Project Septim's program |
