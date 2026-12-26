@@ -97,6 +97,9 @@ struct Ask
     float surface = 0;    // How high the water is, as long as one of the two holds, and until he has sunk after it.
     float gravity = 515;
     float hardSpeed = 600; // Falling faster than this counts for damage.
+    // He lies, and his place goes after his body that rolls: `speed` is what brings it there within this frame. In the
+    // air it holds at once too. He may ask any speed, and still goes only where he could have walked.
+    bool afterBody = false;
 };
 
 enum class State
@@ -167,6 +170,7 @@ private:
         bool steep = false;  // Too steep to climb.
         bool climbs = false; // Up the edge.
         bool touches = true; // And does not hang a little over it.
+        Vec slips{};         // Which way he slides off the sharp edge of something steep, or nothing.
     };
 
     // A part of a line on which his middle would be in the open, and how far along it he looks next.

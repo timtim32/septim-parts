@@ -57,6 +57,7 @@ Where small(SMALL, SMALL); // Of what is drawn, not of what is read.
 AverageNumbers average;
 average.left = first ? 0 : AverageLeft(eye, seconds);
 average.size = SMALLEST; // It reads the picture of 16 by 16.
+average.longest = longest; // Of the weather that the game has now. Left alone it is 1.
 BrightnessNumbers brightness{Where(width, height), eye.upTo};
 
 // The glow of the game: the bright part of the small picture, across, down.
@@ -113,7 +114,8 @@ four passes, and not into one for each step:
 average, to the last bit on an M5 Pro.
 
 A program that draws each step in a pass of its own, and the average out of one pixel, still gets the same picture. It only
-has to be compiled again, because `AverageNumbers` has grown by one number.
+has to be compiled again, because `AverageNumbers` has grown: by `size`, and later by `longest`. Give all of it to the shader;
+what is not given may be anything.
 
 What was tried and does not pay: three passes, with the blur across and down in one draw or with the small pictures made
 straight from the large one (a pixel then has to read far too much); the average read in the vertex half; a blur that reads

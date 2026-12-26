@@ -41,6 +41,9 @@ const Outcome& now = person.Step(world, ask, seconds);
   with its shape for an animal. That one is as long as the animal is, so the game turns it along with `Outcome::heading`. When `Outcome::pushes` names one, the game adds `Outcome::push` to the `Ask::push` of that one's next step.
 - **What moves by itself** moves first, as a kinematic body, and then the persons.
 - **Whether somebody swims** the game decides: 100 deep he begins, 95 deep he stands again.
+- **Who lies**, because he was thrown down, is tired out or paralysed, goes after his body that rolls: `Ask::afterBody`, with the speed that brings him to the middle of
+  it within this frame. It may be any speed, and he still goes only where he could have walked. The speed holds in the air too, and he keeps it when the game no longer says
+  `afterBody` there: so ask it only as long as the body is worth following.
 - **A blow from above**: only what goes sideways in a knock counts.
 - **Set down** he is at that place to the unit, and at the first step after it he is let out of what he is inside of, if anything. So whatever stands
   there must be in the world by then. Where room is hard to find that takes some steps more; until then he stands still and does nothing that is asked. With a speed he is in the air: a saved game can go on in the middle of a fall. How long he had already fallen too fast
@@ -69,8 +72,11 @@ for a quarter of a second while the way bends or leads on beside it. Before a pl
 On stairs whose treads are less deep than he is wide, his body meets a step that is still one or two further on. When there is a tread before that step which
 he can reach, and the stair is no steeper than 24 high and 12 deep, he is lifted over it.
 
-On ground that is too steep he slides down and may not jump. Where something holds him there he may, but no higher than from the place where he last stood
+On ground that is too steep he slides down and may not jump. Off the edge of something with such a top he slides faster, unless he pushes on towards it. Where something holds him there he may, but no higher than from the place where he last stood
 well; and where that does not help, he goes back to that place, through what holds him. So nobody stays in a crevice, and nobody climbs a cliff from notch to notch.
+
+Who goes after his body looks for ground, steps and walls after each 12 of his way, until something stops him; the rest of that frame he only leans against it. He does not go
+back to where he last stood well: that goes through what holds him, and he does not go there by himself.
 
 Who is inside something is let out at the first step after he was set down, and later when he is in it for half a second and cannot get out sideways. From his middle,
 lines go out in 50 directions, and he goes to the nearest place on them where he has room, has ground under him and can go on. His middle may only go through what it is in,

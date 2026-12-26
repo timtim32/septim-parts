@@ -232,6 +232,109 @@ TEST_CASE("a dead man falls, holds together, lies down and sleeps")
     }
 }
 
+TEST_CASE("something heavy does not push a limb all the way over")
+{
+    // It stands up on the world, and may open 10 degrees. Something 20 times as heavy flies off with its end.
+    World world;
+    Body thin = Thing({Bone({2, 0, 0}, {12, 0, 0}, 2)}, {0, 0, 100}, 10), heavy = Thing({Box({5, 5, 5})}, {}, 200);
+    thin.place.turn = About({0, 1, 0}, -80);
+    const Vec end = Rotate(thin.place.turn, {14, 0, 0});
+    heavy.place.at = {end.x, end.y, 100 + end.z};
+    heavy.speed = {100, 0, 0};
+    heavy.awake = true;
+    Joint foot, top;
+    foot.kind = Joint::Kind::Limb;
+    foot.one = world.Add(thin);
+    foot.others = {{0, 0, 100}, {0, 0, 1}, {0, 1, 0}};
+    foot.cone = 0.17f;
+    foot.friction = 500;
+    top.one = world.Add(heavy);
+    top.other = foot.one;
+    top.others.at = {14, 0, 0};
+    CHECK(static_cast<bool>(world.AddJoint(foot)));
+    CHECK(static_cast<bool>(world.AddJoint(top)));
+    float most = 0;
+    const auto open = [&] { return Angle(Rotate(world.Read(foot.one).place.turn, {1, 0, 0}), {0, 0, 1}); };
+    Steps(world, 300, [&] { most = std::max(most, open()); });
+    CHECK(most < 1.2f);
+    CHECK(open() < 0.8f);
+}
+
+TEST_CASE("the neck of a dead animal does not fold over, and comes back when it was folded")
+{
+    // A heavy trunk that falls with its nose down on a thin neck, which hardly bends.
+    std::mt19937 random(7);
+    const auto some = [&](float most) { return most * std::uniform_real_distribution<float>(-1, 1)(random); };
+    for (const float folded : {0.0f, 100.0f, 170.0f})
+        for (int go = 0; go < 20; ++go)
+        {
+            World world;
+            AddStill(world, Floor(400, 10));
+            const auto limb = [&](Vec at, Turn turn, float length, float radius, float weight)
+            {
+                Body body = Thing({Bone({radius, 0, 0}, {length - radius, 0, 0}, radius)}, {}, weight);
+                body.place = {at, turn};
+                body.speed = {some(8), some(8), some(8)};
+                body.spin = {some(0.2f), some(0.2f), some(0.2f)};
+                body.rounds = 4;
+                body.rest.seconds = 0.5f;
+                body.rest.way = 3;
+                return world.Add(body);
+            };
+            const float down = 40 + some(20);
+            const Vec ahead = Rotate(About({0, 1, 0}, down), {1, 0, 0});
+            const Vec chest = {0, 0, 70};
+            Body trunk = Thing({Box({25, 14, 9})}, {-25 * ahead.x, 0, 70 - 25 * ahead.z}, 200);
+            trunk.place.turn = About({0, 1, 0}, down);
+            BodyId last = world.Add(trunk);
+            std::vector<Joint> neck;
+            std::vector<BodyId> all = {last};
+            Vec at = chest;
+            float turn = down - 30, before = 25; // From the middle of the trunk, and then along each limb.
+            for (const float length : {14.0f, 9.0f, 9.0f, 14.0f})
+            {
+                if (neck.size() == 1)
+                    turn += folded;
+                const float radius = neck.size() == 3 ? 5.0f : 2.0f;
+                const BodyId next = limb(at, About({0, 1, 0}, turn), length, radius, neck.size() == 0 ? 30.0f : 15.0f);
+                Joint joint;
+                joint.kind = Joint::Kind::Limb;
+                joint.one = next;
+                joint.other = last;
+                joint.others.at = {before, 0, 0};
+                joint.others.along = neck.empty() ? Rotate(About({0, 1, 0}, -30), {1, 0, 0}) : Vec{1, 0, 0};
+                joint.cone = 0.17f;
+                joint.leanLow = joint.low = -0.01f;
+                joint.leanHigh = joint.high = 0.01f;
+                joint.friction = 500;
+                CHECK(static_cast<bool>(world.AddJoint(joint)));
+                neck.push_back(joint);
+                all.push_back(next);
+                const Vec on = Rotate(About({0, 1, 0}, turn), {length, 0, 0});
+                at = {at.x + on.x, at.y + on.y, at.z + on.z};
+                before = length;
+                last = next;
+            }
+            const auto open = [&](const Joint& joint)
+            {
+                return Angle(Rotate(world.Read(joint.one).place.turn, joint.its.along),
+                             Rotate(world.Read(joint.other).place.turn, joint.others.along));
+            };
+            float most = 0;
+            Steps(world, 8 * 60,
+                  [&]
+                  {
+                      for (const Joint& joint : neck)
+                          most = std::max(most, open(joint));
+                  });
+            CHECK(most < std::max(1.4f, folded * PI / 180));
+            for (const Joint& joint : neck)
+                CHECK(open(joint) < 0.8f);
+            for (const BodyId id : all)
+                CHECK(!world.Read(id).awake);
+        }
+}
+
 TEST_CASE("a sword at the hip of somebody dead lies still with them")
 {
     int fast = 0;

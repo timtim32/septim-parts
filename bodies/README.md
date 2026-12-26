@@ -121,7 +121,9 @@ world.AddJoint(knee);
 - **The hand** is a spring that is worked out from where it will be after the step, so that it never swings up, whatever its strength. A held thing loses
   a quarter of its speed in each step, which gives it its top speed; its spin is left alone.
 - **Limbs and hinges** are this part's own ([Turning.h](src/Turning.h)), because the limits of Jolt are hard and the same to both sides. Here each limit is a spring that just does not swing,
-  with a most that it can do. The point and the axis are held by the sums of Jolt, in the same joint: while people fall dead the solver spends more time on joints than on anything else but
+  with a most that it can do. More than 0.3 radian past the limit that most grows, up to what the spring asks: with a fixed one the trunk of a falling deer folded the neck over
+  in nearly every death, now and then past 180 degrees, where the spring pushed it on and round, and the head went up and down without end. No limit turns two limbs
+  back faster than 7 radians a second, so what comes from far does not throw what hangs on it. The point and the axis are held by the sums of Jolt, in the same joint: while people fall dead the solver spends more time on joints than on anything else but
   triangles. How heavy two limbs are for each other is worked out once in each half step, and again only when they turned more than 0.05 radian in it.
 - **What hangs on a joint with limits** resists turning about each axis with at least a fiftieth of what it does about its heaviest. A sword at the hip does so 500 times less about
   its length than across it. It spun at its top speed while its owner lay dead, and shook them for up to 3 seconds. When it comes loose it is itself again.
