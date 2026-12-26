@@ -8,7 +8,7 @@ How many things there are, how many move and what it may cost is not known yet.
 Everything in the game world hangs in one tree: things under things. The part keeps the places and the balls right, and later says what a camera
 sees. It draws nothing and has no global state. The mathematics is that of [core](../core).
 
-**Built:** places, balls, children. **Designed only:** sight, copies, finding, looks, lights, names, extra data.
+**Built:** places, balls, children, names, finding. **Designed only:** copies, sight, looks, lights, extra data.
 
 ## A thing
 
@@ -22,6 +22,8 @@ One type for everything. `[own]` A group is a thing with children, a shape one w
 | Hidden | no | anybody |
 | Children, with numbers | none | anybody |
 | Movers, in order | none | anybody |
+| A name | none | anybody; an empty one is none |
+| What it draws: then it is a shape | nothing | anybody |
 
 ## Places
 
@@ -72,6 +74,15 @@ Then the balls of all above are made again where something changed. The world pl
 - A thing that hangs somewhere is taken out there first.
 - Under itself or under something below it: refused, and nothing changes. `[own]`
 
+## Finding
+
+- **By name:** the thing itself, then its children by number, each with all below it before the next. The first one wins. Every letter counts,
+  capitals too. A thing without a name is never found. Hidden things are.
+- **By a table** from names to things, for models with named animations: there the last one that was added wins. The two can give another
+  thing for the same name, and the game needs both.
+- **By a ray:** what is hidden is left out with all below it, then the balls. The part gives the shapes that are left, by number; who asks holds
+  the ray against their triangles. Only the child that is shown takes part. `[own]`
+
 ## Life
 
 - A thing lives as long as somebody holds it. Its parent does; a child does not hold its parent.
@@ -106,6 +117,13 @@ it waits. Each thing has one bit for each of its children that says whether that
 
 What changes during a pass: a thing that comes later in the order is done in this pass, one that was done already in the next. What is just
 being passed over cannot be taken out of its parent.
+
+## Names and pointers
+
+A name never changes once it is made, so a model and its copies share it. It carries a sum of its letters, and finding looks at that first.
+
+A pointer from one thing to another that is not its parent or child is a `Link`. It holds nothing, and is empty when the thing has ended. Were it to
+hold, a shape that hangs under its own bone would hold itself and never end.
 
 ## Threads
 

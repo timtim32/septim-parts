@@ -9,6 +9,7 @@
 #include "septim/core/Set.h"
 #include "septim/core/Shapes.h"
 #include "septim/scene/Held.h"
+#include "septim/scene/Text.h"
 
 #include <cstdint>
 
@@ -34,14 +35,9 @@ void Update(Thing& top, const Pass& pass) noexcept;
 
 // Takes part in the pass over one thing. It may change any place, hang things, and take out things, also the children
 // of its own thing. It cannot take out what is being passed over: its own thing and all above that.
-class Mover
+class Mover : public Shared
 {
 public:
-    Mover() = default;
-    Mover(const Mover&) = delete;
-    Mover& operator=(const Mover&) = delete;
-    virtual ~Mover() = default;
-
     // True leaves out the thing and all below it. Not asked at time 0.
     virtual bool LeavesOut(const Thing&, const Pass&) noexcept { return false; }
     // Before the world place is worked out. True: it wants a turn in the next pass too. After false it is not asked
@@ -52,16 +48,30 @@ public:
     virtual bool Placed(Thing&, const Pass&) noexcept { return false; }
     // True for one that has to look for itself whether there is work: it gets a turn in every pass.
     virtual bool AsksAlways() const noexcept { return false; }
+};
 
-    void Hold() noexcept { holders.Add(); }
-    void LetGo() noexcept
-    {
-        if (holders.Drop())
-            delete this;
-    }
+// What a shape is drawn from: corners, triangles and all else that no copy changes. The part only holds it.
+class Drawn : public Shared
+{
+};
+
+// Points at a thing without holding it: null when that thing has ended. It belongs to the thread of that thing.
+class Link
+{
+public:
+    Link() noexcept = default;
+    explicit Link(Thing& to);
+    Thing* Get() const noexcept { return mark ? mark->thing : nullptr; }
 
 private:
-    Holders holders;
+    friend class Thing;
+    class Mark final : public Shared
+    {
+    public:
+        explicit Mark(Thing* to) noexcept : thing(to) {}
+        Thing* thing;
+    };
+    Held<Mark> mark;
 };
 
 class Thing final
@@ -94,6 +104,16 @@ public:
     // that it holds them however they are turned.
     void SetBallAroundPlace(bool to) noexcept;
 
+    // Empty when it has none. No name and an empty one are the same.
+    const char* Name() const noexcept { return name ? name->Get() : ""; }
+    void SetName(const char* to) { SetName(Text::Make(to)); }
+    void SetName(Held<const Text> to) noexcept { name = std::move(to); }
+    const Text* NameText() const noexcept { return name.Get(); }
+
+    // A thing with something to draw is a shape, and any other one a group.
+    const Drawn* Draws() const noexcept { return drawn.Get(); }
+    void SetDrawn(Held<const Drawn> to) noexcept { drawn = std::move(to); }
+
     bool IsHidden() const noexcept { return (marks & HIDDEN) != 0; }
     void SetHidden(bool to) noexcept // Changes no ball and no place.
     {
@@ -124,6 +144,7 @@ public:
     // Only this child gets a pass and gives the ball. NOWHERE, or a hole: none.
     void ShowOnly(std::uint32_t at) noexcept;
     void ShowAll() noexcept;
+    bool Shows(std::uint32_t at) const noexcept { return !Has(ONE_CHILD) || at == shown; }
 
     void Add(Held<Mover> mover) noexcept;
     void Remove(const Mover& mover) noexcept;
@@ -140,6 +161,7 @@ public:
     void LetGo() noexcept;
 
 private:
+    friend class Link;
     friend void Update(Thing& top, const Pass& pass) noexcept;
 
     enum Mark : std::uint8_t
@@ -165,7 +187,7 @@ private:
     };
 
     Thing() = default;
-    ~Thing() = default;
+    ~Thing();
 
     bool Has(std::uint8_t mark) const noexcept { return (marks & mark) != 0; }
     void Put(std::uint8_t mark) noexcept { marks = static_cast<std::uint8_t>(marks | mark); }
@@ -190,6 +212,9 @@ private:
     Holders holders;
     std::uint32_t number = 0;
     Thing* parent = nullptr; // While a thing ends: the next one that ends.
+    Held<const Text> name;
+    Held<const Drawn> drawn;
+    Held<Link::Mark> links; // Of the links to this thing, from the first one on.
     core::Array<Held<Thing>> row;
     core::Set<std::uint64_t> waiting; // A bit for each number of the row.
     core::Set<Working> movers;

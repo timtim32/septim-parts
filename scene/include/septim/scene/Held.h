@@ -72,6 +72,26 @@ public:
 private:
     std::atomic<std::uint32_t> count{0};
 };
+
+// What several can hold, and ends by itself.
+class Shared
+{
+public:
+    Shared() = default;
+    Shared(const Shared&) = delete;
+    Shared& operator=(const Shared&) = delete;
+    virtual ~Shared() = default;
+
+    void Hold() const noexcept { holders.Add(); }
+    void LetGo() const noexcept
+    {
+        if (holders.Drop())
+            delete this;
+    }
+
+private:
+    mutable Holders holders;
+};
 } // namespace scene
 } // namespace septim
 

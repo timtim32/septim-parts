@@ -26,6 +26,19 @@ std::uint32_t Lowest(std::uint64_t bits)
 bool operator==(const Ball& a, const Ball& b) { return a.middle == b.middle && a.radius == b.radius; }
 } // namespace
 
+Link::Link(Thing& to)
+{
+    if (!to.links)
+        to.links = Held<Mark>(new Mark(&to));
+    mark = to.links;
+}
+
+Thing::~Thing()
+{
+    if (links)
+        links->thing = nullptr;
+}
+
 Held<Thing> Thing::Make() { return Held<Thing>(new Thing()); }
 
 // One after another, without calls in calls: things that end stand in a row by way of `parent`.

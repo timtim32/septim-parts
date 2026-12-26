@@ -208,6 +208,13 @@ One row per source file. "Contact" is any earlier contact of the author with the
 | `scene/include/septim/scene/Held.h` | timtim32, with Claude, session `tree-of-objects` | `scene/BEHAVIOUR.md` | None |
 | `scene/include/septim/scene/Thing.h` | timtim32, with Claude, session `tree-of-objects` | `scene/BEHAVIOUR.md` | None |
 | `scene/src/Thing.cpp` | timtim32, with Claude, session `tree-of-objects` | `scene/BEHAVIOUR.md` | None |
+| `scene/include/septim/scene/Text.h` | timtim32, with Claude, session `tree-of-objects` | `scene/BEHAVIOUR.md`; the sum of a text is FNV-1a, of Fowler, Noll and Vo, in the public domain | None |
+| `scene/include/septim/scene/Find.h` | timtim32, with Claude, session `tree-of-objects` | `scene/BEHAVIOUR.md` | None |
+| `scene/src/Text.cpp` | timtim32, with Claude, session `tree-of-objects` | `scene/BEHAVIOUR.md`; the sum of a text is FNV-1a, of Fowler, Noll and Vo, in the public domain | None |
+| `scene/src/Find.cpp` | timtim32, with Claude, session `tree-of-objects` | `scene/BEHAVIOUR.md` | None |
+| `scene/src/Walk.h` | timtim32, with Claude, session `tree-of-objects` | `scene/BEHAVIOUR.md` | None |
+| `scene/tests/Made.h` | timtim32, with Claude, session `tree-of-objects` | Own | None |
+| `scene/tests/TestFind.cpp` | timtim32, with Claude, session `tree-of-objects` | Own; what it expects follows from `scene/BEHAVIOUR.md` | None |
 | `scene/tests/CountMemory.h` | timtim32, with Claude, session `tree-of-objects` | Own; after `faces/tests/CountMemory.h` | None |
 | `scene/tests/CountMemory.cpp` | timtim32, with Claude, session `tree-of-objects` | Own; after `faces/tests/CountMemory.cpp` | None |
 | `scene/tests/TestThing.cpp` | timtim32, with Claude, session `tree-of-objects` | Own; what it expects follows from `scene/BEHAVIOUR.md` | None |

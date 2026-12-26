@@ -1,6 +1,7 @@
 // Places, balls and children, from the rules in scene/BEHAVIOUR.md.
 #include "Check.h"
 #include "CountMemory.h"
+#include "Made.h"
 
 #include "septim/core/List.h"
 #include "septim/core/Threads.h"
@@ -23,39 +24,6 @@ using septim::core::Identity;
 using septim::core::Join;
 using septim::core::Matrix;
 using septim::core::Point3;
-
-namespace
-{
-Placement At(float x, float y = 0, float z = 0, float size = 1) { return {Identity(), {x, y, z}, size}; }
-
-template <typename T> bool SameBits(const T& a, const T& b) { return std::memcmp(&a, &b, sizeof(T)) == 0; }
-
-Held<Thing> Shape(const Placement& place, float radius)
-{
-    Held<Thing> r = Thing::Make();
-    r->SetPlace(place);
-    r->SetBall({{0, 0, 0}, radius});
-    return r;
-}
-
-// Does what the test says.
-struct Told final : Mover
-{
-    std::function<bool(const Thing&, const Pass&)> leavesOut;
-    std::function<bool(Thing&, const Pass&)> move, placed;
-    bool asksAlways = false;
-    bool LeavesOut(const Thing& t, const Pass& p) noexcept override { return leavesOut && leavesOut(t, p); }
-    bool Move(Thing& t, const Pass& p) noexcept override { return move && move(t, p); }
-    bool Placed(Thing& t, const Pass& p) noexcept override { return placed && placed(t, p); }
-    bool AsksAlways() const noexcept override { return asksAlways; }
-};
-Told& Tell(Thing& thing)
-{
-    Held<Told> r(new Told());
-    thing.Add(r);
-    return *r;
-}
-} // namespace
 
 TEST_CASE("ball (check 1): a child with radius 0 does not count, a hidden one does")
 {

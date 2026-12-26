@@ -6,7 +6,7 @@ no global state. The headers can be read by C++14.
 - [BEHAVIOUR.md](BEHAVIOUR.md): what the part must do, and how it is made.
 - [QUESTIONS.md](QUESTIONS.md): what is open.
 
-**Built:** places, balls and children. Sight, copies and finding are to come.
+**Built:** places, balls, children, names and finding. Copies, sight, looks and lights are to come.
 
 ## Use
 
@@ -35,6 +35,8 @@ struct Swings final : Mover
     }
 };
 door->Add(Held<Mover>(new Swings));
+
+Thing* hand = FindByName(*world, "Bip01 R Hand"); // Find.h. The first one in the order of the walk.
 ```
 
 - **A mover that stopped needs `Wake`** to go on. It is the one thing that a caller can forget.
