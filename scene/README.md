@@ -58,6 +58,7 @@ door->Add(Held<Mover>(new Swings));
 | 1,000 | 2,700 |
 | 10,000, so everything | 18,100 |
 
-- With one model that moves in each group, most of the time goes to the balls of its 99 neighbours, which are joined again. They could stand
+- With one model that moves in each group, most of the time probably goes to the balls of its 99 neighbours, which are joined again; that
+  was not measured apart. They could stand
   beside each other in the parent. That waits for the numbers of the game.
 - Not checked: in the game, against a recorded tree, with other compilers than MSVC, and with the checkers for memory and threads.
