@@ -31,9 +31,10 @@ namespace septim
 {
 namespace bodies
 {
-constexpr int PARTS = 2;             // Of a step. With whole steps thin floors do not hold what falls fast.
-constexpr float SPINS_OVER = 3;      // Things pass the top spin of their file in today's game, up to this many times.
-constexpr float LEAST_BOUNCE = 0.2f; // Metres a second: what comes down slower does not come up again.
+constexpr int PARTS = 2;        // Of a step. With whole steps thin floors do not hold what falls fast.
+constexpr float SPINS_OVER = 3; // Things pass the top spin of their file in today's game, up to this many times.
+// Units a second: what comes down slower does not come up again. A ball does at 98 and does not at 85. [measured]
+constexpr float LEAST_BOUNCE = 92;
 // Units. What is deeper in each other goes apart no faster than from this depth: it slides, and does not jump.
 constexpr float EASES_FROM = 0.5f;
 constexpr float SLACK = 0.001f; // Metres that things may stay in each other. With 0.005 a high stack slides apart.
@@ -244,7 +245,7 @@ struct World::Inside
                    JPH::CollideShapeSettings& how, JPH::CollideShapeCollector& found, const JPH::ShapeFilter& filter)
             { Collide(a, b, placeA, placeB, how, found, filter); });
         JPH::PhysicsSettings physics;
-        physics.mMinVelocityForRestitution = LEAST_BOUNCE;
+        physics.mMinVelocityForRestitution = LEAST_BOUNCE * its.unit;
         physics.mNumVelocitySteps = ROUNDS;
         physics.mPenetrationSlop = SLACK;
         physics.mMaxPenetrationDistance = EASES_FROM * its.unit;

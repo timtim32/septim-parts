@@ -157,7 +157,9 @@ TEST_CASE("a real edge still stops or lifts a roll")
         {
             const Way way = Roll(speed, turned, &tiles);
             CHECK(way.up > 25);
-            CHECK(way.end.y < 10 || way.highest > THICK + BESIDE + 3);
+            // On the floor its place never comes over 11.04, however it is turned; on the second box it goes up
+            // to 14.04.
+            CHECK(way.end.y < 10 || way.highest > THICK + BESIDE + 2.5f);
         }
 }
 

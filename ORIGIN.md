@@ -430,6 +430,7 @@ One row per source file. "Contact" is any earlier contact of the author with the
 | `bodies/tests/Cost.cpp` | timtim32, with Claude (session `bodies-part`) | Own; the rooms are made up, with as many things as the fullest ones of the describing side's page | None |
 | `bodies/tests/TestShapes.cpp` | timtim32, with Claude (session `bodies-part`) | Own; the shapes are made up | None |
 | `bodies/tests/TestBlows.cpp` | timtim32, with Claude (session `bodies-roll-over-seam`) | The describing side's page on a roll that is pushed: the roll, the pushes and the limits; the other places are made up | None |
+| `bodies/tests/TestBounces.cpp` | timtim32, with Claude (session `bodies-roll-over-seam`) | The describing side's page on two bounces that meet: the ball, the floor, the speeds and the limits | None |
 | `bodies/tests/TestSeams.cpp` | timtim32, with Claude (session `bodies-roll-over-seam`) | The describing side's page on a roll that trips over a seam: the roll, the floor and the ten starts; the other places are made up | None |
 | `bodies/tests/TestWorld.cpp` | timtim32, with Claude (session `bodies-part`) | `bodies/BEHAVIOUR.md`; the places are made up | None |
 | `bodies/tests/TestThrows.cpp` | timtim32, with Claude (session `bodies-part`) | `bodies/BEHAVIOUR.md`; the places are made up | None |
