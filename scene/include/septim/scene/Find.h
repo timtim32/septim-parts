@@ -4,7 +4,7 @@
 
 #include "septim/core/Rays.h"
 #include "septim/core/Table.h"
-#include "septim/scene/Thing.h"
+#include "septim/scene/Copy.h"
 
 namespace septim
 {
@@ -28,6 +28,8 @@ public:
     void Add(const char* name, Thing& thing); // Nothing happens for no name.
     // All of a branch that have a name, in the order of FindByName.
     void AddBranch(Thing& top);
+    // All of the table of a model, pointing inside the copy.
+    void AddCopies(const NameTable& ofModel, const Copies& copies);
     Thing* Find(const char* name) const noexcept;
     std::uint32_t Count() const noexcept { return table.Count(); }
 

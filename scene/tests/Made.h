@@ -33,6 +33,7 @@ struct Told final : Mover
     bool Move(Thing& t, const Pass& p) noexcept override { return move && move(t, p); }
     bool Placed(Thing& t, const Pass& p) noexcept override { return placed && placed(t, p); }
     bool AsksAlways() const noexcept override { return asksAlways; }
+    Held<Mover> Copy() const override { return {}; }
 };
 inline Told& Tell(Thing& thing)
 {

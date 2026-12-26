@@ -73,7 +73,8 @@ void Thing::LetGo() noexcept
 
 bool Thing::Waits() const noexcept
 {
-    return Has(PLACE_OLD | BALL_OLD | BALL_NEWS | AWAKE) || (Has(ONE_CHILD) ? ChildWaits(shown) : waitingBelow > 0);
+    return Has(PLACE_OLD | BALL_OLD | BALL_NEWS | AWAKE) || bones.Size() > 0 ||
+           (Has(ONE_CHILD) ? ChildWaits(shown) : waitingBelow > 0);
 }
 
 bool Thing::ChildWaits(std::uint32_t at) const noexcept
@@ -214,6 +215,16 @@ void Thing::MakeBall() noexcept
             if (child && child->ball.radius != 0)
                 made = made.radius != 0 ? core::Join(made, child->ball) : child->ball;
     }
+    else if (bones.Size() > 0)
+    {
+        for (std::uint32_t i = 0; i < bones.Size() && pulls && i < pulls->balls.Size(); ++i)
+            if (const Thing* const bone = bones[i].Get())
+                if (pulls->balls[i].radius != 0)
+                {
+                    const Ball placed = bone->world * pulls->balls[i];
+                    made = made.radius != 0 ? core::Join(made, placed) : placed;
+                }
+    }
     else if (from == From::World)
         return;
     else if (own.radius != 0)
@@ -242,9 +253,8 @@ bool Thing::CanTake(const Held<Thing>& child) const noexcept
 std::uint32_t Thing::PutAt(std::uint32_t at, Held<Thing> child) noexcept
 {
     Thing& t = *child;
-    row.SetAtGrow(at, std::move(child));
-    while (waiting.Size() * std::uint64_t{BITS} < row.Size())
-        waiting.Add(0);
+    MakeRow(at + 1);
+    row.SetAt(at, std::move(child));
     t.parent = this;
     t.number = at;
     t.Put(PLACE_OLD);
@@ -335,6 +345,54 @@ void Thing::ShowAll() noexcept
     TellParents();
 }
 
+// Room for children, all of it holes.
+void Thing::MakeRow(std::uint32_t size) noexcept
+{
+    if (size > row.Size())
+        row.SetAtGrow(size - 1, Held<Thing>());
+    while (waiting.Size() * std::uint64_t{BITS} < row.Size())
+        waiting.Add(0);
+}
+
+// Bones and extra data.
+
+void Thing::SetBones(Held<const Pulls> to, core::Set<Link> by)
+{
+    pulls = std::move(to);
+    bones = std::move(by);
+    Put(BALL_OLD);
+    TellParents();
+}
+
+bool Thing::AddExtra(const char* called, Held<Extra> extra)
+{
+    Held<const Text> text = Text::Make(called);
+    if (!text || !extra || FindExtra(called) != nullptr)
+        return false;
+    extras.Add({std::move(text), std::move(extra)});
+    return true;
+}
+
+Extra* Thing::FindExtra(const char* called) const noexcept
+{
+    if (extras.Size() == 0 || called == nullptr)
+        return nullptr;
+    const std::uint32_t sum = Text::SumOf(called);
+    for (const Kept& kept : extras)
+        if (kept.name->Is(called, sum))
+            return kept.extra.Get();
+    return nullptr;
+}
+
+Held<Extra> Thing::RemoveExtra(const char* called) noexcept
+{
+    const Extra* const extra = FindExtra(called);
+    for (std::uint32_t i = 0; i < extras.Size(); ++i)
+        if (extras[i].extra.Get() == extra)
+            return extras.RemoveAtInOrder(i).extra;
+    return {};
+}
+
 // Movers.
 
 void Thing::Add(Held<Mover> mover) noexcept
@@ -415,6 +473,8 @@ bool Thing::Begin(const Pass& pass) noexcept
     }
     Put(PASSING);
     next = 0;
+    if (bones.Size() > 0) // Nobody tells when a bone moves.
+        Put(BALL_OLD);
     if (pass.moves && Has(AWAKE))
         EachMover(
             [&](Mover& m, std::uint32_t at)

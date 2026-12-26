@@ -6,7 +6,7 @@ no global state. The headers can be read by C++14.
 - [BEHAVIOUR.md](BEHAVIOUR.md): what the part must do, and how it is made.
 - [QUESTIONS.md](QUESTIONS.md): what is open.
 
-**Built:** places, balls, children, names and finding. Copies, sight, looks and lights are to come.
+**Built:** places, balls, children, names, finding, bent shapes and copies. Sight, looks and lights are to come.
 
 ## Use
 
@@ -33,20 +33,24 @@ struct Swings final : Mover
         thing.SetPlace(PlaceAt(pass.time));
         return pass.time < end;      // False: no more turns until somebody calls Wake.
     }
+    Held<Mover> Copy() const override { return Held<Mover>(new Swings(*this)); }
 };
 door->Add(Held<Mover>(new Swings));
 
 Thing* hand = FindByName(*world, "Bip01 R Hand"); // Find.h. The first one in the order of the walk.
+
+const Held<Thing> another = Copy(*house); // Copy.h. On any thread, as long as nobody changes the house.
 ```
 
 - **A mover that stopped needs `Wake`** to go on. It is the one thing that a caller can forget.
+- **A mover that points at a thing** keeps a `Link`, and points it inside the copy in `Follow`.
 - **`ReplaceWorldPlace`** holds until the next pass, so a mover that replaces a place does so in every pass, in `Placed`. For a body
   of the physics there is `FollowBody`.
 - **Nothing in a pass asks for memory**, but a mover that hangs something does.
 
 ## Checked
 
-- Checks 1, 2, 3 and 5 of the describing side, and the rules of BEHAVIOUR.md, in the tests. Also random changes against a plain way that works
+- Checks 1, 2, 3, 5 and 6 of the describing side, and the rules of BEHAVIOUR.md, in the tests. Also random changes against a plain way that works
   out everything, a chain of 200,000 things, branches built on four threads, and 300 branches
   that one thread builds and hands over while the other passes over the world.
 - The same tests with GCC 15 on Linux, with the checkers for memory, undefined behaviour and threads: nothing found.

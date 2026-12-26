@@ -37,6 +37,17 @@ void NameTable::AddBranch(Thing& top)
             table.Set(t->Name(), {Held<const Text>(t->NameText()), Link(*t)});
 }
 
+void NameTable::AddCopies(const NameTable& ofModel, const Copies& copies)
+{
+    for (const auto& item : ofModel.table)
+    {
+        Entry entry = item.value;
+        copies.Follow(entry.thing);
+        const char* const key = entry.text->Get();
+        table.Set(key, std::move(entry));
+    }
+}
+
 Thing* NameTable::Find(const char* name) const noexcept
 {
     const auto* const item = name != nullptr ? table.Find(name) : nullptr;

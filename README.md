@@ -14,7 +14,7 @@ Everything here can be used under the [MIT licence](LICENSE), in Septim or anywh
 | [particles](particles) | Runs fire, smoke, sparks and other effects made of many small pictures | Built: every source and rule that the game has; not yet used by the game |
 | [geometry](geometry) | Turns meshes into rows for the graphics card, and shares out buffers | Built, not yet used by the game |
 | [core](core) | Points, matrices, turns and the other mathematics under everything, lists, files, and a lock and a signal for threads | Built, not yet used by the game |
-| [scene](scene) | The tree of things that the game world hangs in: places, balls, children and names | Started: copies, sight, looks and lights are to come; not yet used by the game |
+| [scene](scene) | The tree of things that the game world hangs in: places, balls, children, names and copies | Started: sight, looks and lights are to come; not yet used by the game |
 | [pictures](pictures) | Reads picture files and says where each level is | Built, not yet used by the game |
 | [picture-store](picture-store) | The one book of all pictures on the graphics card: what to make, throw away or make smaller, and when | Built, not yet used by the game |
 | [numbers](numbers) | Keeps the numbers that shaders read, and says which bytes are new | Built, not yet used by the game |

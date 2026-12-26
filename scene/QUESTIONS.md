@@ -8,6 +8,10 @@ Each has a choice that works now.
 
 1. **The ray of the crosshair and a thing that shows one child of many:** does it look at all children, or at the one that is shown? The part
    looks at that one.
+2. **The ball of a bent shape comes from the balls of its bones.** Which balls: the one that the model file gives for each bone with the
+   shape, or the ball that the bone has in the world as a thing? The part takes those of the file.
+3. **A bone that comes later in the walk than the shape that it bends:** does the ball of the shape then come from the place of the pass before? In
+   the part it does.
 
 ## Answered
 

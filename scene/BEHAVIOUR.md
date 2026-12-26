@@ -8,7 +8,7 @@ How many things there are, how many move and what it may cost is not known yet.
 Everything in the game world hangs in one tree: things under things. The part keeps the places and the balls right, and later says what a camera
 sees. It draws nothing and has no global state. The mathematics is that of [core](../core).
 
-**Built:** places, balls, children, names, finding. **Designed only:** copies, sight, looks, lights, extra data.
+**Built:** places, balls, children, names, finding, extra data, bent shapes, copies. **Designed only:** sight, looks, lights.
 
 ## A thing
 
@@ -24,6 +24,8 @@ One type for everything. `[own]` A group is a thing with children, a shape one w
 | Movers, in order | none | anybody |
 | A name | none | anybody; an empty one is none |
 | What it draws: then it is a shape | nothing | anybody |
+| Bones that bend it, and how much each pulls | none | anybody |
+| Extra data, by name; the first of a name stays `[own]` | none | anybody |
 
 ## Places
 
@@ -57,7 +59,10 @@ Then the balls of all above are made again where something changed. The world pl
 
 ## Balls
 
-- A thing without children: a ball of its own, placed in the world. Or one that is given in the world, as for grass, particles and bent shapes.
+- A thing without children: a ball of its own, placed in the world. Or one that is given in the world, as for grass and particles.
+- **A bent shape** has the balls of its bones joined, not one of its own. `[own]`, to be confirmed: for each bone the ball that the model file gives
+  with it, placed by the world place of the bone, in the order of the bones, without those of radius 0. It is made again in every pass that
+  comes by. A bone that comes later in the walk than the shape counts with its place of the pass before.
 - A thing with children always has the balls of the children joined, by number. One that is set by hand lasts until the next pass.
   The first is copied. A child with radius 0 does not count, a hidden one does.
 - When no child counts the radius is 0 and the middle stays as it was.
@@ -82,6 +87,19 @@ Then the balls of all above are made again where something changed. The world pl
   thing for the same name, and the game needs both.
 - **By a ray:** what is hidden is left out with all below it, then the balls. The part gives the shapes that are left, by number; who asks holds
   the ray against their triangles. Only the child that is shown takes part. `[own]`
+
+## Copies
+
+| The copy has its own | It shares |
+|---|---|
+| things, places, numbers, holes also at the end, which child is shown, what is hidden | names |
+| movers, in the state of those of the model | what is drawn |
+| the list of bones, pointing at the bones of the **copy** | how much each bone pulls |
+| extra data | extra data that says it is shared |
+
+- It hangs nowhere, and has no place or ball in the world before its first pass.
+- What pointed inside the model points inside the copy. What pointed out of it still points there.
+- Nothing changes in the model, and it is never given away itself: everybody gets a copy.
 
 ## Life
 
@@ -134,11 +152,12 @@ hold, a shape that hangs under its own bone would hold itself and never end.
   parent that stands at no place of its own, everything comes out the same, so the pass of the main thread works out the top alone.
 - Several threads may read one branch that nobody changes.
 
-## Copies, later
+## Copying
 
-A copy reads the model and writes nothing in it, so several threads can copy one model. The model itself is never given away. The copier keeps a
-table from each thing to its copy, and in a second round all that pointed inside the model is pointed inside the copy. Movers give a copy of
-themselves. Holes and numbers stay. Every thing of the copy waits for its first pass.
+`Copy` only reads the model, so several threads can copy one at the same time, as long as nobody changes it. It goes over the model twice. The
+first time it makes the things and asks each mover for one of its own. It writes down which is the copy of which. The second time it
+points the bones inside the copy and calls `Follow` on each mover, with that list in hand. A mover must say how it is copied, or it does not
+compile; so none is forgotten without anybody noticing.
 
 ## Sight, later
 

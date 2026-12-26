@@ -22,6 +22,7 @@ using core::NOWHERE;
 using core::Placement;
 
 class Thing;
+class Copies;
 
 struct Pass
 {
@@ -48,11 +49,33 @@ public:
     virtual bool Placed(Thing&, const Pass&) noexcept { return false; }
     // True for one that has to look for itself whether there is work: it gets a turn in every pass.
     virtual bool AsksAlways() const noexcept { return false; }
+
+    // One of its own for a copy of the model, in the same state. It may still point at things of the model. Null: the
+    // copy goes without. Several threads may ask at once.
+    virtual Held<Mover> Copy() const = 0;
+    // For the new one, when the whole branch has been copied: the moment to point inside the copy.
+    virtual void Follow(const Copies&) {}
 };
 
 // What a shape is drawn from: corners, triangles and all else that no copy changes. The part only holds it.
 class Drawn : public Shared
 {
+};
+
+// What a program wants to keep with a thing, by name.
+class Extra : public Shared
+{
+public:
+    // One of its own for a copy of the model, or null when the copy shares this one.
+    virtual Held<Extra> Copy() const = 0;
+};
+
+// How much each bone pulls at the corners of a bent shape. All copies of a model share it.
+class Pulls : public Shared
+{
+public:
+    // For each bone the ball around what it pulls, in the space of the bone. Radius 0: it does not count.
+    core::Set<Ball> balls;
 };
 
 // Points at a thing without holding it: null when that thing has ended. It belongs to the thread of that thing.
@@ -114,6 +137,18 @@ public:
     const Drawn* Draws() const noexcept { return drawn.Get(); }
     void SetDrawn(Held<const Drawn> to) noexcept { drawn = std::move(to); }
 
+    // What bends the shape. Its ball is then that of the balls of `pulls`, each where its bone stands in the world,
+    // joined in this order. A bone that comes later in the walk counts there with its place of the pass before. No
+    // bones: not bent any more.
+    void SetBones(Held<const Pulls> pulls, core::Set<Link> bones);
+    const core::Set<Link>& Bones() const noexcept { return bones; }
+    const Pulls* BonePulls() const noexcept { return pulls.Get(); }
+
+    // False, and nothing changes: there is one of that name already, or no name.
+    bool AddExtra(const char* name, Held<Extra> extra);
+    Extra* FindExtra(const char* name) const noexcept; // To the letter.
+    Held<Extra> RemoveExtra(const char* name) noexcept;
+
     bool IsHidden() const noexcept { return (marks & HIDDEN) != 0; }
     void SetHidden(bool to) noexcept // Changes no ball and no place.
     {
@@ -162,6 +197,7 @@ public:
 
 private:
     friend class Link;
+    friend class Copies;
     friend void Update(Thing& top, const Pass& pass) noexcept;
 
     enum Mark : std::uint8_t
@@ -180,6 +216,11 @@ private:
         Own,
         World
     };
+    struct Kept
+    {
+        Held<const Text> name;
+        Held<Extra> extra;
+    };
     struct Working
     {
         Held<Mover> mover;
@@ -197,6 +238,7 @@ private:
     void SetChildWaits(std::uint32_t at, bool to) noexcept;
     std::uint32_t NextThatWaits(std::uint32_t from) const noexcept;
     void TellParents() noexcept;
+    void MakeRow(std::uint32_t size) noexcept;
     void MoveChildren() noexcept;
     bool CanTake(const Held<Thing>& child) const noexcept;
     std::uint32_t PutAt(std::uint32_t at, Held<Thing> child) noexcept;
@@ -214,6 +256,9 @@ private:
     Thing* parent = nullptr; // While a thing ends: the next one that ends.
     Held<const Text> name;
     Held<const Drawn> drawn;
+    Held<const Pulls> pulls;
+    core::Set<Link> bones;
+    core::Set<Kept> extras;
     Held<Link::Mark> links; // Of the links to this thing, from the first one on.
     core::Array<Held<Thing>> row;
     core::Set<std::uint64_t> waiting; // A bit for each number of the row.

@@ -215,6 +215,9 @@ One row per source file. "Contact" is any earlier contact of the author with the
 | `scene/src/Walk.h` | timtim32, with Claude, session `tree-of-objects` | `scene/BEHAVIOUR.md` | None |
 | `scene/tests/Made.h` | timtim32, with Claude, session `tree-of-objects` | Own | None |
 | `scene/tests/TestFind.cpp` | timtim32, with Claude, session `tree-of-objects` | Own; what it expects follows from `scene/BEHAVIOUR.md` | None |
+| `scene/include/septim/scene/Copy.h` | timtim32, with Claude, session `tree-of-objects` | `scene/BEHAVIOUR.md` | None |
+| `scene/src/Copy.cpp` | timtim32, with Claude, session `tree-of-objects` | `scene/BEHAVIOUR.md` | None |
+| `scene/tests/TestCopy.cpp` | timtim32, with Claude, session `tree-of-objects` | Own; what it expects follows from `scene/BEHAVIOUR.md` | None |
 | `scene/tests/CountMemory.h` | timtim32, with Claude, session `tree-of-objects` | Own; after `faces/tests/CountMemory.h` | None |
 | `scene/tests/CountMemory.cpp` | timtim32, with Claude, session `tree-of-objects` | Own; after `faces/tests/CountMemory.cpp` | None |
 | `scene/tests/TestThing.cpp` | timtim32, with Claude, session `tree-of-objects` | Own; what it expects follows from `scene/BEHAVIOUR.md` | None |

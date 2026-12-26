@@ -199,6 +199,7 @@ TEST_CASE("life: the parent holds its children, and not the other way round")
     {
         explicit Counts(int& to) : count(to) {}
         ~Counts() override { ++count; }
+        Held<Mover> Copy() const override { return {}; }
         int& count;
     };
     Held<Thing> kept, top = Thing::Make();
@@ -477,6 +478,7 @@ TEST_CASE("pass: a mover takes out children of its own thing before the pass goe
     {
         Counts(int& e, int& t) : ended(e), turns(t) {}
         ~Counts() override { ++ended; }
+        Held<Mover> Copy() const override { return {}; }
         bool Move(Thing&, const Pass&) noexcept override { return ++turns > 0; }
         int &ended, &turns;
     };
