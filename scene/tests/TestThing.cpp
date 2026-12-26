@@ -1,14 +1,16 @@
 // Places, balls and children, from the rules in scene/BEHAVIOUR.md.
 #include "Check.h"
+#include "CountMemory.h"
 
+#include "septim/core/List.h"
+#include "septim/core/Threads.h"
 #include "septim/scene/Thing.h"
 
-#include <atomic>
-#include <cmath>
-#include <cstdlib>
+#include <cstddef>
+#include <cstdint>
 #include <cstring>
 #include <functional>
-#include <new>
+#include <mutex>
 #include <random>
 #include <string>
 #include <thread>
@@ -23,20 +25,6 @@ using septim::core::Point3;
 
 namespace
 {
-std::atomic<long long> g_asked{0}; // How often memory was asked for.
-}
-void* operator new(std::size_t size)
-{
-    ++g_asked;
-    if (void* const memory = std::malloc(size > 0 ? size : 1))
-        return memory;
-    std::abort();
-}
-void operator delete(void* memory) noexcept { std::free(memory); }
-void operator delete(void* memory, std::size_t) noexcept { std::free(memory); }
-
-namespace
-{
 Placement At(float x, float y = 0, float z = 0, float size = 1) { return {Identity(), {x, y, z}, size}; }
 
 template <typename T> bool SameBits(const T& a, const T& b) { return std::memcmp(&a, &b, sizeof(T)) == 0; }
@@ -46,14 +34,6 @@ Held<Thing> Shape(const Placement& place, float radius)
     Held<Thing> r = Thing::Make();
     r->SetPlace(place);
     r->SetBall({{0, 0, 0}, radius});
-    return r;
-}
-
-bool Near(const Placement& a, const Placement& b, float limit)
-{
-    bool r = std::fabs(a.size - b.size) <= limit && Length(a.move - b.move) <= limit;
-    for (int i = 0; i < 3; ++i)
-        r = r && Length(a.turn.Row(i) - b.turn.Row(i)) <= limit;
     return r;
 }
 
@@ -306,11 +286,11 @@ TEST_CASE("pass (check 5): ten thousand over what stands still change no bit and
             CHECK(SameBits(t->WorldPlace(), t->Parent()->WorldPlace() * t->Place()));
     }
     CHECK(places[0] == At(150000, -180000, 9000) && balls[0].radius > 100);
-    const long long before = g_asked;
+    MemoryAsked();
     for (int i = 0; i < 10000; ++i)
         Update(*all[0], {time += 0.016f});
-    const long long asked = g_asked - before; // CHECK itself asks for memory.
-    CHECK_EQ(asked, 0LL);
+    const std::size_t asked = MemoryAsked().times;
+    CHECK_EQ(asked, 0U);
     CHECK_EQ(turns, 10001);
     int changed = 0;
     for (std::size_t i = 0; i < all.size(); ++i)
@@ -613,4 +593,70 @@ TEST_CASE("threads: branches are built and updated on several threads, and hung 
     CHECK(!world->Waits() && world->Children() == 4);
     for (std::uint32_t i = 0; i < world->Children(); ++i)
         CHECK(world->Child(i)->Child(4999)->WorldPlace() == At(static_cast<float>(1000 * (i + 1) + 4999)));
+}
+
+TEST_CASE("threads: one thread builds branches and hands them over, while the other passes over the world")
+{
+    constexpr int BRANCHES = 300;
+    septim::core::ThreadLock lock;
+    septim::core::Signal signal;
+    septim::core::List<Held<Thing>> queue;
+    const Held<Thing> model = Thing::Make(); // Read and held by both.
+    model->SetPlace(At(0, 3));
+    std::thread builder(
+        [&]
+        {
+            for (int i = 0; i < BRANCHES; ++i)
+            {
+                Held<Thing> top = Thing::Make();
+                top->SetPlace(At(static_cast<float>(i)));
+                for (int k = 0; k < 20; ++k)
+                {
+                    const Held<Thing> also = model;
+                    const Held<Thing> part = Shape(also->Place(), 1);
+                    Tell(*part).move = [](Thing& self, const Pass& pass)
+                    {
+                        self.SetPlace(At(pass.time, 3));
+                        return true;
+                    };
+                    top->Hang(part);
+                }
+                Update(*top, {0});
+                {
+                    const std::lock_guard<septim::core::ThreadLock> held(lock);
+                    queue.AddEnd(std::move(top));
+                }
+                signal.Give();
+            }
+        });
+    const Held<Thing> world = Thing::Make();
+    float time = 1;
+    std::uint32_t hung = 0;
+    while (hung < BRANCHES)
+    {
+        signal.Wait();
+        for (;;)
+        {
+            Held<Thing> branch;
+            {
+                const std::lock_guard<septim::core::ThreadLock> held(lock);
+                branch = queue.RemoveFront();
+            }
+            if (!branch)
+                break;
+            const Held<Thing> also = model;
+            world->Hang(std::move(branch));
+            ++hung;
+        }
+        Update(*world, {time += 1});
+        if (hung > 60)
+            world->TakeOut(hung - 60); // It ends here, though another thread made it.
+    }
+    builder.join();
+    Update(*world, {time += 1});
+    int wrong = 0;
+    for (std::uint32_t i = 0; i < world->Children(); ++i)
+        if (const Thing* const branch = world->Child(i))
+            wrong += !(branch->Child(19)->WorldPlace() == At(branch->Place().move.x + time, 3));
+    CHECK_EQ(wrong, 0);
 }

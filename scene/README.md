@@ -44,7 +44,9 @@ door->Add(Held<Mover>(new Swings));
 ## Checked
 
 - Checks 1, 2, 3 and 5 of the describing side, and the rules of BEHAVIOUR.md, in the tests. Also random changes against a plain way that works
-  out everything, a chain of 200,000 things, and branches built on four threads.
+  out everything, a chain of 200,000 things, branches built on four threads, and 300 branches
+  that one thread builds and hands over while the other passes over the world.
+- The same tests with GCC 15 on Linux, with the checkers for memory, undefined behaviour and threads: nothing found.
 - The tests themselves: ten faults were put in on purpose, such as a hidden child that does not count, or work that is forgotten in a branch
   that is left out. Each is noticed.
 - The time, with `scene_time`, on Windows with much other work running, the quickest of 100 passes. The world has 100 groups of 100 models of
@@ -61,4 +63,4 @@ door->Add(Held<Mover>(new Swings));
 - With one model that moves in each group, most of the time probably goes to the balls of its 99 neighbours, which are joined again; that
   was not measured apart. They could stand
   beside each other in the parent. That waits for the numbers of the game.
-- Not checked: in the game, against a recorded tree, with other compilers than MSVC, and with the checkers for memory and threads.
+- Not checked: in the game, against a recorded tree, with Clang, and on ARM.

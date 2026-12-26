@@ -11,7 +11,7 @@ endif()
 
 if(SEPTIM_PARTS_TESTS)
     find_package(Threads REQUIRED)
-    add_executable(scene_tests tests/TestThing.cpp)
+    add_executable(scene_tests tests/CountMemory.cpp tests/TestThing.cpp)
     target_link_libraries(scene_tests PRIVATE septim_scene septim_test Threads::Threads)
     add_test(NAME scene COMMAND scene_tests)
 endif()

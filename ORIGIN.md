@@ -208,6 +208,8 @@ One row per source file. "Contact" is any earlier contact of the author with the
 | `scene/include/septim/scene/Held.h` | timtim32, with Claude, session `tree-of-objects` | `scene/BEHAVIOUR.md` | None |
 | `scene/include/septim/scene/Thing.h` | timtim32, with Claude, session `tree-of-objects` | `scene/BEHAVIOUR.md` | None |
 | `scene/src/Thing.cpp` | timtim32, with Claude, session `tree-of-objects` | `scene/BEHAVIOUR.md` | None |
+| `scene/tests/CountMemory.h` | timtim32, with Claude, session `tree-of-objects` | Own; after `faces/tests/CountMemory.h` | None |
+| `scene/tests/CountMemory.cpp` | timtim32, with Claude, session `tree-of-objects` | Own; after `faces/tests/CountMemory.cpp` | None |
 | `scene/tests/TestThing.cpp` | timtim32, with Claude, session `tree-of-objects` | Own; what it expects follows from `scene/BEHAVIOUR.md` | None |
 | `scene/tools/SceneTime.cpp` | timtim32, with Claude, session `tree-of-objects` | Own | None |
 | `pictures/include/septim/pictures/Format.h` | timtim32, with Claude, session in `~/Projects/septim-parts` | `pictures/BEHAVIOUR.md`; the public names of Vulkan | None |
