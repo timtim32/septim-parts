@@ -660,3 +660,33 @@ TEST_CASE("threads: one thread builds branches and hands them over, while the ot
             wrong += !(branch->Child(19)->WorldPlace() == At(branch->Place().move.x + time, 3));
     CHECK_EQ(wrong, 0);
 }
+
+TEST_CASE("threads: two that read one branch and let go of it, and the last one ends it")
+{
+    constexpr int ROUNDS = 2000;
+    std::vector<Held<Thing>> mine, others;
+    for (int i = 0; i < ROUNDS; ++i)
+    {
+        const Held<Thing> top = Thing::Make();
+        top->Hang(Shape(At(1), 1));
+        Update(*top, {});
+        mine.push_back(top);
+        others.push_back(top);
+    }
+    const auto readAll = [](std::vector<Held<Thing>>& all)
+    {
+        float sum = 0;
+        for (Held<Thing>& top : all)
+        {
+            sum += top->WorldBall().radius + top->Child(0)->WorldPlace().move.x;
+            top = nullptr;
+        }
+        return sum;
+    };
+    float sum = 0;
+    std::thread other([&] { sum = readAll(others); });
+    const float here = readAll(mine);
+    other.join();
+    CHECK_EQ(here, 2.0f * ROUNDS);
+    CHECK_EQ(sum, 2.0f * ROUNDS);
+}
