@@ -109,6 +109,59 @@ TEST_CASE("levels: the mean of four, rounded to the nearest")
     CHECK((Bytes(s->At(1).bytes, s->At(1).bytes + 4) == Bytes{0, 0, 0x80, 0x40})); // 4
 }
 
+TEST_CASE("levels: straight from the blocks of DXT is the same as by way of its points")
+{
+    // Loose points always go the general way. Sides that are no whole blocks do so in a file too.
+    constexpr std::uint32_t SIDES[][2] = {{4, 4}, {8, 4}, {4, 16}, {32, 32}, {64, 4}, {12, 20}, {2, 2},
+                                          {1, 8}, {8, 2}, {6, 8},  {8, 6},   {7, 8},  {5, 9},   {3, 3}};
+    enum Blocks
+    {
+        ANY,
+        NO_HOLES,
+        ONE_COLOUR,
+        CLEAR,
+        SOLID,
+        CLEAR_AND_SOLID,
+        LAST
+    };
+    for (const Format format : {Format::Dxt1, Format::Dxt2, Format::Dxt3, Format::Dxt4, Format::Dxt5})
+        for (const auto& side : SIDES)
+            for (int blocks = ANY; blocks < LAST; ++blocks)
+            {
+                Bytes file = Dds(KindOf(format), side[0], side[1], 0,
+                                 static_cast<std::size_t>(LevelBytes(format, side[0], side[1])));
+                Chance next;
+                for (std::size_t i = 128; i < file.size(); ++i)
+                    file[i] = static_cast<std::uint8_t>(next() >> 8);
+                for (std::size_t b = 128; b < file.size(); b += UnitBytes(format))
+                {
+                    std::uint8_t* colours = &file[b + (format == Format::Dxt1 ? 0 : 8)];
+                    if (blocks == NO_HOLES)
+                        colours[1] |= 0x80, colours[3] &= 0x7F; // The first end above the second.
+                    if (blocks == ONE_COLOUR)
+                        std::fill(colours + 4, colours + 8, std::uint8_t{0});
+                    if (format == Format::Dxt1 || blocks < CLEAR)
+                        continue;
+                    // Six steps with 0 and 255, where pick 6 is 0 and pick 7 is 255. In DXT3 0 and F.
+                    const bool eighths = format == Format::Dxt4 || format == Format::Dxt5;
+                    if (eighths)
+                        file[b] = 0, file[b + 1] = 255;
+                    for (std::size_t i = b + (eighths ? 2 : 0); i < b + 8; ++i)
+                        file[i] = blocks == CLEAR ? 0 : blocks == SOLID || i % 2 ? 0xFF : 0;
+                }
+                const auto p = Read(file);
+                REQUIRE(p);
+                const Bytes points = Colours(*p, 0);
+                std::string error;
+                const auto q =
+                    FromPoints({Format::Rgba8, points.data(), points.size(), side[0], side[1]}, format, true, error);
+                REQUIRE(q);
+                CHECK_EQ(p->levels, q->levels);
+                for (std::uint32_t l = 1; l < p->levels; ++l)
+                    CHECK(std::equal(p->At(l).bytes, p->At(l).bytes + p->At(l).size, q->At(l).bytes));
+            }
+}
+
 TEST_CASE("levels: each side of a cube from itself")
 {
     Bytes file = Dds(KindOf(Format::Grey8), 2, 2, 0, 24);

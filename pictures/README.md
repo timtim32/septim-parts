@@ -97,6 +97,19 @@ part before 24 December 2026; both were measured side by side, each picture 15 t
 So a point takes 2.9 to 4.0 nanoseconds, where it took 6.6 to 8.9. Not measured: the 269 pictures of the load that gave
 the reason for this, a processor of another make, and other compilers than Apple's.
 
+**On 26 December 2026 the ends came to cost less,** and the packer tries once more. All levels of made-up pictures on one thread of a Windows PC, with
+MSVC; the middle of five turns, each the middle of 10 rounds or more. The distance is the square mean from the exact mean.
+
+| | Before | Now | Off, before | Now |
+|---|---|---|---|---|
+| DXT1, 1024 x 1024 | 23.3 ms | 20.0 ms | 5.173 | 5.173 |
+| DXT1, 256 x 256 | 1.54 ms | 1.32 ms | 5.015 | 5.015 |
+| DXT3, 1024 x 1024 | 23.8 ms | 20.3 ms | the same | |
+| DXT3, 256 x 256 | 1.56 ms | 1.35 ms | the same | |
+| DXT5, 1024 x 1024 | 26.1 ms | 22.5 ms | the same | |
+| DXT5, 256 x 256 | 1.72 ms | 1.48 ms | the same | |
+
+- **The ends are a straight line through the colours,** counted from their mean, with the steps as the places along it. That takes five sums, where it took nine.
 - **The first smaller level comes straight from the blocks,** when both sides are multiples of four and there are no
   holes. That gives the same numbers as unpacking first; a test compares them.
 - **The packer finds the place of a point on the line between the two ends,** instead of its distance to every colour.
