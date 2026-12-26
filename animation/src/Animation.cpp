@@ -143,6 +143,18 @@ bool Animation::MovesBone(std::size_t track) const noexcept
     return sort == Sort::Pose || sort == Sort::PoseAngles || sort == Sort::Path;
 }
 
+bool Animation::Changes(std::size_t track) const noexcept
+{
+    if (track >= m_tracks.size())
+        return false;
+    const std::size_t first = m_tracks[track].firstChannel;
+    const std::size_t end = track + 1 < m_tracks.size() ? m_tracks[track + 1].firstChannel : m_channels.size();
+    for (std::size_t i = first; i < end; ++i)
+        if (m_channels[i].form != Form::Nothing && m_channels[i].form != Form::Fixed && m_channels[i].count > 1)
+            return true;
+    return false;
+}
+
 std::optional<std::size_t> Animation::FindText(const char* text, std::size_t from) const noexcept
 {
     for (std::size_t i = from; i < m_textKeys.size(); ++i)

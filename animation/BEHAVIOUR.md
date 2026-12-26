@@ -570,9 +570,92 @@ T is the clock at the first step after the call, and steps are 1/30 s unless it 
 | 8 | stand at the end of `Open`, without a step | the pose is there; no text key; the last to finish is `Open` |
 | 9 | stopped at 0.8, "go on" 10 s later | 0.8 at the first step |
 | 10 | 100 steps at one clock | one pose, text keys only in the first |
-| 11 | played, not stepped for 5 s of 2 s, then stepped | ended, all text keys once |
+| 11 | played, its first step, then none for 5 s of 2 s, then one | ended, all text keys once |
 | 12 | saved at 1.2 of 2, set on a fresh thing at clock 0 or 9,000 | the same pose; it ends 0.8 s later |
 | 13 | the clock goes from 16,384.01 to 512.01 at 0.6 | 0.6 stays, no text key twice, the end after 1.4 s more |
 | 14 | a name in other capitals; a name that is not there | plays; nothing changes and the answer says so |
 | 15 | an animation of one picture, 0.0333 s | ends at the next step or the one after it, never in none |
 | 16 | 10,000 things of which nothing plays | less than 0.05 ms a step together |
+
+## 13. What moves by itself
+
+Added on 2026-12-26 from the describing side ("page 4", with a recording of candles, a torch and a fire). A flame, a
+waterfall, a beam of light, blood that sprays: values that change with the clock, without a named animation. One such
+value is called a **mover** here. Its own time is that of the last paragraph of chapter 5. What has no mark was read by
+the describing side and not measured.
+
+### 13.1 What there is `[counted]`
+
+6,140 movers in 9,606 models. All have speed 1, and none goes backwards or there and back, but mods may have all three.
+
+| What it changes | Movers, models | How it runs |
+|---|---|---|
+| place, turn and size of a bone | 3,509 in 92 | 2,016 have no value and never do anything; nearly all others play once, as the pose before any animation; 3 follow a curve |
+| shift, turn or size of a picture on a surface | 86 in 43 | 38 loop; 35 have length 0; 11 count from their start (blood) |
+| the colour of a surface | 54 in 27 | 30 have length 0, one loops, the others play once |
+| which picture of a row is shown (flames) | 34 in 19 | all loop, 0.1 to 1.15 s |
+| whether it is seen | 48 in 11 | once, 0.03 to 4.2 s |
+| how see-through it is | 15 in 14 | 14 have length 0 |
+| the shares of shapes | 68 in 66 | once, 0 to 3.3 s |
+| particles: on or off, how many, how fast | several hundred | the part `particles` asks the time and the value here |
+
+So most do their work once, in the first step, and never again.
+
+### 13.2 On, off and since when
+
+- **By the clock:** own time = clock · speed + phase, also at the very first step. Two of the same run together.
+- **Since its start:** off until the caller starts it. The first step after that is moment 0 plus the phase. A start may
+  be given a moment on the clock; then it counts from there.
+- **Stop:** the value stays. Started again, one that counts from its start begins at 0, and one by the clock is where
+  the clock says.
+- **Off and on without a start:** one that counts from its start has run on in between.
+- **How long an effect lasts:** the longest `end - begin` of all movers of a thing; without movers there is no answer.
+- **Flames do not flicker together:** the caller draws a number for each flame and sets it as the phase of all its
+  movers. `[seen]` Own time = clock + phase, brought within the length, to 0.0002 s.
+- **The clock set back by an amount for all:** every mover stays where it is, also those by the clock. So the amount is
+  kept. `[seen]` for flames, when a save was loaded.
+
+### 13.3 What the value does
+
+- A track that says nothing: nothing is told, not even in the first step.
+- Number of a picture: value + 0.01, rounded down; at most the last one; a value below 0 gives the last one too.
+  `[code]`
+- Colours: each of the three between 0 and 1. How see-through something is, is not limited.
+- Place on a picture: five separate numbers (shift to the side, shift up, turn, size to the side, size up). A mover
+  changes one.
+- Bones: place, turn and size apart, and only those that are said.
+
+### 13.4 Shapes
+
+A shape in rest and a number of differences, each a list of as many points as the surface has. `[counted]` 173 surfaces,
+1 to 13 lists each, of 4 to some 2,300 points.
+
+- New place of each point = first list + the sum of share · difference. The first always counts fully.
+- A share between -0.001 and 0.001 counts as 0; above 1 and below 0 it counts as it is. One whose track says nothing
+  keeps its last value, and that is 0 before any.
+- Where new surface directions are asked for: for each point the sum of the directions of its triangles, made length 1.
+- When no share has changed since the last time nothing is added up, and the caller hears so.
+
+### 13.5 One step for many
+
+The caller gives the clock and hears which movers have another value than at the last step. The same clock, or another
+one with the same own time, gives nothing. The first step of a mover that has a value always tells it. Things on several
+threads at once, each thing on one thread.
+
+### 13.6 Cases
+
+| # | What | Must give |
+|---|---|---|
+| 1 | loop of 3.3 s, from 0 to -1 in a straight line; clock 1,000 | own time 0.1, value -0.0303 |
+| 2 | the same at 3.3 and at 6.6 | own time 0 |
+| 3 | clock 16,000 | own time 1.6 within 0.001 |
+| 4 | 10 pictures in 0.5 s; phases 0 and 0.25 | always 5 pictures apart |
+| 5 | 2.995, 2.98, 9.7 and 57 of 10 pictures | picture 3, 2, 9 and 9 |
+| 6 | since its start, once, 0.9 s; steps at 100.0 and 100.1; started; 100.2, 100.65, 101.2 | nothing, nothing, 0, 0.45, 0.9; then nothing |
+| 7 | started again at 105, step at 105.03 | 0 |
+| 8 | once, length 0 | its value in the first step, and never again |
+| 9 | colour 1.4, -0.2, 0.5 | 1, 0, 0.5 |
+| 10 | off at 1.0 of a loop of 5 by the clock; on again 1.5 s later | 2.5 |
+| 11 | rest (1,0,0), differences (0,1,0) and (0,0,2), shares 0.3, 0.5, 0.0005 | (1, 0.5, 0) |
+| 12 | the clock from 16,384.2 to 512.2 at own time 0.45 of case 6 | 0.45 stays |
+| 13 | 5,000 movers at rest and 300 loops, one step | less than 0.05 ms; tells exactly 300 |

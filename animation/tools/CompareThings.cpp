@@ -1,8 +1,10 @@
-// animation_things FOLDER: plays the doors and levers of animation-3-seen.csv again, which were recorded in the running
-// game, and says how far the part is off.
+// animation_things FOLDER: plays the doors, levers and flames again that were recorded in the running game, and says
+// how far the part is off. The folder has animation-3-seen.csv and animation-4-seen.csv; one that is not there is left
+// out.
 //
-// A play begins in the recording where the own time is 0 again. Where the clock goes back a save was loaded: here that
-// is a save made at that clock.
+// A play begins in the recording where the own time is 0 again. Where the clock goes back a save was loaded: for a door
+// or a lever that is a save made here at that clock, for the flames a clock that was set back.
+#include "septim/animation/Movers.h"
 #include "septim/animation/Thing.h"
 
 #include <algorithm>
@@ -174,6 +176,43 @@ bool CompareThings(const std::vector<Line>& table)
     return good;
 }
 
+bool CompareFlames(const std::vector<Line>& table)
+{
+    std::map<std::string, std::vector<const Line*>> flames;
+    for (const Line& line : table)
+        flames[line[2]].push_back(&line);
+    bool good = !flames.empty();
+    std::optional<double> back; // How much the clock was set back, from the first flame, for all of them.
+    for (const auto& [what, lines] : flames)
+    {
+        Mover mover;
+        mover.controller.end = Number((*lines[0])[3]);
+        mover.values = Made(what, mover.controller.end, true);
+        Movers flame(MoverList::Make({mover}));
+        flame.SetPhase(0, Number((*lines[0])[4]));
+        double largest = 0, before = -1, ownBefore = 0;
+        for (const Line* line : lines)
+        {
+            const double clock = Number((*line)[1]), own = Number((*line)[5]);
+            if (clock < before)
+            {
+                if (!back)
+                    back = clock - before - (own - ownBefore); // It went on without a jump.
+                flame.ShiftClock(*back);
+            }
+            flame.Step(clock);
+            const double apart = std::fabs(flame.TimeOf(0).value_or(-1) - own);
+            largest = std::max(largest, std::min(apart, mover.controller.end - apart));
+            before = clock;
+            ownBefore = own;
+        }
+        std::printf("%-12s %5zu pictures: own time within %.5f s\n", what.c_str(), lines.size(), largest);
+        good = good && largest <= 0.0003; // 0.0002, and the last digit of what was written down.
+    }
+    if (back)
+        std::printf("the clock was set back by %.4f s\n", -*back);
+    return good;
+}
 } // namespace
 
 int main(int count, char** arguments)
@@ -187,7 +226,12 @@ int main(int count, char** arguments)
     {
         const std::string folder = arguments[1];
         const auto things = ReadTable(folder + "/animation-3-seen.csv", 7);
-        const bool good = things && CompareThings(*things);
+        const auto flames = ReadTable(folder + "/animation-4-seen.csv", 6);
+        bool good = things || flames;
+        if (things)
+            good = CompareThings(*things) && good;
+        if (flames)
+            good = CompareFlames(*flames) && good;
         std::puts(good ? "All within the limits." : "NOT all within the limits.");
         return good ? 0 : 1;
     }

@@ -85,6 +85,7 @@ public:
     const Target& TargetOf(std::size_t track) const noexcept { return m_targets[track]; }
     std::uint8_t PriorityOf(std::size_t track) const noexcept { return m_priorities[track]; }
     bool MovesBone(std::size_t track) const noexcept; // Whether PoseAt answers for it.
+    bool Changes(std::size_t track) const noexcept;   // False when it says the same at every moment, or nothing.
 
     const std::string& Name() const noexcept { return m_name; }
     double Begin() const noexcept { return m_begin; }
