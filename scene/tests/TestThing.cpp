@@ -364,6 +364,31 @@ TEST_CASE("pass: the order of the turns, and what a mover changes in another thi
     CHECK(t[0]->WorldPlace() == At(1) && !top->Waits());
 }
 
+TEST_CASE("pass: a large group with holes, where everyone gets one turn in every pass, by number")
+{
+    const Held<Thing> top = Thing::Make();
+    std::vector<std::uint32_t> order, expected;
+    for (std::uint32_t i = 0; i < 300; ++i)
+    {
+        if (i % 7 == 3 || (i > 60 && i < 200))
+            continue;
+        const Held<Thing> t = Thing::Make();
+        Tell(*t).move = [&order](Thing& self, const Pass&)
+        {
+            order.push_back(self.Number());
+            return true;
+        };
+        CHECK_EQ(top->HangAt(i, t), i);
+        expected.push_back(i);
+    }
+    for (int i = 0; i < 3; ++i)
+    {
+        order.clear();
+        Update(*top, {});
+        CHECK(order == expected);
+    }
+}
+
 TEST_CASE("pass: a mover that wants more turns gets them, also when it was hung just now")
 {
     const Held<Thing> top = Thing::Make(), group = Thing::Make(), t = Thing::Make();

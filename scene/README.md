@@ -45,6 +45,8 @@ door->Add(Held<Mover>(new Swings));
 
 - Checks 1, 2, 3 and 5 of the describing side, and the rules of BEHAVIOUR.md, in the tests. Also random changes against a plain way that works
   out everything, a chain of 200,000 things, and branches built on four threads.
+- The tests themselves: ten faults were put in on purpose, such as a hidden child that does not count, or work that is forgotten in a branch
+  that is left out. Each is noticed.
 - The time, with `scene_time`, on Windows with much other work running, the quickest of 100 passes. The world has 100 groups of 100 models of
   10 things, so 100,000 things:
 
