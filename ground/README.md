@@ -289,8 +289,11 @@ So drawing it solid is no quicker on this card. While other programs kept the ca
 **No recording has** the hills in the mirror of water, more than one lamp, glow with a lamp, or grass that fades, nor the shadow of tree crowns together with lamps, glow or the far picture.
 `ground_card_tests` has made-up ones of each, but for the shadow of crowns in the mirror.
 
-**On a second card,** a GeForce RTX 3080 of a laptop with Windows, `ground_card_tests` gives the same for ground and far ground. Three checks
-of grass fail there, with and without `-DLIGHT_STOPS` in the repository: two of a tuft that should just be gone, and one of an alpha of exactly 1 in fog.
+**On a second card,** a GeForce RTX 3080 of a laptop with Windows, `ground_card_tests` is good as well. Three checks of grass asked for more there
+than floats can give, and now have a limit with its reason beside it. Nothing of it can be seen, and the shaders did not change:
+
+- A tuft right on the far edge of its fading, at 3000 units, was still drawn with an alpha of 0.00000024. From 3000.001 on it was gone.
+- The alpha of a tuft that is all there is at most 0.00000024 below 1 where the picture has depth, in 177,264 pixels at many depths.
 
 **Light that stops at 1** costs too little to measure on that card, while other programs kept it 88 % busy. Microseconds for a full picture of
 1920 x 1080, made-up pictures of one dot, off and on in turn, the quickest of 15 rounds, or of 7 for the last three:
