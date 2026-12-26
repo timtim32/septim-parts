@@ -44,6 +44,33 @@ if (inView)
     player.Poses(poses.data(), poses.size());
 ```
 
+For a door, a lever or a chest, once for each model and then for each thing:
+
+```cpp
+#include "septim/animation/Thing.h"
+
+auto ofThisDoor = NamedAnimations::Make({open, close}, layout);
+Thing door(ofThisDoor);
+door.Play("Open"); // Or over a length, with "Idle" going on next to it, or GoOn, StandAtEnd, Stop.
+
+// Each picture, for every thing in the neighbourhood:
+if (door.Step(clock))
+{
+    for (const Thing::PassedKey& key : door.Passed())
+        PlaySoundOf(ofThisDoor->At(key.animation).TextKeys()[key.key].text);
+    for (const std::uint32_t ended : door.Ended())
+        TellScript(ofThisDoor->At(ended).Name());
+}
+if (inView)
+    door.Poses(poses.data(), poses.size());
+```
+
+- **A `Thing`** plays one animation at a time by its name, and one that plays once ends by itself. It keeps the pose
+  where the animations left it, so `Poses` may be asked at any time, also long after the end. To change over a length
+  from the pose that the model has by itself, hand that over in `PlaySettings::now`.
+- **Saves of things:** `Save` and `Load`, then one `Step` to the clock of the save. For particles: `Load`, step to each
+  moment that `Past` gives and ask `Values`, then `Load` again and step to the clock.
+- **A rider and the horse:** `rider.PosesWith(horse, ...)` puts the animations of two Players together, bone by bone.
 - **One track without a Player:** `Animation::PoseAt`, `NumberAt`, `PointAt` and `YesNoAt` give its value at any moment.
   For what runs by itself, such as flames, `TimeOf` in `Clock.h` gives that moment.
 - **To go from one to another:** `Start` and `Stop` at once or over a time, `CrossFade`, `MatchedChange` for walking and
@@ -100,6 +127,11 @@ if (inView)
   remainder is a curve of the fifth degree for the place, for the turn as its axis times its angle, and for the size.
   When it would not be gone at a `Hit`, it runs faster. It takes as long as the slowest fade that still goes on for the
   bone, times the factor, also when that fade began earlier or lies under something else.
+- **A `Thing`** is a `Player` and the pose where its animations left the bones. That pose is only worked out when
+  something ends or is stopped. So the end costs one pose, also for a thing that nobody sees, and after that nothing.
+- **After a change over a length** a `Player` lets the new animation run from the moment the change was over, also when
+  that lies between two steps. A `Thing` lets it run from the step in which it was, as the game was seen to do. So each
+  start of a thing is at a step.
 - **A bone that only the old animation moved** comes to rest. `ShownPoses` gives it until then, and `Poses` does not.
 
 ## Where it differs from the present program
@@ -193,5 +225,18 @@ What it costs, for 60 made-up bones on an M5 Pro while other work was running, i
 | off | 1.7 | 2.0 |
 | on, `ShownPoses` | 2.0 | 3.2 |
 | on, both poses | 3.5 | 4.8 |
+
+**Things.** `animation_things FOLDER` plays two doors and two levers again that were recorded in the running game: 16
+plays and 4 loads of a save, over 711 rows. The own time is within 0.0003 s everywhere (the clock was written down to
+0.0001 s), and all 20 ends are there. The part tells an end in the step itself, one or two pictures before the present
+program notices it.
+
+| What it costs, on a busy Windows PC with GCC | |
+|---|---|
+| 10,000 things of which nothing plays, one step | 0.005 ms together |
+| a thing that loops, a step without a pose | 0.17 microseconds |
+| the same, a pose of 20 bones | 1.5 microseconds |
+
+A `Thing` is 32 bytes until something is used for the first time.
 
 What runs by itself has the right own time at all 7,047 moments of the test set, within 0.000002 seconds.

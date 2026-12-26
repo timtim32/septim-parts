@@ -157,6 +157,11 @@ One row per source file. "Contact" is any earlier contact of the author with the
 | `animation/tools/ComparePlays.cpp` | timtim32, with Claude (an agent for `animation`, started from the session of the movie part) | `animation/BEHAVIOUR.md`, own | None |
 | `animation/src/Remainder.h` | timtim32, with Claude, session `tree-part` | `animation/BEHAVIOUR.md` chapter 11; a curve of the fifth degree with given ends is textbook mathematics | None |
 | `animation/tests/TestSoft.cpp` | timtim32, with Claude, session `tree-part` | `animation/BEHAVIOUR.md` chapter 11, own | None |
+| `animation/include/septim/animation/Row.h` | timtim32, with Claude, session `animation-things-and-movers` | Own | None |
+| `animation/include/septim/animation/Thing.h` | timtim32, with Claude, session `animation-things-and-movers` | `animation/BEHAVIOUR.md` chapter 12 | None |
+| `animation/src/Thing.cpp` | timtim32, with Claude, session `animation-things-and-movers` | `animation/BEHAVIOUR.md` chapter 12, own | None |
+| `animation/tests/TestThing.cpp` | timtim32, with Claude, session `animation-things-and-movers` | `animation/BEHAVIOUR.md` chapter 12, own | None |
+| `animation/tools/CompareThings.cpp` | timtim32, with Claude, session `animation-things-and-movers` | Own; the layout of the recordings of the describing side | None |
 | `core/include/septim/core/Numbers.h` | timtim32, with Claude, session in `~/Projects/septim-parts` | `core/BEHAVIOUR.md`; the order of the sums was found by trying against measured answers | None |
 | `core/include/septim/core/Points.h` | timtim32, with Claude, session in `~/Projects/septim-parts` | `core/BEHAVIOUR.md`; the order of the sums was found by trying against measured answers | None |
 | `core/include/septim/core/Matrix.h` | timtim32, with Claude, session in `~/Projects/septim-parts` | `core/BEHAVIOUR.md`; the order of the sums was found by trying against measured answers | None |
@@ -514,6 +519,7 @@ What could only be learned from the source of a replaced library is not passed o
 | `models/BEHAVIOUR.md` | timtim32, with Claude, 2026-12-23 | Project Septim's program as a closed box and its behaviour, and the model files of the game |
 | `animation/BEHAVIOUR.md`, `animation/tests/cases/` | The describing side, 2026-12-23 | The present program from outside, made-up tracks, and the animation and model files of the game; each line there says which |
 | `animation/BEHAVIOUR.md` chapter 11 | The describing side, 2026-12-24 | New behaviour, thought up there; its numbers are measured on the present program from outside |
+| `animation/BEHAVIOUR.md` chapter 12 | timtim32, with Claude, 2026-12-26: the builder, after a page of the describing side | That page, which rests on the behaviour of the present program, a recording of it, and the model files of the game |
 | `particles/BEHAVIOUR.md`, `particles/measured/` | timtim32, with Claude, 2026-12-23 | Project Septim's program, the files of the game, and the present particles measured as a closed box |
 | `geometry/BEHAVIOUR.md`, `geometry/tests/cases.json`, `geometry/tests/layouts.csv` | timtim32, with Claude, 2026-12-23 | Project Septim's program and its behaviour, and the model files of the game; the cases are made up |
 | `core/BEHAVIOUR.md` | timtim32, with Claude, 2026-12-24: the builder, after a description by the describing side | That description, which rests on Project Septim's program and on answers of its functions |

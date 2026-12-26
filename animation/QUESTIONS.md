@@ -17,6 +17,15 @@ the choice that the code makes meanwhile, marked `[own]`.
    yes at that moment. If it is no again at the next question, is the yes told or lost? The part tells it, because
    nothing should be missed. `[own]`
 
+22. **Case 11 of chapter 12,** "played, not stepped for 5 s, then stepped". The part takes it that the thing had its
+    first step before those 5 s. Without that, the step after 5 s is the first one after the call, and then it stands
+    at its begin, as 12.2 says. `[own]`
+23. **Two that share a bone, of which one ends.** In the step of the end the part gives that bone the pose of the one
+    that goes on, and not the mix of the two. `[own]`
+24. **A thing saved in the middle of a change over a length.** The save does not hold the pose that it came from. The
+    part takes the end of the last one to finish, and for other bones the pose that the caller gives. After a change
+    from any other pose, the pose after loading is another one until the change is over. `[own]`
+
 Answered on 2026-12-24, about the softer changes of chapter 11. Only 18 asked for something else than was built, and that is
 done; the others stay:
 

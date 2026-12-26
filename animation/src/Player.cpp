@@ -701,10 +701,10 @@ Player::Way Player::WayOf(const Slot& slot) noexcept
 // Everyone who has a track for something. For the way of the root only those that came from somewhere in the last step,
 // as one that joins starts to count its way at that step and does not hold up the others.
 template <Player::Asks ASKS, typename TrackOf>
-std::size_t Player::Gather(Part* parts, TrackOf trackOf, [[maybe_unused]] std::size_t bone) const noexcept
+std::size_t Player::Collect(Part* parts, TrackOf trackOf, [[maybe_unused]] std::size_t bone,
+                            Heights& heights) const noexcept
 {
     std::size_t count = 0;
-    int waits = -1, highest = -1;
     for (const Slot& slot : m_slots)
     {
         if (!slot.binding || slot.playing.state == State::Off)
@@ -726,10 +726,10 @@ std::size_t Player::Gather(Part* parts, TrackOf trackOf, [[maybe_unused]] std::s
             part.priority = slot.playing.priority;
         if (slot.waits)
         {
-            waits = std::max(waits, static_cast<int>(part.priority));
+            heights.waits = std::max(heights.waits, static_cast<int>(part.priority));
             continue;
         }
-        highest = std::max(highest, static_cast<int>(part.priority));
+        heights.counts = std::max(heights.counts, static_cast<int>(part.priority));
         if constexpr (ASKS == Asks::Aim)
         {
             part.weight = slot.playing.weight;
@@ -749,7 +749,15 @@ std::size_t Player::Gather(Part* parts, TrackOf trackOf, [[maybe_unused]] std::s
             }
         }
     }
-    if (waits >= highest)
+    return count;
+}
+
+template <Player::Asks ASKS, typename TrackOf>
+std::size_t Player::Gather(Part* parts, TrackOf trackOf, std::size_t bone) const noexcept
+{
+    Heights heights;
+    const std::size_t count = Collect<ASKS>(parts, trackOf, bone, heights);
+    if (heights.waits >= heights.counts)
         return 0; // The one that counts most has not begun: leave the bone as it is.
     ShareOut(parts, count);
     return count;
@@ -844,9 +852,8 @@ RootMotion Player::TakeRoot() noexcept
     return taken;
 }
 
-// The pose of one bone by shares, at the own times of the last step or at other ones.
-void Player::Mix(Pose& to, const Part* parts, std::size_t count, std::size_t bone, SplineWeights* weights,
-                 const Moments* moments) const noexcept
+// The pose of one bone by shares. `poseOf` gives what one of them says by itself.
+template <typename PoseOf> void Player::MixAll(Pose& to, const Part* parts, std::size_t count, PoseOf poseOf) noexcept
 {
     to = {};
     std::array<double, 3> place{};
@@ -857,12 +864,8 @@ void Player::Mix(Pose& to, const Part* parts, std::size_t count, std::size_t bon
         const Part& part = parts[i];
         if (part.share == 0)
             continue;
-        const Animation& a = *part.slot->binding->animation;
-        const std::size_t track = static_cast<std::size_t>(part.track);
-        const std::size_t at = static_cast<std::size_t>(part.slot - m_slots.data());
-        Pose pose = part.frozen ? part.slot->frozen[bone]
-                                : a.PoseWith(track, moments ? (*moments)[at] : *part.slot->playing.time, weights[at]);
-        if (a.RootTrack() == track)
+        Pose pose = poseOf(part, i);
+        if (part.slot->binding->animation->RootTrack() == static_cast<std::size_t>(part.track))
             pose.hasPlace = pose.hasTurn = false;
         if (part.share == 1)
         {
@@ -895,6 +898,57 @@ void Player::Mix(Pose& to, const Part* parts, std::size_t count, std::size_t bon
         to.turn = ToTurn(Normalized(turn.sum));
     if (shareSize > 0)
         to.size = ToFloat(size / shareSize);
+}
+
+// At the own times of the last step or at other ones.
+void Player::Mix(Pose& to, const Part* parts, std::size_t count, std::size_t bone, SplineWeights* weights,
+                 const Moments* moments) const noexcept
+{
+    MixAll(to, parts, count,
+           [&](const Part& part, std::size_t)
+           {
+               const std::size_t at = static_cast<std::size_t>(part.slot - m_slots.data());
+               return part.frozen
+                          ? part.slot->frozen[bone]
+                          : part.slot->binding->animation->PoseWith(static_cast<std::size_t>(part.track),
+                                                                    moments ? (*moments)[at] : *part.slot->playing.time,
+                                                                    weights[at]);
+           });
+}
+
+void Player::PosesWith(const Player& other, const std::int32_t* inOther, Pose* bones, std::size_t count) const noexcept
+{
+    std::array<Part, 4 * MOST> parts;
+    std::array<SplineWeights, 2 * MOST> weights;
+    for (std::size_t bone = 0; bone < count; ++bone)
+    {
+        const auto collect = [&parts](const Player& from, std::size_t first, std::size_t number, Heights& heights)
+        {
+            Part* to = parts.data() + first;
+            return from.m_soft > 0 ? from.Collect<Asks::Aim>(to, TrackOfBone{number}, number, heights)
+                                   : from.Collect<Asks::Now>(to, TrackOfBone{number}, number, heights);
+        };
+        const std::int64_t there = inOther ? inOther[bone] : static_cast<std::int64_t>(bone);
+        Heights heights;
+        const std::size_t own = collect(*this, 0, bone, heights);
+        std::size_t all = own;
+        if (there >= 0)
+            all += collect(other, own, static_cast<std::size_t>(there), heights);
+        if (heights.waits >= heights.counts)
+            all = 0;
+        ShareOut(parts.data(), all);
+        MixAll(bones[bone], parts.data(), all,
+               [&](const Part& part, std::size_t i)
+               {
+                   const bool isOwn = i < own;
+                   if (part.frozen)
+                       return part.slot->frozen[isOwn ? bone : static_cast<std::size_t>(there)];
+                   const std::vector<Slot>& slots = isOwn ? m_slots : other.m_slots;
+                   const std::size_t at = static_cast<std::size_t>(part.slot - slots.data()) + (isOwn ? 0 : MOST);
+                   return part.slot->binding->animation->PoseWith(static_cast<std::size_t>(part.track),
+                                                                  *part.slot->playing.time, weights[at]);
+               });
+    }
 }
 
 void Player::Poses(Pose* bones, std::size_t count) const noexcept

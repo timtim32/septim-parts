@@ -145,6 +145,10 @@ public:
     // With softer changes this is where the animations want the bones, as if every change were over: work out with this
     // whether a blow hits.
     void Poses(Pose* bones, std::size_t count) const noexcept;
+    // The same for a body that two Players move, each with a clock of its own, such as a rider and the horse. For each
+    // bone the animations of both are put together, and then each gets its share. `inOther` gives for each bone of
+    // this one its number in the other, or -1; nullptr when the numbers are the same.
+    void PosesWith(const Player& other, const std::int32_t* inOther, Pose* bones, std::size_t count) const noexcept;
 
     // Softer changes between movements, off unless asked for. The new movement is in charge at once, and what is left
     // of the difference runs out on top of it. The factor says how much longer that takes than the change itself: 1 to
@@ -226,11 +230,20 @@ private:
     void Follow(Slot& follower, double clock) noexcept;
     void MoveRoot() noexcept;
     static Way WayOf(const Slot& slot) noexcept;
+    // The highest priority of those that count, and of those that wait for their first step.
+    struct Heights
+    {
+        int counts = -1, waits = -1;
+    };
+    template <Asks ASKS, typename TrackOf>
+    std::size_t Collect(Part* parts, TrackOf trackOf, std::size_t bone, Heights& heights) const noexcept;
     template <Asks ASKS, typename TrackOf>
     std::size_t Gather(Part* parts, TrackOf trackOf, std::size_t bone) const noexcept;
     // At the own times of the last step, or at `moments`.
     void Mix(Pose& to, const Part* parts, std::size_t count, std::size_t bone, detail::SplineWeights* weights,
              const Moments* moments = nullptr) const noexcept;
+    template <typename PoseOf>
+    static void MixAll(Pose& to, const Part* parts, std::size_t count, PoseOf poseOf) noexcept;
 
     void KeepPace(double passed) noexcept;
     void Around(bool ahead, Moments& early, Moments& late) const noexcept;
