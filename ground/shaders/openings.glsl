@@ -20,6 +20,7 @@ vec3 SkyOn(vec3 facing, vec3 place, vec3 plain) { return plain; }
 vec3 MoreLight(vec3 facing, vec3 place) { return vec3(0.0); }
 
 // Called last of all. `sun`: the sun's light on this pixel, after its shadow; `light`: all light on it, with glow. Both before the
-// colour of the ground, and of all layers by how much of each is seen. An output for them, from location 1 on, is for the
-// program to add. `sunLeft`: what SunLeft gave, without the shadow of tree crowns; `far`: how far away the place is, straight ahead of the eye.
+// colour of the ground, and of all layers by how much of each is seen. With -DLIGHT_STOPS the two have stopped at 1 already, but for
+// the glow. An output for them, from location 1 on, is for the program to add. `sunLeft`: what SunLeft gave, without
+// the shadow of tree crowns; `far`: how far away the place is, straight ahead of the eye.
 void End(vec3 sun, vec3 light, vec3 sunLeft, float far) {}

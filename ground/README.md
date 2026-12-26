@@ -28,6 +28,7 @@ themselves, as long as the folders of this repository stay together.
 | `-DGLOW`, pixel half of the ground | layers can have a glow picture |
 | `-DFAR`, pixel half of the ground | the far picture comes over the piece. Only for the pieces that reach that far: see "Use" |
 | `-DCROWNS`, pixel half of the ground and of grass | the shadow of tree crowns of the old game: see "Under trees" |
+| `-DLIGHT_STOPS`, pixel half of the ground and of the far ground | light stops at 1, for a picture without HDR: see "Without HDR" |
 | `-DOWN_FACING`, vertex half of grass | light by how the tuft's own corner faces, which it then reads, and not by the slope below the tuft |
 | `-DMIRROR`, pixel half of the far ground | the middle of the loaded square is left out. For the mirror of water |
 
@@ -134,6 +135,16 @@ SetCrowns(piece, rows.Put(septim::common::CrownsOf(corner, 20480, sway, 512)));
 - It comes on top of `SunLeft` of the program, and `End` gets the sun with both in it. `sunLeft` is only what the program gave.
 - **For other parts:** the sum and both places are in [common/shaders/crowns.glsl](../common/shaders/crowns.glsl), and the numbers in
   `Frame.h`. `things` and `foliage` use it as well.
+
+### Without HDR
+
+For a player who has "Bloom" or "None" in place of HDR, a program takes the pixel halves with `-DLIGHT_STOPS`, for the ground and for the far
+ground both. All else stays as it is: the vertex halves, the numbers, the rows and the pictures. What stops, and what does not, stands in
+[BEHAVIOUR.md](BEHAVIOUR.md).
+
+- **It goes together with every other word.** `End` gets the light of the sun and all light after they have stopped, but with the glow on top.
+- **It is a word for the compiler and not a number of a draw.** As a number it changed the rounding of the card also when it was off, by up to
+  0.0000002 in 242 of 1500 made-up draws. Now the shaders without the word are byte for byte what they were.
 
 ### What a program can hang in
 
@@ -278,4 +289,15 @@ So drawing it solid is no quicker on this card. While other programs kept the ca
 **No recording has** the hills in the mirror of water, more than one lamp, glow with a lamp, or grass that fades, nor the shadow of tree crowns together with lamps, glow or the far picture.
 `ground_card_tests` has made-up ones of each, but for the shadow of crowns in the mirror.
 
-**Not checked:** in the game, on another real card, and next to the old shaders for time.
+**On a second card,** a GeForce RTX 3080 of a laptop with Windows, `ground_card_tests` gives the same for ground and far ground. Three checks
+of grass fail there, with and without `-DLIGHT_STOPS` in the repository: two of a tuft that should just be gone, and one of an alpha of exactly 1 in fog.
+
+**Light that stops at 1** costs too little to measure on that card, while other programs kept it 88 % busy. Microseconds for a full picture of
+1920 x 1080, made-up pictures of one dot, off and on in turn, the quickest of 15 rounds, or of 7 for the last three:
+
+| | 1 layer | 3 layers | 9 layers | 1 layer, 4 lamps | Far ground |
+|---|---:|---:|---:|---:|---:|
+| Off | 233 | 203 | 480 | 242 | 216 |
+| On | 240 | 203 | 501 | 227 | 205 |
+
+**Not checked:** in the game, the recorded draws on another real card, and next to the old shaders for time. Light that stops at 1 has no recorded draw.

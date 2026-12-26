@@ -23,5 +23,13 @@ vec3 Faces(texture2D from, At at)
     return leans * inversesqrt(max(dot(leans, leans), 1e-8));
 }
 
+// With -DLIGHT_STOPS light stops at 1, for red, green and blue apart. This is not a number of the draw: a card rounds in another way
+// as soon as one shader can do both. And not a function: so without the word a shader is byte for byte the one without all this.
+#ifdef LIGHT_STOPS
+#define STOPPED(light) min(light, vec3(1.0))
+#else
+#define STOPPED(light) (light)
+#endif
+
 // The colour of the far ground. The noise makes the coarse picture rougher, and only darkens.
 vec3 FarColour(At at) { return Read(farColour, at).rgb * (0.5 + 0.5 * Read(farNoise, Times(at, 20.0)).r); }

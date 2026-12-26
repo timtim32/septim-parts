@@ -2,7 +2,8 @@
 #extension GL_GOOGLE_include_directive : require
 // A piece of ground in one draw: all its layers, sun, sky, lamps and glow, the blend to the far ground, and fog. For -DLAYERS and
 // -DLAMPS see numbers.glsl. With -DGLOW layers can have a glow picture, and with -DFAR the piece goes over into the far ground. With
-// -DCROWNS the shadow of tree crowns lies over the piece, and not over the far picture.
+// -DCROWNS the shadow of tree crowns lies over the piece, and not over the far picture. With -DLIGHT_STOPS all light but glow stops
+// at 1.
 #include "numbers.glsl"
 #include "../../common/shaders/light.glsl"
 #include "pictures.glsl"
@@ -75,13 +76,13 @@ void Lay(texture2D colours, texture2D bumps, texture2D glow, int layer, float we
     for (int i = 0; i < LAMPS; ++i)
         light += lamps[i] * max(dot(faces, lampWays[i]), 0.0);
 #endif
-    light = max(light, 0.0); // The sky can take away in a dark place, but never more than there is.
+    light = STOPPED(max(light, 0.0)); // The sky can take away in a dark place, but never more than there is.
 #ifdef GLOW
     if ((layers & (0x10000u << layer)) != 0u)
         light += Read(glow, at).rgb;
 #endif
     laid += share * light * tint * Read(colours, at).rgb;
-    sunLaid += share * bySun;
+    sunLaid += share * STOPPED(bySun);
     lightLaid += share * light;
 }
 
@@ -104,9 +105,9 @@ void main()
     const float far = clamp((distance(spot.xy, square.xy) - square.z) * square.w, 0.0, 1.0);
     if (far > 0.0)
     {
-        // Seen from above, for the whole piece alike. The corner colour is in the picture already.
-        const vec3 bySun = sun * max(dot(Faces(farBumps, farAt), SunWay()), 0.0);
-        const vec3 light = max(around + bySun, 0.0);
+        // Seen from above, for the whole piece alike. The corner colour is in the picture already. Light stops as in hills.frag.
+        const vec3 bySun = STOPPED(sun * max(dot(Faces(farBumps, farAt), SunWay()), 0.0));
+        const vec3 light = STOPPED(max(around + bySun, 0.0));
         laid = far * light * FarColour(farAt);
         sunLaid = far * bySun;
         lightLaid = far * light;

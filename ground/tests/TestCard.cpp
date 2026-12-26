@@ -60,6 +60,7 @@ struct Square
                         *layerPicture = nullptr; // In place of one colour.
     int layerRoom = 0, lampRoom = -1;            // Of the shaders; else the smallest.
     bool far = false, isHills = false;
+    bool stops = false;   // The light at 1.
     bool crowned = false; // With the shadow of tree crowns, and a mask and a pattern of one colour or a picture.
     Crowns crowns{};
     float mask = 1;
@@ -160,9 +161,9 @@ struct Square
         draw.numbers = BytesOf(numbers);
         draw.vertex = isHills ? "hills.vert" : Name() + ".vert";
         draw.pixel = !pixel.empty() ? pixel
-                     : isHills      ? "hills.frag"
+                     : isHills      ? stops ? "hills_stops.frag" : "hills.frag"
                                     : Name() + (Glows() ? "_glow" : "") + (far && !bare ? "_far" : "") +
-                                     (crowned ? "_crowns" : "") + ".frag";
+                                     (crowned ? "_crowns" : "") + (stops ? "_stops" : "") + ".frag";
         draw.mesh = &mesh;
         draw.oneSampler = true;
         return numbers.piece != NONE && numbers.light != NONE;
@@ -372,6 +373,129 @@ TEST_CASE("light has no upper limit, and does not go below nothing")
         row.colour = {0.5f, 0.25f, 1};
     s.Sky(0);
     CHECK(Near(Seen(*card, s), 1, 0.5f, 2));
+}
+
+TEST_CASE("the light can be told to stop at 1, on the ground, the far picture and the far ground")
+{
+    card::Card* card = Here();
+    if (!card)
+        return;
+    // The sky, the sun times how it falls, and what comes out without the switch and with it.
+    const Three table[][4] = {{{0.3f, 0.3f, 0.3f}, {0.5f, 0.5f, 0.5f}, {0.8f, 0.8f, 0.8f}, {0.8f, 0.8f, 0.8f}},
+                              {{0.4f, 0.4f, 0.5f}, {0.8f, 0.6f, 0.4f}, {1.2f, 1.0f, 0.9f}, {1.0f, 1.0f, 0.9f}},
+                              {{0.0f, 0.1f, 0.0f}, {1.5f, 1.5f, 1.5f}, {1.5f, 1.6f, 1.5f}, {1.0f, 1.0f, 1.0f}}};
+    for (const auto& t : table)
+        for (const int shape : {1, 3, 5, 9, 0, -1}) // Room for so many layers, the far picture, the far ground.
+            for (const bool slanting : {false, true})
+            {
+                Square s;
+                s.layerRoom = shape > 0 ? shape : 1;
+                s.isHills = shape < 0;
+                if (shape == 0)
+                    s.Away(12000);
+                Set(s.light.sky, t[0]);
+                const float by = slanting ? 2.0f : 1.0f; // Twice the sun, that falls at 60 degrees.
+                s.Sun(East(slanting ? 60.0f : 0.0f), {by * t[1][0], by * t[1][1], by * t[1][2]});
+                CHECK(Near(Seen(*card, s), t[2][0], t[2][1], t[2][2], 0.002f));
+                s.stops = true;
+                CHECK(Near(Seen(*card, s), t[3][0], t[3][1], t[3][2], 0.002f));
+            }
+}
+
+TEST_CASE("light that stops at 1 does so for each layer, before any colour, and never goes below nothing")
+{
+    card::Card* card = Here();
+    if (!card)
+        return;
+    const Three half{0.5f, 0.5f, 0.5f};
+    Square s;
+    s.stops = true;
+    s.Sun(East(0), {3, 3, 3});
+    s.layers = {{half}};
+    for (Row& row : s.rows)
+        row.colour = half;
+    CHECK(Near(Seen(*card, s), 0.25f));
+    // One layer in the full sun and one that looks away. Mixed first, they would give 1.
+    s = Square();
+    s.stops = true;
+    s.Sun(East(0), {3, 3, 3});
+    s.layers = {{WHITE, 1, Bump(East(90))}, {WHITE, 0.5f}};
+    CHECK(Near(Seen(*card, s), 0.5f));
+    s.Sky(-4);
+    CHECK(Near(Seen(*card, s), 0));
+    // Fog comes after it.
+    s = Square();
+    s.stops = true;
+    s.numbers.has = FOG;
+    s.light.fogStart = -1e6f; // All of it is fog.
+    Set(s.light.fog, {2, 0, 0});
+    CHECK(Near(Seen(*card, s), 2, 0, 0));
+}
+
+TEST_CASE("on the far ground the light of the sun stops at 1 by itself first, and then the sum")
+{
+    card::Card* card = Here();
+    if (!card)
+        return;
+    // Only a sky that takes light away tells the two apart.
+    Square s;
+    s.stops = true;
+    s.Sun(East(0), {1.5f, 1.5f, 1.5f});
+    s.Sky(-0.4f);
+    CHECK(Near(Seen(*card, s), 1));
+    s.Away(12000);
+    CHECK(Near(Seen(*card, s), 0.6f)); // The far picture as the far ground, or a line would show where they meet.
+    s.isHills = true;
+    CHECK(Near(Seen(*card, s), 0.6f));
+    s.pixel = "hills_mirror_stops.frag";
+    CHECK(Near(Seen(*card, s), 0.6f));
+}
+
+TEST_CASE("lamps count in the light that stops at 1, and glow comes on top of it")
+{
+    card::Card* card = Here();
+    if (!card)
+        return;
+    Square s;
+    s.stops = true;
+    s.Sky(0.3f);
+    s.Sun(East(0), BLACK);
+    s.Shine({0, 0, 5000}, 10000, WHITE);
+    CHECK(Near(Seen(*card, s), 0.8f));
+    s.Shine({0, 0, 5000}, 10000, GREEN);
+    CHECK(Near(Seen(*card, s), 0.8f, 1, 0.8f));
+    s.Sun(East(0), WHITE);
+    CHECK(Near(Seen(*card, s), 1));
+    s.layers[0].glow = {0.5f, 0.25f, 0};
+    CHECK(Near(Seen(*card, s), 1.5f, 1.25f, 1));
+}
+
+TEST_CASE("light stops at 1 after every shadow, and the openings hear what is left")
+{
+    card::Card* card = Here();
+    if (!card)
+        return;
+    Square s;
+    s.stops = true;
+    s.Crowned(1, {0.25f, 0.5f, 1});
+    s.Sun(East(0), {2, 2, 2});
+    CHECK(Near(Seen(*card, s), 0.5f, 1, 1));
+    // The shadow of a program leaves 0.25, 0.5 and 0.75 on the left, and red gets 0.125 more there.
+    const auto make = [](int show, bool hills)
+    {
+        Square o;
+        o.layerRoom = 3;
+        o.lampRoom = 4;
+        o.isHills = hills;
+        o.Sun(East(0), {2, 2, 2});
+        o.pixel = hills ? "opened_hills_stops.frag" : "opened" + std::to_string(show) + "_ground_stops.frag";
+        return o;
+    };
+    for (const bool hills : {false, true})
+        CHECK(Near(Seen(*card, make(0, hills), 2), 0.625f, 1, 1));
+    CHECK(Near(Seen(*card, make(1, false), 2), 0.5f, 1, 1));   // The sun.
+    CHECK(Near(Seen(*card, make(2, false), 2), 0.625f, 1, 1)); // All light.
+    CHECK(Near(Seen(*card, make(3, false), 2), 2));            // What a shadow can take away is still all of it.
 }
 
 TEST_CASE("a lamp falls off in a straight line, and by its angle")

@@ -44,7 +44,7 @@ together, and the order counts. `[point]`
 
 Sun and sky as on things: the way to the sun belongs to the corners. Different are:
 
-- **No shine,** and no upper limit. Never below 0. `[point]` `[own]`
+- **No shine,** and no upper limit, unless the program asks for one: see "Light that stops at 1". Never below 0. `[point]` `[own]`
 - **A lamp falls off in a straight line:** 0.9 at a tenth of its reach, 0.5 at half, 0 at the end. `[point]` The place and right, up and facing are spread
   between the corners, and the way to the lamp is worked out at each pixel and is 1 long there. `[own]`
 - **Glow** of a layer is a picture that is light by itself, times the colour of the layer, times the corner colour. No number of the
@@ -140,6 +140,33 @@ Both pictures lie flat on the world, seen from above; height and slope do not co
   works them out. When the 512 is 0 there is no shadow. `[code]`
 - **On grass** the place is that of the blade, after its turn and the wind, and not that of the root. One tuft can be half in the light. `[point]`
 - The picture of a tuft does not repeat, or there are blades that do not belong there. That holds for all grass. `[card]`
+
+## Light that stops at 1
+
+For a player who has "Bloom" or "None" in place of HDR. It is off unless the program asks for it, and without it nothing changes, to the last bit. It
+is for ground and far ground; whether grass has it is not known. From the describing side, 26 December 2026; the last row of the table follows
+from what it says.
+
+- **On the ground, for each layer:** the sky, the sun after its shadow and what comes on top are added up, and that is held between 0 and 1, for
+  red, green and blue apart. Only then come the corner colour and the colour of the layer.
+- **On the far ground** the light of the sun is held at 1 by itself first, and then the sum. That shows only where the sky takes light away.
+
+| One white layer, no fog: sky | Sun times how it falls | Off | On |
+|---|---|---|---|
+| 0.3, 0.3, 0.3 | 0.5, 0.5, 0.5 | 0.8, 0.8, 0.8 | 0.8, 0.8, 0.8 |
+| 0.4, 0.4, 0.5 | 0.8, 0.6, 0.4 | 1.2, 1.0, 0.9 | 1.0, 1.0, 0.9 |
+| 0, 0.1, 0 | 1.5, 1.5, 1.5 | 1.5, 1.6, 1.5 | 1.0, 1.0, 1.0 |
+| -0.4 | 1.5 | 1.1 | 1.0, and 0.6 on the far ground |
+
+Not measured, so our choice: `[own]`
+
+- **Lamps** are in the sum. A lamp adds nothing where the sun gives 1 already, and many lamps together give no more than 1.
+- **Glow** comes on top and is not held: it is light of the layer itself, and lava has to stand out from the ground in the sun.
+- **The far picture** on a piece does as the far ground, so no line shows where they meet.
+- **The shadow of tree crowns** comes before it, as each shadow of the sun. **Fog** comes after it and is not held.
+
+In the game, with clear weather, 17.7 % of the pixels differed at 12:00 and 0.2 % at 7:00 and 23:00: only slopes that face a high sun get more
+than 1.
 
 ## What Septim adds itself
 
