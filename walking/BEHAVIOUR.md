@@ -59,6 +59,9 @@ What there is in the world, and who stops whom, the game says.
 - **Half on an edge** he rests, lower the further out: 3, 10, 16 and 22 under the top with his middle 4, 8, 12 and 16 past the edge. At 20 he falls.
 - **Slopes.** The speed asked is along the slope. Down 20 degrees he stays on the ground; from 30 degrees on a runner flies off. Standing he
   stays, up to 47 degrees. From 48 to 70 he creeps down, 7 a second; on 80 degrees he falls.
+- **Off the edge of something steep**, where the top behind the edge is too steep to stand on, he does not rest when he asks nothing. He begins to
+  slide within 0.2 seconds, some 8 a second to the side and 12 down, and drops the last 17 to 19 at once. Measured on 26 December 2026 with the
+  player on something 56 high; 10 to 14 a second down is good enough.
 - **Going over an edge** he is still "on the ground" until his middle is some 25 (running) to 30 (walking) past it, while he sinks already.
 - **In the air** his speed goes towards what is asked: a third of the difference is left after 0.1 s, or after 0.8 s when he went over
   an edge without a jump. A ceiling stops the rising at once.

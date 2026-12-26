@@ -429,6 +429,67 @@ struct Known final : Others
 constexpr float TALL = 130;
 } // namespace
 
+TEST_CASE("Off the edge of something steep he slides at once")
+{
+    // A block whose top edge lies 56 high at y = 0. Behind it the top rises, too steep to stand on.
+    const auto block = [](float degrees)
+    {
+        const float a = degrees * 3.14159265f / 180, half = 60;
+        return Box({0, half * (std::cos(a) + std::sin(a)), 56 + half * (std::sin(a) - std::cos(a))}, {100, half, half},
+                   degrees);
+    };
+    for (int rate : RATES)
+    {
+        const auto comesDown = [&](float degrees, float past, float wish)
+        {
+            Stage stage(block(degrees), rate);
+            Person person;
+            person.SetDown({0, -past, 56}, false, 0, {0, 0, -60});
+            std::vector<std::pair<float, Vec>> way;
+            while (stage.time < 6)
+            {
+                const Outcome& now = person.Step(stage.scene.World(), Asks({0, wish, 0}), stage.Frame());
+                if (!way.empty() || now.state == State::Ground)
+                    way.push_back({stage.time, now.place});
+            }
+            return way;
+        };
+        for (float degrees : {48.0f, 52.0f, 60.0f, 70.0f})
+            for (float past : {6.0f, 11.0f, 16.0f})
+            {
+                const auto way = comesDown(degrees, past, 0);
+                const auto& from = way.front();
+                CHECK(from.second.z > 25);
+                for (const auto& [time, place] : way)
+                {
+                    const float since = time - from.first, down = from.second.z - place.z;
+                    // Uneven frames may be a tenth of a second long, and what holds him ends some 25 under the edge.
+                    CHECK(since < 0.2f || down > 10 * (since - 0.2f) || place.z < 0);
+                    CHECK(place.z < 30 || down < 14 * since + 1);
+                }
+                CHECK(std::fabs(way.back().second.z - ON) < 0.1f);
+                // Who pushes on towards it may step up onto it once, but is not lifted again and again.
+                for (float wish : {60.0f, 330.0f})
+                {
+                    float lowest = 1000, up = 0;
+                    for (const auto& [time, place] : comesDown(degrees, past, wish))
+                        if (time > 3)
+                        {
+                            lowest = std::min(lowest, place.z);
+                            up = std::max(up, place.z - lowest);
+                        }
+                    CHECK(up < 5);
+                }
+            }
+        // On a top that he can walk on, he rests as on any edge.
+        for (float degrees : {30.0f, 45.0f})
+        {
+            const auto way = comesDown(degrees, 8, 0);
+            CHECK(std::fabs(way.back().second.z - way.front().second.z) < 1 && way.back().second.z > 30);
+        }
+    }
+}
+
 TEST_CASE("He does not sink into a floor on the line from corner to corner")
 {
     // There the question to Jolt sometimes finds nothing.

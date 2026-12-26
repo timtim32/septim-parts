@@ -26,6 +26,9 @@ constexpr float WIDER = 2.0f;             // What carries him may lie this far o
 constexpr float STEEPEST = 0.2588f; // The cosine of 75 degrees: from there on it is a wall, and he falls along it.
 constexpr float EDGE = 0.767f;      // What is left of his speed on an edge,
 constexpr float CLIMB = 0.66f;      // while he climbs one,
+constexpr float SLIPS_OUT = 7.3f;   // Off the edge of something steep he slides so fast aside,
+constexpr float SLIPS_DOWN = 13.0f; // and down at most: his foot stays on it, and that makes it 12.
+constexpr float SHARP = 3.0f;       // So far beside it the ground lies this much lower than along a slope.
 constexpr float STEEP = 0.8f;       // and down a slope that is too steep to climb.
 constexpr float STEER_JUMP = 0.1f;  // Seconds in the air until a third of the difference to the wish is left,
 constexpr float OVER = 8.6f;        // Over a slope he still counts as on it up to this height,
@@ -190,12 +193,20 @@ public:
         const float steep = Length(uphill);
         float up = 0;
         bool clings = false; // To ground that is too steep: he creeps down, and does not fall.
+        bool sharp = false;  // To the edge of that: he slides off.
         if (!under.edge && steep > 0.01f)
         {
             up = Dot(way, uphill) / steep;
             if (up > 0)
                 way = way - uphill * (up / steep * (under.steep ? 1 : 0.09f * steep * steep));
-            if (under.steep && under.touches && up > -0.1f * Length(way) - 0.01f)
+            if (under.steep && under.touches && up <= 0.01f && Length(under.slips) > 0)
+            {
+                // Off a sharp edge he slides faster. Not who pushes on towards it: he would come back onto it, again
+                // and again.
+                clings = sharp = true;
+                way = way + under.slips * std::max(0.0f, SLIPS_OUT - Dot(way, under.slips));
+            }
+            else if (under.steep && under.touches && up > -0.1f * Length(way) - 0.01f)
             {
                 clings = true;
                 if (up <= 0.01f)
@@ -208,7 +219,9 @@ public:
 
         const float height = ground.found ? HeightOf(ground) : 0;
         float sink = person.speed.z;
-        if (clings)
+        if (sharp)
+            sink = -SLIPS_DOWN;
+        else if (clings)
             sink = up > 0.01f ? 0 : -rules.creep * steep;
         else if (asked)
             sink -= gravity * t;
@@ -1652,6 +1665,7 @@ private:
     void TakeSurface(Hit& hit)
     {
         steepHit = edgeHit = false;
+        slips = {};
         if (hit.normal.z >= walkable)
             return;
         Vec out = Flat(hit.normal) * -1;
@@ -1660,11 +1674,30 @@ private:
         const Hit behind = query.Ray(hit.point + out * 1.0f + Vec{0, 0, 2}, {0, 0, -4});
         edgeHit = behind.found && behind.normal.z >= walkable;
         steepHit = !edgeHit;
+        if (steepHit)
+            slips = OffTheEdge(hit);
+    }
+
+    // Which way he slides off steep ground that ends before his middle, or right beside what his foot meets. Nothing
+    // when it goes on there, as on a mountain.
+    Vec OffTheEdge(const Hit& hit) const
+    {
+        Vec out = Flat(person.feet - hit.point);
+        if (Length(out) < shape.tip)
+            out = Flat(hit.normal);
+        const float length = Length(out), far = std::max(SHARP, length);
+        if (length < 0.01f || hit.normal.z < STEEPEST)
+            return {};
+        out = out * (1 / length);
+        const float slope = std::max(0.0f, Dot(out, hit.normal)) / hit.normal.z;
+        const Vec beside = hit.point + out * far + Vec{0, 0, 2};
+        return query.Ray(beside, {0, 0, -2 - far * slope - SHARP}).found ? Vec() : out;
     }
 
     void Stand(const Hit& ground)
     {
         person.support = {ground.body, ground.id, ground.normal, edgeHit, steepHit};
+        person.support.slips = slips;
         person.onGround = true;
         person.carriedAt = person.feet;
         if (steepHit && ground.normal.z < STEEPEST)
@@ -1711,7 +1744,9 @@ private:
                 return;
             }
         }
+        const Vec off = below.found ? slips : person.support.slips;
         person.support = {hit.body, hit.id, hit.normal, !face, hit.normal.z < walkable};
+        person.support.slips = off;
     }
 
     // What the ground leaves of his speed.
@@ -1848,6 +1883,7 @@ private:
     float mostUp = 1e9f; // From which height on even an edge is a wall.
     bool pushed = false; // Something steep moved him aside while he sank.
     bool edgeHit = false, steepHit = false;
+    Vec slips; // The way off a sharp edge that his foot meets.
 
 public:
     Vec wanted;

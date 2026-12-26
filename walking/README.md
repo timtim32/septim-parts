@@ -69,7 +69,7 @@ for a quarter of a second while the way bends or leads on beside it. Before a pl
 On stairs whose treads are less deep than he is wide, his body meets a step that is still one or two further on. When there is a tread before that step which
 he can reach, and the stair is no steeper than 24 high and 12 deep, he is lifted over it.
 
-On ground that is too steep he slides down and may not jump. Where something holds him there he may, but no higher than from the place where he last stood
+On ground that is too steep he slides down and may not jump. Off the edge of something with such a top he slides faster, unless he pushes on towards it. Where something holds him there he may, but no higher than from the place where he last stood
 well; and where that does not help, he goes back to that place, through what holds him. So nobody stays in a crevice, and nobody climbs a cliff from notch to notch.
 
 Who is inside something is let out at the first step after he was set down, and later when he is in it for half a second and cannot get out sideways. From his middle,
