@@ -481,3 +481,181 @@ From walking to running is not softer: the jolts there belong to running itself.
 5. 30, 60 and 144 steps a second: the shown pose at the same moment within 1 degree.
 6. A block that ends and a blow that starts, in the first three orders of 11.2: no step of either arm larger than now.
 7. How it looks is for the maintainer to say.
+
+## 12. The named animations of a thing
+
+Added on 2026-12-26 from the describing side ("page 3", with a recording of two doors and two levers). Doors, gates,
+traps, levers, chests, statues, spell effects and the 3D things in menus have animations with a name in their own model.
+All of chapters 5, 6 and 8 holds for them; this chapter is a small layer above it: by name, one at a time, and it ends
+by itself. `[counted]` is over all 9,606 models of the game. What has no mark was read by the describing side and not
+measured.
+
+### 12.1 What there is `[counted]`
+
+- 554 models have named animations, 1,028 together: 271 have one, 212 two (such as `Open` and `Close`), 71 three to
+  twelve.
+- 816 play once and 212 loop. All begin at 0, with speed 1 and weight 1. The shortest takes 0.033 s, half of them less
+  than 2 s, the longest 2,317 s. The largest moves 294 things at once.
+- No model has two names that differ in capitals only, but the files write both `Idle` and `idle`. So a name is found
+  without regard to capitals. A name that is not there is no error: nothing happens, and the caller hears so.
+
+### 12.2 Playing one
+
+1. **Play NAME:** everything else on the thing stops at once, in the pose where it is, and NAME starts from its begin,
+   also when it was playing itself. At the first step after the call it is at its begin. What only the old one moved
+   stays where that left it.
+2. **Play NAME over a length:** the thing changes from the pose that it has now. NAME stands at its begin until the
+   change is over, and runs from the step in which it is. `[seen]` With 0.10 s and 0.50 s its own time is 0 for the
+   whole of it.
+3. **Go on with NAME:** from where it was when it was stopped.
+4. **Stand at the begin or the end of NAME:** the pose is there without a step. Nothing plays afterwards and no text key
+   is told. At the end counts as "NAME was the last to finish".
+5. **Stop everything.** The pose stays.
+
+The scripts of the game leave an animation called `Idle` alone when they play another one, so the caller can say which
+one stays. The two share as in chapter 6.2.
+
+### 12.3 The end
+
+- A loop never ends by itself. One that plays once ends at the first step at which its own time is at its end or past
+  it: the thing has the pose of the end exactly, the text keys up to and with the end are told, and then it is off.
+  `[seen]` for the own time. The present program notices the end one or two pictures later.
+- The pose stays for good. It is worked out once, so nothing moves by rounding later.
+- The caller hears of the end once, with the name. The name of the last one to finish is kept until another finishes.
+  One that is stopped before its end does not count.
+- When nothing plays, a step costs nothing.
+
+### 12.4 The clock
+
+- All things in the world share one clock, and things in a menu have one of their own that goes on while the world is
+  paused `[code]`. A step at the same clock changes nothing and tells nothing. `[seen]`
+- Everything in the neighbourhood is stepped in every picture, also what nobody sees `[seen]`: work out a pose only when
+  somebody asks.
+- A thing that was not stepped for a while catches up at its next step, and each text key in between is told once.
+- The clock may go back by an amount for all. The game does that when it passes 16,384 s.
+
+### 12.5 Saves
+
+`[seen]` A door and a lever that were moving, saved and loaded, were where they had been in the save and ended on time.
+
+- A save holds the name of the last one to finish, and for each one that plays its name, its offset against the clock,
+  its state, its own time and where it stands still. After loading, one step at the clock of the save gives the pose
+  again, within 0.001 units and 0.01 degrees, and tells no text key.
+- First the thing stands at the end of the last one to finish, then those that played are set. Where the two move one
+  bone, the one that plays wins. A name that the model does not have is skipped.
+- Whole rounds may be taken off a loop that ran for hours, but 300 s of its past stay.
+- **Particles need a past.** After a load the caller steps from `clock - past` up to but not with the clock, where
+  `past` is the own time, at most 300 s, in steps of `past / 20` but at least 1/60 s. What is yes or no must be right in
+  those steps; poses are not needed.
+
+### 12.6 One body that two clocks move
+
+A horse has an animation that also moves bones of its rider, who has some of their own, each with a `Player` and a
+clock. For one bone: put the animations of both together, take the highest and the next priority of all of them, and
+give each its share as in chapter 6.2.
+
+### 12.7 Cases
+
+T is the clock at the first step after the call, and steps are 1/30 s unless it says otherwise.
+
+| # | What | Must give |
+|---|---|---|
+| 1 | `Open`, once, 2 s | own time 0 at T, 1 at T+1, 2 at T+2; ends in that step, told once; at T+100 the pose of the end, to the last bit |
+| 2 | the same with steps of 0.7 s | 0, 0.7, 1.4, then exactly 2 and ended |
+| 3 | one step of 50 s after the first | the pose of the end, all text keys once and in order, ended |
+| 4 | at T+1 `Close` (1.5 s) | the begin of `Close`; what only `Open` moves stays; `Open` never counts as finished |
+| 5 | `Open` again at T+1 | own time 0; ended once, 2 s after that |
+| 6 | a loop of 3 s at T+3,000,000 | at its begin or end, within 0.001 s; no end told |
+| 7 | `Forward` over 0.5 s from another pose | half-way after 0.25 s; own time 0 until T+0.5; 1 s later 1 |
+| 8 | stand at the end of `Open`, without a step | the pose is there; no text key; the last to finish is `Open` |
+| 9 | stopped at 0.8, "go on" 10 s later | 0.8 at the first step |
+| 10 | 100 steps at one clock | one pose, text keys only in the first |
+| 11 | played, its first step, then none for 5 s of 2 s, then one | ended, all text keys once |
+| 12 | saved at 1.2 of 2, set on a fresh thing at clock 0 or 9,000 | the same pose; it ends 0.8 s later |
+| 13 | the clock goes from 16,384.01 to 512.01 at 0.6 | 0.6 stays, no text key twice, the end after 1.4 s more |
+| 14 | a name in other capitals; a name that is not there | plays; nothing changes and the answer says so |
+| 15 | an animation of one picture, 0.0333 s | ends at the next step or the one after it, never in none |
+| 16 | 10,000 things of which nothing plays | less than 0.05 ms a step together |
+
+## 13. What moves by itself
+
+Added on 2026-12-26 from the describing side ("page 4", with a recording of candles, a torch and a fire). A flame, a
+waterfall, a beam of light, blood that sprays: values that change with the clock, without a named animation. One such
+value is called a **mover** here. Its own time is that of the last paragraph of chapter 5. What has no mark was read by
+the describing side and not measured.
+
+### 13.1 What there is `[counted]`
+
+6,140 movers in 9,606 models. All have speed 1, and none goes backwards or there and back, but mods may have all three.
+
+| What it changes | Movers, models | How it runs |
+|---|---|---|
+| place, turn and size of a bone | 3,509 in 92 | 2,016 have no value and never do anything; nearly all others play once, as the pose before any animation; 3 follow a curve |
+| shift, turn or size of a picture on a surface | 86 in 43 | 38 loop; 35 have length 0; 11 count from their start (blood) |
+| the colour of a surface | 54 in 27 | 30 have length 0, one loops, the others play once |
+| which picture of a row is shown (flames) | 34 in 19 | all loop, 0.1 to 1.15 s |
+| whether it is seen | 48 in 11 | once, 0.03 to 4.2 s |
+| how see-through it is | 15 in 14 | 14 have length 0 |
+| the shares of shapes | 68 in 66 | once, 0 to 3.3 s |
+| particles: on or off, how many, how fast | several hundred | the part `particles` asks the time and the value here |
+
+So most do their work once, in the first step, and never again.
+
+### 13.2 On, off and since when
+
+- **By the clock:** own time = clock · speed + phase, also at the very first step. Two of the same run together.
+- **Since its start:** off until the caller starts it. The first step after that is moment 0 plus the phase. A start may
+  be given a moment on the clock; then it counts from there.
+- **Stop:** the value stays. Started again, one that counts from its start begins at 0, and one by the clock is where
+  the clock says.
+- **Off and on without a start:** one that counts from its start has run on in between.
+- **How long an effect lasts:** the longest `end - begin` of all movers of a thing; without movers there is no answer.
+- **Flames do not flicker together:** the caller draws a number for each flame and sets it as the phase of all its
+  movers. `[seen]` Own time = clock + phase, brought within the length, to 0.0002 s.
+- **The clock set back by an amount for all:** every mover stays where it is, also those by the clock. So the amount is
+  kept. `[seen]` for flames, when a save was loaded.
+
+### 13.3 What the value does
+
+- A track that says nothing: nothing is told, not even in the first step.
+- Number of a picture: value + 0.01, rounded down; at most the last one; a value below 0 gives the last one too.
+  `[code]`
+- Colours: each of the three between 0 and 1. How see-through something is, is not limited.
+- Place on a picture: five separate numbers (shift to the side, shift up, turn, size to the side, size up). A mover
+  changes one.
+- Bones: place, turn and size apart, and only those that are said.
+
+### 13.4 Shapes
+
+A shape in rest and a number of differences, each a list of as many points as the surface has. `[counted]` 173 surfaces,
+1 to 13 lists each, of 4 to some 2,300 points.
+
+- New place of each point = first list + the sum of share · difference. The first always counts fully.
+- A share between -0.001 and 0.001 counts as 0; above 1 and below 0 it counts as it is. One whose track says nothing
+  keeps its last value, and that is 0 before any.
+- Where new surface directions are asked for: for each point the sum of the directions of its triangles, made length 1.
+- When no share has changed since the last time nothing is added up, and the caller hears so.
+
+### 13.5 One step for many
+
+The caller gives the clock and hears which movers have another value than at the last step. The same clock, or another
+one with the same own time, gives nothing. The first step of a mover that has a value always tells it. Things on several
+threads at once, each thing on one thread.
+
+### 13.6 Cases
+
+| # | What | Must give |
+|---|---|---|
+| 1 | loop of 3.3 s, from 0 to -1 in a straight line; clock 1,000 | own time 0.1, value -0.0303 |
+| 2 | the same at 3.3 and at 6.6 | own time 0 |
+| 3 | clock 16,000 | own time 1.6 within 0.001 |
+| 4 | 10 pictures in 0.5 s; phases 0 and 0.25 | always 5 pictures apart |
+| 5 | 2.995, 2.98, 9.7 and 57 of 10 pictures | picture 3, 2, 9 and 9 |
+| 6 | since its start, once, 0.9 s; steps at 100.0 and 100.1; started; 100.2, 100.65, 101.2 | nothing, nothing, 0, 0.45, 0.9; then nothing |
+| 7 | started again at 105, step at 105.03 | 0 |
+| 8 | once, length 0 | its value in the first step, and never again |
+| 9 | colour 1.4, -0.2, 0.5 | 1, 0, 0.5 |
+| 10 | off at 1.0 of a loop of 5 by the clock; on again 1.5 s later | 2.5 |
+| 11 | rest (1,0,0), differences (0,1,0) and (0,0,2), shares 0.3, 0.5, 0.0005 | (1, 0.5, 0) |
+| 12 | the clock from 16,384.2 to 512.2 at own time 0.45 of case 6 | 0.45 stays |
+| 13 | 5,000 movers at rest and 300 loops, one step | less than 0.05 ms; tells exactly 300 |
