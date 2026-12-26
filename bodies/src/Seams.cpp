@@ -50,7 +50,13 @@ bool World::Inside::Covered(const JPH::Body& body, const JPH::Body& other, const
     const JPH::Vec3 middle = body.GetCenterOfMassPosition();
     const Side its{other, hit.mSubShapeID2, hit.mContactPointOn2,
                    -hit.mPenetrationAxis.NormalizedOr(JPH::Vec3::sZero())};
-    if (body.GetPointVelocityCOM(its.point).Dot(its.away) > -COMES * settings.unit)
+    // Coming down on a level top is landing. That is most of all touches, and saves the search below.
+    const JPH::Vec3 down = system.GetGravity();
+    if (its.away.Dot(down) < -SAME_WAY * down.Length())
+        return false;
+    // What lies is pulled into its floor in each half step. That is not coming.
+    const JPH::Vec3 pulled = down * body.GetMotionProperties()->GetGravityFactor() * (STEP / PARTS);
+    if ((body.GetPointVelocityCOM(its.point) - pulled).Dot(its.away) > -COMES * settings.unit)
         return false;
 
     JPH::AABox box = body.GetWorldSpaceBounds();

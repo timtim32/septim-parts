@@ -45,6 +45,8 @@ std::uint64_t Touching::Key(const JPH::Body& a, const JPH::Body& b)
 JPH::ValidateResult Touching::OnContactValidate(const JPH::Body& a, const JPH::Body& b, JPH::RVec3Arg,
                                                 const JPH::CollideShapeResult& hit)
 {
+    if (!a.IsDynamic() || !b.IsStatic()) // Jolt gives what stands still last.
+        return JPH::ValidateResult::AcceptAllContactsForThisBodyPair;
     return inside.Covered(a, b, hit) ? JPH::ValidateResult::RejectContact : JPH::ValidateResult::AcceptContact;
 }
 

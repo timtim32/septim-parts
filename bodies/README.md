@@ -109,7 +109,7 @@ world.AddJoint(knee);
 - **Seams between the pieces of a floor** ([Seams.cpp](src/Seams.cpp)). Jolt looks at a thing with one body at a time, so the edge of the next box pushed back what came rolling over a level floor, and
   threw a roll up to 99 units high. Now a touch does not count when the piece that is touched lies wholly under the plane on which the thing already lies: what lies on a plane is above it everywhere, so
   that piece cannot be in its way. What stands out by more than 0.1 is a real edge. When each of two pieces is under the plane of the other, as on a ridge, both hold. Only what runs into a piece at more than one unit a second by going along
-  is looked at, so what lies still costs nothing. A floor of boxes gives the same way as one of one piece, to the last digit for the roll. Not covered: a floor that bends upwards at a seam, where the next piece does rise over the plane.
+  is looked at, and not what comes down on a level top, so what lies still costs nothing. A floor of boxes gives the same way as one of one piece, to the last digit for the roll. Not covered: a floor that bends upwards at a seam, where the next piece does rise over the plane.
 - **The rounding** goes around a hull by moving each of its faces out, and so it does with a box that is thinner than its rounding: with square corners one arrow in nine stayed on its narrow edge. Triangles get theirs when something touches them ([Rounding.h](src/Rounding.h)), because those of
   Jolt have none. It is meant for something small, as the 0.7 of the files. `Ray` and `Sweep` find the triangle itself, without it.
 - **The hand** is a spring that is worked out from where it will be after the step, so that it never swings up, whatever its strength. A held thing loses
