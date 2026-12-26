@@ -114,7 +114,7 @@ void Thing::MoveChildren() noexcept
             child->Put(PLACE_OLD);
             SetChildWaits(i, true);
         }
-    if (from == From::Own)
+    if (row.Filled() == 0 || isAroundPlace)
         Put(BALL_OLD);
 }
 
@@ -159,38 +159,54 @@ void Thing::SetWorldBall(const Ball& to) noexcept
     if (ball == to)
         return;
     ball = to;
-    Put(BALL_NEWS);
+    Put(row.Filled() > 0 ? BALL_NEWS | BALL_OLD : BALL_NEWS);
     TellParents();
 }
 
-void Thing::SetBallFromChildren() noexcept
+void Thing::SetBallAroundPlace(bool to) noexcept
 {
-    if (from == From::Children)
+    if (isAroundPlace == to)
         return;
-    from = From::Children;
+    isAroundPlace = to;
     Put(BALL_OLD);
     TellParents();
+}
+
+bool Thing::FollowBody(const core::Matrix& turn, const core::Point3& move) noexcept
+{
+    constexpr float TURN = 0.001f, MOVE = 0.01f;
+    const auto isOff = [](const core::Point3& a, const core::Point3& b, float most)
+    { return std::fabs(a.x - b.x) > most || std::fabs(a.y - b.y) > most || std::fabs(a.z - b.z) > most; };
+    if (!isOff(move, world.move, MOVE) && !isOff(turn.Row(0), world.turn.Row(0), TURN) &&
+        !isOff(turn.Row(1), world.turn.Row(1), TURN) && !isOff(turn.Row(2), world.turn.Row(2), TURN))
+        return false;
+    ReplaceWorldPlace({turn, move, world.size});
+    return true;
 }
 
 void Thing::MakeBall() noexcept
 {
     Drop(BALL_OLD);
     Ball made{ball.middle, 0};
-    if (from == From::World)
-        return;
-    if (from == From::Own)
-        made = world * own;
-    else if (Has(ONE_CHILD))
+    if (Has(ONE_CHILD))
     {
         const Thing* const child = Child(shown);
         if (child == nullptr)
             return;
         made = child->ball;
     }
-    else
+    else if (row.Filled() > 0)
+    {
         for (const Held<Thing>& child : row)
             if (child && child->ball.radius != 0)
                 made = made.radius != 0 ? core::Join(made, child->ball) : child->ball;
+    }
+    else if (from == From::World)
+        return;
+    else if (own.radius != 0)
+        made = world * own;
+    if (isAroundPlace && made.radius != 0)
+        made = {world.move, Length(made.middle - world.move) + made.radius};
     if (made == ball)
         return;
     ball = made;
@@ -312,59 +328,89 @@ void Thing::Add(Held<Mover> mover) noexcept
 {
     if (!mover)
         return;
-    movers.Add(std::move(mover));
-    Wake();
+    movers.Add({std::move(mover), true});
+    Put(AWAKE);
+    TellParents();
 }
 
 void Thing::Remove(const Mover& mover) noexcept
 {
     for (std::uint32_t i = 0; i < movers.Size(); ++i)
-        if (movers[i].Get() == &mover)
+        if (movers[i].mover.Get() == &mover)
         {
-            const Held<Mover> old = movers.RemoveAtInOrder(i);
+            const Working old = movers.RemoveAtInOrder(i);
             return;
         }
 }
 
+void Thing::Wake(const Mover& mover) noexcept
+{
+    for (std::uint32_t i = 0; i < movers.Size(); ++i)
+        if (movers[i].mover.Get() == &mover)
+        {
+            movers[i].isAwake = true;
+            Put(AWAKE);
+        }
+    TellParents();
+}
+
 void Thing::Wake() noexcept
 {
-    Put(AWAKE);
+    for (std::uint32_t i = 0; i < movers.Size(); ++i)
+    {
+        movers[i].isAwake = true;
+        Put(AWAKE);
+    }
     TellParents();
 }
 
 // The pass.
 
+// `ask` gets each mover in order, and says whether it wants another turn. It may add and remove movers, also itself.
+template <typename Ask> void Thing::EachMover(Ask ask) noexcept
+{
+    for (std::uint32_t i = 0; i < movers.Size();)
+    {
+        const Held<Mover> mover = movers[i].mover;
+        const bool again = ask(*mover, i);
+        if (i < movers.Size() && movers[i].mover == mover)
+        {
+            movers[i].isAwake = movers[i].isAwake || again;
+            ++i;
+        }
+    }
+    Drop(AWAKE);
+    for (const Working& w : movers)
+        if (w.isAwake)
+            Put(AWAKE);
+}
+
 // All that comes before the children. False when the branch is left out.
 bool Thing::Begin(const Pass& pass) noexcept
 {
-    // A mover may add and remove movers, also itself.
-    const auto each = [this](auto&& ask)
-    {
-        for (std::uint32_t i = 0; i < movers.Size();)
-        {
-            const Held<Mover> mover = movers[i];
-            ask(*mover);
-            if (i < movers.Size() && movers[i] == mover)
-                ++i;
-        }
-    };
     if (pass.time != 0)
     {
         bool isOut = false;
-        each([&](Mover& m) { isOut = isOut || m.LeavesOut(*this, pass); });
+        EachMover(
+            [&](Mover& m, std::uint32_t)
+            {
+                isOut = isOut || m.LeavesOut(*this, pass);
+                return false;
+            });
         if (isOut)
             return false;
     }
     Put(PASSING);
     next = 0;
     if (pass.moves && Has(AWAKE))
-    {
-        Drop(AWAKE);
-        bool again = false;
-        each([&](Mover& m) { again = m.Move(*this, pass) || again; });
-        if (again)
-            Put(AWAKE);
-    }
+        EachMover(
+            [&](Mover& m, std::uint32_t at)
+            {
+                if (!movers[at].isAwake)
+                    return false;
+                movers[at].isAwake = m.AsksAlways();
+                return m.Move(*this, pass);
+            });
     const Placement before = world;
     if (Has(PLACE_OLD))
     {
@@ -376,11 +422,8 @@ bool Thing::Begin(const Pass& pass) noexcept
     if (movers.Size() > 0)
     {
         Put(PLACING);
-        bool again = false;
-        each([&](Mover& m) { again = m.Placed(*this, pass) || again; });
+        EachMover([&](Mover& m, std::uint32_t) { return m.Placed(*this, pass); });
         Drop(PLACING);
-        if (again)
-            Put(AWAKE);
     }
     if (world != before)
         MoveChildren();

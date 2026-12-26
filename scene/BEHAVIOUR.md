@@ -1,9 +1,9 @@
 # Scene: what the part must do, and how it is made
 
-Written by the builder in own words, after page 1 of the describing side (26 December 2026). Where the two differ, that page counts.
+Written by the builder in own words, after pages 1 and 2 of the describing side (26 December 2026). Where they differ from this one, they count.
 
 Marks: `[code]` found in the present program by the describing side, `[own]` our choice. Without a mark: `[code]`. Nothing is measured yet.
-How many things there are, how many move and what it may cost comes with page 2.
+How many things there are, how many move and what it may cost is not known yet.
 
 Everything in the game world hangs in one tree: things under things. The part keeps the places and the balls right, and later says what a camera
 sees. It draws nothing and has no global state. The mathematics is that of [core](../core).
@@ -41,17 +41,26 @@ A pass goes over a branch that the game picks, at a time that the game gives. Fo
 Then the balls of all above are made again where something changed. The world places above stay.
 
 - A replaced place lasts until the next pass over that thing, which works it out anew and asks again.
+- **A body of the physics** is held against the place that this pass has just worked out. When one number of the turn is more than 0.001 off, or
+  one of the move more than 0.01, both are replaced. Otherwise both stay, so what rests does not shiver with its body. The size stays. A body
+  may also change the own place; the next pass starts from there.
+- A mover may take out children of its own thing at its turn, before the pass goes down to them. They then really end. Its own thing, and one
+  above it, stay until the pass is over: refused.
+- **The time** goes to the movers as it came: 0, twice the same, or back. Whether movers run is said apart from the time, also at 0.
+- **A mover that stopped** is not asked again until somebody says that it goes on. That may come from another mover in a pass, and in a branch
+  that does not hang yet. One that must look for itself whether there is work is asked in every pass.
 - A mover may say "leave this branch out". It is not asked at time 0. What is left out keeps its ball, which still counts, and nothing that
   waited there is lost.
 - Hidden changes nothing in a pass.
 
 ## Balls
 
-- A thing with a ball of its own: that ball, placed in the world. Or a mover gives the ball in the world, as for grass, particles and bent
-  shapes.
-- Otherwise: the balls of the children joined, by number. The first is copied. A child with radius 0 does not count, a hidden one does.
+- A thing without children: a ball of its own, placed in the world. Or one that is given in the world, as for grass, particles and bent shapes.
+- A thing with children always has the balls of the children joined, by number. One that is set by hand lasts until the next pass.
+  The first is copied. A child with radius 0 does not count, a hidden one does.
 - When no child counts the radius is 0 and the middle stays as it was.
 - A thing that shows one child has the ball of that child. Without a chosen child the ball stays as it was. Only the chosen child gets a pass.
+- What turns to the camera: its middle is its own place, and it holds the ball of the children however they are turned.
 - Hiding, hanging and taking out change no ball before the next pass.
 
 ## Children
@@ -92,7 +101,7 @@ it waits. Each thing has one bit for each of its children that says whether that
 - When a world place comes out other than it was, all children wait. When it comes out the same, nothing below needs to know.
 - When a ball comes out other than it was, the parent makes its ball again. Otherwise it stops there.
 - What was not visited still waits, because the bit goes off only when the work is done.
-- A mover says after each turn whether it wants another one. After it said no, somebody has to call `Wake`.
+- A mover says after each turn whether it wants another one. After it said no, somebody has to call `Wake`, for it or for all of the thing.
 - **Never memory:** the bits grow when a child is hung, not in a pass.
 
 What changes during a pass: a thing that comes later in the order is done in this pass, one that was done already in the next. What is just

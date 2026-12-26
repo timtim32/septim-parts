@@ -38,7 +38,8 @@ door->Add(Held<Mover>(new Swings));
 ```
 
 - **A mover that stopped needs `Wake`** to go on. It is the one thing that a caller can forget.
-- **`ReplaceWorldPlace`** holds until the next pass, so a mover that replaces a place does so in every pass, in `Placed`.
+- **`ReplaceWorldPlace`** holds until the next pass, so a mover that replaces a place does so in every pass, in `Placed`. For a body
+  of the physics there is `FollowBody`.
 - **Nothing in a pass asks for memory**, but a mover that hangs something does.
 
 ## Checked

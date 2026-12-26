@@ -6,6 +6,7 @@
 #include "septim/core/Threads.h"
 #include "septim/scene/Thing.h"
 
+#include <cmath>
 #include <cstddef>
 #include <cstdint>
 #include <cstring>
@@ -42,9 +43,11 @@ struct Told final : Mover
 {
     std::function<bool(const Thing&, const Pass&)> leavesOut;
     std::function<bool(Thing&, const Pass&)> move, placed;
+    bool asksAlways = false;
     bool LeavesOut(const Thing& t, const Pass& p) noexcept override { return leavesOut && leavesOut(t, p); }
     bool Move(Thing& t, const Pass& p) noexcept override { return move && move(t, p); }
     bool Placed(Thing& t, const Pass& p) noexcept override { return placed && placed(t, p); }
+    bool AsksAlways() const noexcept override { return asksAlways; }
 };
 Told& Tell(Thing& thing)
 {
@@ -116,9 +119,15 @@ TEST_CASE("ball: of its own, given in the world, and of the only child that is s
     thing->SetWorldBall({{7, 7, 7}, 7});
     Update(*top, {});
     CHECK(SameBits(top->WorldBall(), Ball{{7, 7, 7}, 7}));
-    thing->SetBallFromChildren();
+    // With children the ball is theirs, and one that is set by hand lasts until the next pass.
+    thing->Hang(Shape(At(1), 1));
     Update(*top, {});
-    CHECK_EQ(top->WorldBall().radius, 0.0f);
+    const Ball theirs = thing->Child(0)->WorldBall();
+    CHECK(SameBits(top->WorldBall(), theirs));
+    thing->SetWorldBall({{7, 7, 7}, 70});
+    CHECK_EQ(thing->WorldBall().radius, 70.0f);
+    Update(*top, {});
+    CHECK(SameBits(thing->WorldBall(), theirs) && SameBits(top->WorldBall(), theirs));
 
     const Held<Thing> near = Shape(At(1), 1), far = Shape(At(2), 2);
     const Held<Thing> one = Thing::Make();
@@ -260,8 +269,6 @@ TEST_CASE("pass (check 5): ten thousand over what stands still change no bit and
                                      {number(200), number(200), number(200)},
                                      1 + number(0.2f)},
                                     i % 3 == 0 ? 5.0f : 0.0f);
-        if (i % 3 != 0)
-            t->SetBallFromChildren();
         all[random() % all.size()]->Hang(t);
         all.push_back(t);
     }
@@ -414,6 +421,135 @@ TEST_CASE("pass: a replaced world place goes to the children, and lasts until th
     CHECK(body->WorldPlace() == At(0) && below->WorldPlace() == At(1) && !top->Waits());
 }
 
+TEST_CASE("pass: a thing follows its body when that is far enough off, in turn and move together")
+{
+    const Held<Thing> top = Thing::Make(), thing = Shape(At(5, 0, 0, 3), 1);
+    top->Hang(thing);
+    Placement body = At(0);
+    bool isFar = false;
+    Tell(*thing).placed = [&](Thing& self, const Pass&)
+    {
+        isFar = self.FollowBody(body.turn, body.move);
+        return true;
+    };
+    const auto pass = [&](const Placement& to)
+    {
+        body = to;
+        Update(*top, {});
+        return isFar;
+    };
+    const Matrix little = AboutZ(0.0009f), much = AboutZ(0.0011f);
+    // Within the limits it has the place from its own place, to the bit.
+    CHECK(!pass({little, {5.009f, -0.009f, 0.009f}, 1}) && SameBits(thing->WorldPlace(), At(5, 0, 0, 3)));
+    // One of them is enough for both, and the size stays.
+    CHECK(pass({little, {5, 0.011f, 0}, 1}) && SameBits(thing->WorldPlace(), Placement{little, {5, 0.011f, 0}, 3}));
+    CHECK(pass({much, {5.009f, 0, 0}, 1}) && SameBits(thing->WorldPlace(), Placement{much, {5.009f, 0, 0}, 3}));
+    CHECK_EQ(thing->WorldBall().radius, 3.0f);
+    // It is held against what this pass works out, and not against the pass before.
+    CHECK(pass({Identity(), {9, 0, 0}, 1}) && pass({Identity(), {9.005f, 0, 0}, 1}));
+    CHECK(thing->WorldPlace().move.x == 9.005f);
+    CHECK(!pass(At(5.005f)) && SameBits(thing->WorldPlace(), At(5, 0, 0, 3)));
+}
+
+TEST_CASE("pass: a mover that stopped is not asked until it is woken, and one that asks always is")
+{
+    const Held<Thing> top = Thing::Make(), t = Thing::Make(), later = Thing::Make();
+    top->Hang(t);
+    top->Hang(later);
+    std::string order;
+    Told* m[4];
+    for (int i = 0; i < 4; ++i)
+    {
+        m[i] = &Tell(i < 3 ? *t : *later);
+        m[i]->move = [&, i](Thing&, const Pass& pass)
+        {
+            order += static_cast<char>('0' + i);
+            return pass.time < 0;
+        };
+    }
+    m[1]->asksAlways = true;
+    Update(*top, {});
+    CHECK_EQ(order, "0123");
+    order.clear();
+    Update(*top, {5});
+    CHECK_EQ(order, "1");
+    order.clear();
+    // Woken from a pass, one that comes later in it and one that was there already.
+    m[1]->move = [&](Thing&, const Pass&)
+    {
+        order += '1';
+        t->Wake(*m[0]);
+        later->Wake(*m[3]);
+        return false;
+    };
+    Update(*top, {6});
+    CHECK_EQ(order, "13");
+    order.clear();
+    m[1]->move = nullptr;
+    Update(*top, {7});
+    CHECK_EQ(order, "0");
+    // Time may stand still and go back, and movers run at time 0.
+    std::vector<float> times;
+    m[1]->move = [&](Thing&, const Pass& pass)
+    {
+        times.push_back(pass.time);
+        return false;
+    };
+    for (const float time : {8.0f, 8.0f, 0.0f, 3.0f})
+        Update(*top, {time});
+    CHECK(times == (std::vector<float>{8, 8, 0, 3}));
+}
+
+TEST_CASE("pass: a mover takes out children of its own thing before the pass goes down to them")
+{
+    const Held<Thing> top = Thing::Make(), sparks = Thing::Make();
+    top->Hang(sparks);
+    int ended = 0, turns = 0;
+    struct Counts final : Mover
+    {
+        Counts(int& e, int& t) : ended(e), turns(t) {}
+        ~Counts() override { ++ended; }
+        bool Move(Thing&, const Pass&) noexcept override { return ++turns > 0; }
+        int &ended, &turns;
+    };
+    for (int i = 0; i < 4; ++i)
+    {
+        const Held<Thing> spark = Shape(At(static_cast<float>(10 * i)), 1);
+        spark->Add(Held<Mover>(new Counts(ended, turns)));
+        sparks->Hang(spark);
+    }
+    Update(*top, {1});
+    CHECK_EQ(turns, 4);
+    Tell(*sparks).move = [&](Thing& self, const Pass&)
+    {
+        self.TakeOut(0);
+        self.TakeOut(3);
+        self.Hang(Shape(At(100), 1));
+        return false;
+    };
+    Update(*top, {2});
+    CHECK(ended == 2 && turns == 6);
+    CHECK(sparks->Child(0) == nullptr && sparks->Child(3)->WorldPlace() == At(100));
+    CHECK(SameBits(top->WorldBall(), Join(Join({{10, 0, 0}, 1}, {{20, 0, 0}, 1}), {{100, 0, 0}, 1})));
+}
+
+TEST_CASE("ball: of what turns to the camera, around its own place")
+{
+    const Held<Thing> top = Thing::Make(), plate = Thing::Make();
+    top->Hang(plate);
+    plate->SetPlace(At(10));
+    plate->Hang(Shape(At(3), 1));
+    plate->SetBallAroundPlace(true);
+    Update(*top, {});
+    CHECK(SameBits(plate->WorldBall(), Ball{{10, 0, 0}, 4}));
+    plate->SetPlace({AboutZ(2), {10, 0, 0}, 1});
+    Update(*top, {});
+    CHECK(plate->WorldBall().middle == (Point3{10, 0, 0}) && std::fabs(plate->WorldBall().radius - 4) < 1e-5f);
+    plate->SetBallAroundPlace(false);
+    Update(*top, {});
+    CHECK_EQ(top->WorldBall().radius, 1.0f);
+}
+
 TEST_CASE("pass: a child that turns its parent, and has the others updated again")
 {
     const Held<Thing> top = Thing::Make(), head = Thing::Make();
@@ -509,8 +645,11 @@ TEST_CASE("pass: many random changes, against one that works out everything")
                 if (c.radius != 0)
                     b = b.radius != 0 ? Join(b, c) : c;
             }
+        bool isGroup = false;
+        for (std::uint32_t i = 0; i < t.Children(); ++i)
+            isGroup = isGroup || t.Child(i) != nullptr;
         for (std::size_t i = 0; i < all.size(); ++i)
-            if (all[i].Get() == &t && radius[i] != 0)
+            if (!isGroup && all[i].Get() == &t && radius[i] != 0)
                 b = {here.move, radius[i] * here.size};
         wrong += b.radius != t.WorldBall().radius || (b.radius != 0 && !(b.middle == t.WorldBall().middle));
     };

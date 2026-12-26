@@ -32,8 +32,8 @@ struct Pass
 // memory. Inside a pass a mover may call it for another branch; for a thing that is being passed over it does nothing.
 void Update(Thing& top, const Pass& pass) noexcept;
 
-// Takes part in the pass over one thing. It may change any place, and hang things. It cannot take out what is being
-// passed over: its own thing and all above that.
+// Takes part in the pass over one thing. It may change any place, hang things, and take out things, also the children
+// of its own thing. It cannot take out what is being passed over: its own thing and all above that.
 class Mover
 {
 public:
@@ -44,11 +44,14 @@ public:
 
     // True leaves out the thing and all below it. Not asked at time 0.
     virtual bool LeavesOut(const Thing&, const Pass&) noexcept { return false; }
-    // Before the world place is worked out. True: it wants a turn in the next pass too.
+    // Before the world place is worked out. True: it wants a turn in the next pass too. After false it is not asked
+    // again until somebody calls Thing::Wake. The time is that of the pass: it may be 0, stand still or go back.
     virtual bool Move(Thing&, const Pass&) noexcept { return false; }
     // After it, and before the children: the moment for ReplaceWorldPlace and SetWorldBall. Also in a pass without
     // moves. True as above.
     virtual bool Placed(Thing&, const Pass&) noexcept { return false; }
+    // True for one that has to look for itself whether there is work: it gets a turn in every pass.
+    virtual bool AsksAlways() const noexcept { return false; }
 
     void Hold() noexcept { holders.Add(); }
     void LetGo() noexcept
@@ -78,11 +81,18 @@ public:
 
     // Holds until the next pass over this thing. The children follow when a pass comes by them.
     void ReplaceWorldPlace(const Placement& to) noexcept;
+    // For a body of the physics, in Mover::Placed. When any number of the turn is more than 0.001 off, or one of the
+    // move more than 0.01, both are replaced and the answer is yes. Otherwise the thing keeps the place that was
+    // worked out, so it does not shiver with the body. The size stays.
+    bool FollowBody(const core::Matrix& turn, const core::Point3& move) noexcept;
 
-    // Where the ball comes from; as it is made, from the children. The parents follow in the next pass.
+    // Where the ball comes from. A thing with children has it from them, whatever is said here: a ball that is set by
+    // hand lasts until the next pass. The parents follow in the next pass.
     void SetBall(const Ball& own) noexcept;     // In the space of the thing. It goes along with the thing.
     void SetWorldBall(const Ball& to) noexcept; // As it is, until another one is set.
-    void SetBallFromChildren() noexcept;
+    // For what turns to the camera: the ball of the children is made larger, around the place of the thing itself, so
+    // that it holds them however they are turned.
+    void SetBallAroundPlace(bool to) noexcept;
 
     bool IsHidden() const noexcept { return (marks & HIDDEN) != 0; }
     void SetHidden(bool to) noexcept // Changes no ball and no place.
@@ -118,8 +128,10 @@ public:
     void Add(Held<Mover> mover) noexcept;
     void Remove(const Mover& mover) noexcept;
     std::uint32_t Movers() const noexcept { return movers.Size(); }
-    Mover& MoverAt(std::uint32_t at) const noexcept { return *movers[at]; }
-    // The movers get a turn in the next pass, whatever they said before.
+    Mover& MoverAt(std::uint32_t at) const noexcept { return *movers[at].mover; }
+    // It, or all of them, get a turn in the next pass, whatever they said before. In a pass: in this one, when it did
+    // not come by yet.
+    void Wake(const Mover& mover) noexcept;
     void Wake() noexcept;
     // Whether a pass has anything to do here or below.
     bool Waits() const noexcept;
@@ -141,11 +153,15 @@ private:
         PLACING = 64,    // The world place is not final yet, so the children wait.
         ONE_CHILD = 128, // Only the child `shown`.
     };
-    enum class From : std::uint8_t
+    enum class From : std::uint8_t // For a thing without children.
     {
-        Children,
         Own,
         World
+    };
+    struct Working
+    {
+        Held<Mover> mover;
+        bool isAwake;
     };
 
     Thing() = default;
@@ -162,6 +178,7 @@ private:
     void MoveChildren() noexcept;
     bool CanTake(const Held<Thing>& child) const noexcept;
     std::uint32_t PutAt(std::uint32_t at, Held<Thing> child) noexcept;
+    template <typename Ask> void EachMover(Ask ask) noexcept;
     bool Begin(const Pass& pass) noexcept;
     void MakeBall() noexcept;
     void End() noexcept;
@@ -175,12 +192,13 @@ private:
     Thing* parent = nullptr; // While a thing ends: the next one that ends.
     core::Array<Held<Thing>> row;
     core::Set<std::uint64_t> waiting; // A bit for each number of the row.
-    core::Set<Held<Mover>> movers;
+    core::Set<Working> movers;
     std::uint32_t waitingBelow = 0; // Bits that are on.
     std::uint32_t shown = NOWHERE;
     std::uint32_t next = 0; // During a pass: the first number that was not looked at.
     std::uint8_t marks = PLACE_OLD;
-    From from = From::Children;
+    From from = From::Own;
+    bool isAroundPlace = false;
 };
 } // namespace scene
 } // namespace septim
