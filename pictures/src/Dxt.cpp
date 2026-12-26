@@ -68,7 +68,7 @@ void PutWord(std::uint8_t* b, unsigned v)
 int Whole(float v, int most) { return static_cast<int>(std::clamp(v, 0.0f, static_cast<float>(most)) + 0.5f); }
 
 // How often the ends of a block are worked out again with the steps that the points took.
-constexpr int AGAIN = 2;
+constexpr int AGAIN = 3;
 
 struct Vec
 {
@@ -184,30 +184,20 @@ void Try(const Colours& points, unsigned first, unsigned second, bool holes, Fit
     fit.error = Sum(off);
 }
 
-// The two ends that fit best when every point keeps its step.
-bool Better(const Colours& points, const Sixteen& steps, bool holes, Vec& first, Vec& second)
+// The two ends that fit best when every point keeps its step. The points are given from their mean, so that their sum
+// is 0: then it is the straight line through them, with the steps as the places along it.
+bool Better(const Colours& points, const Vec& mean, const Sixteen& steps, bool holes, Vec& first, Vec& second)
 {
-    const float share = 1 / StepsOf(holes);
-    Sixteen s, t;
+    Sixteen s;
     for (int i = 0; i < 16; ++i)
-    {
-        s[i] = steps[i] * share * points.there[i];
-        t[i] = points.there[i] - s[i];
-    }
-    const float aa = Sum(s, s), ab = Sum(s, t), bb = Sum(t, t);
-    const float whole = aa * bb - ab * ab;
-    if (!(whole > 1e-3f))
-        return false; // All points have one colour.
-    const float f = 1 / whole;
-    const auto solve = [&](const Sixteen& v, float& one, float& other)
-    {
-        const float a = Sum(s, v), b = Sum(t, v);
-        one = (a * bb - b * ab) * f;
-        other = (b * aa - a * ab) * f;
-    };
-    solve(points.r, first.r, second.r);
-    solve(points.g, first.g, second.g);
-    solve(points.b, first.b, second.b);
+        s[i] = steps[i] * points.there[i];
+    const float sum = Sum(s), whole = points.count * Sum(s, s) - sum * sum;
+    if (!(whole > 0.5f)) // It is a whole number.
+        return false;    // All points have one colour.
+    const float up = (StepsOf(holes) * points.count - sum) / whole, down = sum / whole;
+    const float r = Sum(s, points.r), g = Sum(s, points.g), b = Sum(s, points.b);
+    first = {mean.r + r * up, mean.g + g * up, mean.b + b * up};
+    second = {mean.r - r * down, mean.g - g * down, mean.b - b * down};
     return true;
 }
 
@@ -216,7 +206,8 @@ void PackColours(const Colours& points, bool holes, Fit& fit)
     const float share = 1 / points.count;
     const Vec mean{Sum(points.r, points.there) * share, Sum(points.g, points.there) * share,
                    Sum(points.b, points.there) * share};
-    Sixteen r, g, b;
+    Colours from = points; // The mean.
+    Sixteen &r = from.r, &g = from.g, &b = from.b;
     for (int i = 0; i < 16; ++i)
     {
         r[i] = (points.r[i] - mean.r) * points.there[i];
@@ -261,12 +252,12 @@ void PackColours(const Colours& points, bool holes, Fit& fit)
         const float scale = StepsOf(holes) / (most - least);
         for (int i = 0; i < 16; ++i)
             fit.steps[i] = static_cast<float>(static_cast<int>((at[i] - least) * scale + 0.5f));
-        Better(points, fit.steps, holes, first, second);
+        Better(from, mean, fit.steps, holes, first, second);
     }
     Try(points, Narrow(first), Narrow(second), holes, fit);
     for (int i = 0; i < AGAIN && fit.error > 0; ++i)
     {
-        if (!Better(points, fit.steps, holes, first, second))
+        if (!Better(from, mean, fit.steps, holes, first, second))
             break;
         const unsigned one = Narrow(first), other = Narrow(second);
         if ((one == fit.first && other == fit.second) || (one == fit.second && other == fit.first))

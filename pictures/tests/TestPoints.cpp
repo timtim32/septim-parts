@@ -225,6 +225,54 @@ TEST_CASE("points: packing DXT stays near, and holes stay where they are")
     CHECK_EQ(Furthest(Again(*p), edge, 3, 3), 0);
 }
 
+TEST_CASE("points: the ends of a block of DXT fit its colours, with holes and without")
+{
+    // Blocks around a line between two colours, with more and more grain.
+    Chance next;
+    const auto chance = [&](int below) { return static_cast<int>(next() >> 8) % below; };
+    for (const bool holes : {false, true})
+    {
+        double off = 0, count = 0;
+        for (int i = 0; i < 4000; ++i)
+        {
+            int one[3], other[3];
+            for (int c = 0; c < 3; ++c)
+            {
+                one[c] = chance(256);
+                other[c] = chance(256);
+            }
+            const int grain = 1 + i % 40;
+            Bytes points(64, 255);
+            for (std::size_t k = 0; k < 16; ++k)
+            {
+                const int along = chance(101);
+                for (std::size_t c = 0; c < 3; ++c)
+                    points[4 * k + c] = static_cast<std::uint8_t>(std::clamp(
+                        (one[c] * along + other[c] * (100 - along)) / 100 + chance(2 * grain + 1) - grain, 0, 255));
+                if (holes && chance(4) == 0)
+                    points[4 * k + 3] = 0;
+            }
+            const auto p = Pack(points, 4, 4, Format::Dxt1);
+            REQUIRE(p);
+            const Bytes again = Again(*p);
+            std::size_t moved = 0;
+            for (std::size_t k = 0; k < 16; ++k)
+            {
+                moved += again[4 * k + 3] != points[4 * k + 3];
+                for (std::size_t c = 0; c < 3 && points[4 * k + 3]; ++c)
+                {
+                    const double d = int{again[4 * k + c]} - int{points[4 * k + c]};
+                    off += d * d;
+                    count += 1;
+                }
+            }
+            CHECK_EQ(moved, 0u);
+        }
+        // What the packer gave before 26 December 2026. [measured]
+        CHECK(std::sqrt(off / count) < (holes ? 13.959 : 12.813));
+    }
+}
+
 TEST_CASE("points: a whole picture, and what is refused")
 {
     // A volume, a cube and levels: everything is turned, and stands in memory of its own.
