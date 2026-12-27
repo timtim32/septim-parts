@@ -85,6 +85,8 @@ All `[file]`. The number is how many files show it.
 - **Other keys** are kept as the file has them: time, value, and for the types 2 and 3 what shapes the curve. A quaternion has no
   tangents, whatever its type. The files use types 1 to 5; 5 only for single numbers and yes or no. `[niflib]`, `[file]`
 - **Points of 16 bits** in `NiBSplineData`: value = bias + factor * point / 32767. `[niflib]`
+- **A curve that is not there** has the offset 65535 in a packed interpolator: 35,076 places, 42,949 sizes and 697 turns in the 1,843 animation files. Then
+  the fixed value of the interpolator counts. 0xffffffff does not occur, and is taken in the same way. `[file]`, `[own]`
 - **The names in a sequence** (which node, which controller) stand in a `NiStringPalette` from 10.2.0.0. The reader looks
   them up. The longest has 41 letters; the reader stops at 1024. `[file]`, `[own]`
 - **Collision** is in the units of the physics: 7 units of the model are 1 there. `[niflib]` More under
@@ -112,6 +114,32 @@ All `[file]`. The number is how many files show it.
   - **3 repeats both ways.** Three pictures of one room, held beside the game's: where repeating matters they are 0.3 to 1.8 of 255
     off with it, and 9 to 13 without it across, down or both. `[measured]`
   - Which of the two bits is which is not proved: one shape has 2, and it goes past the edge across only, which fits; none has 1. `[file]`
+
+## What moves
+
+Counted in the models and animation files of the game, of Knights of the Nine and of the horse armour. [moving-models](../moving-models) rests on it.
+
+- **The flags of a controller:** bits 1 and 2 say what happens at the end: 0 starts again, 2 stays. Bit 3: it runs by the clock of the game. Bit 0, only seen
+  without bit 3: it counts from the moment it is started. Bit 5: a named animation leads it. The values are 5, 8, 12, 37, 40 and 44, and no others.
+  `[file]` That these are the ways to run is chapter 5 of `animation/BEHAVIOUR.md`; which bit is which was found by counting which controllers a
+  named animation leads and which run alone. `[measured]`
+- **The names in a sequence** say what a track steers. The node or shape has the first; the last two differ from kind to kind: `[file]`
+
+  | Controller | First text | Second text |
+  |---|---|---|
+  | `NiMaterialColorController` | `AMB`, `SPEC` or `SELF_ILLUM`, for the values 0, 2 and 3 of `color`. 1 has no name in these files | |
+  | `NiTextureTransformController` | `0-0-TT_TRANSLATE_U`: whether it is a shader's picture, the slot, and the operation. `TT_TRANSLATE_U`, `TT_TRANSLATE_V` and `TT_ROTATE` are 0, 1 and 2; 3 and 4 have no name here | |
+  | `NiFlipController` | The slot, as a number | |
+  | `NiPSysEmitterCtlr` | The name of the source | `BirthRate` or `EmitterActive` |
+  | The others of particles | The name of the source or the rule | |
+  | `NiGeomMorpherController` | | The name of the shape. The first is always `Base` |
+
+- The numbers of `color` fit the colours of the material: where 2 is steered, the first key is its shine in 7 of 7. `[measured]`
+- **Operations 3 and 4** of a picture are its size across and down. Their values are always 1, so which is which rests on the order only. `[own]`
+- **The top node** has a track in 386 of the 430 models with named animations, and never moves. The sequence names it as its root in 806 of 807. `[file]`
+- **A skin:** a corner goes to the sum of weight * (place of the bone * transform of the bone in the skin * corner). With the bones of the same file that is the
+  place of the shape itself within 1 unit in 1,557 of 1,619 skins, and within 0.1 in 1,102. The transform of the whole skin has no part in it.
+  All skins have a partition: 1,933 pieces of at most 18 bones, with four weights for each corner that add up to 1 within 0.01. `[measured]`
 
 ## What stops things
 

@@ -2,6 +2,7 @@
 #include "Check.h"
 
 #include "Hand.h"
+#include "septim/models/Nodes.h"
 #include "septim/models/Solids.h"
 
 #include <cmath>
@@ -114,8 +115,11 @@ Hand OneList()
 // What always holds.
 void AskSolids(const Model& model)
 {
+    const Tree tree = TreeOf(model);
     for (const SolidBody& body : SolidsOf(model, 2))
     {
+        const std::uint32_t node = tree.NumberOf(body.on);
+        CHECK(node != NO_NODE && tree.nodes[node].hasBody);
         CHECK(body.on && body.block && !body.pieces.empty() && body.place.scale == 1);
         for (const SolidPiece& piece : body.pieces)
         {
