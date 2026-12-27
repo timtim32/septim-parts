@@ -322,6 +322,7 @@ TEST_CASE("He runs over a hole that is not too wide")
 
 TEST_CASE("How long he fell too fast is told once, when he lands")
 {
+    septim::jolt::Start();
     for (int rate : RATES)
     {
         scene::Scene world;
@@ -356,6 +357,7 @@ TEST_CASE("From ground that is too steep he does not jump")
 
 TEST_CASE("A world in other units gives the same")
 {
+    septim::jolt::Start();
     const auto place = [](float unit)
     {
         scene::Scene scene;
@@ -1760,6 +1762,7 @@ TEST_CASE("Near the surface he jumps out of the water")
 
 TEST_CASE("Nothing around him is no reason to fail")
 {
+    septim::jolt::Start();
     scene::Scene scene;
     std::istringstream text("");
     CHECK(scene.Read(text, "made up").empty());
