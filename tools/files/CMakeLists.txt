@@ -16,6 +16,10 @@ target_link_libraries(weather_files PRIVATE septim_core septim_records septim_we
 add_executable(person_files PersonFiles.cpp)
 target_link_libraries(person_files PRIVATE septim_core septim_records septim_rules Threads::Threads)
 
+# terrain_files: tries terrain on the ground of such a game.
+add_executable(terrain_files TerrainFiles.cpp)
+target_link_libraries(terrain_files PRIVATE septim_core septim_records septim_terrain Threads::Threads)
+
 if(SEPTIM_PARTS_TESTS)
     add_executable(from_records_tests TestFromRecords.cpp)
     target_link_libraries(from_records_tests PRIVATE septim_records septim_state septim_test)

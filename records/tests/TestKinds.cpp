@@ -72,7 +72,7 @@ TEST_CASE("outside: 26, the ground")
     CHECK(part.layers[0].ground == 0 && part.layers[0].shares[3] == 1);
     CHECK_EQ(part.layers[1].ground, GRASS);
     CHECK(part.layers[1].shares[0] == 0.5f && part.layers[1].shares[1] == 0);
-    CHECK_EQ(part.layers[1].shares[288], 0.7f); // Above 1: divided by 100.
+    CHECK_EQ(part.layers[1].shares[288], 1.0f); // Above 1: that is all.
 
     // The town has the ground and the water of the world around it.
     REQUIRE(player->FindLand(TOWN, -1, 1, number, error));

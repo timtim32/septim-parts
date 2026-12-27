@@ -35,6 +35,7 @@ Everything here can be used under the [MIT licence](LICENSE), in Septim or anywh
 | [bodies](bodies) | Loose things that fall, slide and roll, on Jolt Physics | Started: loose bodies of every shape; not yet used by the game |
 | [rules](rules) | The rules of a person: speed, values, skills, prices, hiding, liking and blows | Built from a page of which only falling and swimming are held against the running game; not yet used by the game |
 | [weather](weather) | The clock, which weather it is, and the numbers it gives for sky, light, fog, rain and thunder | Built; a clear day, the change to rain and the moons are held against the running game, the rest is not; not yet used by the game |
+| [terrain](terrain) | Answers for a point of the ground outdoors: which cell, how high, how steep, of what kind, and the water; and which cells live around who walks | Built; the way feet meet the ground is held against the running game, the rest is not; not yet used by the game |
 | [faces](faces) | Reads the files of faces and works out the shape, the colour picture and the movements of a head | Built, not yet used by the game |
 | [controls](controls) | From keys, mouse and pad to actions, turning and walking, and the lines of the `ini` for them | Built from a page of which only the settings are held against the running game; not yet used by the game |
 | common | What more than one part needs, such as shaders for light and bones, unpacking, and the test helper | Started |

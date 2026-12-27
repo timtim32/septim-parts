@@ -33,3 +33,9 @@ the opposite order. It takes some minutes, nearly all of it for holding things a
 the file has for them. With `--names` it says which ones are other ones.
 
     person_files "<game>/Data/Oblivion.esm"
+
+`terrain_files` tries [terrain](../../terrain) on the ground of such a folder: the points of which the page of the describing side says the answer, and all cells outdoors, with how far the two ways to cut a square lie apart.
+`TerrainOf.h` fills that part from [records](../../records).
+
+    terrain_files page "<game>/Data"
+    terrain_files count "<game>/Data"

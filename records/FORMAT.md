@@ -100,7 +100,8 @@ and `FNAM` the woman; `INDX` says which part, and `MODL` and `ICON` behind it ar
   neighbour to the west. Times 8 is the height; all are whole, from −8,192 to 52,648 `[file]`.
 - `VNML`: where each point faces, three bytes with a sign. `VCLR`: its colour, 255 is 1.
 - `BTXT`: the `LTEX` under all in one of the four parts (0 south-west, 1 south-east, 2 north-west, 3 north-east), 0 is the default ground. `ATXT`: a layer over it, with its number in the last 2 bytes. `VTXT`
-  behind it: for each point 0 to 288 of the 17 by 17 of that part, how much of the layer. 18 of 17 million are above 1, and are divided by 100 `[file]` `[code]`. Points that are not named have none.
+  behind it: for each point 0 to 288 of the 17 by 17 of that part, how much of the layer. 18 of 17 million are above 1 `[file]` and count as 1; the old game divides them by 100 the first time and not later, which is a fault `[code]`. Points that are not named have none.
+- `DATA` says which are there: 1 the heights, 2 the colours, 4 the kinds. No field stands there without its flag `[file]`, so this part does not look at it.
 - 1,034 have no heights `[file]`. `VTEX` in 29 old ones is not used.
 
 **`WATR`** (23). `TNAM` picture, `ANAM` how much it covers (75 without it), `FNAM` flags (0x1 hurts, 0x2 mirrors), `MNAM` a word such as `lava`, `SNAM` sound, `GNAM` three other waters: by day, by night, from

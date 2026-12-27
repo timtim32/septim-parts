@@ -104,11 +104,8 @@ void ReadShares(const One& field, std::vector<float>& shares)
     for (std::size_t at = 0; at + 8 <= field.size; at += 8)
     {
         const std::size_t point = U16(field.bytes + at);
-        float share = FloatOr(field.bytes + at + 4, 0);
-        if (share > 1)
-            share /= 100;
         if (point < shares.size())
-            shares[point] = std::clamp(share, 0.0f, 1.0f);
+            shares[point] = std::clamp(FloatOr(field.bytes + at + 4, 0), 0.0f, 1.0f);
     }
 }
 

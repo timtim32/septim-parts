@@ -204,6 +204,8 @@ One row per source file. "Contact" is any earlier contact of the author with the
 | `tools/files/PersonFiles.cpp` | timtim32, with Claude, session `animation-things-and-movers` | Own; the game's main data file | None |
 | `tools/files/WeatherFiles.cpp` | timtim32, with Claude, session `animation-things-and-movers` | Own | None |
 | `tools/files/WeatherOf.h` | timtim32, with Claude, session `animation-things-and-movers` | Own | None |
+| `tools/files/TerrainOf.h` | timtim32, with Claude, session `room-files` | `terrain/BEHAVIOUR.md`, `records/FORMAT.md` | None |
+| `tools/files/TerrainFiles.cpp` | timtim32, with Claude, session `room-files` | Own; the points and what it expects are those of the page of the describing side about the ground | None |
 | `rules/include/septim/rules/Blows.h` | timtim32, with Claude, session `animation-things-and-movers` | `rules/BEHAVIOUR.md` | None |
 | `rules/include/septim/rules/Liking.h` | timtim32, with Claude, session `animation-things-and-movers` | `rules/BEHAVIOUR.md` | None |
 | `rules/include/septim/rules/Prices.h` | timtim32, with Claude, session `animation-things-and-movers` | `rules/BEHAVIOUR.md` | None |
@@ -678,6 +680,12 @@ One row per source file. "Contact" is any earlier contact of the author with the
 | `controls/tests/TestStrange.cpp` | timtim32, with Claude, session `animation-things-and-movers` | Own | None |
 | `controls/tests/TestStrokes.cpp` | timtim32, with Claude, session `animation-things-and-movers` | `controls/BEHAVIOUR.md`, own | None |
 | `controls/tests/TestWalk.cpp` | timtim32, with Claude, session `animation-things-and-movers` | `controls/BEHAVIOUR.md`, own | None |
+| `terrain/include/septim/terrain/Terrain.h` | timtim32, with Claude, session `room-files` | The page of the describing side about the ground, 27 December 2026 | None |
+| `terrain/include/septim/terrain/Around.h` | timtim32, with Claude, session `room-files` | The page of the describing side about the ground, 27 December 2026 | None |
+| `terrain/src/Terrain.cpp` | timtim32, with Claude, session `room-files` | The page of the describing side about the ground, 27 December 2026 | None |
+| `terrain/src/Around.cpp` | timtim32, with Claude, session `room-files` | The page of the describing side about the ground, 27 December 2026; own | None |
+| `terrain/tests/TestTerrain.cpp` | timtim32, with Claude, session `room-files` | Own; the numbers are those of `terrain/BEHAVIOUR.md` and of that page | None |
+| `terrain/tests/TestAround.cpp` | timtim32, with Claude, session `room-files` | Own; the numbers are those of `terrain/BEHAVIOUR.md` | None |
 
 **ByroRedux and the tree files.** `trees/` rests on the notes and the tag table in `crates/spt` of
 [ByroRedux](https://github.com/matiaszanolli/ByroRedux), as they were on 2026-11-18, commit
@@ -717,6 +725,7 @@ What could only be learned from the source of a replaced library is not passed o
 | `animation/BEHAVIOUR.md` chapters 12 and 13 | timtim32, with Claude, 2026-12-26: the builder, after two pages of the describing side | Those pages, which rest on the behaviour of the present program, recordings of it, and the model files of the game |
 | `rules/BEHAVIOUR.md` | The describing side, 2026-12-27; the builder took over its chapters 1 to 6, and its answers of the same day | The present program, read, and measured for falling and swimming; the values of the settings as it wrote them out; the game's own files. Each line there says which |
 | `weather/BEHAVIOUR.md` | The describing side, 2026-12-27; the builder took over its parts 1 to 8, without the tables made from the game's weathers, and its answers of the same day | The present program, read, and measured for a clear day, the change to rain and the moons; the values of the settings as it wrote them out; the game's own files; saves. Each line there says which |
+| `terrain/BEHAVIOUR.md` | The builder, in own words after the page of the describing side about the ground, 2026-12-27 | That page, which rests on the present program, read, and measured for the ground that one walks on, and on the game's own files. Each line there says which |
 | `particles/BEHAVIOUR.md`, `particles/measured/` | timtim32, with Claude, 2026-12-23 | Project Septim's program, the files of the game, and the present particles measured as a closed box |
 | `geometry/BEHAVIOUR.md`, `geometry/tests/cases.json`, `geometry/tests/layouts.csv` | timtim32, with Claude, 2026-12-23 | Project Septim's program and its behaviour, and the model files of the game; the cases are made up |
 | `core/BEHAVIOUR.md` | timtim32, with Claude, 2026-12-24: the builder, after a description by the describing side | That description, which rests on Project Septim's program and on answers of its functions |
