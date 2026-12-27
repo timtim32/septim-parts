@@ -1,6 +1,12 @@
 # Questions about the shadows
 
-None are open. The describing side answered the first six on 24 December 2026, and [BEHAVIOUR.md](BEHAVIOUR.md) says
+Two are open, about the shadow of a person; neither holds anything up:
+
+1. **A lamp that hangs low, or a room whose light goes level.** Is the lowest height of 0.75 also kept there? The part does. In the inn that was measured it
+   makes no more than 0.003.
+2. **Who is larger than 256.** His lamp stays at 640. Does its reach stay 7.5 x s, or does it stop as well? The part takes 7.5 x s.
+
+The describing side answered the first six about the maps of the sun on 24 December 2026, and [BEHAVIOUR.md](BEHAVIOUR.md) says
 what came of it:
 
 1. **An alpha between two whole steps** goes to the nearest one before it is compared. The part did not do so before,

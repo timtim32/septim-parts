@@ -341,6 +341,15 @@ One row per source file. "Contact" is any earlier contact of the author with the
 | `shadows/tests/Drawing.h` | timtim32, with Claude, session `render-part` | Own | None |
 | `shadows/tools/ShadowsCase.cpp` | timtim32, with Claude, session `render-part` | Own; the layout of the recordings of the describing side | None |
 | `shadows/tools/compare_cases.py` | timtim32, with Claude, session `render-part` | Own; calls the `compare.py` of the describing side, nothing copied from it | None |
+| `shadows/include/septim/shadows/People.h` | timtim32, with Claude, session `drawing` | `shadows/BEHAVIOUR.md`, "The shadow of a person" | None |
+| `shadows/src/People.cpp` | timtim32, with Claude, session `drawing` | `shadows/BEHAVIOUR.md`, "The shadow of a person", own | None |
+| `shadows/shaders/person.vert` | timtim32, with Claude, session `drawing` | Own; the public specification of GLSL | None |
+| `shadows/shaders/person.frag` | timtim32, with Claude, session `drawing` | `shadows/BEHAVIOUR.md`, "The shadow of a person", own; the public specification of GLSL | None |
+| `shadows/shaders/veil.frag` | timtim32, with Claude, session `drawing` | `shadows/BEHAVIOUR.md`, "The shadow of a person"; the public specification of GLSL | None |
+| `shadows/tests/PeopleScene.h` | timtim32, with Claude, session `drawing` | Own | None |
+| `shadows/tests/TestPeople.cpp` | timtim32, with Claude, session `drawing` | Own; what it expects follows from `shadows/BEHAVIOUR.md`, "The shadow of a person" | None |
+| `shadows/tests/TestPeopleCard.cpp` | timtim32, with Claude, session `drawing` | Own; what it expects follows from `shadows/BEHAVIOUR.md`, "The shadow of a person" | None |
+| `shadows/tools/PeoplePicture.cpp` | timtim32, with Claude, session `drawing` | Own | None |
 | `foliage/include/septim/foliage/Foliage.h` | timtim32, with Claude, session `tree-part`, then `render-part` | `foliage/BEHAVIOUR.md` | None |
 | `foliage/src/Foliage.cpp` | timtim32, with Claude, session `tree-part` | `foliage/BEHAVIOUR.md`; `Rows` after `BoneRows` of `shadows` | None |
 | `foliage/shaders/numbers.glsl` | timtim32, with Claude, session `tree-part` | `foliage/BEHAVIOUR.md`; the public specification of GLSL | None |
@@ -617,6 +626,7 @@ What could only be learned from the source of a replaced library is not passed o
 | `picture-store/BEHAVIOUR.md` | timtim32, with Claude, 2026-12-24: the builder, after a description by the describing side | That description, which rests on Project Septim's program and on recordings of the running game |
 | `numbers/BEHAVIOUR.md` | timtim32, with Claude, 2026-12-24: the builder, after a description by the describing side | That description, which rests on Project Septim's program and on counting in the running game |
 | `shadows/BEHAVIOUR.md` | timtim32, with Claude, 2026-12-24: the builder, after a description by the describing side | That description, which rests on Project Septim's program and on draws recorded in the running game |
+| `shadows/BEHAVIOUR.md`, "The shadow of a person" | timtim32, with Claude, 2026-12-27: the builder, after a page of the describing side | That page, which rests on Project Septim's program, the files of the game and measurements in the running game |
 | `foliage/BEHAVIOUR.md` | timtim32, with Claude, 2026-12-24: the builder, after a description by the describing side | That description, which rests on Project Septim's program and on draws recorded in the running game |
 | `things/BEHAVIOUR.md` | timtim32, with Claude, 2026-12-24: the builder, after a description by the describing side | That description, which rests on Project Septim's program and on draws recorded in the running game |
 | `sky/BEHAVIOUR.md` | timtim32, with Claude, 2026-12-24: the builder, after a description by the describing side | That description, which rests on Project Septim's program and on draws recorded in the running game |

@@ -22,7 +22,7 @@ Everything here can be used under the [MIT licence](LICENSE), in Septim or anywh
 | [picture-store](picture-store) | The one book of all pictures on the graphics card: what to make, throw away or make smaller, and when | Built, not yet used by the game |
 | [numbers](numbers) | Keeps the numbers that shaders read, and says which bytes are new | Built, not yet used by the game |
 | [draws](draws) | Checks each draw as one complete order, and says what the graphics card must be told anew | Built, not yet used by the game |
-| [shadows](shadows) | Shaders that draw shadow maps, and what feeds them | Built: solid things, holes and bodies; leaves are in foliage; not yet used by the game |
+| [shadows](shadows) | Shaders that draw shadow maps, and what feeds them; and the shadow of a person in the original look | Built: solid things, holes, bodies and people; leaves are in foliage; not yet used by the game |
 | [foliage](foliage) | Shaders that draw trunks and leaves of trees, their shadows, and far trees that are one flat picture, and what feeds them | Built; not yet used by the game |
 | [things](things) | Shaders that draw things and bodies in the picture, and what feeds them | Built: light, shine, lamps, glow, fog, holes and fading; not yet used by the game |
 | [ground](ground) | Shaders that draw the ground, the hills far away and grass, and what feeds them | All layers in one draw, lamps, glow, far picture, fog, and grass with wind; not yet used by the game |

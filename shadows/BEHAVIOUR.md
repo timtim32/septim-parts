@@ -13,6 +13,8 @@ Only the depth counts: how far away the nearest thing is. Lamps do the same with
 shaders for that, and what a program needs to feed them. Leaves are in `foliage`, with the leaves of the picture itself,
 so that a leaf and its shadow move together. `[own]`
 
+The shadow of a person or animal in the original look is a matter of its own: see the chapter at the end.
+
 Not its work: which maps there are and where they lie, what is drawn in them, and what reads them.
 
 ## What is drawn into
@@ -62,3 +64,44 @@ It need not be equal to the last bit: nothing is drawn twice into a map with a t
 
 Bytes of numbers for a draw: 64 for a solid thing, 68 with holes, some 400 to 930 for a body. It was 289, 317 and 4,119.
 `[counted]`
+
+## The shadow of a person
+
+Of 27 December 2026, after a page of the describing side. Marks as above, and `[measured]`: by the describing side, in pictures of the
+running game with the shadow on and off.
+
+Every person or animal gets a lamp of his own, close to him. What his body hides from it gets darker by a share of all its light, the same for
+red, green and blue `[measured]`:
+
+    share = 0.59 x counts x left x (1 - fog) x (1 - (d / R)^2), never below 0
+
+- `s` is half the longest side of a box around his body: 65 for a person. The lamp stands 2.5 x s from its middle, never more than 640. `d` is the way
+  from the lamp, `R` is 7.5 x s. `[code]`; for a person `[measured]`.
+- `counts` is 0.4 x (red + green + blue) of the light, kept between 0.8 and 1. `[code]`
+- `left`, by the way from the eye to the lamp: 1 up to 15 x s + 200, and 0 from 15 x s + 400 on, in a straight line. `[measured]`
+
+**Where the lamp stands.** Toward the sun or the moon, but the height of that way is at least 0.75 before it is made 1 long again, so never lower than 37
+degrees. `[measured]` A lamp of the world within reach pulls it: `w = 1 - (far - s) / reach`, kept between 0 and 1. Its way counts for w, and that of the
+sun for 1 - w; and all of these are added, each times its w. So are the colours. Indoors the light of the room stands for the sun. `[code]` The lowest height
+counts there too `[own]`: in the inn that was measured it makes 0.003.
+
+**Who has one.** The player first, when he is seen from outside, then who is nearest to him, not to the eye; as many as the player asks for, 0 to 10,
+apart for outdoors (2) and indoors (4). `[measured]` It comes in 1 second and goes in 1 second. `[code]` Not who is invisible, a ghost, or rides: horse and
+rider throw one together. `[code]`, `[measured]`
+
+**On what:** ground, things, stone, bark; on grass and on himself only when the player asks for it. Not on other people, water and what is under it, leaves, and what is
+far away. `[measured]` What stands between is not asked: a place behind a wall is darkened as well. `[code]`
+
+**In which order.** Over the fog, less where there is more of it: that is the (1 - fog) above. Only the ground loses its share before it gets its fog. `[measured]`
+Before water, smoke and rain. `[code]` Two shadows are multiplied, and so are a crown and a person. `[measured]`
+
+**The edge** is up to 2.4 units wide from 10 to 90 %, as the player chose, and sharp without. `[measured]` What one can see through lets light through.
+`[code]`
+
+**Ours** `[own]`:
+- What stands between him and his lamp stays light: it is not hidden by him.
+- Who has a shadow counts as a twentieth nearer, so two who stand as far do not take turns. The order is made anew in every frame.
+- The lamp turns around him by at most 3 radians a second, so a jump of the light is none of the shadow.
+- What one can see through does not shade who wears it.
+
+**Good is:** what is left of the light within 0.02 outdoors and 0.05 indoors, the outline within 4 units, and the same to the eye.
