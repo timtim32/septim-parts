@@ -308,7 +308,17 @@ One row per source file. "Contact" is any earlier contact of the author with the
 | `records/src/Records.cpp` | timtim32, with Claude, session `room-files` | Own; the game's main data file, and facts of the UESP wiki as a web search gave them; see `records/FORMAT.md` | None |
 | `records/src/Walk.h` | timtim32, with Claude, session `room-files` | Own; the game's main data file, and facts of the UESP wiki as a web search gave them; see `records/FORMAT.md` | None |
 | `records/src/Walk.cpp` | timtim32, with Claude, session `room-files` | Own; the game's main data file, and facts of the UESP wiki as a web search gave them; see `records/FORMAT.md` | None |
+| `records/include/septim/records/Kinds.h` | timtim32, with Claude, session `room-files` | `records/BEHAVIOUR.md` and `records/FORMAT.md`, from a page of the describing side; the game's data files | None |
+| `records/include/septim/records/LoadOrder.h` | timtim32, with Claude, session `room-files` | `records/BEHAVIOUR.md` and `records/FORMAT.md`, from a page of the describing side; the game's data files | None |
+| `records/src/Fill.cpp` | timtim32, with Claude, session `room-files` | `records/BEHAVIOUR.md` and `records/FORMAT.md`, from a page of the describing side; the game's data files | None |
+| `records/src/FormReader.cpp` | timtim32, with Claude, session `room-files` | `records/BEHAVIOUR.md` and `records/FORMAT.md`, from a page of the describing side; the game's data files | None |
+| `records/src/Kinds.cpp` | timtim32, with Claude, session `room-files` | `records/BEHAVIOUR.md` and `records/FORMAT.md`, from a page of the describing side; the game's data files | None |
+| `records/src/LoadOrder.cpp` | timtim32, with Claude, session `room-files` | `records/BEHAVIOUR.md` and `records/FORMAT.md`, from a page of the describing side; the game's data files | None |
+| `records/src/Table.h` | timtim32, with Claude, session `room-files` | Own | None |
 | `records/tests/Made.h` | timtim32, with Claude, session `room-files` | Own; the game's main data file, and facts of the UESP wiki as a web search gave them; see `records/FORMAT.md` | None |
+| `records/tests/Mods.h` | timtim32, with Claude, session `room-files` | Own | None |
+| `records/tests/TestKinds.cpp` | timtim32, with Claude, session `room-files` | Own; the cases in `records/BEHAVIOUR.md` | None |
+| `records/tests/TestMods.cpp` | timtim32, with Claude, session `room-files` | Own; the cases in `records/BEHAVIOUR.md` | None |
 | `records/tests/TestRecords.cpp` | timtim32, with Claude, session `room-files` | Own | None |
 | `pictures/include/septim/pictures/Format.h` | timtim32, with Claude, session in `~/Projects/septim-parts` | `pictures/BEHAVIOUR.md`; the public names of Vulkan | None |
 | `pictures/include/septim/pictures/Picture.h` | timtim32, with Claude, session in `~/Projects/septim-parts` | `pictures/BEHAVIOUR.md` | None |
@@ -648,4 +658,4 @@ What could only be learned from the source of a replaced library is not passed o
 | `faces/BEHAVIOUR.md`, `faces/tests/cases/` | The describing side, 2026-12-24; the page shortened and filled in by the builder, session `tree-part` | Project Septim's program, its functions as a closed box, and the face files of the game; the files in `cases` are made up |
 | `scene/BEHAVIOUR.md` | timtim32, with Claude, session `tree-of-objects`, 2026-12-26: the builder, after page 1 of a description by the describing side; the design is the builder's own | That description, which rests on Project Septim's program |
 | `archives/BEHAVIOUR.md` | timtim32, with Claude, session `room-files`, 2026-12-27: the builder, from the order for this work; there is no description by the describing side | The order |
-| `records/BEHAVIOUR.md` | timtim32, with Claude, session `room-files`, 2026-12-27: the builder, from the order for this work; there is no description by the describing side | The order |
+| `records/BEHAVIOUR.md` | timtim32, with Claude, session `room-files`, 2026-12-27: the builder, in its own words from the orders and from the page "Which file counts, and which record wins" of the describing side | The page: the game's files, measurements of the running game, and what is marked `[code]` there |
