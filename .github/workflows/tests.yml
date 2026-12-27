@@ -11,6 +11,15 @@ on:
 permissions:
   contents: read
 
+env:
+  # For the two sanitizers jobs. GCC 13 with these checks on warns about lists of one member that are right (-Warray-bounds,
+  # -Wstringop-overread). The checks themselves find what goes out of bounds, and the other jobs keep the warning.
+  MEMORY_CHECKS: >-
+    -fsanitize=address,undefined -fno-sanitize-recover=all -fno-omit-frame-pointer
+    -Wno-array-bounds -Wno-stringop-overread -Wno-stringop-overflow
+  # Builds in less than half the time of -O2 -g. The tests take as long, and a fault is still told with its file and line.
+  MEMORY_CHECKS_BUILD: -O1 -g1 -DNDEBUG
+
 jobs:
   tests:
     strategy:
@@ -90,6 +99,7 @@ jobs:
       - name: Test
         run: ctest --test-dir build --output-on-failure
 
+  # Address and undefined behaviour checks, in two jobs beside each other: this one has everything that does not need Jolt.
   sanitizers:
     runs-on: ubuntu-24.04
     timeout-minutes: 20
@@ -107,16 +117,34 @@ jobs:
       - name: FFmpeg for the movie part
         timeout-minutes: 8
         run: tools/ci_ffmpeg.sh ~/ffmpeg-packages
-      # GCC 13 with these checks on warns about lists of one member that are right (-Warray-bounds, -Wstringop-overread). The checks
-      # themselves find what goes out of bounds, and the other jobs keep the warning.
       - name: Configure with address and undefined behaviour checks
         run: >
-          cmake -S . -B build -DCMAKE_BUILD_TYPE=RelWithDebInfo -DSEPTIM_FETCH_JOLT=ON
-          -DCMAKE_CXX_FLAGS="-fsanitize=address,undefined -fno-sanitize-recover=all -fno-omit-frame-pointer -Wno-array-bounds -Wno-stringop-overread -Wno-stringop-overflow"
+          cmake -S . -B build -DCMAKE_BUILD_TYPE=RelWithDebInfo
+          -DCMAKE_CXX_FLAGS="$MEMORY_CHECKS" -DCMAKE_CXX_FLAGS_RELWITHDEBINFO="$MEMORY_CHECKS_BUILD"
       - name: Build
         run: cmake --build build --parallel
       - name: Test
-        run: ctest --test-dir build --output-on-failure --parallel 2
+        run: ctest --test-dir build --output-on-failure --no-tests=error --parallel "$(nproc)"
+
+  # And this one has what does need Jolt: walking and bodies take longer than all other tests together.
+  sanitizers-jolt:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      # The folder `without` is not built. It only says which tests there are without Jolt.
+      - name: Configure with address and undefined behaviour checks, with and without Jolt
+        run: |
+          cmake -S . -B without -DSEPTIM_MOVIE_FFMPEG=OFF
+          cmake -S . -B build -DSEPTIM_MOVIE_FFMPEG=OFF -DSEPTIM_FETCH_JOLT=ON -DCMAKE_BUILD_TYPE=RelWithDebInfo \
+            -DCMAKE_CXX_FLAGS="$MEMORY_CHECKS" -DCMAKE_CXX_FLAGS_RELWITHDEBINFO="$MEMORY_CHECKS_BUILD"
+      - name: Build
+        run: cmake --build build --parallel --target walking_tests bodies_tests bodies_throws jolt_together_tests
+      # All tests that the other job does not have. A new one whose program is missing in the line above fails here.
+      - name: Test
+        run: |
+          others=$(ctest --test-dir without -N | sed -n 's/^ *Test *#[0-9]*: //p' | paste -sd '|')
+          ctest --test-dir build --output-on-failure --no-tests=error --parallel "$(nproc)" -E "^($others)\$"
 
   # The locks and signals of the core with the checker for data races.
   races:
