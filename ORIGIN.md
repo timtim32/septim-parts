@@ -279,6 +279,20 @@ One row per source file. "Contact" is any earlier contact of the author with the
 | `records/tests/TestKinds.cpp` | timtim32, with Claude, session `room-files` | Own; the cases in `records/BEHAVIOUR.md` | None |
 | `records/tests/TestMods.cpp` | timtim32, with Claude, session `room-files` | Own; the cases in `records/BEHAVIOUR.md` | None |
 | `records/tests/TestRecords.cpp` | timtim32, with Claude, session `room-files` | Own | None |
+| `state/include/septim/state/Rules.h` | timtim32, with Claude, session `room-files` | `state/BEHAVIOUR.md`, from a page of the describing side | None |
+| `state/include/septim/state/State.h` | timtim32, with Claude, session `room-files` | `state/BEHAVIOUR.md`, from a page of the describing side | None |
+| `state/src/Bags.cpp` | timtim32, with Claude, session `room-files` | `state/BEHAVIOUR.md`, from a page of the describing side | None |
+| `state/src/Days.cpp` | timtim32, with Claude, session `room-files` | `state/BEHAVIOUR.md`, from a page of the describing side | None |
+| `state/src/Rules.cpp` | timtim32, with Claude, session `room-files` | `state/BEHAVIOUR.md`, from a page of the describing side | None |
+| `state/src/State.cpp` | timtim32, with Claude, session `room-files` | `state/BEHAVIOUR.md`, from a page of the describing side | None |
+| `state/src/Saving.cpp` | timtim32, with Claude, session `room-files` | Own | None |
+| `state/src/Table.h` | timtim32, with Claude, session `room-files` | Own | None |
+| `state/tests/Anybody.h` | timtim32, with Claude, session `room-files` | Own | None |
+| `state/tests/House.h` | timtim32, with Claude, session `room-files` | Own | None |
+| `state/tests/TestBags.cpp` | timtim32, with Claude, session `room-files` | Own; the cases in `state/BEHAVIOUR.md` | None |
+| `state/tests/TestRules.cpp` | timtim32, with Claude, session `room-files` | Own; the cases in `state/BEHAVIOUR.md` | None |
+| `state/tests/TestSaves.cpp` | timtim32, with Claude, session `room-files` | Own; the cases in `state/BEHAVIOUR.md` | None |
+| `state/tests/TestThings.cpp` | timtim32, with Claude, session `room-files` | Own; the cases in `state/BEHAVIOUR.md` | None |
 | `pictures/include/septim/pictures/Format.h` | timtim32, with Claude, session in `~/Projects/septim-parts` | `pictures/BEHAVIOUR.md`; the public names of Vulkan | None |
 | `pictures/include/septim/pictures/Picture.h` | timtim32, with Claude, session in `~/Projects/septim-parts` | `pictures/BEHAVIOUR.md` | None |
 | `pictures/src/Format.cpp` | timtim32, with Claude, session in `~/Projects/septim-parts` | `pictures/BEHAVIOUR.md` | None |
@@ -617,3 +631,4 @@ What could only be learned from the source of a replaced library is not passed o
 | `scene/BEHAVIOUR.md` | timtim32, with Claude, session `tree-of-objects`, 2026-12-26: the builder, after page 1 of a description by the describing side; the design is the builder's own | That description, which rests on Project Septim's program |
 | `archives/BEHAVIOUR.md` | timtim32, with Claude, session `room-files`, 2026-12-27: the builder, from the order for this work; there is no description by the describing side | The order |
 | `records/BEHAVIOUR.md` | timtim32, with Claude, session `room-files`, 2026-12-27: the builder, in its own words from the orders and from the page "Which file counts, and which record wins" of the describing side | The page: the game's files, measurements of the running game, and what is marked `[code]` there |
+| `state/BEHAVIOUR.md` | timtim32, with Claude, session `room-files`, 2026-12-27: the builder, in its own words from the order and from the page "The state of things" of the describing side | The page: the game's files and saves, measurements of the running game, and what is marked `[code]` there |
