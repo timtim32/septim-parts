@@ -25,7 +25,8 @@ Colours are light and may be far above 1. They are handed on like that. `[code]`
 - Lights add up and nothing is held at 1. `[point]` All lamps are in one draw, where the game takes several. `[own]`
 
 **Bumps.** The bump picture says for each pixel which way it faces: half is nothing, red goes to the right in the picture on the
-surface, green up, blue straight out. Only the direction counts. A bump can see the sun although the surface looks away. `[point]`
+surface, green to the bottom of the picture, blue straight out. Of 415 bump pictures 403 have green down, 4 the other way, and 8 are
+unclear `[measured]`. Only the direction counts. A bump can see the sun although the surface looks away. `[point]`
 
 **The way to a light belongs to the corners.** Each corner measures it against its own right, up and facing, as they are, and makes
 what comes out 1 long. `[tried]` In between it is spread and gets shorter. The spots of the bump picture are per pixel.

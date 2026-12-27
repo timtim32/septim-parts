@@ -45,6 +45,8 @@ if (draws.Add(leaf, told, error))
 }
 ```
 
+- **`ViewOf` does not turn the picture over.** Vulkan counts down the screen, and a matrix such as that of [core](../core), which [things](../things)
+  uses, has up above 0. So give a viewport with a height below 0 there, as `ViewportFor` of [shadows](../shadows) does.
 - **Settings are made plain.** Those that do the same have one number, and `AllSettings` holds them without what does not count. A
   mirrored object without its back is there as one without its front.
 - **Moving depth:** `movesDepth` is a part of the range from 0 to 1, so that it does not hang on the kind of depth picture. A card that

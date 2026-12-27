@@ -102,7 +102,15 @@ All `[file]`. The number is how many files show it.
 - **`NiAlphaProperty`:** bit 0 of the flags says that it mixes, bits 1 to 4 and 5 to 8 are the factors of the new colour and
   of what is there, bit 9 the test, 10 to 12 how it compares, and bit 13 that it is not to be sorted. `[niflib]`, from memory and not looked
   up again. The 1,312 of the game's main archive have only factors and comparisons that exist. `[file]`
-- **`clamp` of a texture:** bit 1 repeats across and bit 0 down. `[niflib]`, in the same way.
+  - **Bits 0 and 9** follow from the pictures. Of the 188 shapes with bit 9 and without bit 0, 177 (12ec and 32ec) have pictures that are
+    empty for a third to a half in the mean, and the 15 without both have solid ones, but for one. With bit 0 a fifth to a half
+    of the picture is half there, and without it a tenth at most. `[file]`
+  - **Comparison 4 keeps what is above the threshold:** those 177 have it, and what is empty in their pictures has to go. `[file]`
+  - The factors one by one, the other comparisons and bit 13 are not proved.
+- **`clamp` of a texture:** bit 1 repeats across and bit 0 down. `[niflib]`, in the same way. It is 3 in all but 78 of 35,084 shapes `[file]`.
+  - **3 repeats both ways.** Three pictures of one room, held beside the game's: where repeating matters they are 0.3 to 1.8 of 255
+    off with it, and 9 to 13 without it across, down or both. `[measured]`
+  - Which of the two bits is which is not proved: one shape has 2, and it goes past the edge across only, which fits; none has 1. `[file]`
 
 ## Which kinds
 
