@@ -4,10 +4,12 @@
 
 #include <cerrno>
 #include <chrono>
+#include <cstddef>
 #include <cstdint>
 #include <cstdlib>
 #include <cstring>
 #include <mutex>
+#include <new>
 #include <thread>
 #include <type_traits>
 
@@ -55,12 +57,31 @@ TEST_CASE("threads: a lock can be used before main, and when it was only filled 
     CHECK(std::is_trivially_destructible<ThreadLock>::value);
     CHECK(std::is_trivially_destructible<Signal>::value);
 
-    const ThreadLock made;
-    const unsigned char* const bytes = reinterpret_cast<const unsigned char*>(&made);
-    bool isZero = true;
-    for (std::size_t i = 0; i < sizeof(made); ++i)
-        isZero = isZero && bytes[i] == 0;
-    CHECK(isZero);
+    // All its values are zero when it is made. On 64-bit Windows four bytes between them belong to none, and keep what
+    // lay there. So it is made on top of something else, and each byte is zero, or one of those four and left alone.
+    // Volatile, because a compiler may leave out what is written before something is made in the same place.
+#if defined(_WIN32)
+    constexpr std::size_t BETWEEN = sizeof(void*) - sizeof(std::uint32_t);
+#else
+    constexpr std::size_t BETWEEN = 0;
+#endif
+    for (const int before : {0xAA, 0x55})
+    {
+        alignas(ThreadLock) unsigned char place[sizeof(ThreadLock)];
+        volatile unsigned char* const bytes = place;
+        for (std::size_t i = 0; i < sizeof(place); ++i)
+            bytes[i] = static_cast<unsigned char>(before);
+        const ThreadLock* const made = new (place) ThreadLock;
+        CHECK_EQ(made->TimesHeld(), 0u);
+        std::size_t zero = 0, leftAlone = 0;
+        for (std::size_t i = 0; i < sizeof(place); ++i)
+        {
+            zero += bytes[i] == 0;
+            leftAlone += bytes[i] == before;
+        }
+        CHECK_EQ(zero + leftAlone, sizeof(place));
+        CHECK(leftAlone <= BETWEEN);
+    }
 
     void* const memory = std::calloc(1, sizeof(ThreadLock));
     REQUIRE(memory != nullptr);
