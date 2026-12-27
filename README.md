@@ -13,6 +13,7 @@ Everything here can be used under the [MIT licence](LICENSE), in Septim or anywh
 | [moving-models](moving-models) | Turns the animations in a model file into those that `animation` plays | Built: takes every one in the game's files; not yet used by the game |
 | [archives](archives) | Finds a file in the game's archives and gives its bytes | Built: gives every file of five archives of the game; not yet used by the game |
 | [records](records) | Reads the game's data files, lays plug-ins over the main one, and tells what every form says: rooms, lands, things, races, water and more | Started: every kind as bytes, the first kinds read; not yet used by the game |
+| [state](state) | Keeps what differs from the start for each thing by its number: moved, taken, opened, put down, what is in a chest, what comes back after days; with saves that other files do not break | Works; not yet used by the game |
 | [animation](animation) | Says where every bone is at a moment, with several animations at once | Built, not yet used by the game |
 | [particles](particles) | Runs fire, smoke, sparks and other effects made of many small pictures | Built: every source and rule that the game has; not yet used by the game |
 | [geometry](geometry) | Turns meshes into rows for the graphics card, and shares out buffers | Built, not yet used by the game |
@@ -32,6 +33,8 @@ Everything here can be used under the [MIT licence](LICENSE), in Septim or anywh
 | [after-effects](after-effects) | The steps that the game lays over the finished picture, such as getting used to the light and the blur after a hit | Built, not yet used by the game |
 | [walking](walking) | Moves persons through the world, on Jolt Physics | Built, not yet used by the game |
 | [bodies](bodies) | Loose things that fall, slide and roll, on Jolt Physics | Started: loose bodies of every shape; not yet used by the game |
+| [rules](rules) | The rules of a person: speed, values, skills, prices, hiding, liking and blows | Built from a page of which only falling and swimming are held against the running game; not yet used by the game |
+| [weather](weather) | The clock, which weather it is, and the numbers it gives for sky, light, fog, rain and thunder | Built; a clear day, the change to rain and the moons are held against the running game, the rest is not; not yet used by the game |
 | [faces](faces) | Reads the files of faces and works out the shape, the colour picture and the movements of a head | Built, not yet used by the game |
 | common | What more than one part needs, such as shaders for light and bones, unpacking, and the test helper | Started |
 

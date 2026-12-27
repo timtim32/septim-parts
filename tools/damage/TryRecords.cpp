@@ -26,7 +26,8 @@ template <class Form> void TryAs(const records::Records& game, Answer& answer)
     Form form;
     const records::Kind kinds[] = {records::Letters("GLOB"), records::Letters("RACE"), records::Letters("CLAS"),
                                    records::Letters("SKIL"), records::Letters("BSGN"), records::Letters("LTEX"),
-                                   records::Letters("LAND"), records::Letters("WATR"), records::Letters("WRLD")};
+                                   records::Letters("LAND"), records::Letters("WATR"), records::Letters("WRLD"),
+                                   records::Letters("CONT")};
     for (const records::Kind kind : kinds)
         for (const records::Id id : game.OfKind(kind))
         {
@@ -59,6 +60,7 @@ void Try(const std::string& name, const std::uint8_t* bytes, std::size_t size, C
     TryAs<records::GroundKind>(*file, answer);
     TryAs<records::Water>(*file, answer);
     TryAs<records::World>(*file, answer);
+    TryAs<records::Contents>(*file, answer);
     for (const records::RoomPlace& place : file->Rooms())
     {
         records::Id ground = 0;
@@ -76,6 +78,9 @@ void Try(const std::string& name, const std::uint8_t* bytes, std::size_t size, C
             answer.Wrong("a room without things and without a reason, or with both");
         for (const records::Thing& thing : room.things)
         {
+            records::Thing alone;
+            if (!file->ReadThing(thing.id, alone, error) || alone.place != thing.place || alone.off != thing.off)
+                answer.Wrong("a thing that is another one when it is asked for by its number");
             for (const float value : {thing.place[0], thing.place[1], thing.place[2], thing.turn[0], thing.turn[1],
                                       thing.turn[2], thing.size})
                 if (!std::isfinite(value))

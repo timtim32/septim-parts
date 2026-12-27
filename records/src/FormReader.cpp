@@ -21,7 +21,46 @@ void Grow(Kind field, const std::vector<std::uint8_t>& old, std::vector<std::uin
                         now.begin() + static_cast<std::ptrdiff_t>(at));
     }
 }
+
+// Fields that a form can have more than once, also when it has just one now. Each has the number of a form in it, or
+// belongs to a row of fields whose order counts.
+constexpr std::size_t NO_NUMBER = SIZE_MAX;
+struct Repeating
+{
+    Kind form, field;
+    std::size_t number; // Where that number stands.
+};
+const Repeating* FindRepeating(Kind form, Kind field)
+{
+    static constexpr Repeating ALL[] = {
+        {Letters("RACE"), Letters("SPLO"), 0},         {Letters("BSGN"), Letters("SPLO"), 0},
+        {Letters("NPC_"), Letters("SPLO"), 0},         {Letters("CREA"), Letters("SPLO"), 0},
+        {Letters("RACE"), Letters("XNAM"), 0},         {Letters("FACT"), Letters("XNAM"), 0},
+        {Letters("NPC_"), Letters("SNAM"), 0},         {Letters("CREA"), Letters("SNAM"), 0},
+        {Letters("CONT"), Letters("CNTO"), 0},         {Letters("NPC_"), Letters("CNTO"), 0},
+        {Letters("CREA"), Letters("CNTO"), 0},         {Letters("RACE"), Letters("NAM0"), NO_NUMBER},
+        {Letters("RACE"), Letters("NAM1"), NO_NUMBER}, {Letters("RACE"), Letters("MNAM"), NO_NUMBER},
+        {Letters("RACE"), Letters("FNAM"), NO_NUMBER}, {Letters("RACE"), Letters("INDX"), NO_NUMBER},
+        {Letters("RACE"), Letters("MODL"), NO_NUMBER}, {Letters("RACE"), Letters("MODB"), NO_NUMBER},
+        {Letters("RACE"), Letters("ICON"), NO_NUMBER}};
+    for (const Repeating& one : ALL)
+        if (one.form == form && one.field == field)
+            return &one;
+    return nullptr;
+}
 } // namespace
+
+// Each number means what it means in its own file.
+bool FormReader::Same(const Kept& a, const Kept& b, std::size_t at) const
+{
+    if (a.bytes.size() != b.bytes.size() || a.bytes.size() < at + 4)
+        return a.file == b.file && a.bytes == b.bytes;
+    const auto rest = static_cast<std::ptrdiff_t>(at);
+    return table.NumberIn(a.file, files::U32(a.bytes.data() + at)) ==
+               table.NumberIn(b.file, files::U32(b.bytes.data() + at)) &&
+           std::equal(a.bytes.begin(), a.bytes.begin() + rest, b.bytes.begin()) &&
+           std::equal(a.bytes.begin() + rest + 4, a.bytes.end(), b.bytes.begin() + rest + 4);
+}
 
 Window& FormReader::Of(std::uint8_t file)
 {
@@ -90,24 +129,32 @@ bool FormReader::ReadLayers(const Row& row, const std::vector<Layer>& layers, st
             kept.swap(now);
             continue;
         }
-        // A part: where the old one has a kind of field, all of that kind in the new one stand there instead. What the
-        // old one does not have comes behind.
-        std::vector<Kept> both;
-        const auto move = [&](Kind kind)
+        // A part: a field that stands there once is replaced where it stands. What repeats is added behind, but not
+        // when it is there already.
+        const auto times = [](const std::vector<Kept>& all, Kind kind)
+        { return std::count_if(all.begin(), all.end(), [kind](const Kept& one) { return one.kind == kind; }); };
+        const std::size_t before = kept.size();
+        for (Kept& one : now)
         {
-            for (Kept& one : now)
-                if (one.kind == kind)
-                    both.push_back(one);
-        };
-        for (Kept& old : kept)
-            if (has(now, old.kind) == now.end())
-                both.push_back(std::move(old));
-            else if (has(both, old.kind) == both.end())
-                move(old.kind);
-        for (const Kept& one : now)
-            if (has(both, one.kind) == both.end())
-                move(one.kind);
-        kept.swap(both);
+            const Repeating* const list = FindRepeating(row.kind, one.kind);
+            const auto end = kept.begin() + static_cast<std::ptrdiff_t>(before);
+            const auto old = std::find_if(kept.begin(), end, [&](const Kept& o) { return o.kind == one.kind; });
+            if (list != nullptr && list->number != NO_NUMBER)
+            {
+                const auto same = [&](const Kept& other)
+                { return other.kind == one.kind && Same(other, one, list->number); };
+                if (std::any_of(kept.begin(), end, same))
+                    continue;
+            }
+            else if (list == nullptr && old != end && times(kept, one.kind) == 1 && times(now, one.kind) == 1)
+            {
+                if (row.kind == Letters("WRLD"))
+                    Grow(old->kind, old->bytes, one.bytes);
+                *old = one;
+                continue;
+            }
+            kept.push_back(one);
+        }
     }
     fields.clear();
     for (const Kept& one : kept)

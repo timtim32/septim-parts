@@ -98,11 +98,13 @@ TEST_CASE("order: which files are on")
     std::vector<File> many{MainFile()};
     for (int i = 0; i < 255; ++i)
         many.push_back(WithGlobs(std::to_string(i) + ".esp", i, {}));
-    CHECK_EQ(Player(many).error, "more than 255 files are on");
+    CHECK_EQ(Player(many).error, "more than 254 files are on");
+    many.pop_back();
+    CHECK(!Player(many).Good());
     many.pop_back();
     const Player most(many);
     REQUIRE(most.Good());
-    CHECK_EQ(most->NumberIn(254, 0x01000800), 0xFE000800u);
+    CHECK_EQ(most->NumberIn(253, 0x01000800), 0xFD000800u);
 }
 
 TEST_CASE("mods: 1 to 5, the last one wins")
@@ -317,6 +319,30 @@ TEST_CASE("mods: 22 and 23, a thing that follows another one")
     CHECK_EQ(off, "11000001");
 }
 
+TEST_CASE("mods: 29, a thing that follows a deleted one goes by the flag of its last record")
+{
+    // The deleted one followed something that is there; that does not count any more, and only its flag does.
+    for (const std::uint32_t flag : {0u, 0x800u})
+    {
+        const auto file = [](const std::vector<Bytes>& things) {
+            return PlugIn({Rooms({Room1(ROOM1, "RoomOne"), Group(ROOM1, 6, {Loose(ROOM1, things)})})}, {G, "A.esp"});
+        };
+        const Player player(
+            {MainFile(),
+             {"A.esp", 1,
+              file({Ref(0x02000901, TABLE, 1, {}, 0x800), Ref(0x02000902, TABLE, 1, Follows(0x02000901, 0)),
+                    Ref(0x02000903, TABLE, 1, Follows(0x02000902, 0)),
+                    Ref(0x02000904, TABLE, 1, Follows(0x02000902, 1))})},
+             {"B.esp", 2, file({Record("REFR", 0x01000902, {}, 0x20 | flag)})}});
+        REQUIRE(player.Good());
+        const Room room = player.In(ROOM1);
+        REQUIRE(FindThing(room, 0x01000903) && FindThing(room, 0x01000904));
+        CHECK(FindThing(room, 0x01000902) == nullptr);
+        CHECK_EQ(FindThing(room, 0x01000903)->off, flag != 0);
+        CHECK_EQ(FindThing(room, 0x01000904)->off, flag == 0);
+    }
+}
+
 TEST_CASE("mods: 24, what a room leaves out is gone, but for its regions")
 {
     const Player player({MainFile(), {"A.esp", 1, PlugIn({Rooms({Room1(ROOM1, "RoomOne")})})}});
@@ -333,34 +359,136 @@ TEST_CASE("mods: 24, what a room leaves out is gone, but for its regions")
     CHECK_EQ(player.Flags(ROOM1), std::uint32_t{FORM_MASTER});
 }
 
-TEST_CASE("mods: a part takes the place of all fields of its kinds")
+namespace
 {
-    const auto spells = [](const std::vector<std::uint32_t>& ids)
-    {
-        std::vector<Bytes> all;
-        for (const std::uint32_t id : ids)
-            all.push_back(Field("SPLO", Numbers(id)));
-        return Join(all);
-    };
-    const Bytes main =
-        Join({HeadOf(0), Top("BSGN", {Record("BSGN", 0x900,
-                                             Join({Field("EDID", std::string("Sign")), spells({0x901, 0x902}),
-                                                   Field("ICON", Bytes{0})}))})});
-    const Bytes part =
-        Record("BSGN", 0x900, Join({Field("DESC", std::string("Text")), spells({0x01000903, 0x904, 0x905})}), 0x4000);
-    const Player player({{G, 0, main}, {"Z.esp", 1, PlugIn({})}, {"A.esp", 2, PlugIn({Top("BSGN", {part})})}});
+Bytes Spells(const std::vector<std::uint32_t>& ids)
+{
+    std::vector<Bytes> all;
+    for (const std::uint32_t id : ids)
+        all.push_back(Field("SPLO", Numbers(id)));
+    return Join(all);
+}
+// The fields of a form as "EDID0 SPLO2", each with the place of its file.
+std::string FieldsOf(const Player& player, Id id)
+{
+    FormFields fields;
+    std::string error, text;
+    CHECK(player->ReadFields(id, fields, error));
+    for (const FormFields::One& one : fields.all)
+        text += (text.empty() ? "" : " ") + Text(one.kind) + std::to_string(one.file);
+    return text;
+}
+} // namespace
+
+TEST_CASE("mods: 30, a part adds to what repeats, and not twice what is there")
+{
+    const Bytes main = Join(
+        {HeadOf(0),
+         Top("BSGN",
+             {Record("BSGN", 0x900,
+                     Join({Field("EDID", std::string("Sign")), Spells({0x901, 0x902}), Field("ICON", Bytes{0})}))}),
+         Top("FACT", {Record("FACT", 0x910, Field("XNAM", Numbers(0x911u, 5u)))}),
+         Top("RACE", {Record("RACE", 0x920,
+                             Join({Field("NAM0", Bytes{}), Field("INDX", Numbers(0u)),
+                                   Field("MODL", std::string("old")), Field("NAM1", Bytes{}), Field("MNAM", Bytes{}),
+                                   Field("INDX", Numbers(1u)), Field("ICON", std::string("body"))}))})});
+    // In A 01 is itself, and in B it is A: what is the same number means another thing, and the other way round.
+    const Bytes a = PlugIn({Top(
+        "BSGN", {Record("BSGN", 0x900, Join({Field("ICON", Bytes{1, 0}), Spells({0x901, 0x01000903})}), 0x4000)})});
+    const Bytes b = PlugIn(
+        {Top("BSGN",
+             {Record("BSGN", 0x900, Join({Field("DESC", std::string("Text")), Spells({0x01000903, 0x02000903, 0x902})}),
+                     0x4000)}),
+         Top("FACT", {Record("FACT", 0x910,
+                             Join({Field("XNAM", Numbers(0x911u, 5u)), Field("XNAM", Numbers(0x912u, 7u))}), 0x4000)}),
+         Top("RACE",
+             {Record("RACE", 0x920,
+                     Join({Field("NAM0", Bytes{}), Field("INDX", Numbers(0u)), Field("MODL", std::string("new"))}),
+                     0x4000)})},
+        {G, "A.esp"});
+    const Player player({{G, 0, main}, {"A.esp", 1, a}, {"B.esp", 2, b}});
     REQUIRE(player.Good());
     BirthSign sign;
     std::string error;
     REQUIRE(Read(*player, 0x900, sign, error));
     CHECK(sign.editorName == "Sign" && sign.text == "Text");
-    CHECK(sign.spells == (std::vector<Id>{0x02000903, 0x904, 0x905}));
-    FormFields fields;
-    REQUIRE(player->ReadFields(0x900, fields, error));
-    std::string order;
-    for (const FormFields::One& one : fields.all)
-        order += Text(one.kind) + std::to_string(one.file) + " ";
-    CHECK_EQ(order, "EDID0 SPLO2 SPLO2 SPLO2 ICON0 DESC2 ");
+    CHECK(sign.spells == (std::vector<Id>{0x901, 0x902, 0x01000903, 0x02000903}));
+    CHECK_EQ(FieldsOf(player, 0x900), "EDID0 SPLO0 SPLO0 ICON1 SPLO1 DESC2 SPLO2");
+    CHECK_EQ(FieldsOf(player, 0x910), "XNAM0 XNAM2");
+    Race race;
+    REQUIRE(Read(*player, 0x920, race, error));
+    CHECK(race.face[0].model == "new" && race.body[0][1].picture == "body" && race.body[0][0].model.empty());
+}
+
+TEST_CASE("mods: 31, a deleted record that has fields")
+{
+    const Bytes main =
+        Join({HeadOf(0), Globs({Glob(ALPHA, "Alpha", 3)}),
+              Top("BSGN", {Record("BSGN", 0x900, Join({Field("EDID", std::string("Sign")), Spells({0x901})}))}),
+              Top("STAT", {Record("STAT", TABLE, {})}),
+              Rooms({Room1(ROOM1, "RoomOne"), Group(ROOM1, 6, {Always(ROOM1, {Ref(ALWAYS1, TABLE, 1, {}, 0x400)})})})});
+    const Bytes deletes = PlugIn(
+        {Globs({Record("GLOB", ALPHA, Field("FLTV", Numbers(8.0f)), 0x20)}),
+         Top("BSGN", {Record("BSGN", 0x900, Spells({0x902}), 0x20)}),
+         Rooms({Room1(ROOM1, "RoomOne"), Group(ROOM1, 6, {Always(ROOM1, {Ref(ALWAYS1, TABLE, 9, {}, 0x20)})})})});
+    const Player player({{G, 0, main}, {"A.esp", 1, deletes}});
+    REQUIRE(player.Good());
+    CHECK_EQ(player.Value(ALPHA), 8.0f);
+    CHECK_EQ(player.Flags(ALPHA), std::uint32_t{FORM_DELETED | FORM_MASTER});
+    CHECK_EQ(player->FindNamed("Alpha"), ALPHA);
+    CHECK_EQ(FieldsOf(player, 0x900), "EDID0 SPLO0 SPLO1");
+    // Of a thing in a room nobody looks at them.
+    CHECK_EQ(FieldsOf(player, ALWAYS1), "NAME0 DATA0");
+    CHECK(player.Flags(ALWAYS1) & FORM_DELETED);
+    CHECK(player.In(ROOM1).things.empty());
+    // A later file that has it whole brings it back.
+    const Player back({{G, 0, main}, {"A.esp", 1, deletes}, WithGlobs("B.esp", 2, {Glob(ALPHA, "Beta", 4)})});
+    CHECK_EQ(back.Value(ALPHA), 4.0f);
+    CHECK_EQ(back.Flags(ALPHA), std::uint32_t{FORM_MASTER});
+}
+
+TEST_CASE("mods: 32, of two new lands at one place the first one stays")
+{
+    constexpr std::uint32_t HERE = 0x940;
+    const auto land = [](std::uint32_t id, std::uint32_t flags, std::int32_t x)
+    {
+        return Record("CELL", id,
+                      Join({Field("DATA", Bytes{0}), Field("XCLC", Numbers(static_cast<std::uint32_t>(x), 0u))}),
+                      flags);
+    };
+    const auto file = [&](const std::vector<Bytes>& inWorld, const std::vector<std::string>& on = {G})
+    {
+        return PlugIn(
+            {Top("WRLD", {Record("WRLD", HERE, Field("EDID", std::string("World"))), Group(HERE, 1, inWorld)})}, on);
+    };
+    const Bytes main = Join({HeadOf(0), Top("STAT", {Record("STAT", TABLE, {})}),
+                             Top("WRLD", {Record("WRLD", HERE, Field("EDID", std::string("World")))})});
+    // Each has a room for what is always there, and a land at 5, 0 with a thing. A changed land is no new one.
+    const auto both = [&](float x)
+    {
+        return file({land(0x01000950, 0x400, 0),
+                     Group(0x01000950, 6, {Always(0x01000950, {Ref(0x01000951, TABLE, x, {}, 0x400)})}),
+                     land(0x01000952, 0, 5), Group(0x01000952, 6, {Loose(0x01000952, {Ref(0x01000953, TABLE, 20481)})}),
+                     land(0x01000954, 0, static_cast<std::int32_t>(x))});
+    };
+    const Player player({{G, 0, main},
+                         {"A.esp", 1, both(1)},
+                         {"B.esp", 2, both(2)},
+                         {"C.esp", 3, file({land(0x01000952, 0, 5)}, {G, "A.esp"})}});
+    REQUIRE(player.Good());
+    REQUIRE(player->RoomAt(HERE, 5, 0) != nullptr);
+    CHECK_EQ(player->RoomAt(HERE, 5, 0)->id, 0x01000952u);
+    CHECK_EQ(player.FilesOf(0x01000952), "A C");
+    CHECK(player->Find(0x01000951) && player->Find(0x01000953));
+    for (const Id gone : {0x02000950u, 0x02000951u, 0x02000952u, 0x02000953u})
+        CHECK(!player->Find(gone) && player->FindRoom(gone) == nullptr);
+    CHECK(player->Find(0x02000954).has_value()); // Another place.
+    CHECK_EQ(player->Refused(), 4u);
+    CHECK_EQ(player.In(0x01000952).things.size(), std::size_t{1});
+    // The order of the files decides which one is the first.
+    const Player turned({{G, 0, main}, {"A.esp", 2, both(1)}, {"B.esp", 1, both(2)}});
+    REQUIRE(turned.Good() && turned->RoomAt(HERE, 5, 0) != nullptr);
+    CHECK_EQ(turned.FilesOf(turned->RoomAt(HERE, 5, 0)->id), "B");
 }
 
 TEST_CASE("mods: two masters")
@@ -380,7 +508,7 @@ TEST_CASE("mods: two masters")
     CHECK_EQ(room.things[0].place[0], 2.0f);
 }
 
-TEST_CASE("mods: a magic effect goes by its name, and of two forms the later one has the name")
+TEST_CASE("mods: 33, a magic effect goes by its name and gets the last number; of two forms the later one has the name")
 {
     const auto effect = [](std::uint32_t id, const std::string& name, const std::string& text) {
         return Record("MGEF", id, Join({Field("EDID", name), Field("FULL", text)}));
@@ -391,13 +519,28 @@ TEST_CASE("mods: a magic effect goes by its name, and of two forms the later one
          {"A.esp", 1,
           PlugIn({Top("MGEF", {effect(0x01000900, "FIDG", "Flame")}), Globs({Glob(0x01000901, "same", 2)})})}});
     REQUIRE(player.Good());
-    CHECK(!player->Find(0x01000900));
-    CHECK_EQ(player.FilesOf(0x900), "G A");
+    CHECK(!player->Find(0x900));
+    CHECK_EQ(player.FilesOf(0x01000900), "G A");
     Base base;
     std::string error;
-    REQUIRE(player->ReadBase(0x900, base, error));
+    CHECK(!player->ReadBase(0x900, base, error));
+    REQUIRE(player->ReadBase(0x01000900, base, error));
     CHECK_EQ(base.name, "Flame");
     CHECK_EQ(player->FindNamed("Same"), 0x01000901u);
+}
+
+TEST_CASE("mods: a book that can only be read")
+{
+    const auto book = [](std::uint32_t id, std::uint8_t mark) {
+        return Record("BOOK", id, Field("DATA", Join({Bytes{mark, 0xFF}, Numbers(5u, 1.0f)})));
+    };
+    const Player player({{G, 0, Join({HeadOf(0), Top("BOOK", {book(0x900, 0), book(0x901, 1), book(0x902, 2)})})}});
+    REQUIRE(player.Good());
+    std::string text, error;
+    Base base;
+    for (const Id id : {0x900u, 0x901u, 0x902u})
+        text += player->ReadBase(id, base, error) && base.canBeTaken ? '1' : '0';
+    CHECK_EQ(text, "110");
 }
 
 TEST_CASE("mods: a skill cannot be added, and a thing without a base is not in its room")

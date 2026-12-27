@@ -83,10 +83,14 @@ def thing_line(kind, number, flags, f, off, known, room_of):
     if b'XLOC' in f:
         lock = f[b'XLOC']
         line += ' lock %d %x %d' % (lock[0], known(lock[4:]), lock[-4] >> 2 & 1)
+    none, one = bytes(4), b'\1\0\0\0'
+    line += ' of %x %x %d many %d %d' % (known(f.get(b'XOWN', none)), known(f.get(b'XGLB', none)),
+                                         *struct.unpack('<i', f.get(b'XRNK', none)),
+                                         *struct.unpack('<i', f.get(b'XCNT', one)), b'ONAM' in f)
     return line
 
 
-def base_line(number, kind, f):
+def base_line(number, kind, f, lines):
     model = f.get(b'MODL', b'')
     if kind in (b'ARMO', b'CLOT'):
         model = f.get(b'MOD2', model)
@@ -98,6 +102,9 @@ def base_line(number, kind, f):
         beam = lamp[16:24] if len(lamp) == 32 else struct.pack('<ff', 1, 90)
         line += ' lamp %d %d %s %s %s %s' % (seconds, radius, colour(lamp[8:]), hexes(lamp[12:16]), hexes(beam),
                                              hexes(f.get(b'FNAM', struct.pack('<f', 1))))
+    line += ' %d' % (kind in (b'ALCH', b'INGR') and f[b'ENIT'][4] >> 1 & 1)
+    for what, count in lines:
+        line += ' %x*%d' % (what, abs(count))
     return line
 
 
@@ -240,7 +247,11 @@ def of_things(game):
             bases.add(known(f[b'NAME']))
             yield thing_line(form.kind, thing, form.flags, f, off(thing), known, room_of)
     for number in sorted(bases):
-        yield base_line(number, forms[number].kind, fields_of(forms[number]))
+        form = forms[number]
+        yield base_line(number, form.kind, fields_of(form),
+                        [(form.file.known(what), count) for what, count in
+                         (struct.unpack('<Ii', value) for kind, value in record(form.file.data, form.at)
+                          if kind == b'CNTO')] if form.kind in (b'CONT', b'NPC_', b'CREA') else [])
 
 
 def same(program, way, name, expected):

@@ -18,3 +18,13 @@ With `--names` it also says in which files.
 `game_files forms "<game>/Data"` writes a line for each form that is there when the game has started, by number: number, kind, flags in hex, and the files
 that have it, first to last, with tabs between them. With `--plugins Plugins.txt` in front only the files that this one names are on. `game_files kinds`
 reads every form of every kind, and `game_files ask` measures how long answers take.
+
+`game_files state "<game>/Data" 10000 1` holds the [state](../../state) of every thing against its record, changes 10,000 of them at random (1 is which row of chance), and saves and loads that, also with the plug-ins in
+the opposite order. It takes some minutes, nearly all of it for holding things against each other.
+
+`weather_files` tries [weather](../../weather), and the weathers, climates and regions of [records](../../records), on a data folder. `WeatherOf.h` holds the few lines that fill the one from the other: neither knows the other.
+
+    weather_files read "<game>/Data"
+    weather_files lands "<game>/Data"
+    weather_files look "<game>/Data" 15F 38EEE 18
+    weather_files days "<game>/Data" CA588 1000

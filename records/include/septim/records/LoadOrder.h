@@ -34,7 +34,7 @@ struct Order
 };
 
 constexpr const char* MAIN_FILE = "Oblivion.esm";
-constexpr std::size_t MOST_FILES = 255; // That are on.
+constexpr std::size_t MOST_FILES = 254; // That are on, the main one too.
 
 // The names in Plugins.txt: one on a line, and not the lines that begin with #.
 std::vector<std::string> NamesIn(std::string_view pluginsTxt);

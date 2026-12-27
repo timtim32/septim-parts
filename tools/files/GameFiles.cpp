@@ -10,10 +10,15 @@
 //                                              number, kind and flags, and the files that have it
 //     game_files kinds GAME                    reads every form of every kind, and says how many and how long
 //     game_files ask GAME [THREADS]            asks from several threads at once, and says how long an answer takes
+//     game_files state GAME [CHANGED [SEED]]   holds the state of all things against their records, changes many of
+//     them
+//                                              at random, and saves and loads that, also with another order of files
 //
 // GAME is a data file, for that one and the files that it builds on, or a folder, for all its files. With
 // `--plugins Plugins.txt` before the command only the files count that this one names. compare.py reads the lines of
 // `files`, `things` and `forms`.
+#include "../../state/tests/Anybody.h"
+#include "FromRecords.h"
 #include "septim/archives/Archive.h"
 #include "septim/core/Files.h"
 #include "septim/records/Kinds.h"
@@ -61,14 +66,16 @@ double Since(Clock::time_point begin)
     return std::chrono::duration<double, std::milli>(Clock::now() - begin).count();
 }
 
-// The most memory this program has had, in MB.
-double MostMemory()
+// The memory of this program, in MB: the most it has had, or what it has now, where the system says so.
+double Memory(bool now)
 {
 #ifdef _WIN32
     PROCESS_MEMORY_COUNTERS counters = {};
     GetProcessMemoryInfo(GetCurrentProcess(), &counters, sizeof counters);
-    return static_cast<double>(counters.PeakPagefileUsage) / 1e6;
+    return static_cast<double>(now ? counters.PagefileUsage : counters.PeakPagefileUsage) / 1e6;
 #else
+    if (now)
+        return 0;
     rusage usage = {};
     getrusage(RUSAGE_SELF, &usage);
 #ifdef __APPLE__
@@ -120,7 +127,7 @@ int TryArchive(const char* name, int threads)
     const auto archive = OpenArchive(file, name);
     if (archive == nullptr)
         return 1;
-    const double opened = Since(begin), memory = MostMemory();
+    const double opened = Since(begin), memory = Memory(false);
     std::atomic<std::size_t> next{0}, bad{0};
     std::atomic<std::uint64_t> all{0};
     const auto work = [&]
@@ -143,7 +150,7 @@ int TryArchive(const char* name, int threads)
     std::printf("%s: opened in %.2f ms with %.1f MB; %zu files, %zu bad, %.1f MB in %.0f ms with %d threads, most "
                 "memory %.1f MB\n",
                 name, opened, memory, archive->Count(), bad.load(), static_cast<double>(all) / 1e6, Since(reading),
-                threads, MostMemory());
+                threads, Memory(false));
     return bad == 0 ? 0 : 1;
 }
 
@@ -177,8 +184,8 @@ struct Game
     std::vector<std::unique_ptr<core::DiskFile>> disk;
     std::unique_ptr<const records::Records> records;
 
-    // `plugins` is a Plugins.txt, or null.
-    bool Open(const std::filesystem::path& path, const char* plugins)
+    // `plugins` is a Plugins.txt, or null. Turned round, the file that was written last is the first.
+    bool Open(const std::filesystem::path& path, const char* plugins, bool turned = false)
     {
         namespace fs = std::filesystem;
         const bool one = !fs::is_directory(path);
@@ -193,7 +200,7 @@ struct Game
             disk.push_back(std::make_unique<core::DiskFile>(entry.path().string().c_str()));
             using Tenths = std::chrono::duration<std::int64_t, std::ratio<1, 10000000>>;
             const auto written = std::chrono::duration_cast<Tenths>(entry.last_write_time().time_since_epoch());
-            folder.push_back({name, written.count(), SourceOf(*disk.back())});
+            folder.push_back({name, turned ? -written.count() : written.count(), SourceOf(*disk.back())});
             if (!one)
                 wanted.push_back(name);
         }
@@ -290,6 +297,8 @@ int ListThings(const records::Records& game)
             }
             if (thing.lock)
                 std::printf(" lock %d %x %d", thing.lock->level, thing.lock->key, thing.lock->leveled);
+            std::printf(" of %x %x %d many %d %d", thing.owner, thing.ownerGlobal, thing.ownerRank, thing.count,
+                        thing.open);
             std::printf("\n");
         }
     }
@@ -304,6 +313,10 @@ int ListThings(const records::Records& game)
             std::printf(" lamp %d %u %d,%d,%d %x %x %x %x", lamp->seconds, lamp->radius, lamp->colour[0],
                         lamp->colour[1], lamp->colour[2], lamp->flags, Bits(lamp->falloff), Bits(lamp->view),
                         Bits(lamp->fade));
+        std::printf(" %d", base.food);
+        if (Contents in; Read(game, id, in, error))
+            for (const Contents::Line& line : in.lines)
+                std::printf(" %x*%d", line.what, line.count);
         std::printf("\n");
     }
     return 0;
@@ -348,7 +361,7 @@ int ShowRoom(const records::Records& game, const char* name, const std::vector<c
         const Base& base = bases[thing.base];
         std::printf("%6x %s %-28s at %8.1f %8.1f %8.1f turn %6.2f %6.2f %6.2f size %.2f%s%s %s", thing.id,
                     Text(base.kind).c_str(), base.editorName.c_str(), thing.place[0], thing.place[1], thing.place[2],
-                    thing.turn[0], thing.turn[1], thing.turn[2], thing.size, base.loose ? " loose" : "",
+                    thing.turn[0], thing.turn[1], thing.turn[2], thing.size, base.canBeTaken ? " taken" : "",
                     thing.off ? " off" : "", base.model.c_str());
         if (base.lamp)
             std::printf(" [lamp: radius %u, colour %d %d %d, flags %x, fade %.2f]", base.lamp->radius,
@@ -389,7 +402,7 @@ int TryRecords(int argc, char** argv, const char* plugins)
         std::printf("%-28s %s %7u records and %5u groups, the head says %7u together\n", file.name.c_str(),
                     file.master ? "master " : "plug-in", file.records, file.groups, file.promised);
     std::printf("walked in %.0f ms, most memory %.1f MB: %zu rooms, %zu settings, %u records passed over\n", took,
-                MostMemory(), game.records->Rooms().size(), game.records->Settings().size(), game.records->Refused());
+                Memory(false), game.records->Rooms().size(), game.records->Settings().size(), game.records->Refused());
     return argc > 3 ? ShowRoom(*game.records, argv[3], {argv + 4, argv + argc}) : 0;
 }
 
@@ -408,7 +421,8 @@ int ReadKinds(const records::Records& game)
         {Letters("CLAS"), ReadsAs<Class>},          {Letters("SKIL"), ReadsAs<Skill>},
         {Letters("BSGN"), ReadsAs<BirthSign>},      {Letters("LTEX"), ReadsAs<GroundKind>},
         {Letters("LAND"), ReadsAs<Land>},           {Letters("WATR"), ReadsAs<Water>},
-        {Letters("WRLD"), ReadsAs<records::World>},
+        {Letters("WRLD"), ReadsAs<records::World>}, {Letters("CONT"), ReadsAs<Contents>},
+        {Letters("NPC_"), ReadsAs<Contents>},       {Letters("CREA"), ReadsAs<Contents>},
     };
     struct Read
     {
@@ -519,6 +533,205 @@ int Ask(const records::Records& game, int threads)
     }
     return 0;
 }
+// How it is and what is in it, for every thing of the game.
+bool SameEverywhere(const state::State& a, const state::State& b, const std::vector<records::Id>& things)
+{
+    std::size_t different = 0;
+    for (const records::Id id : things)
+        if (const std::string its = anybody::All(a, id); its != anybody::All(b, id) && ++different <= 5)
+            std::fprintf(stderr, "%s\nis now\n%s\n", its.c_str(), anybody::All(b, id).c_str());
+    return different == 0;
+}
+
+// Field by field, so that it does not lean on what FromRecords.h makes of it.
+bool SaysTheSame(const records::Thing& a, const state::Thing& b)
+{
+    const bool lock = a.lock.has_value() == b.lock.has_value() &&
+                      (!a.lock || (a.lock->level == b.lock->level && a.lock->key == b.lock->key &&
+                                   a.lock->leveled == b.lock->leveled));
+    return a.id == b.id && a.base == b.base && static_cast<int>(a.what) == static_cast<int>(b.what) &&
+           a.place == b.place && a.turn == b.turn && a.size == b.size && a.off == b.off && a.follows == b.follows &&
+           a.against == b.against && lock && a.owner == b.owner.who && a.ownerGlobal == b.owner.global &&
+           a.ownerRank == b.owner.rank && a.count == b.count && a.open == b.open &&
+           b.always == ((a.flags & records::FORM_ALWAYS) != 0) &&
+           b.startsOff == ((a.flags & records::FORM_STARTS_OFF) != 0) && b.leadsTo == (a.exit ? a.exit->door : 0);
+}
+
+// Every thing in its room, and alone, while nothing is known of it: as its record says.
+bool FreshIsTheRecord(const records::Records& game, const state::State& fresh, std::vector<records::Id>& things,
+                      std::vector<records::Id>& holders, std::vector<records::Id>& kinds)
+{
+    using namespace records;
+    std::string error;
+    std::size_t different = 0, shared = 0, holding = 0;
+    const auto wrong = [&](Id id, const std::string& a, const std::string& b)
+    {
+        if (++different <= 5)
+            std::fprintf(stderr, "%08X\n%s\n%s\n%s\n", id, error.c_str(), a.c_str(), b.c_str());
+    };
+    std::vector<state::Now> all;
+    std::vector<state::Held> held;
+    for (const RoomPlace& place : game.Rooms())
+    {
+        Room room;
+        if (!game.ReadRoom(place.id, room, error) || !fresh.InRoom(place.id, all, error))
+            return Wrong(error) == 0;
+        // Of what is always there in a world it has what stands on no land.
+        const auto elsewhere = [&](const Thing& one) { return game.RoomOf(one.id)->id != place.id; };
+        if (place.keeper)
+            room.things.erase(std::remove_if(room.things.begin(), room.things.end(), elsewhere), room.things.end());
+        if (all.size() != room.things.size())
+            wrong(place.id, "another number of things", "");
+        for (std::size_t i = 0; i < std::min(all.size(), room.things.size()); ++i)
+        {
+            const Thing& thing = room.things[i];
+            things.push_back(thing.id);
+            Thing its = thing;
+            // A door has the lock and the owner of its other side when it has none.
+            Thing other;
+            if (thing.exit && game.ReadThing(thing.exit->door, other, error) && other.exit &&
+                other.exit->door == thing.id && other.id != thing.id)
+            {
+                shared += (!thing.lock && other.lock) || (thing.owner == 0 && other.owner != 0);
+                if (!thing.lock)
+                    its.lock = other.lock;
+                if (thing.owner == 0)
+                {
+                    its.owner = other.owner;
+                    its.ownerGlobal = other.ownerGlobal;
+                    its.ownerRank = other.ownerRank;
+                }
+            }
+            state::Now start, alone; // Nothing but the thing, its room and whether it is locked.
+            start.thing = all[i].thing;
+            start.room = place.id;
+            start.locked = its.lock.has_value();
+            const std::string said = anybody::Said(all[i]);
+            if (!SaysTheSame(its, all[i].thing) || said != anybody::Said(start))
+                wrong(thing.id, "is not as its record", said);
+            if (!fresh.Ask(thing.id, alone, error) || said != anybody::Said(alone))
+                wrong(thing.id, said, anybody::Said(alone));
+            const auto base = game.Find(thing.base);
+            if (!base ||
+                (base->kind != Letters("CONT") && base->kind != Letters("NPC_") && base->kind != Letters("CREA")))
+                continue;
+            Contents contents;
+            if (!Read(game, thing.base, contents, error) || !fresh.Inside(thing.id, held, error))
+            {
+                wrong(thing.id, "cannot be opened", "");
+                continue;
+            }
+            holders.push_back(thing.id);
+            std::map<Id, std::int64_t> counts;
+            for (const Contents::Line& line : contents.lines)
+                if (const auto what = game.Find(line.what); what && what->kind != Letters("LVLI"))
+                    counts[line.what] += line.count;
+            holding += counts.size();
+            for (const state::Held& one : held)
+            {
+                if (counts[one.what] != one.count || one.ordinary != one.count || !one.piles.empty())
+                    wrong(thing.id, "has another number of", std::to_string(one.what));
+                counts.erase(one.what);
+            }
+            for (const auto& [what, count] : counts)
+                if (count != 0)
+                    wrong(thing.id, "has lost a kind", "");
+        }
+    }
+    for (const Kind kind : {Letters("MISC"), Letters("WEAP"), Letters("ARMO"), Letters("CLOT"), Letters("INGR"),
+                            Letters("ALCH"), Letters("BOOK"), Letters("AMMO"), Letters("KEYM"), Letters("LIGH")})
+        for (const Id id : game.OfKind(kind))
+            kinds.push_back(id);
+    std::printf(
+        "%zu things in %zu rooms, %zu chests, persons and creatures with %zu kinds in them: %zu differ. %zu doors "
+        "have a lock or an owner from their other side\n",
+        things.size(), game.Rooms().size(), holders.size(), holding, different, shared);
+    return different == 0;
+}
+
+int TryState(const char* path, const char* plugins, std::size_t many, std::uint32_t seed)
+{
+    using namespace records;
+    Game game, other;
+    if (!game.Open(path, plugins) || !other.Open(path, plugins, true))
+        return 1;
+    std::string error;
+    std::vector<Id> things, holders, kinds, rooms;
+    const fromrecords::Start start(*game.records), turned(*other.records);
+    const state::Rules rules = fromrecords::RulesOf(*game.records);
+    const state::State fresh(start, rules);
+    if (!FreshIsTheRecord(*game.records, fresh, things, holders, kinds) || things.empty() || holders.empty())
+        return 1;
+    for (const RoomPlace& place : game.records->Rooms())
+        rooms.push_back(place.id);
+
+    // What the state costs in time: all rooms from the records, and from a state.
+    std::vector<state::Now> all;
+    Room room;
+    const auto everyRoom = [&](const char* name, const auto& read)
+    {
+        const Clock::time_point begin = Clock::now();
+        for (const Id id : rooms)
+            if (!read(id))
+                Wrong(error);
+        std::printf("  all rooms %-26s %6.0f ms\n", name, Since(begin));
+    };
+    everyRoom("from the records", [&](Id id) { return game.records->ReadRoom(id, room, error); });
+    everyRoom("with nothing changed", [&](Id id) { return fresh.InRoom(id, all, error); });
+
+    const double before = Memory(true);
+    state::State changed(start, rules);
+    const double nothing = Memory(true);
+    {
+        anybody::Anybody who(things, holders, kinds, rooms, seed);
+        const Clock::time_point begin = Clock::now();
+        std::size_t times = 0;
+        for (; changed.Known() < many; ++times)
+            who.Does(changed);
+        std::printf("%zu acts at random took %.0f ms: %zu things changed\n", times, Since(begin), changed.Known());
+        things.insert(things.end(), who.things.begin() + static_cast<std::ptrdiff_t>(things.size()), who.things.end());
+        things.push_back(state::PLAYER);
+    }
+    everyRoom("with these", [&](Id id) { return changed.InRoom(id, all, error); });
+
+    common::Bytes bytes;
+    Clock::time_point begin = Clock::now();
+    changed.Save(bytes);
+    const double saving = Since(begin);
+    state::Files files;
+    const double loaded = Memory(true);
+    state::State same(start, rules);
+    begin = Clock::now();
+    if (!same.Load(bytes.data(), bytes.size(), files, error))
+        return Wrong(error);
+    const double loading = Since(begin);
+    std::printf(
+        "saved in %.1f ms, loaded in %.1f ms, %zu bytes; in memory %.2f MB, and %.2f MB when nothing is changed\n",
+        saving, loading, bytes.size(), Memory(true) - loaded, nothing - before);
+    if (!SameEverywhere(changed, same, things))
+        return Wrong("a state that was saved and loaded is another one");
+
+    // Another order of the plug-ins, and back.
+    std::printf("the other order:");
+    for (const FileOn& file : other.records->Files())
+        std::printf(" %s", file.name.c_str());
+    std::printf("\n");
+    state::State there(turned, rules), back(start, rules);
+    common::Bytes again, once;
+    if (!there.Load(bytes.data(), bytes.size(), files, error))
+        return Wrong(error);
+    there.Save(again);
+    if (again != bytes || !files.missing.empty() || !files.added.empty())
+        return Wrong("the save is another one with another order of files");
+    if (!back.Load(again.data(), again.size(), files, error))
+        return Wrong(error);
+    back.Save(once);
+    if (once != bytes || !SameEverywhere(changed, back, things))
+        return Wrong("a state that went through another order of files is another one");
+    std::printf("the same to the last bit, for %zu things: %zu known, %zu of files that are not on\n", things.size(),
+                back.Known(), back.Waiting());
+    return 0;
+}
 } // namespace
 
 int main(int argc, char** argv)
@@ -537,6 +750,9 @@ int main(int argc, char** argv)
         return ListFiles(argv[2]);
     if (what == "records")
         return TryRecords(argc, argv, plugins);
+    if (what == "state")
+        return TryState(argv[2], plugins, argc > 3 ? static_cast<std::size_t>(std::max(0, std::atoi(argv[3]))) : 10000,
+                        argc > 4 ? static_cast<std::uint32_t>(std::atoi(argv[4])) : 1);
     if (what == "things" || what == "forms" || what == "kinds" || what == "ask")
     {
         Game game;
@@ -548,6 +764,6 @@ int main(int argc, char** argv)
                                  : Ask(*game.records, argc > 3 ? std::max(1, std::atoi(argv[3])) : 1);
     }
     std::printf("game_files archive FILE [THREADS] | files FILE | records GAME [ROOM [ARCHIVE...]] | things GAME | "
-                "forms GAME [all] | kinds GAME | ask GAME [THREADS]\n");
+                "forms GAME [all] | kinds GAME | ask GAME [THREADS] | state GAME [CHANGED [SEED]]\n");
     return 2;
 }

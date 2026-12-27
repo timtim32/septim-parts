@@ -275,3 +275,54 @@ TEST_CASE("kinds: who owns a room")
     CHECK(shop.hasWater && shop.waterKind == DEFAULT_WATER && shop.waterHeight == 9);
     CHECK(shop.skippedFields.empty());
 }
+
+TEST_CASE("kinds: what is in a chest")
+{
+    const Bytes lines = Join({Field("CNTO", Numbers(0x908u, 10u)), Field("CNTO", Numbers(0x909u, 0xFFFFFFFBu))});
+    const Player player({{G, 0,
+                          Join({HeadOf(0),
+                                Top("CONT", {Record("CONT", 0x900, Join({lines, Field("DATA", Bytes{2, 0, 0, 0, 0})})),
+                                             Record("CONT", 0x901, Field("DATA", Bytes{0, 0, 0, 0, 0}))}),
+                                Top("CREA", {Record("CREA", 0x902, lines)}),
+                                Top("INGR", {Record("INGR", 0x903, Field("ENIT", Numbers(5u, 3u))),
+                                             Record("INGR", 0x904, Field("ENIT", Numbers(5u, 1u)))})})}});
+    const Contents chest = Get<Contents>(player, 0x900);
+    REQUIRE(chest.lines.size() == 2);
+    CHECK(chest.lines[0].what == 0x908 && chest.lines[0].count == 10);
+    CHECK(chest.lines[1].what == 0x909 && chest.lines[1].count == 5);
+    CHECK(chest.comesBack);
+    CHECK(!Get<Contents>(player, 0x901).comesBack);
+    CHECK_EQ(Get<Contents>(player, 0x902).lines.size(), std::size_t{2});
+    Base base;
+    std::string error;
+    CHECK(player->ReadBase(0x903, base, error) && base.food);
+    CHECK(player->ReadBase(0x904, base, error) && !base.food);
+}
+
+TEST_CASE("kinds: a thing by its number")
+{
+    const Bytes more = Join({Field("XOWN", Numbers(0x950u)), Field("XRNK", Numbers(3u)), Field("XGLB", Numbers(0x951u)),
+                             Field("XCNT", Numbers(20u)), Field("ONAM", Bytes{})});
+    const Player player(
+        {{G, 0,
+          Join({HeadOf(0), Top("DOOR", {Record("DOOR", 0x910, {})}),
+                Rooms({Room1(0x900, "Shop"),
+                       Group(0x900, 6,
+                             {Always(0x900, {Ref(0x920, 0x910, 1, more, 0x400)}),
+                              Loose(0x900, {Ref(0x921, 0x910, 2, Follows(0x922, 1)), Ref(0x922, 0x910, 3, {}, 0x800),
+                                            Ref(0x923, 0x999, 4), Ref(0x924, 0x910, 5, {}, 0x20)})})})})}});
+    REQUIRE(player.Good());
+    Thing thing;
+    std::string error;
+    REQUIRE(player->ReadThing(0x920, thing, error));
+    CHECK(thing.owner == 0x950 && thing.ownerRank == 3 && thing.ownerGlobal == 0x951);
+    CHECK(thing.count == 20 && thing.open && thing.place[0] == 1);
+    CHECK(player->ReadThing(0x921, thing, error) && !thing.off && !thing.open && thing.count == 1);
+    CHECK(player->ReadThing(0x922, thing, error) && thing.off);
+    // Of a base that is not there, deleted, no thing, and not there at all.
+    for (const Id id : {0x923u, 0x924u, 0x900u, 0x999u})
+    {
+        CHECK(!player->ReadThing(id, thing, error));
+        CHECK(!error.empty());
+    }
+}

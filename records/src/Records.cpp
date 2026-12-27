@@ -61,7 +61,7 @@ Lamp LampOf(const FormReader::One& field)
 }
 
 // Gives whether the thing is whole.
-bool ReadThing(const FormReader& reader, const Row& row, Thing& thing, Room& room)
+bool TakeThing(const FormReader& reader, const Row& row, Thing& thing, std::vector<Counted>& skipped)
 {
     thing = Thing();
     thing.id = row.id;
@@ -101,15 +101,25 @@ bool ReadThing(const FormReader& reader, const Row& row, Thing& thing, Room& roo
         }
         else if (field.kind == Letters("XLOC") && (field.size == 12 || field.size == 16))
             thing.lock = Lock{p[0], reader.Number(field, 4), (p[field.size - 4] & 4) != 0};
+        else if (field.kind == Letters("XOWN") && field.size == 4)
+            thing.owner = reader.Number(field);
+        else if (field.kind == Letters("XGLB") && field.size == 4)
+            thing.ownerGlobal = reader.Number(field);
+        else if (field.kind == Letters("XRNK") && field.size == 4)
+            thing.ownerRank = static_cast<std::int32_t>(U32(p));
+        else if (field.kind == Letters("XCNT") && field.size == 4)
+            thing.count = std::max(1, static_cast<std::int32_t>(U32(p)));
+        else if (field.kind == Letters("ONAM"))
+            thing.open = true;
         else
-            Count(room.skippedFields, field.kind);
+            Count(skipped, field.kind);
     }
     return placed;
 }
 
 // Whether a thing that follows another one starts off. In a row of them each looks at the one before it, as that one
 // came out; the one that follows nothing says it with its flag. So does one that comes back to itself, and one that
-// follows what is not there.
+// follows what is not there. One that is deleted still says it with the flag of its last record, but follows nothing.
 bool StartsOff(const Records::Table& table, FormReader& reader, const Thing& thing, bool& off, std::string& error)
 {
     std::vector<Id> before{thing.id};
@@ -126,6 +136,8 @@ bool StartsOff(const Records::Table& table, FormReader& reader, const Thing& thi
         before.push_back(next);
         off = ((row->flags & FORM_STARTS_OFF) != 0) != against;
         next = 0;
+        if ((row->flags & FORM_DELETED) != 0)
+            break;
         for (const FormReader::One& field : reader.fields)
             if (field.kind == Letters("XESP") && field.size == 8)
             {
@@ -136,13 +148,15 @@ bool StartsOff(const Records::Table& table, FormReader& reader, const Thing& thi
     return true;
 }
 
+bool IsThing(Kind kind) { return kind == Letters("REFR") || kind == Letters("ACHR") || kind == Letters("ACRE"); }
+
 // What the player can pick up. A lamp says so itself.
-bool IsLoose(Kind kind)
+bool CanBeTaken(Kind kind)
 {
-    constexpr Kind LOOSE[] = {Letters("ALCH"), Letters("AMMO"), Letters("APPA"), Letters("ARMO"),
+    constexpr Kind KINDS[] = {Letters("ALCH"), Letters("AMMO"), Letters("APPA"), Letters("ARMO"),
                               Letters("BOOK"), Letters("CLOT"), Letters("INGR"), Letters("KEYM"),
                               Letters("MISC"), Letters("SGST"), Letters("SLGM"), Letters("WEAP")};
-    return std::find(std::begin(LOOSE), std::end(LOOSE), kind) != std::end(LOOSE);
+    return std::find(std::begin(KINDS), std::end(KINDS), kind) != std::end(KINDS);
 }
 
 bool NoForm(std::string& error, const char* what, Id id)
@@ -365,7 +379,7 @@ const RoomPlace* Records::RoomAt(Id world, std::int32_t x, std::int32_t y) const
 {
     const auto found = EqualIn(table->lands, std::make_tuple(world, x, y),
                                [](const Spot& one) { return std::make_tuple(one.world, one.x, one.y); });
-    return found.count != 0 ? &table->rooms[found[found.count - 1].what] : nullptr;
+    return found.count != 0 ? &table->rooms[found[0].what] : nullptr;
 }
 
 const RoomPlace* Records::RoomOf(Id thing) const noexcept
@@ -548,7 +562,7 @@ bool Records::ReadRoom(Id id, Room& room, std::string& error) const noexcept
         {
             if ((row->flags & FORM_DELETED) != 0)
                 continue;
-            if (row->kind != Letters("REFR") && row->kind != Letters("ACHR") && row->kind != Letters("ACRE"))
+            if (!IsThing(row->kind))
             {
                 Count(room.skippedRecords, row->kind);
                 continue;
@@ -557,7 +571,7 @@ bool Records::ReadRoom(Id id, Room& room, std::string& error) const noexcept
             FormReader& reader = early ? far : near;
             if (!reader.Read(*row, error))
                 return false;
-            if (!ReadThing(reader, *row, thing, room) || table->Find(thing.base) == nullptr)
+            if (!TakeThing(reader, *row, thing, room.skippedFields) || table->Find(thing.base) == nullptr)
             {
                 ++room.broken;
                 continue;
@@ -567,6 +581,25 @@ bool Records::ReadRoom(Id id, Room& room, std::string& error) const noexcept
             room.things.push_back(thing);
         }
         return true;
+    };
+    return Guarded(error, work);
+}
+
+bool Records::ReadThing(Id id, Thing& thing, std::string& error) const noexcept
+{
+    const auto work = [&]
+    {
+        thing = Thing();
+        const Row* const row = table->Find(id);
+        if (row == nullptr || !IsThing(row->kind) || (row->flags & FORM_DELETED) != 0)
+            return NoForm(error, "thing", id);
+        FormReader reader(*table, 4096);
+        if (!reader.Read(*row, error))
+            return false;
+        std::vector<Counted> skipped;
+        if (!TakeThing(reader, *row, thing, skipped) || table->Find(thing.base) == nullptr)
+            return NoForm(error, "whole thing", id);
+        return thing.follows == 0 || StartsOff(*table, reader, thing, thing.off, error);
     };
     return Guarded(error, work);
 }
@@ -581,9 +614,11 @@ bool Records::ReadBase(Id id, Base& base, std::string& error) const noexcept
             return NoForm(error, "form", id);
         base.id = id;
         base.kind = row->kind;
-        base.loose = IsLoose(row->kind);
+        base.canBeTaken = CanBeTaken(row->kind);
         const bool worn = row->kind == Letters("ARMO") || row->kind == Letters("CLOT");
+        const bool eaten = row->kind == Letters("ALCH") || row->kind == Letters("INGR");
         const bool lamp = row->kind == Letters("LIGH"), door = row->kind == Letters("DOOR");
+        const bool book = row->kind == Letters("BOOK");
         std::string onGround;
         float fade = 1;
         FormReader reader(*table, 4096);
@@ -604,15 +639,19 @@ bool Records::ReadBase(Id id, Base& base, std::string& error) const noexcept
                 base.lamp = LampOf(field);
             else if (lamp && field.kind == Letters("FNAM") && field.size == 4)
                 fade = F32(field.bytes);
+            else if (book && field.kind == Letters("DATA") && field.size > 0)
+                base.canBeTaken = (field.bytes[0] & 2) == 0;
             else if (door && field.kind == Letters("FNAM") && field.size == 1)
                 base.doorFlags = field.bytes[0];
+            else if (eaten && field.kind == Letters("ENIT") && field.size == 8)
+                base.food = (field.bytes[4] & 2) != 0;
         }
         if (!onGround.empty())
             base.model = onGround;
         if (base.lamp)
         {
             base.lamp->fade = std::isfinite(fade) ? fade : 1;
-            base.loose = (base.lamp->flags & LAMP_CARRIED) != 0;
+            base.canBeTaken = (base.lamp->flags & LAMP_CARRIED) != 0;
         }
         return true;
     };

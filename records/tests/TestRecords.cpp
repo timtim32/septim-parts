@@ -107,7 +107,7 @@ TEST_CASE("records: a room and what is in it")
     CHECK_EQ(room.light->turnUp, -10);
     CHECK_EQ(room.light->sunFade, 0.5f);
     CHECK_EQ(room.light->fogEnd, 3000.0f);
-    CHECK_EQ(Said(room.skippedFields), "XOWN 1, ");
+    CHECK(room.skippedFields.empty());
     CHECK_EQ(Said(room.skippedRecords), "PGRD 1, ");
     CHECK_EQ(room.broken, 1u);
     REQUIRE(room.things.size() == 6);
@@ -168,9 +168,9 @@ TEST_CASE("records: what things are")
         return one;
     };
     CHECK_EQ(base(0x10).model, "a\\table.nif");
-    CHECK(!base(0x10).loose);
+    CHECK(!base(0x10).canBeTaken);
     const Base candle = base(0x11);
-    CHECK(candle.kind == Letters("LIGH") && candle.model.empty() && !candle.loose);
+    CHECK(candle.kind == Letters("LIGH") && candle.model.empty() && !candle.canBeTaken);
     REQUIRE(candle.lamp.has_value());
     CHECK_EQ(candle.lamp->seconds, -1);
     CHECK_EQ(candle.lamp->radius, 300u);
@@ -181,10 +181,10 @@ TEST_CASE("records: what things are")
     CHECK_EQ(candle.lamp->fade, 0.75f);
     const Base torch = base(0x12);
     REQUIRE(torch.lamp.has_value());
-    CHECK(torch.loose);
+    CHECK(torch.canBeTaken);
     CHECK_EQ(torch.lamp->falloff, 1.0f);
     CHECK_EQ(torch.lamp->view, 90.0f);
-    CHECK(base(0x13).loose && base(0x13).name == "A Bowl");
+    CHECK(base(0x13).canBeTaken && base(0x13).name == "A Bowl");
     CHECK_EQ(int{base(0x14).doorFlags}, int{DOOR_LITTLE_USED});
     CHECK_EQ(base(0x15).model, "a\\helmet_gnd.nif");
     CHECK_EQ(base(0x16).model, "a\\bones.nif"); // Packed.
