@@ -36,6 +36,11 @@ struct Settings
     float longerDay = 1;    // fDaytimeColorExtension: the sky has colour this long before sunrise and after sunset.
     float deepWater = 1000; // fUnderwaterFullDepth
     float farthestFog = 163840, roomFogBegins = 0.17f;
+    float nearestDrawn = 10; // fNearDistance
+
+    // Colours above 1. The player chooses it. Without it the sky has a brightness of 1.
+    bool brightLight = true;
+    float skyBrightness = 1.1f; // Of a weather that says 0 or nothing.
 
     float sunFades = 0.5f;                                 // fSunAlphaTransTime, hours
     float sunAcross = -400, sunAside = 25, sunDown = -100; // fSunXExtreme, fSunYExtreme, fSunZExtreme

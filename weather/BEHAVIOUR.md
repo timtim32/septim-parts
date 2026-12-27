@@ -1,6 +1,6 @@
 # The clock and the weather: what this part must do
 
-The page of the describing side of 27 December 2026. The part [sky](../sky) draws; this page says what to hand it.
+The page of the describing side of 27 December 2026, with its answers of the same day. The part [sky](../sky) draws; this page says what to hand it.
 
 - `[file]`: seen in the game's own files, or in 303 different saves of our own test runs.
 - `[measured]`: the running game gave it. The values of settings come from there.
@@ -98,7 +98,7 @@ A **climate** (`CLMT`) belongs to a world or to a room. It gives the hours of su
 | a world with `CNAM` | that one |
 | a world inside another one | that of the outer world. All 30 of these take it from there `[file]` |
 | a world without `CNAM` | `15F`. This is so for Cyrodiil itself `[file]` |
-| a room that behaves as outside (59 `[file]`) | the room's own `XCCM` (55 of them `[file]`), else `15F` |
+| a room that behaves as outside (58 `[file]`) | the room's own `XCCM` (54 of them `[file]`), else `15F` |
 | an ordinary room | nothing changes; the one from before stays |
 
 When the climate becomes **another one**, everything starts again: no change under way, no forced weather, and a new draw at once.
@@ -127,9 +127,9 @@ The ones that matter most `[file]`:
 ### Regions
 
 - He gets a region **only when he enters another outdoor cell**, from his place at that moment. Inside one cell it does not change.
-- The regions that count: those named in the cell's `XCLR` (25,685 outdoor cells have it, 7,954 not `[file]`), of the same world, with his place inside one of their outlines.
+- The regions that count: those named in the cell's `XCLR` (25,685 outdoor cells have it, 7,954 not; with the add-ons 7,964 not `[file]`), of the same world, with his place inside one of their outlines.
 - If there are more: one whose weather part has the mark "goes before others" (`RDAT`, fifth byte) wins over one without; else the higher priority (sixth byte). A region with a list of weathers wins over one without. At a draw the first one found wins.
-- 211 regions, 59 with a list of weathers (`RDWT`, pairs like `WLST`; the second number is the chance) `[file]`. The mark is on 30 of them.
+- 211 regions, 57 with a list of weathers (`RDWT`, pairs like `WLST`; the second number is the chance) `[file]`. The mark is on 30 of them. An add-on has one more, with a list.
 - Going into a room keeps the region; coming out sets it anew.
 - **Every region holds a weather of its own at each moment**, also those where he is not.
 
@@ -182,7 +182,8 @@ Worked out: `p x (1 - p)`, divided by the sum of it, for a player who stays in o
 |---|---|
 | `SetWeather W 0` | W becomes the usual weather and his region is taken away, until he enters another cell |
 | `SetWeather W 1` | W is forced, until it is let go |
-| `ForceWeather W` | W is there **at once**, without a change; the region is taken away |
+| `ForceWeather W` | W is there **at once**, without a change, and is the usual weather; a forced one is let go; the region is taken away |
+| `ForceWeather W 1` | the same, but W is **forced** until it is let go. The usual weather is emptied, so at the next picture there is a draw, for all regions too; that is what comes back later |
 | `ReleaseWeatherOverride` | lets the force go. The region's or the climate's weather comes back with an ordinary change |
 
 - `SetWeather` also hurries: what is left of a change **that is already running** goes 5 times as fast (1 + `fWeatherTransAccel`, which is 4 `[measured]`). If nothing runs, the new change goes at its usual speed.
@@ -294,7 +295,7 @@ In words: the morning goes from *sunrise begins − 1* to *sunrise ends*, the ev
 - Only when the second is larger than the first; else no fog.
 - **An ordinary room**: distances and colours come from the cell's `XCLL`. If the end is 0 or less, or more than 163,840, it is 163,840. If the begin is 0 or less, or beyond the end, it is 0.17 x the end. The whole sky has the colour of the fog.
 - **Under water**: distances of the water's record. The colour goes from its shallow to its deep one over 1,000 of depth (`fUnderwaterFullDepth` `[measured]`), outside times the sunlight. Deeper than half of that the sky is not drawn.
-- When the far land is off, the fog is drawn in to how far one can see.
+- When the far land is off, the fog is drawn together to how far one can see (`far`; `near` = `fNearDistance`, 10): share = (end - far) / (end - near); new begin = begin - (begin - near) x share; new end = far. In rooms too, not under water.
 
 ### The sun
 
@@ -311,7 +312,7 @@ Rise = *sunrise begins*, set = *sunset ends*; `fSunAlphaTransTime` 0.5 `[measure
 - `fSunXExtreme`, `fSunYExtreme`, `fSunZExtreme` are −400, 25, −100 `[measured]`.
 - **The light does not come from the picture of the sun.** Its height part is always −100. So the light is at most 0.97 straight down, at 13, and 14 degrees above the ground at sunrise.
 - **At night the sun runs back the same way, unseen, and the light with it.** So by moonlight the shadows go from west to east. The light does not come from the moon. See part 8.
-- Glare = byte share 5 x how much the sun is seen. When something stands before the sun, it gets smaller by 6 per second (`fSunReduceGlareSpeed`) down to 0.175 (`fSunMinimumGlareScale`) `[measured]`.
+- Glare = byte share 5 x how much the sun is seen. When something stands before the sun, it gets smaller by 6 per second (`fSunReduceGlareSpeed`) down to 0.175 (`fSunMinimumGlareScale`) `[measured]`. When it would come below that it is 0 and not drawn. Free again it grows by 6 per second, from 0 on.
 - In an ordinary room the direction of the light comes from the two angles in `XCLL`.
 
 **Tried against numbers of the running game.** An earlier measurement gave, for clear weather at 8 hours, which part of the light on the ground was the sun, for red, green and blue. That gives a test without the slope of the ground: the three colours must agree on one number. At 3, 9, 12, 15 and 23 hours they do, to 1 to 3 %. **At 6, 18 and 20 hours they do not: 12, 26 and 21 % apart.** An hour that is 9 to 13 minutes off would explain most of it, as colours go fast then; so would a fault in the rule for dawn and dusk. **Decided on 27 December: the hour of that old measurement was off.** The new measurement gave the numbers themselves, and the rule for dawn and dusk is right.
@@ -333,8 +334,9 @@ Place on the way = an angle; 90 is the highest.
 | comes back after | 24 hours | 20 hours, the same hour again after 5 days |
 
 - **Fault:** begin and end of the large moon are the wrong way round in the settings (60 and 75, where the small one has 80 and 65). So the large moon does not fade; it is there at once at 22 hours and gone at once at 2. The row "fades in" says what was meant. **Repair**: only seen.
-- Before each moon there is a dark disc in the colour of the sky above, so that no star shines through the dark part. It fades 4 degrees earlier, and is never weaker than the stars.
+- Before each moon there is a dark disc in the colour of the sky above, so that no star shines through the dark part. It fades 4 degrees earlier, and is never **stronger** than the stars: its strength is the smaller of the two. So by day there is none, and none when the moon is down.
 - **Phase** = (days passed mod (8 x days per phase)) / days per phase, without its fraction. In Cyrodiil a phase lasts 3 days, the round 24. Both moons have the same one.
+- Where it hangs from the eye, with `a` its angle and `s` 35 degrees for the large one, 50 for the small one: 512 x sin(s) to the east, 512 x cos(s) x cos(a) to the north, 512 x cos(s) x sin(a) up.
 - 0 full, 1 three quarters and shrinking, 2 half, 3 one quarter, 4 new, 5 one quarter and growing, 6 half, 7 three quarters.
 - The picture changes only while the moon is not seen; at a load at once.
 - **Fault:** after a jump of more than 24 hours without the sky (a journey) whole days are lost for the small moon, so it stands in the wrong place until the next load. `[measured]`: a jump of two days turned it by 0 degrees, where it should be 144. Putting the clock back does the same. **Repair**: work the angle out from the clock, always.
@@ -347,9 +349,10 @@ Place on the way = an angle; 90 is the highest.
 
 ### For the eye (`HNAM`)
 
-In order: 1 speed of the eye, 2 width of the glow, 3 rounds of the glow, 4 strength of what shines by itself, 5 light aimed at, 6 upper limit, 7 strength of what is bright, 8 from where it is bright, 9 strength of what is bright in light (1.1 if missing), 10 and 11 not used (0 in all 37 `[file]`), 12 the sun, 13 grass, 14 trees.
+In order: 1 speed of the eye, 2 width of the glow, 3 rounds of the glow, 4 strength of what shines by itself, 5 light aimed at, 6 upper limit, 7 strength of what is bright, 8 from where it is bright, 9 **brightness of the sky** (1.1 if it is 0 or missing), 10 and 11 not used (0 in all 37 `[file]`), 12 the sun, 13 grass, 14 trees.
 
-- 0 means: take the value of the `ini`.
+- 0 means: take the value of the `ini`, for each weather before the two are mixed. The third is a whole number, cut.
+- 9 is the brightness that the part `sky` asks for: red, green and blue of dome, sun, glare, moons and clouds times this number; the stars do not take it. Only with bright light, else 1. **Fault:** during a change only the clouds go evenly from the old to the new number, the rest jumps at the end. Only seen: **repair**, let all run along.
 - 12 to 14 make sun, grass and trees weaker or stronger, but **only when the picture is drawn with bright light**. 12 is 1.3 in 18 of 37 weathers, also in clear `[file]`.
 - The upper limit is above 1 in 14 of the 37 `[file]`; what it does belongs to the part that draws.
 
@@ -385,7 +388,7 @@ All of these live **inside the change** from one weather to the next. With `begi
 | Oblivion's own | 238 | about 8 seconds |
 
   Worked out: two sounds, each with a chance of 1 in 376 about 30 times a second.
-- With the sound comes a flash: strength as above, evenly to 0 in 0.3 seconds. It adds its colour x 1 to the sunlight, x 0.05 to the light from all sides (`fWeatherFlashDirectional`, `fWeatherFlashAmbient`, `fWeatherFlashDuration` `[measured]`) and x 1 to the lower clouds, never above the lightning's own colour.
+- With the sound comes a flash: strength as above, evenly to 0 in 0.3 seconds. It adds its colour x 1 to the sunlight, x 0.05 to the light from all sides (`fWeatherFlashDirectional`, `fWeatherFlashAmbient`, `fWeatherFlashDuration` `[measured]`) and x 1 to the lower clouds. Each of red, green and blue of all three is then cut to the lightning's own colour, also when it was above it before the flash. Only seen, so a part may leave the brighter ones as they are.
 - **Fault:** while a change is running there is only the sound, no flash. **Repair.**
 - **Fault:** the chance is tried once per picture, so below 33 pictures per second there is less thunder. **Repair**: count in time.
 - **Fault:** byte 11 = 0 with a thunder sound would be a division by zero. No weather of the game has it `[file]`; a mod could. Take it as "never".
@@ -402,7 +405,7 @@ The clock and the weather do nothing with these. They only answer.
 | **Lamps** | scripts that ask the hour and switch a thing on or off. Nothing is built in | 82 scripts ask the hour; 2 of them are on a lamp |
 | **Stones of the moon and the like** | the hour | 20 things that can be used ask the hour and cast a spell |
 | **Quests** | the hour as a condition | 4 |
-| **Water** | by night another water, if its record names three (`GNAM`): mixes over sunrise and sunset of the climate | 3 of 16 waters |
+| **Water** | by night another water, if its record names three (`GNAM`): mixes from *begins* to *ends* of sunrise and sunset, without the hour more that the colours have | 3 of 16 waters |
 | **Windows seen from inside** | the hour, once in 10 seconds of play | |
 | **Vampires** | below | |
 | **Plants, goods, monsters that come back** | days passed, not the weather | |
@@ -411,7 +414,7 @@ Answers to give:
 
 | Question | Answer |
 |---|---|
-| is it raining, is it snowing | yes only while rain or snow of that kind really falls: strength above 0. Kind 4 or 8 |
+| is it raining, is it snowing | yes only while rain or snow of that kind really falls: strength above 0. Kind 4 or 8. The place does not matter: in a room it is that of outside |
 | is it pleasant, is it cloudy | the **share** of the weathers with that kind, 0 to 1. Kind 1 or 2 |
 | which weather is it | the new one, from the first moment of the change |
 | how far is the change | the share |

@@ -1,7 +1,7 @@
 // What a weather gives at an hour, and where sun, moons and stars are.
 //
 //     const Look look = LookNow(sky, almanac, eyeOfTheIniFile, settings);
-//     sky::SetColours(dome, look.colours[NEAR_HORIZON], look.colours[LOW], look.colours[HIGH], brightness);
+//     sky::SetColours(dome, look.colours[NEAR_HORIZON], look.colours[LOW], look.colours[HIGH], look.brightness);
 #ifndef SEPTIM_WEATHER_LOOK_H
 #define SEPTIM_WEATHER_LOOK_H
 
@@ -16,8 +16,10 @@ namespace septim::weather
 // function. Held against the game at 158 times of a day. [measured]
 std::array<float, TIMES> SharesOf(double hour, const Climate& climate, const Settings& settings) noexcept;
 // 0 at night, 1 by day. The fog goes straight from the one to the other, over the whole morning and the whole evening.
-// So does water that is another one at night. [own]
 float DayShare(double hour, const Climate& climate, const Settings& settings) noexcept;
+// How much of a water is the one of the day, where it is another one at night. By the hours of the climate as they are:
+// an hour less than all that has a colour.
+float WaterOfDay(double hour, const Climate& climate) noexcept;
 
 // ---- Colours and numbers ----
 
@@ -29,6 +31,9 @@ struct Look
     float lowerCloudSpeed = 0, upperCloudSpeed = 0;
     float glare = 0;   // Times how much of the sun is seen.
     float sunHarm = 0; // For vampires.
+    // Times red, green and blue of dome, clouds, sun, glare and moons with their discs. The stars do not take it.
+    // Repaired: in a change it goes evenly for all, and in the game for the clouds only.
+    float brightness = 1;
     Eye eye{};
 };
 // `ini`: what counts where the weather has 0.
@@ -47,8 +52,9 @@ struct Fog
 };
 // Of an ordinary room, from what its light says.
 Fog FogOfRoom(float fogNear, float fogFar, const Settings& settings) noexcept;
-// When the far land is off: no farther than one can see.
-Fog FogDrawnIn(const Fog& fog, float sight) noexcept;
+// When the far land is off: all of it is drawn together towards the eye, so that it ends where one can see. In rooms
+// too, and not under water.
+Fog FogDrawnIn(const Fog& fog, float sight, const Settings& settings) noexcept;
 struct UnderWater
 {
     float colour[3];
@@ -69,7 +75,8 @@ struct SunNow
 // The light does not come from the picture of the sun, and at night it runs back the same way. That stays in the old
 // look. Where another look wants the light of a moon at night, `light` is the one place to change.
 SunNow SunAt(double hour, const Climate& climate, const Settings& settings) noexcept;
-// How large the glare is after so many seconds, when something stands before the sun or not. 1 is all of it.
+// How large the glare is after so many seconds, when something stands before all of the sun or not. 1 is all of
+// it. Below Settings::glareLeast it is 0 and not drawn, and then it grows from 0 again.
 float GlareScale(float scale, bool hidden, float seconds, const Settings& settings) noexcept;
 
 struct MoonNow
@@ -78,7 +85,7 @@ struct MoonNow
     float turned = 0; // To the side.
     float size = 0;
     float solid = 0; // How much it is seen, 0 to 1.
-    float disc = 0;  // The dark disc behind it, in the colour HIGH, so that no star shines through.
+    float disc = 0;  // The dark disc behind it, in the colour HIGH, so that no star shines through. None by day.
     int phase = 0;   // 0 full, 4 new, 7 three quarters and growing.
 };
 // Worked out from the clock each time. The game adds up instead, and loses whole days on a journey: repaired.

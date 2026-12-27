@@ -43,7 +43,7 @@ enum EyeNumber
     UPPER_LIMIT,
     BRIGHT_STRENGTH,
     BRIGHT_FROM,
-    BRIGHT_IN_LIGHT,
+    SKY_BRIGHTNESS, // This one is never in the ini file: Settings::skyBrightness stands for 0.
     EYE_SUN = 11,
     EYE_GRASS,
     EYE_TREES,

@@ -44,7 +44,8 @@ struct Thunder
 // much thunder; and there is a flash also while the weather changes.
 std::vector<Stroke> Go(Thunder& thunder, const Sky& sky, const Almanac& almanac, double seconds,
                        const std::vector<Id>& sounding, const Dice& dice, const Settings& settings);
-// Lays the flash over sunlight, light from all sides and the lower clouds.
+// Lays the flash over sunlight, light from all sides and the lower clouds, up to the colour of the lightning. What is
+// brighter than that already stays; the game brings it down as long as the flash lasts. [own]
 void LightUp(Look& look, const Thunder& thunder, const Settings& settings) noexcept;
 
 struct Loud

@@ -17,6 +17,7 @@ const Setting ALL[] = {
     SETTING("fWeatherTransAccel", hurry),
     SETTING("fDaytimeColorExtension", longerDay),
     SETTING("fUnderwaterFullDepth", deepWater),
+    SETTING("fNearDistance", nearestDrawn),
     SETTING("fSunAlphaTransTime", sunFades),
     SETTING("fSunXExtreme", sunAcross),
     SETTING("fSunYExtreme", sunAside),

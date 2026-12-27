@@ -102,6 +102,41 @@ TEST_CASE("look: colours and fog by the hour")
     }
 }
 
+TEST_CASE("look: water that is another one at night")
+{
+    const double table[][2] = {{0, 0},  {5.5, 0}, {6, 0},     {7, 0.25}, {8, 0.5}, {10, 1},
+                               {13, 1}, {16, 1},  {17, 0.75}, {18, 0.5}, {20, 0},  {21, 0}};
+    for (const auto& row : table)
+        CHECK_LIKE(WaterOfDay(row[0], USUAL), row[1]);
+}
+
+TEST_CASE("look: the brightness of the sky")
+{
+    Almanac all = Make();
+    all.weathers[0].eye[SKY_BRIGHTNESS] = 1;
+    all.weathers[0].eye[GLOW_ROUNDS] = 3;
+    Eye ini{};
+    ini[SKY_BRIGHTNESS] = 9; // Not asked for.
+    ini[GLOW_ROUNDS] = 5;
+    Sky sky;
+    sky.where = Where::Outside;
+    sky.hour = 12;
+    sky.now = CLEAR;
+    CHECK_LIKE(LookNow(sky, all, ini, GAME).brightness, 1);
+    sky.now = RAINY; // It says 0.
+    CHECK_LIKE(LookNow(sky, all, ini, GAME).brightness, 1.1);
+    CHECK_LIKE(LookNow(sky, all, ini, GAME).eye[SKY_BRIGHTNESS], 1.1);
+    sky.before = CLEAR;
+    sky.share = 0.25f;
+    CHECK_LIKE(LookNow(sky, all, ini, GAME).brightness, 1.025);    // Evenly for all.
+    CHECK_EQ(LookNow(sky, all, ini, GAME).eye[GLOW_ROUNDS], 3.0f); // 3.5: a whole number, cut.
+    Settings plain;
+    plain.brightLight = false;
+    CHECK_LIKE(LookNow(sky, all, ini, plain).brightness, 1);
+    sky.now = sky.before = 0;
+    CHECK_LIKE(LookNow(sky, all, ini, GAME).brightness, 1);
+}
+
 TEST_CASE("look: a change goes evenly")
 {
     Almanac all = Make();
@@ -145,10 +180,14 @@ TEST_CASE("look: fog in rooms and under water")
     room(-1, 0, 0.17f * 163840, 163840);
     room(5, 163840, 5, 163840);
     room(5, 163841, 5, 163840);
-    const Fog drawn = FogDrawnIn({100, 1000}, 500);
-    CHECK(drawn.fogNear == 50 && drawn.fogFar == 500);
-    CHECK_EQ(FogDrawnIn({-100, 1000}, 500).fogNear, -100.0f);
-    CHECK_EQ(FogDrawnIn({100, 400}, 500).fogFar, 400.0f);
+    // Clear weather at noon with a view of 20,000: a share of 0.882.
+    const Fog drawn = FogDrawnIn({4096, 170000}, 20000, GAME);
+    CHECK_NEAR(drawn.fogNear, 490.49, 0.05);
+    CHECK_EQ(drawn.fogFar, 20000.0f);
+    CHECK_NEAR(FogDrawnIn({-750, 10000}, 5005, GAME).fogNear, -370, 0.01); // Half of the way to 10.
+    CHECK_NEAR(FogDrawnIn({100, 1000}, 5, GAME).fogNear, 5, 0.01);
+    CHECK_EQ(FogDrawnIn({100, 400}, 500, GAME).fogFar, 400.0f);
+    CHECK_EQ(FogDrawnIn({100, 400}, 500, GAME).fogNear, 100.0f);
 
     const float shallow[3] = {1, 0.5f, 0}, deep[3] = {0, 0, 1}, sun[3] = {0.5f, 1, 1};
     const UnderWater inside = FogUnderWater(shallow, deep, 250, nullptr, GAME);
@@ -197,7 +236,10 @@ TEST_CASE("look: the sun")
     CHECK_LIKE(middle.light[2], noon.light[2]);
 
     CHECK_LIKE(GlareScale(1, true, 0.05f, GAME), 0.7);
-    CHECK_LIKE(GlareScale(0.3f, true, 1, GAME), 0.175);
+    CHECK_LIKE(GlareScale(0.3f, true, 0.02f, GAME), 0.18);
+    CHECK_EQ(GlareScale(0.3f, true, 0.03f, GAME), 0.0f); // 0.12 is too small to draw.
+    CHECK_EQ(GlareScale(0, true, 0, GAME), 0.0f);
+    CHECK_LIKE(GlareScale(0, false, 0.01f, GAME), 0.06); // It grows again from 0.
     CHECK_LIKE(Mixed({}, {}, 5).fogFar, 0);
     CHECK_LIKE(GlareScale(0.4f, false, 0.05f, GAME), 0.7);
     CHECK_LIKE(GlareScale(0.9f, false, 1, GAME), 1);
@@ -259,19 +301,23 @@ TEST_CASE("look: the moons")
 
 TEST_CASE("look: the disc behind a moon")
 {
-    // It goes 4 degrees earlier, but not weaker than the stars.
-    Climate dark = USUAL;
-    CHECK_LIKE(MoonAt(At(1, 22.5f), dark, true, GAME).disc, 1); // At night there are stars.
-    dark.sunriseBegins = dark.sunriseEnds = 0;
-    dark.sunsetBegins = dark.sunsetEnds = 23; // Day: no stars, up to 23 hours.
-    const MoonNow rising = MoonAt(At(1, 22.5f), dark, true, GAME);
+    // It goes 4 degrees earlier, and is never stronger than the stars.
+    const MoonNow rising = MoonAt(At(1, 22.5f), USUAL, true, GAME);
     CHECK_LIKE(rising.solid, 0.5);
     CHECK_LIKE(rising.disc, 0.5 + 4 / 15.0);
-    CHECK_LIKE(MoonAt(At(1, 12), dark, true, GAME).disc, 0);
-    // At the end the disc would be gone before the moon.
+    CHECK_LIKE(MoonAt(At(2, 0), USUAL, true, GAME).disc, 1);
+    Climate light = USUAL; // The moon is up while it gets dark.
+    light.sunsetBegins = 20;
+    light.sunsetEnds = 23;
+    CHECK_LIKE(MoonAt(At(1, 22.5f), light, true, GAME).disc, StarsAt(22.5, light, GAME));
+    CHECK_LIKE(StarsAt(22.5, light, GAME), 0.253);
+    light.sunsetBegins = 23; // And by day there is none.
+    CHECK(MoonAt(At(1, 22.5f), light, true, GAME).solid > 0.4f && MoonAt(At(1, 22.5f), light, true, GAME).disc == 0);
+    // With the moon down there is none, and at the end it is gone before the moon.
+    CHECK_LIKE(MoonAt(At(1, 3), USUAL, true, GAME).disc, 0);
     const MoonNow going = MoonAt(At(2, 1.9f), USUAL, true, GAME);
     CHECK_LIKE(going.solid, 0.1);
-    CHECK_LIKE(going.disc, 1);
+    CHECK_LIKE(going.disc, 0);
 }
 
 TEST_CASE("look: stars and clouds")

@@ -8,7 +8,7 @@ TEST_CASE("weather: the settings by name")
 {
     std::size_t count = 0;
     const Setting* const all = AllSettings(count);
-    CHECK_EQ(count, 18u);
+    CHECK_EQ(count, 19u);
     for (std::size_t i = 0; i < count; ++i)
     {
         Settings settings;
@@ -30,7 +30,7 @@ namespace
 bool Finite(const Look& look)
 {
     bool good = std::isfinite(look.fogNear) && std::isfinite(look.fogFar) && std::isfinite(look.wind) &&
-                std::isfinite(look.glare) && std::isfinite(look.sunHarm);
+                std::isfinite(look.glare) && std::isfinite(look.brightness) && std::isfinite(look.sunHarm);
     for (const auto& colour : look.colours)
         for (const float one : colour)
             good = good && one >= 0 && one <= 1;
@@ -76,7 +76,7 @@ TEST_CASE("weather: strange numbers give finite ones, and an end")
         for (float* const one :
              {&settings.shortestWait, &settings.longerWait, &settings.farthestFog, &settings.roomFogBegins,
               &settings.flashOnClouds, &settings.thunderEvery, &settings.discFadesEarlier, &settings.largeMoon.inFrom,
-              &settings.largeMoon.outTo, &settings.largeMoon.size})
+              &settings.largeMoon.outTo, &settings.largeMoon.size, &settings.skyBrightness})
             maybe(*one);
         if (dice() % 4 == 0)
             settings.largeMoon.speed = any();
@@ -91,7 +91,8 @@ TEST_CASE("weather: strange numbers give finite ones, and an end")
         almanac.climates[1].weathers.push_back({STORM, 0x7FFFFFFF});
         for (Weather& weather : almanac.weathers)
         {
-            for (float* const one : {&weather.fogNearByDay, &weather.fogFarByNight, &weather.eye[3]})
+            for (float* const one :
+                 {&weather.fogNearByDay, &weather.fogFarByNight, &weather.eye[3], &weather.eye[SKY_BRIGHTNESS]})
                 maybe(*one);
             weather.change = weather.rainEnds = weather.thunderRare = static_cast<std::uint8_t>(dice() % 3 * 127);
         }
@@ -116,11 +117,13 @@ TEST_CASE("weather: strange numbers give finite ones, and an end")
             Update(sky, clock.Hour(), almanac, dice, settings, dice() % 5 == 0);
             if (dice() % 3 == 0)
                 SetWeather(sky, SNOWY, dice() % 2 == 0);
+            if (dice() % 5 == 0)
+                ForceWeather(sky, STORM, dice() % 2 == 0);
             Look look = LookNow(sky, almanac, NO_INI, settings);
             const std::vector<Stroke> strokes = Go(thunder, sky, almanac, any(), {}, dice, settings);
             LightUp(look, thunder, settings);
             const Answers answers = Ask(sky, almanac);
-            const Fog fog = FogOfRoom(any(), any(), settings), drawn = FogDrawnIn(fog, any());
+            const Fog fog = FogOfRoom(any(), any(), settings), drawn = FogDrawnIn(fog, any(), settings);
             const float shallow[3] = {1, 1, 1};
             const UnderWater water =
                 FogUnderWater(shallow, look.colours[FOG], any(), &look.colours[SUNLIGHT], settings);
@@ -143,6 +146,7 @@ TEST_CASE("weather: strange numbers give finite ones, and an end")
                                  std::isfinite(fog.fogNear) && std::isfinite(fog.fogFar),
                                  std::isfinite(drawn.fogNear),
                                  std::isfinite(water.colour[0]),
+                                 std::isfinite(WaterOfDay(any(), climate)),
                                  moved >= 0,
                                  moved < 1,
                                  std::isfinite(DaysAndHours(clock)),
