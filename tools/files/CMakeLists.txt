@@ -2,4 +2,4 @@
 # reader of its own. Not a test: those need no game.
 find_package(Threads REQUIRED)
 add_executable(game_files GameFiles.cpp)
-target_link_libraries(game_files PRIVATE septim_archives septim_core septim_records Threads::Threads)
+target_link_libraries(game_files PRIVATE septim_archives septim_core septim_records septim_state Threads::Threads)
