@@ -156,7 +156,8 @@ private:
 class Nearest final : public JPH::CastShapeCollector
 {
 public:
-    Nearest(const JPH::RShapeCast& his, JPH::RVec3Arg middle, JPH::Vec3Arg goes, float up, float most, JPH::Vec3Arg front, float unit)
+    Nearest(const JPH::RShapeCast& his, JPH::RVec3Arg middle, JPH::Vec3Arg goes, float up, float most,
+            JPH::Vec3Arg front, float unit)
         : cast(his), base(middle), way(goes), ahead(front), minimumUp(up), deepest(most), point(POINT * unit)
     {
         point.SetEmbedded();
@@ -201,8 +202,8 @@ public:
 private:
     // On the edge of a triangle the direction is that from the edge to him. In a flat floor there is no edge, though it
     // is made of many triangles, and then it is that of the triangle. Jolt can tell the two apart as well, but it
-    // looks at the edge from the front of the triangle: in a world in which every triangle is there twice, once for each
-    // side, it says of every edge that it is hollow. So what lies about the point decides, whichever way it faces.
+    // looks at the edge from the front of the triangle: in a world in which every triangle is there twice, once for
+    // each side, it says of every edge that it is hollow. So what lies about the point decides, whichever way it faces.
     JPH::Vec3 OfSurface(const JPH::ShapeCastResult& result, JPH::Vec3Arg towards, JPH::Vec3Arg from) const
     {
         const JPH::TransformedShape& other = *GetContext();
@@ -214,11 +215,12 @@ private:
         JPH::Vec3 face = other.GetWorldSpaceSurfaceNormal(result.mSubShapeID2, at);
         if (face.Dot(from) < 0)
             face = -face;
-        // Where his side touches, that side says it best: what Jolt finds when two things just touch may be far off, and
-        // differs with the order of the corners of a triangle.
+        // Where his side touches, that side says it best: what Jolt finds when two things just touch may be far off,
+        // and differs with the order of the corners of a triangle.
         const JPH::Vec3 his(cast.mCenterOfMassStart.InversedRotationTranslation() *
                             (base + result.mContactPointOn1 - result.mFraction * way));
-        const JPH::Vec3 side = -cast.mCenterOfMassStart.Multiply3x3(cast.mShape->GetSurfaceNormal(result.mSubShapeID1, his));
+        const JPH::Vec3 side =
+            -cast.mCenterOfMassStart.Multiply3x3(cast.mShape->GetSurfaceNormal(result.mSubShapeID1, his));
         if (std::abs(face.Dot(side)) > SAME)
             return face;
         JPH::CollideShapeSettings settings;

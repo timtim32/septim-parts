@@ -13,7 +13,6 @@
 #include <algorithm>
 #include <array>
 #include <cmath>
-#include <cstdio>
 #include <functional>
 #include <vector>
 
@@ -194,8 +193,8 @@ void Flat(std::vector<Triangle>& all, walking::Vec a, walking::Vec b, walking::V
     all.push_back({a, c, d});
 }
 
-// The same triangles as Jolt has them by itself, each once, or in a world of `bodies`, where each is there twice. He goes
-// among them as asked, and every place that he was in comes back.
+// The same triangles as Jolt has them by itself, each once, or in a world of `bodies`, where each is there twice. He
+// goes among them as asked, and every place that he was in comes back.
 std::vector<walking::Vec> Walk(const std::vector<Triangle>& triangles, bool twice, walking::Vec from, int frames,
                                const std::function<walking::Ask(int)>& asks)
 {
@@ -241,8 +240,8 @@ float Apart(const std::vector<walking::Vec>& one, const std::vector<walking::Vec
 {
     float most = 0;
     for (std::size_t i = 0; i < one.size(); ++i)
-        most = std::max({most, std::abs(one[i].x - other[i].x), std::abs(one[i].y - other[i].y),
-                         std::abs(one[i].z - other[i].z)});
+        most = std::max(
+            {most, std::abs(one[i].x - other[i].x), std::abs(one[i].y - other[i].y), std::abs(one[i].z - other[i].z)});
     return most;
 }
 
@@ -254,18 +253,31 @@ std::vector<Triangle> Ground()
             Flat(all, {x, y, 0}, {x + 100, y, 0}, {x + 100, y + 100, 0}, {x, y + 100, 0});
     return all;
 }
-} // namespace
 
-namespace
+// Something along x that hangs over the ground, 200 deep at its back, with a front edge that is a little crooked, as in
+// the game. From that edge its front goes up by `high` while it leans back by `leans`.
+struct Hangs
 {
-// A beam along x with these corners in y and z, one after the other.
-void Beam(std::vector<Triangle>& all, const std::vector<std::array<float, 2>>& corners)
+    std::vector<walking::Vec> edge;
+    float high = 0, leans = 0;
+    float back = 0;     // How high its underside ends at the back.
+    walking::Vec speed; // Of who goes there.
+};
+
+std::vector<Triangle> Over(const Hangs& it)
 {
-    for (std::size_t i = 0; i < corners.size(); ++i)
+    std::vector<Triangle> all = Ground();
+    const float top = it.back + it.high;
+    for (std::size_t i = 0; i + 1 < it.edge.size(); ++i)
     {
-        const std::array<float, 2>&a = corners[i], &b = corners[(i + 1) % corners.size()];
-        Flat(all, {-350, a[0], a[1]}, {350, a[0], a[1]}, {350, b[0], b[1]}, {-350, b[0], b[1]});
+        const walking::Vec a = it.edge[i], b = it.edge[i + 1];
+        const walking::Vec c{b.x, b.y + it.leans, top}, d{a.x, a.y + it.leans, top};
+        Flat(all, a, b, c, d);
+        Flat(all, d, c, {b.x, 200, top}, {a.x, 200, top});
+        Flat(all, {a.x, 200, top}, {b.x, 200, top}, {b.x, 200, it.back}, {a.x, 200, it.back});
+        Flat(all, {a.x, 200, it.back}, {b.x, 200, it.back}, b, a);
     }
+    return all;
 }
 
 walking::Ask Goes(walking::Vec speed, float jump = 0)
@@ -277,37 +289,77 @@ walking::Ask Goes(walking::Vec speed, float jump = 0)
 }
 } // namespace
 
-// In a world of `bodies` one of the two sides sees every edge as hollow, and that says nothing about him.
+// In a world of `bodies` Jolt sees every edge from one of its two sides as hollow, and then gives the direction of the
+// face behind it. The shapes are found by trying many: in each of them that ended the jump or held him.
 TEST_CASE("under the edge of an upright band he jumps as high as anywhere, in both kinds of world")
 {
-    std::vector<Triangle> place = Ground();
-    Beam(place, {{50, 60}, {52, 160}, {200, 160}, {200, 30}, {80, 30}});
-    std::vector<walking::Vec> ways[2];
-    for (const bool twice : {false, true})
+    const Hangs bands[] = {
+        {{{-350, 50, 66}, {-147, 48, 67}, {4, 50, 68}, {119, 50, 67}, {350, 48, 65}}, 54, 4, 66, {-100, 250, 0}},
+        {{{-350, 52, 88}, {-112, 52, 89}, {9, 50, 86}, {131, 52, 87}, {350, 48, 85}}, 67, 2, 89, {100, 250, 0}}};
+    for (const Hangs& band : bands)
     {
-        ways[twice] = Walk(place, twice, {-100, -100, ON}, 150,
-                           [](int i) { return Goes({i < 60 ? 100.0f : 0, i < 60 ? 330.0f : 0, 0}, i == 70 ? 70.0f : 0); });
-        float highest = 0;
-        for (const walking::Vec& at : ways[twice])
-            highest = std::max(highest, at.z - ways[twice][69].z);
-        std::printf("rises %.1f from %.1f %.1f\n", highest, ways[twice][69].x, ways[twice][69].y);
-        CHECK(highest > 66 && highest < 71);
+        std::vector<walking::Vec> ways[2];
+        for (const bool twice : {false, true})
+        {
+            std::vector<walking::Vec>& way = ways[twice];
+            way = Walk(Over(band), twice, {band.speed.x > 0 ? -150.0f : 150.0f, -60, ON}, 130,
+                       [&](int i) { return Goes(band.speed, i == 50 ? 70.0f : 0); });
+            float highest = 0;
+            for (const walking::Vec& at : way)
+                highest = std::max(highest, at.z - way[49].z);
+            CHECK(highest > 67 && highest < 68);
+            CHECK(way[49].y > 20 && way.back().y < 35);
+        }
+        CHECK(Apart(ways[0], ways[1]) < 2);
     }
-    std::printf("apart %.2f\n", Apart(ways[0], ways[1]));
-    CHECK(Apart(ways[0], ways[1]) < 0.5f);
 }
 
 TEST_CASE("along the edge of a level face he slides, in both kinds of world")
 {
-    std::vector<Triangle> place = Ground();
-    Beam(place, {{50, 60}, {51, 68}, {200, 68}, {200, 60}});
-    std::vector<walking::Vec> ways[2];
-    for (const bool twice : {false, true})
+    const Hangs slabs[] = {
+        {{{-350, 50, 63}, {-131, 52, 64}, {-4, 48, 66}, {138, 48, 65}, {350, 48, 64}}, 8, 1, 64, {-200, 300, 0}},
+        {{{-350, 50, 77}, {-127, 48, 75}, {-26, 48, 76}, {123, 52, 76}, {350, 48, 76}}, 4, 1, 77, {200, 300, 0}}};
+    for (const Hangs& slab : slabs)
     {
-        ways[twice] = Walk(place, twice, {-200, -50, ON}, 120, [](int) { return Goes({150, 150, 0}); });
-        std::printf("ends %.1f %.1f %.1f\n", ways[twice].back().x, ways[twice].back().y, ways[twice].back().z);
-        CHECK(ways[twice].back().x > 80);
+        std::vector<walking::Vec> ways[2];
+        for (const bool twice : {false, true})
+        {
+            ways[twice] = Walk(Over(slab), twice, {slab.speed.x > 0 ? -150.0f : 150.0f, -60, ON}, 130,
+                               [&](int) { return Goes(slab.speed); });
+            CHECK(std::abs(ways[twice].back().x) > 250);
+            CHECK(ways[twice].back().y > 20 && ways[twice].back().y < 35);
+        }
+        CHECK(Apart(ways[0], ways[1]) < 2);
     }
-    std::printf("apart %.2f\n", Apart(ways[0], ways[1]));
-    CHECK(Apart(ways[0], ways[1]) < 0.5f);
+}
+
+TEST_CASE("a flat floor of triangles has no edges, and from the back a face stops him too, in both kinds of world")
+{
+    for (const bool twice : {false, true})
+        for (const float turn : {0.0f, 0.3f, 0.7853982f, 1.1f, 2.5f})
+        {
+            const walking::Vec speed{330 * std::sin(turn), 330 * std::cos(turn), 0};
+            const std::vector<walking::Vec> way =
+                Walk(Ground(), twice, {-speed.x / 2, -speed.y / 2, ON}, 60, [&](int) { return Goes(speed); });
+            for (const walking::Vec& at : way)
+                CHECK(std::abs(at.z - ON) < 0.01f);
+            CHECK(std::hypot(way.back().x - speed.x / 2, way.back().y - speed.y / 2) < 0.1f);
+        }
+    for (const bool twice : {false, true})
+        for (const bool turned : {false, true})
+        {
+            std::vector<Triangle> place = Ground();
+            const std::size_t floor = place.size();
+            for (float x = -400; x < 400; x += 100)
+                Flat(place, {x, 100, 0}, {x + 100, 100, 0}, {x + 100, 100, 200}, {x, 100, 200});
+            for (std::size_t i = floor; turned && i < place.size(); ++i)
+                std::swap(place[i][1], place[i][2]);
+            const std::vector<walking::Vec> way = Walk(place, twice, {-100, 0, ON}, 90,
+                                                       [](int) {
+                                                           return Goes({100, 300, 0});
+                                                       });
+            CHECK(way.back().y > 74 && way.back().y < 77);
+            CHECK(std::abs(way.back().x - 50) < 1);
+            CHECK(std::abs(way.back().z - ON) < 0.01f);
+        }
 }

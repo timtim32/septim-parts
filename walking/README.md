@@ -82,7 +82,8 @@ Who is inside something is let out at the first step after he was set down, and 
 lines go out in 50 directions, and he goes to the nearest place on them where he has room, has ground under him and can go on. His middle may only go through what it is in,
 and out of that once; anything else on the line ends it. So he does not come out on the other side of a wall or a floor. A rock can be a bare skin of triangles that touches him
 nowhere. He is inside such a skin when lines to all sides and up come out of it once more than they go in. A house of which all triangles face the wrong way
-would look the same. One step looks at a limited number of places, and the next one goes on from there. Who was set down behind the wall of a room or under the ground sees most surfaces from behind, and comes back through the one that is nearest. Who swims
+would look the same. **In a world where each triangle is there twice nothing is inside**, because every line goes in and out at each face: there he may stay in such a skin, or behind the
+wall of a room. One step looks at a limited number of places, and the next one goes on from there. Who was set down behind the wall of a room or under the ground sees most surfaces from behind, and comes back through the one that is nearest. Who swims
 is only let out when he cannot move.
 
 **Nobody stays on somebody else.** Who comes down on somebody who stands, or is squeezed between that one and a wall, looks for the nearest place beside him with room, and
@@ -102,6 +103,11 @@ does not glide over somebody else.
 **Who walks on water** has a floor 5 under its surface that only carries. He walks into it from the shore, a fall ends on it without harm, and he jumps from it as on land. Who is under it
 comes up at 17 a second at every frame rate, also while he goes, and sinks as fast when it ends, until he swims or stands. Meanwhile he goes as asked. Where he looks does not count, so he
 does not dive. A steep shore is a wall to him, and he goes along it.
+
+**What is an edge** he finds out himself. Where he meets a triangle in its middle, or on a seam of a flat floor, the direction out of it is that of the triangle; on a real edge it goes from
+the edge to him. Jolt can tell these apart too, but only from the front of a triangle, and in a world of [bodies](../bodies) each triangle is there twice, once for each side: one of the
+two says of every edge that it is hollow. He then met the edge of an upright band as a ceiling, and the edge of a table as a wall across his way. So the triangles about the
+point are looked at, whichever way they face and however often they are there: a direction is possible when none of them rises above it. When none is, the triangle that is nearest to it counts.
 
 Jolt's own classes for characters are not used. They hold a person up in another way at edges and on steps, and those are what the
 limits are about.
