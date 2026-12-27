@@ -51,6 +51,7 @@ add_subdirectory(bodies)
 add_subdirectory(faces)
 add_subdirectory(rules)
 add_subdirectory(weather)
+add_subdirectory(controls)
 
 # After the parts, because it uses several of them.
 if(SEPTIM_PARTS_TESTS AND PROJECT_IS_TOP_LEVEL)
