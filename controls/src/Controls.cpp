@@ -11,18 +11,22 @@ constexpr std::size_t GAME = 3;           // In `by`: the game itself.
 
 std::size_t Place(Device device) { return device == PLAIN_PAD ? PAD : device; }
 
-template <typename State> Answer AnswerOf(const State& state, std::size_t i)
-{
-    const bool now = state.now[i], last = state.last[i], again = now && last && state.hit[i];
-    return {now, now && (!last || again), last && (!now || again)};
-}
 void Add(Answer& all, const Answer& one)
 {
     all.down |= one.down;
     all.pressed |= one.pressed;
     all.letGo |= one.letGo;
+    all.dropped |= one.dropped;
+    all.takenBack |= one.takenBack;
 }
 } // namespace
+
+template <typename Bits> Answer Controls::AnswerOf(const State<Bits>& state, std::size_t i) const noexcept
+{
+    const bool now = state.now[i], last = state.last[i], again = now && last && state.hit[i];
+    const bool dropped = last && !now && state.drop[i];
+    return {now, now && (!last || again), last && (!now || again) && !dropped, dropped, dropped && !away};
+}
 
 void Turned(Devices& devices, Device device, std::uint8_t number, bool down) noexcept
 {
@@ -47,6 +51,7 @@ void Controls::Read(const Devices& devices, const Layout& of, const Settings& se
         settings.usePad != 0 && (devices.pad == PAD || devices.pad == PLAIN_PAD) ? devices.pad : DEVICES;
     const bool samePad = usedPad == pad;
     pad = usedPad;
+    away = !devices.inFront;
 
     for (std::size_t d = 0; d < raw.size(); ++d)
     {
@@ -72,6 +77,8 @@ void Controls::Read(const Devices& devices, const Layout& of, const Settings& se
         taken[d] &= down & ~hit;
         if (d == PAD && !samePad)
             taken[d].reset();
+        if (d == PAD)
+            joined &= samePad ? down & ~hit : Set();
         raw[d] = down | hit;
         rawHit[d] = hit;
         buttons[d].last = d == PAD && !samePad ? Set() : buttons[d].now;
@@ -90,12 +97,34 @@ void Controls::Read(const Devices& devices, const Layout& of, const Settings& se
 
 void Controls::Sum() noexcept
 {
+    bool both = false, bothAgain = false;
     for (std::size_t d = 0; d < raw.size(); ++d)
     {
-        buttons[d].now = raw[d] & ~taken[d];
-        buttons[d].hit = rawHit[d] & ~taken[d];
+        Set silent = taken[d];
+        buttons[d].drop.reset();
+        if (d == PAD && pad != DEVICES)
+        {
+            // Both sticks: only the console. Their own actions are off, also when one of them is let go first.
+            const std::size_t left = pad == PAD ? int(PAD_LEFT_STICK) : int(PLAIN_LEFT_STICK);
+            const std::size_t right = pad == PAD ? int(PAD_RIGHT_STICK) : int(PLAIN_RIGHT_STICK);
+            const Set on = raw[d] & ~taken[d];
+            both = on[left] && on[right];
+            bothAgain = both && (rawHit[d][left] || rawHit[d][right]);
+            if (both)
+                joined.set(left), joined.set(right);
+            silent |= joined;
+            buttons[d].drop = joined & ~taken[d];
+        }
+        buttons[d].now = raw[d] & ~silent;
+        buttons[d].hit = rawHit[d] & ~silent;
         by[d].now.reset();
         by[d].hit.reset();
+        by[d].drop.reset();
+        if (away)
+        {
+            buttons[d].drop.set();
+            by[d].drop.set();
+        }
         if (d == PAD && pad == DEVICES)
             continue;
         for (std::size_t i = 0; i < layout.size(); ++i)
@@ -103,6 +132,7 @@ void Controls::Sum() noexcept
             const std::uint8_t button = layout[i].of[d == PAD ? pad : static_cast<Device>(d)];
             by[d].now.set(i, button != NONE && buttons[d].now[button]);
             by[d].hit.set(i, button != NONE && buttons[d].hit[button]);
+            by[d].drop.set(i, away || (button != NONE && buttons[d].drop[button]));
         }
     }
     byWheel.reset();
@@ -111,13 +141,12 @@ void Controls::Sum() noexcept
         const std::uint8_t button = layout[i].of[MOUSE];
         byWheel.set(i, button < 16 && (wheel >> button & 1) != 0);
     }
-    // The console: both sticks of a pad.
-    if (pad != DEVICES)
-    {
-        const Set& now = buttons[PAD].now;
-        by[PAD].now.set(CONSOLE, pad == PAD ? now[PAD_LEFT_STICK] && now[PAD_RIGHT_STICK]
-                                            : now[PLAIN_LEFT_STICK] && now[PLAIN_RIGHT_STICK]);
-    }
+    by[PAD].now.set(CONSOLE, both);
+    by[PAD].hit.set(CONSOLE, bothAgain);
+    if (away)
+        by[GAME].drop.set();
+    else
+        by[GAME].drop.reset();
 }
 
 Answer Controls::AskPlayer(Action action) const noexcept
@@ -154,7 +183,10 @@ bool Controls::AnyPressed(Device device) const noexcept
     if (device >= DEVICES || ((device == PAD || device == PLAIN_PAD) && device != pad))
         return false;
     const State<Set>& state = buttons[Place(device)];
-    return (state.now & (~state.last | state.hit)).any() || (device == MOUSE && wheel != 0);
+    if (device == MOUSE && wheel != 0)
+        return true;
+    // Both sticks at once are only the console.
+    return (state.now & (~state.last | state.hit)).any() || (device == pad && AnswerOf(by[PAD], CONSOLE).pressed);
 }
 bool Controls::Down(const Buttons& one) const noexcept
 {

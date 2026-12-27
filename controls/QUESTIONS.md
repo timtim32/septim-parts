@@ -17,24 +17,18 @@ For the describing side. Each has the choice that the code makes meanwhile, mark
 6. **The wheel back in his own eyes:** the camera stands at 30 plus the way of the wheel, but at 50 at least. `[own]`
 7. **Getting up with the head turned to the side:** the body takes the turn over, so the picture does not jump. `[own]`
 8. **Two keys to the side on a horse:** it does not turn; and from left to right the speed begins at 0 again. `[own]`
-9. **Another window comes in front while a quick key is held,** or the bow drawn: what was held counts as let go, so the
-   thing is used and the arrow flies. As the page has it; is that wanted?
-10. **Letters:** `iLanguage` is read and given on. The part has no lists of letters, as the page has none; the system
-    gives them. `[own]`
 11. **Where does `iGFAttackOnPress` stand?** The part takes it by its name, and does not look for it in the `ini`.
 
-**Our own additions**
+**Answered on 27 December**
 
-12. **Keys and stick at once:** the keys go before. `[own]`
-13. **Tilt of both axes together:** the length, so the root of the sum of the squares. `[own]`
-14. **Quick keys on the cross:** the player cannot choose a direction of the cross that belongs to a quick key, as the
-    quick key would get a button in exchange that he can never choose. `[own]`
-15. **A button that a menu used** does nothing "in that same picture". The part keeps it off until it is let go, so that
-    letting go does nothing either. `[own]`
-16. **Both sticks clicked** open the console, but the first of the two also sneaks, and letting go changes the view. The
-    part does not stop that. Should it?
-17. **A key let go and pressed again between two pictures** gives "just let go" and "just pressed" in one picture.
-    `[own]`
-18. **Pad and mouse in one picture:** who led stays, so that hints do not flicker. `[own]`
-19. **Repeating keys** never pile up: at few pictures a second there are fewer, not later ones. `[own]`
-20. **With the mouse,** more than 3 counts means the length of the way, not each axis. `[own]`
+9. Another window in front: what was held is dropped and not let go. No arrow flies, and no quick key is used.
+10. Letters come from the system.
+12. Keys go before the stick.
+13. The tilt of both axes together is the length.
+14. A direction of the cross that belongs to a quick key cannot be chosen.
+15. A button that a menu used stays off until it is let go.
+16. Both sticks open only the console: sneaking goes back, and the view stays.
+17. A key let go and pressed again between two pictures gives both in one picture.
+18. Pad and mouse in one picture: who led stays.
+19. Repeating keys never pile up.
+20. More than 3 counts of the mouse means the length of the way.

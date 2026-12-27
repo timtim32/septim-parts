@@ -41,11 +41,12 @@ struct Player
     void Key(std::uint8_t key, bool down) { Turned(devices, KEYS, key, down); }
     void Mouse(std::uint8_t button, bool down) { Turned(devices, MOUSE, button, down); }
     void Pad(std::uint8_t button, bool down) { Turned(devices, PAD, button, down); }
-    // "d": down, "p": just pressed, "l": just let go.
+    // "d": down, "p": just pressed, "l": just let go, "x": dropped, "b": taken back.
     std::string Says(Action action) const
     {
         const Answer one = controls.Ask(action);
-        return std::string(one.down ? "d" : "") + (one.pressed ? "p" : "") + (one.letGo ? "l" : "");
+        return std::string(one.down ? "d" : "") + (one.pressed ? "p" : "") + (one.letGo ? "l" : "") +
+               (one.dropped ? "x" : "") + (one.takenBack ? "b" : "");
     }
 };
 // What makes a stick give this tilt.

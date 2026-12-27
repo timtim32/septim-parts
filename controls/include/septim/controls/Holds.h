@@ -38,12 +38,13 @@ struct Striker
 enum class Does : std::uint8_t
 {
     Nothing,
-    TakesOut,     // The weapon.
-    Strikes,      // Also with a staff. A strike ends blocking.
-    StrikesHard,  // The strike that goes on becomes a strong one, in the direction he walks. Without one it begins so.
-    Draws,        // The bow, as long as he holds.
-    LetsGo,       // The arrow.
-    TakesArrowOff // The action stopped working, such as by a menu.
+    TakesOut,      // The weapon.
+    Strikes,       // Also with a staff. A strike ends blocking.
+    StrikesHard,   // The strike that goes on becomes a strong one, in the direction he walks. Without one it begins so.
+    Draws,         // The bow, as long as he holds.
+    LetsGo,        // The arrow.
+    TakesArrowOff, // The action stopped working, such as by a menu, or another window came in front.
+    StopsStrike    // Another window came in front while the strike stood in its first picture: it is not made.
 };
 struct StrikeNow
 {
@@ -103,8 +104,13 @@ struct ZoomKey
 
 // ---- SNEAK and the quick keys ----
 
-// Does he go down or stand up now?
-bool SneakTurns(const Answer& sneak, bool horse, bool paralysed, bool heldByScript) noexcept;
+struct SneakKey
+{
+    // Does he go down or stand up now? At once with the press, and back again when that becomes the console.
+    bool Go(const Answer& sneak, bool horse, bool paralysed, bool heldByScript) noexcept;
+
+    bool turned = false; // By the press that he still holds.
+};
 
 struct QuickNow
 {

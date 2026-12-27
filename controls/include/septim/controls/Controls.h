@@ -63,7 +63,12 @@ struct Answer
     bool down = false;    // On now.
     bool pressed = false; // On now, and off in the last picture, or let go and hit again in between.
     bool letGo = false;   // Off now, and on in the last picture, or let go and hit again in between.
-    bool Changed() const noexcept { return pressed || letGo; }
+    // Off now without being let go, so nothing comes of it: no arrow flies and no quick key is used. Another window
+    // came in front, or the second stick made it the console.
+    bool dropped = false;
+    // By the second stick. What the press already did goes back, if it can: see SneakKey in Holds.h.
+    bool takenBack = false;
+    bool Changed() const noexcept { return pressed || letGo || dropped; }
 };
 
 class Controls
@@ -96,11 +101,12 @@ public:
 
 private:
     using Set = Devices::Set;
-    // Of one key, or of all actions together: on now, on in the last picture, and hit since.
+    // Of one key, or of all actions together: on now, on in the last picture, hit since, and dropped if it went off.
     template <typename Bits> struct State
     {
-        Bits now{}, last{}, hit{};
+        Bits now{}, last{}, hit{}, drop{};
     };
+    template <typename Bits> Answer AnswerOf(const State<Bits>& state, std::size_t i) const noexcept;
     void Sum() noexcept;
 
     std::array<State<Set>, 3> buttons; // Without what is taken.
@@ -110,6 +116,8 @@ private:
     std::bitset<ACTIONS> byWheel;
     std::array<Buttons, ACTIONS> layout{};
     Device pad = DEVICES;
+    bool away = false; // Another window is in front.
+    Set joined;        // Sticks that opened the console together: silent until they are let go.
 };
 } // namespace septim::controls
 

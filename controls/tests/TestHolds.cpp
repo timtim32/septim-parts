@@ -199,6 +199,91 @@ TEST_CASE("strike: the bow")
     CHECK(he.Go().does == Does::Nothing && !he.key.drawn);
 }
 
+TEST_CASE("another window in front: what was held is dropped")
+{
+    Fighter he;
+    const auto away = [&]
+    {
+        he.Go();
+        he.devices.inFront = false;
+        const StrikeNow now = he.Go();
+        CHECK(he.Go().does == Does::Nothing);
+        he.devices.inFront = true;
+        he.Mouse(MOUSE_LEFT, false);
+        he.he.striking = false;
+        CHECK(he.Go().does == Does::Nothing);
+        return now;
+    };
+    he.he.kind = WeaponKind::Bow;
+    he.Mouse(MOUSE_LEFT, true);
+    CHECK(away().does == Does::TakesArrowOff);
+    he.he.kind = WeaponKind::Hand;
+    he.Mouse(MOUSE_LEFT, true);
+    StrikeNow now = away();
+    CHECK(now.does == Does::StopsStrike && !now.waits);
+    he.settings.strikeRunsOn = 1; // That one is under way.
+    he.Mouse(MOUSE_LEFT, true);
+    CHECK(away().does == Does::Nothing);
+    he.settings.strikeRunsOn = 0;
+    // The next strike that he asked for with a held key is dropped too.
+    he.Hold(0);
+    he.Mouse(MOUSE_LEFT, true);
+    CHECK(away().does == Does::Nothing);
+
+    Player quick;
+    ViewKey view;
+    quick.Key(0x04, true);
+    quick.Key(0x13, true);
+    quick.Picture();
+    view.Go(quick.controls.Ask(VIEW), 0.1, GAME);
+    quick.devices.inFront = false;
+    quick.Picture();
+    const QuickNow none = QuickKeys(quick.controls, {});
+    CHECK(none.shows == -1 && none.uses == -1);
+    CHECK(!view.Go(quick.controls.Ask(VIEW), 0.1, GAME).otherView);
+}
+
+TEST_CASE("both sticks: only the console")
+{
+    for (const Device kind : {PAD, PLAIN_PAD})
+        for (const bool leftFirst : {true, false})
+        {
+            Player he;
+            he.devices.pad = kind;
+            FillColumn(he.layout, PLAIN_PAD);
+            const auto left = static_cast<std::uint8_t>(kind == PAD ? int(PAD_LEFT_STICK) : int(PLAIN_LEFT_STICK));
+            const auto right = static_cast<std::uint8_t>(left + 1);
+            SneakKey sneak;
+            ViewKey view;
+            bool sneaks = false;
+            int views = 0, consoles = 0;
+            const auto go = [&](std::uint8_t button, bool down)
+            {
+                he.Pad(button, down);
+                for (int i = 0; i < 3; ++i)
+                {
+                    he.Picture();
+                    if (sneak.Go(he.controls.Ask(SNEAK), false, false, false))
+                        sneaks = !sneaks;
+                    views += view.Go(he.controls.Ask(VIEW), 0.01, GAME).otherView;
+                    consoles += he.controls.Pressed(CONSOLE);
+                }
+            };
+            go(leftFirst ? left : right, true);
+            CHECK_EQ(sneaks, leftFirst); // At once, without waiting.
+            go(leftFirst ? right : left, true);
+            CHECK(!sneaks && consoles == 1);
+            go(right, false);
+            go(left, false);
+            CHECK(!sneaks && views == 0 && consoles == 1);
+            go(right, true);
+            go(right, false);
+            go(left, true);
+            go(left, false);
+            CHECK(sneaks && views == 1 && consoles == 1);
+        }
+}
+
 TEST_CASE("view: tap and hold")
 {
     for (const int pictures : {20, 60, 125})
@@ -259,10 +344,19 @@ TEST_CASE("block with a bow, sneaking, quick keys")
     zoom.Go({true, true, false}, true);
     CHECK(!zoom.Go({false, false, true}, true));
 
-    const Answer press{true, true, false};
-    CHECK(SneakTurns(press, false, false, false) && !SneakTurns({true, false, false}, false, false, false));
-    CHECK(!SneakTurns(press, true, false, false) && !SneakTurns(press, false, true, false));
-    CHECK(!SneakTurns(press, false, false, true));
+    const Answer press{true, true, false}, holds{true, false, false}, back{false, false, false, true, true};
+    SneakKey sneak;
+    CHECK(sneak.Go(press, false, false, false) && !sneak.Go(holds, false, false, false));
+    CHECK(sneak.Go(back, false, true, false)); // The second stick came in: as it was.
+    CHECK(!sneak.Go(back, false, false, false));
+    CHECK(!sneak.Go(press, true, false, false) && !sneak.Go(press, false, true, false));
+    CHECK(!sneak.Go(press, false, false, true));
+    CHECK(!sneak.Go(back, false, false, false)); // That press had done nothing.
+    sneak.Go(press, false, false, false);
+    CHECK(!sneak.Go({false, false, false, true, false}, false, false, false)); // Another window: he stays down.
+    sneak.Go(press, false, false, false);
+    sneak.Go({false, false, true}, false, false, false);
+    CHECK(!sneak.Go(back, false, false, false));
 
     Player he;
     he.Key(0x04, true);

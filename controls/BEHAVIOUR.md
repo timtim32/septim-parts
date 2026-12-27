@@ -141,7 +141,8 @@ Once per picture, before anything of the game runs: the states of the last pictu
 - **The wheel** is mouse button 8 (up) and 9 (down). It is on in each picture in which the wheel moved, whatever the question; never "let go". So an action on the wheel cannot be held.
 - **A direction of the cross**: only the exact direction counts. Going from up to up-right ends the first and begins the second. In the game's own way every question gets yes as long as it is held.
 - **The triggers** are buttons that are on from 30 of 255.
-- Another window in front: nothing is on, the mouse has not moved. What was held counts as let go.
+- Another window in front: nothing is on, the mouse has not moved. What was held is **dropped**, which is not "let go": no strike, no arrow, no quick key used. The fight can put the arrow back. (Ours, decided on 27 December.)
+- **Both sticks clicked** open only the console. When the second one comes in while the first is still held, sneaking goes back to what it was, and letting go does not change the view. Sneaking itself comes at the press, without waiting. (Ours, decided on 27 December.)
 - While the game loads or waits, the same reading goes on in the loop that waits. So nothing pressed there comes out later.
 
 **The game can press an action itself**, for one picture. It uses this for: the stick that walks (forward, back, left, right, run), always running, walking on by itself. Everything after it in that picture sees the action as down. It does this through a button of that action, so an action **without any button cannot be pressed by the game**: a stick then does not walk. **Fault, repair**: press the action, not a button.
@@ -338,7 +339,7 @@ The device used last decides which hints are shown, and whether the arrow or the
 | Y held, with the cross | puts the thing on a quick key, when the cross is let go |
 | B with the menus open | closes them |
 
-- **A button that did something in a menu does nothing in the world in that same picture.** B closes the menus and does not open them again.
+- **A button that did something in a menu does nothing in the world until it is let go.** B closes the menus and does not open them again.
 - The left stick counts as a direction from 49 % of its way and lets go below 34 %. Only the stronger axis counts.
 - Held direction: at once, again after 0.35 s, then each 0.12 s; held 1.5 s: each 0.05 s.
 - Which thing is next: the way in the direction plus **twice** the way beside it; the smallest wins. It must lie past the edge of the thing he is on. Left and right stay in the row.

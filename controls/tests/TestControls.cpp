@@ -128,9 +128,34 @@ TEST_CASE("controls: the pad")
     he.Pad(PAD_RIGHT_STICK, true);
     he.Picture();
     CHECK_EQ(he.Says(CONSOLE), "dp");
+    CHECK_EQ(he.Says(SNEAK), "xb"); // The first one did its own thing already.
+    CHECK_EQ(he.Says(VIEW), "");
+    he.Picture();
+    CHECK(he.Says(CONSOLE) == "d" && he.Says(SNEAK) == "" && he.Says(VIEW) == "");
     he.Pad(PAD_LEFT_STICK, false);
     he.Picture();
-    CHECK_EQ(he.Says(CONSOLE), "l");
+    CHECK(he.Says(CONSOLE) == "l" && he.Says(SNEAK) == "" && he.Says(VIEW) == "");
+    he.Pad(PAD_LEFT_STICK, true); // Again, with the other one still held.
+    he.Picture();
+    CHECK(he.Says(CONSOLE) == "dp" && he.Says(SNEAK) == "" && he.Says(VIEW) == "");
+    he.Pad(PAD_LEFT_STICK, false);
+    he.Pad(PAD_LEFT_STICK, true);
+    he.Picture();
+    CHECK_EQ(he.Says(CONSOLE), "dpl");
+    he.Pad(PAD_LEFT_STICK, false);
+    he.Pad(PAD_RIGHT_STICK, false);
+    he.Picture();
+    CHECK(he.Says(CONSOLE) == "l" && he.Says(SNEAK) == "" && he.Says(VIEW) == "");
+    he.Pad(PAD_RIGHT_STICK, true); // Each by itself does its own thing again.
+    he.Picture();
+    CHECK_EQ(he.Says(VIEW), "dp");
+    he.Pad(PAD_RIGHT_STICK, false);
+    he.Pad(PAD_LEFT_STICK, true);
+    he.Picture();
+    CHECK(he.Says(VIEW) == "l" && he.Says(SNEAK) == "dp" && he.Says(CONSOLE) == "");
+    he.Pad(PAD_LEFT_STICK, false);
+    he.Picture();
+    CHECK_EQ(he.Says(SNEAK), "l");
     he.Pad(PAD_START, true);
     he.Picture();
     CHECK_EQ(he.Says(PAUSE), "dp");
@@ -199,7 +224,8 @@ TEST_CASE("controls: another window in front")
     he.layout[JUMP].of[MOUSE] = WHEEL_UP;
     CHECK(MouseTurn(he.devices, he.settings).right == 0);
     he.Picture();
-    CHECK(he.Says(FORWARD) == "l" && he.Says(JUMP) == "");
+    CHECK(he.Says(FORWARD) == "x" && he.Says(JUMP) == ""); // Dropped, not let go.
+    CHECK(he.controls.Changed(FORWARD) && he.controls.Ask(KEYS, 0x11).dropped);
     he.Key(0x12, true);
     he.Picture();
     CHECK(he.Says(FORWARD) == "" && he.Says(JUMP) == "");
@@ -424,6 +450,11 @@ TEST_CASE("pads: which one, and who leads")
     he.Pad(9, true);
     he.Mouse(5, true);
     CHECK(goes());
+    he.Mouse(6, true);
+    CHECK(!goes());
+    he.Pad(PLAIN_LEFT_STICK, true);
+    he.Pad(PLAIN_RIGHT_STICK, true);
+    CHECK(goes()); // Both at once are only the console, but it is the pad.
 }
 
 TEST_CASE("controls: a pad alone, and keys and mouse alone")

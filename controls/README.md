@@ -66,6 +66,8 @@ devices.NextPicture();
   `AskNow` does both at once.
 - **A menu that used a button says so** with `Controls::Take`. Then that button does nothing in the world until it is
   let go and pressed again.
+- **Dropped is not let go.** What was held when another window came in front gives `dropped`, and so does a stick that
+  became half of the console. No arrow flies then: `Does::TakesArrowOff`.
 - **Angles are in radian,** as the game counts them; `Degrees` turns them round. Borders and speeds in `Settings` are in
   degrees.
 - **The number of pictures does not matter:** what goes with time is summed over the picture, not taken at one moment of

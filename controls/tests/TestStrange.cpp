@@ -79,10 +79,11 @@ TEST_CASE("strange: a million pictures of random keys")
             const Answer one = he.controls.Ask(action);
             const bool byWheel = action == GRAB && wheel;
             uneven += one.pressed && !one.down;
+            uneven += (one.letGo && !he.devices.inFront) || (one.takenBack && !one.dropped);
             // One of several buttons can go while another stays, so presses are counted.
             if (one.pressed && !byWheel)
                 open[action] = 1;
-            if (one.letGo && open[action] == 0 && action != GRAB)
+            if ((one.letGo || one.dropped) && open[action] == 0 && action != GRAB)
                 ++lost;
             if (!one.down)
                 open[action] = 0;

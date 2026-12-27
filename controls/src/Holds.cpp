@@ -24,6 +24,10 @@ StrikeNow StrikeKey::Go(const Answer& use, const Striker& he, bool mayStrike, do
     {
         if (drawn)
             now.does = use.letGo ? Does::LetsGo : Does::TakesArrowOff;
+        else if (use.dropped && runs && strike && settings.strikeRunsOn == 0)
+            now.does = Does::StopsStrike;
+        if (use.dropped)
+            kept = false;
         drawn = runs = strike = afterOut = false;
     }
     if (he.weapon != Weapon::Out)
@@ -115,9 +119,15 @@ bool ZoomKey::Go(const Answer& block, bool arrowOnString) noexcept
     return zooms;
 }
 
-bool SneakTurns(const Answer& sneak, bool horse, bool paralysed, bool heldByScript) noexcept
+bool SneakKey::Go(const Answer& sneak, bool horse, bool paralysed, bool heldByScript) noexcept
 {
-    return sneak.pressed && !horse && !paralysed && !heldByScript;
+    const bool back = sneak.takenBack && turned;
+    if (!sneak.down)
+        turned = false;
+    if (!sneak.pressed)
+        return back;
+    turned = !horse && !paralysed && !heldByScript;
+    return turned != back; // Both at once: he stays as he is.
 }
 
 QuickNow QuickKeys(const Controls& controls, const Now& now) noexcept
