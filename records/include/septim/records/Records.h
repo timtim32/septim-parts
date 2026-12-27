@@ -171,7 +171,12 @@ struct Thing
     Id follows = 0;
     bool against = false;
     std::optional<Exit> exit;
-    std::optional<Lock> lock;
+    std::optional<Lock> lock; // It is there: the thing is locked when the game begins.
+    // Whose it is: a person or a group, and from which rank up, or as long as a global number is not 0. 0: nobody's.
+    Id owner = 0, ownerGlobal = 0;
+    std::int32_t ownerRank = 0;
+    std::int32_t count = 1; // A heap of so many.
+    bool open = false;      // A door that is open when the game begins.
 };
 
 constexpr Id DEFAULT_WATER = 0x18;
@@ -242,6 +247,7 @@ struct Base
     // Empty: it cannot be seen, as most lamps.
     std::string model;
     bool loose = false; // The player can pick it up.
+    bool food = false;  // Something to eat or to drink. When it was taken, a new one comes after some days.
     std::optional<Lamp> lamp;
     std::uint8_t doorFlags = 0; // DoorFlag; only for a door.
 };
@@ -315,8 +321,10 @@ public:
     // The LAND at a place in a world, for Kinds.h. 0: there is none, and the ground is flat.
     bool FindLand(Id world, std::int32_t x, std::int32_t y, Id& land, std::string& error) const noexcept;
 
-    // Both give false when the bytes are damaged, or when there is no such form, with the reason in `error`.
+    // These give false when the bytes are damaged, or when there is no such form, with the reason in `error`.
     bool ReadRoom(Id id, Room& room, std::string& error) const noexcept;
+    // One thing, as ReadRoom has it. False also for one that is deleted, and for one that Room::broken counts.
+    bool ReadThing(Id id, Thing& thing, std::string& error) const noexcept;
     bool ReadBase(Id id, Base& base, std::string& error) const noexcept;
 
     struct Table; // In src/Table.h.

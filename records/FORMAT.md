@@ -51,6 +51,9 @@ and 355, the fade is 0 to 1, and the last is mostly the end of the fog `[file]`.
 | `XTEL` | On a door: the door on the other side, the place where one arrives and the angles then `[doc]`. All 4,397 are on a `DOOR` and lead to one, and all but one lead back; the place is near the *other* door, 115 units from it in the middle case `[file]` |
 | `XLOC` | 12 or 16 bytes. The first byte is the level, 100 needs the key; bytes 5 to 8 are the key; in the last four 0x4 is a lock that goes with the player's level `[doc]`. The other bytes are left over from something else `[file]` |
 | `XESP` | Another thing, and a flag `[doc]`. It is there when the other one is there, with 0x1 when that is not. Only the lowest byte means something, and it is 0 or 1; the others hold anything `[file]`. What the flag does: `BEHAVIOUR.md` |
+| `XOWN`, `XRNK`, `XGLB` | Whose it is: a person or a group, 4 bytes; from which rank up, 4 bytes; a global number that lets the player use it, 4 bytes `[file]` `[code]`. At 2,802, 115 and 3 things |
+| `XCNT` | A heap of so many, 4 bytes `[file]`: 38 things, 2 to 100. Less than 1 counts as 1 `[own]` |
+| `ONAM` | No bytes: this door is open at the start `[code]`. 111 things, and `XACT` stands beside it there `[file]` |
 
 Flag 0x800: not there when the game begins. In houses that the player can buy, the furniture has it: 44 of 55 things in one, 62 of 72 in
 another `[file]`.
@@ -64,6 +67,7 @@ another `[file]`.
 - **Flags of a lamp** `[doc]`: 0x1 moves, 0x2 can be carried, 0x4 takes light away, 0x8 flickers, 0x20 starts off, 0x40 flickers slowly, 0x80 pulses, 0x100 pulses slowly,
   0x200 a spot, 0x400 a spot with shadow. In the file 31 of 35 lamps with "flicker" in their name have 0x8, and of 22 with "pulse" 14 have 0x80 and 7 have 0x100.
 - **`DOOR`, `FNAM`:** 0x1 a gate to Oblivion, 0x2 opens by itself, 0x4 hidden, 0x8 little used `[doc]`.
+- **`ALCH` and `INGR`, `ENIT`:** 8 bytes. In the fifth, 0x2 is something to eat or drink: exactly the bread, meat, fruit, wine and beer have it, and no plant, bone or potion `[file]`.
 - **What can be picked up:** `ALCH`, `AMMO`, `APPA`, `ARMO`, `BOOK`, `CLOT`, `INGR`, `KEYM`, `MISC`, `SGST`, `SLGM`, `WEAP`, and lamps that can be carried `[own]`.
 
 ## The other kinds that are read
@@ -77,6 +81,8 @@ Sizes and counts are `[file]`; what a value means is `[code]` unless it says oth
 - **`GLOB`** (94): `FNAM` one letter, `s`, `l` or `f`; `FLTV` the value, with a point for all three.
 - **`CLAS`** (111): `DATA` has two attributes, the way, seven skills, flags (0x1 the player can choose it, 0x2 guard), what such a person sells and does, and then the skill that is taught, up to
   which level, and 2 bytes without a meaning. In 31 of them the last 4 bytes are missing.
+- **`CONT`** (956): `CNTO` 8 bytes, one for each line: a thing or a list, and how many. `DATA` 5 bytes: flags, 0x2 is filled anew after some days (454 of them), and the weight. No chest has two lines of one kind
+  `[file]`. `NPC_` and `CREA` have the same `CNTO`. In 46 lines of chests and 200 of persons the number is below 0 `[file]`; what that means is not known, and the part gives it without the minus `[own]`.
 - **`SKIL`** (21): `DATA` has the skill, its attribute, its way, and how much it grows by two ways of use. `ANAM`, `JNAM`, `ENAM`, `MNAM` are the texts of the ranks.
 - **`BSGN`** (13): `SPLO`, one for each spell.
 - **`LTEX`** (229): `ICON` below `textures\landscape\`; `HNAM` material, rough, bounce (2, 30, 30 without it); `SNAM` shine (30 without it); `GNAM` one for each grass.

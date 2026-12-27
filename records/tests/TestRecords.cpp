@@ -107,7 +107,7 @@ TEST_CASE("records: a room and what is in it")
     CHECK_EQ(room.light->turnUp, -10);
     CHECK_EQ(room.light->sunFade, 0.5f);
     CHECK_EQ(room.light->fogEnd, 3000.0f);
-    CHECK_EQ(Said(room.skippedFields), "XOWN 1, ");
+    CHECK(room.skippedFields.empty());
     CHECK_EQ(Said(room.skippedRecords), "PGRD 1, ");
     CHECK_EQ(room.broken, 1u);
     REQUIRE(room.things.size() == 6);

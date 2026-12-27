@@ -290,6 +290,8 @@ int ListThings(const records::Records& game)
             }
             if (thing.lock)
                 std::printf(" lock %d %x %d", thing.lock->level, thing.lock->key, thing.lock->leveled);
+            std::printf(" of %x %x %d many %d %d", thing.owner, thing.ownerGlobal, thing.ownerRank, thing.count,
+                        thing.open);
             std::printf("\n");
         }
     }
@@ -304,6 +306,10 @@ int ListThings(const records::Records& game)
             std::printf(" lamp %d %u %d,%d,%d %x %x %x %x", lamp->seconds, lamp->radius, lamp->colour[0],
                         lamp->colour[1], lamp->colour[2], lamp->flags, Bits(lamp->falloff), Bits(lamp->view),
                         Bits(lamp->fade));
+        std::printf(" %d", base.food);
+        if (Contents in; Read(game, id, in, error))
+            for (const Contents::Line& line : in.lines)
+                std::printf(" %x*%d", line.what, line.count);
         std::printf("\n");
     }
     return 0;
@@ -408,7 +414,8 @@ int ReadKinds(const records::Records& game)
         {Letters("CLAS"), ReadsAs<Class>},          {Letters("SKIL"), ReadsAs<Skill>},
         {Letters("BSGN"), ReadsAs<BirthSign>},      {Letters("LTEX"), ReadsAs<GroundKind>},
         {Letters("LAND"), ReadsAs<Land>},           {Letters("WATR"), ReadsAs<Water>},
-        {Letters("WRLD"), ReadsAs<records::World>},
+        {Letters("WRLD"), ReadsAs<records::World>}, {Letters("CONT"), ReadsAs<Contents>},
+        {Letters("NPC_"), ReadsAs<Contents>},       {Letters("CREA"), ReadsAs<Contents>},
     };
     struct Read
     {

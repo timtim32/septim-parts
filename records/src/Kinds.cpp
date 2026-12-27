@@ -20,16 +20,16 @@ struct One
     std::uint8_t file;
 };
 
-// Reads a form of one kind, and gives each of its fields to `see`.
+// Reads a form of one of these kinds, and gives each of its fields to `see`.
 template <class To, class See>
-bool Each(const Records& records, Id id, Kind kind, const char* name, To& to, std::string& error,
-          const See& see) noexcept
+bool Each(const Records& records, Id id, std::initializer_list<Kind> kinds, const char* name, To& to,
+          std::string& error, const See& see) noexcept
 {
     const auto work = [&]
     {
         to = To();
         const std::optional<Form> form = records.Find(id);
-        if (!form || form->kind != kind)
+        if (!form || std::find(kinds.begin(), kinds.end(), form->kind) == kinds.end())
         {
             error = std::string("no ") + name + " " + Hex(id);
             return false;
@@ -158,9 +158,25 @@ void ReadWaterData(const One& field, Water& water)
 }
 } // namespace
 
+bool Read(const Records& records, Id id, Contents& contents, std::string& error) noexcept
+{
+    const auto see = [&](const One& field)
+    {
+        if (field.kind == Letters("CNTO") && field.size == 8)
+        {
+            const auto count = static_cast<std::int32_t>(U32(field.bytes + 4));
+            contents.lines.push_back({Number(records, field), count == INT32_MIN ? 0 : std::abs(count)});
+        }
+        else if (field.kind == Letters("DATA") && field.size == 5) // Only a chest has so many.
+            contents.comesBack = (field.bytes[0] & 2) != 0;
+    };
+    return Each(records, id, {Letters("CONT"), Letters("NPC_"), Letters("CREA")}, "chest or person", contents, error,
+                see);
+}
+
 bool Read(const Records& records, Id id, Global& global, std::string& error) noexcept
 {
-    return Each(records, id, Letters("GLOB"), "global number", global, error,
+    return Each(records, id, {Letters("GLOB")}, "global number", global, error,
                 [&](const One& field)
                 {
                     if (field.kind == Letters("EDID"))
@@ -252,7 +268,7 @@ bool Read(const Records& records, Id id, Race& race, std::string& error) noexcep
         else if (field.kind == Letters("FGTS"))
             race.faceTone = Floats(field);
     };
-    return Each(records, id, Letters("RACE"), "race", race, error, see);
+    return Each(records, id, {Letters("RACE")}, "race", race, error, see);
 }
 
 bool Read(const Records& records, Id id, Class& one, std::string& error) noexcept
@@ -282,7 +298,7 @@ bool Read(const Records& records, Id id, Class& one, std::string& error) noexcep
             one.teachesUpTo = field.size >= 50 ? p[49] : 0;
         }
     };
-    return Each(records, id, Letters("CLAS"), "class", one, error, see);
+    return Each(records, id, {Letters("CLAS")}, "class", one, error, see);
 }
 
 bool Read(const Records& records, Id id, Skill& skill, std::string& error) noexcept
@@ -308,7 +324,7 @@ bool Read(const Records& records, Id id, Skill& skill, std::string& error) noexc
             if (field.kind == RANKS[i])
                 skill.ranks[i] = Text(field);
     };
-    return Each(records, id, Letters("SKIL"), "skill", skill, error, see);
+    return Each(records, id, {Letters("SKIL")}, "skill", skill, error, see);
 }
 
 bool Read(const Records& records, Id id, BirthSign& sign, std::string& error) noexcept
@@ -326,7 +342,7 @@ bool Read(const Records& records, Id id, BirthSign& sign, std::string& error) no
         else if (IsNumber(field, Letters("SPLO")))
             sign.spells.push_back(Number(records, field));
     };
-    return Each(records, id, Letters("BSGN"), "birth sign", sign, error, see);
+    return Each(records, id, {Letters("BSGN")}, "birth sign", sign, error, see);
 }
 
 bool Read(const Records& records, Id id, GroundKind& kind, std::string& error) noexcept
@@ -349,7 +365,7 @@ bool Read(const Records& records, Id id, GroundKind& kind, std::string& error) n
         else if (IsNumber(field, Letters("GNAM")))
             kind.grasses.push_back(Number(records, field));
     };
-    return Each(records, id, Letters("LTEX"), "kind of ground", kind, error, see);
+    return Each(records, id, {Letters("LTEX")}, "kind of ground", kind, error, see);
 }
 
 bool Read(const Records& records, Id id, Land& land, std::string& error) noexcept
@@ -412,7 +428,7 @@ bool Read(const Records& records, Id id, Land& land, std::string& error) noexcep
         };
         return Guarded(error, none);
     }
-    if (!Each(records, id, Letters("LAND"), "ground", land, error, see))
+    if (!Each(records, id, {Letters("LAND")}, "ground", land, error, see))
         return false;
     if (!good)
     {
@@ -461,7 +477,7 @@ bool Read(const Records& records, Id id, Water& water, std::string& error) noexc
         else if (field.kind == Letters("DATA"))
             ReadWaterData(field, water);
     };
-    return Each(records, id, Letters("WATR"), "water", water, error, see);
+    return Each(records, id, {Letters("WATR")}, "water", water, error, see);
 }
 
 bool Read(const Records& records, Id id, World& world, std::string& error) noexcept
@@ -504,7 +520,7 @@ bool Read(const Records& records, Id id, World& world, std::string& error) noexc
         else if (IsNumber(field, Letters("SNAM")))
             world.music = U32(p);
     };
-    if (!Each(records, id, Letters("WRLD"), "world", world, error, see))
+    if (!Each(records, id, {Letters("WRLD")}, "world", world, error, see))
         return false;
     if (world.map)
         world.map->picture = std::move(picture);

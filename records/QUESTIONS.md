@@ -24,3 +24,4 @@ For the describing side, which answers with a description. Each has a choice tha
 14. **Two lands of one world at the same place,** from two plug-ins that each made a new one: the part gives the one that was read last. Is there one in the game, or two?
 15. **Flag 0x1:** the page says that it is kept once a master gave it. In the main file no record has it, so the part gives it to every form that a master has. Is that how the list of the game has it?
 16. **A file that builds on one that stays off** because of its version: the part stops the start, as when it is missing. And with more than 255 files it stops too: does the game leave some out?
+17. **A number below 0 in a line of a chest or person** (`CNTO`), such as −5 pelts at a trader's: what does it do? 246 lines have one. The part gives 5.

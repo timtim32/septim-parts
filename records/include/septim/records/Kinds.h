@@ -253,6 +253,22 @@ struct World
     std::uint32_t music = 0;
 };
 
+// CONT, NPC_ and CREA: what such a chest, person or creature has at the start.
+struct Contents
+{
+    struct Line
+    {
+        Id what = 0; // A thing, or a list from which some are drawn by lot.
+        // In the game's files some are below 0: -5 here is given as 5.
+        std::int32_t count = 0;
+    };
+
+    Id id = 0;
+    std::vector<Line> lines;
+    bool comesBack = false; // After some days it is filled anew. Read for a chest only.
+};
+
+bool Read(const Records& records, Id id, Contents& contents, std::string& error) noexcept;
 bool Read(const Records& records, Id id, Global& global, std::string& error) noexcept;
 bool Read(const Records& records, Id id, Race& race, std::string& error) noexcept;
 bool Read(const Records& records, Id id, Class& one, std::string& error) noexcept;

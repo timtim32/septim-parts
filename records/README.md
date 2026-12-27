@@ -46,6 +46,7 @@ Read(*game, game->FindNamed("Nord"), race, error);
 |---|---|
 | a form by its number | `Find`, `FilesOf`, and `ReadFields` for its fields as bytes |
 | all of one kind | `OfKind`; for rooms and lands `Rooms` |
+| a thing by its number | `ReadThing` |
 | what is in a room or land | `ReadRoom` for the things; `FormsIn` for all, also ground, paths and what is deleted |
 | the land at a place, and its ground | `RoomAt`; `FindLand` and then `Read` into a `Land` |
 
