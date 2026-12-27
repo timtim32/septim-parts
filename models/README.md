@@ -37,6 +37,14 @@ for (const PlacedShape& s : ShapesOf(*model)) // Not what is hidden, for the edi
 }
 ```
 
+What stops things stands in [Solids.h](include/septim/models/Solids.h), as plain lists in the units of the model:
+
+```cpp
+for (const SolidBody& body : SolidsOf(*model, thing.size)) // The size is in the pieces already.
+    for (const SolidPiece& piece : body.pieces)            // Boxes, capsules, balls, hulls and triangles.
+        Add(thing.place * body.place, piece);
+```
+
 The bytes are not needed after reading. Any number of threads can read files at the same time, and look at one model.
 
 ## Design
@@ -70,6 +78,16 @@ The bytes are not needed after reading. Any number of threads can read files at 
   other shapes, 88 of 100 corners come within 26 degrees in both ways. How the game works them out is not known here.
 - Tried on the 8,026 files of the game's main archive that are read: every shape gives its triangles, and all but 382 their
   ways. Those have no normals or no places in a picture. `[file]`
+
+## Solids
+
+- **The fields of a piece are those that [bodies](../bodies) asks for,** under the same names, so handing them over is copying. A `Mat3` becomes
+  its `Turn`, and the inertia goes over row by row. The two parts do not know each other.
+- **One place for each body:** the pieces hang on the node, and the body stands where the node stands. What the file moves in between is in
+  the pieces, in `middle` and in `inertia`.
+- **Layers are given as they are.** What they mean the caller must know: 1 and 4 stop somebody who walks. `[own]`
+- **Not here yet:** joints, and what a phantom's own matrix does. It is none in the three that were looked at. `block` leads to both.
+- Tried on the 8,026 files: nothing is left out. See [FORMAT.md](FORMAT.md#what-stops-things). `[file]`
 
 ## Safe with any file
 

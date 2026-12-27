@@ -1,5 +1,7 @@
 #include "septim/models/Looks.h"
 
+#include "Tree.h"
+
 #include <algorithm>
 #include <cmath>
 #include <cstring>
@@ -11,47 +13,6 @@ namespace
 constexpr std::uint16_t HIDDEN = 1;
 constexpr std::uint32_t HAS_EDITOR_MARKER = 1 << 5; // Of the number BSX.
 constexpr Text TANGENTS = "Tangent space (binormal & tangent vectors)";
-
-Vec3 operator+(const Vec3& a, const Vec3& b) { return {a.x + b.x, a.y + b.y, a.z + b.z}; }
-Vec3 operator-(const Vec3& a, const Vec3& b) { return {a.x - b.x, a.y - b.y, a.z - b.z}; }
-Vec3 operator*(const Vec3& a, float s) { return {a.x * s, a.y * s, a.z * s}; }
-float Dot(const Vec3& a, const Vec3& b) { return a.x * b.x + a.y * b.y + a.z * b.z; }
-Vec3 Cross(const Vec3& a, const Vec3& b)
-{
-    return {a.y * b.z - a.z * b.y, a.z * b.x - a.x * b.z, a.x * b.y - a.y * b.x};
-}
-// Nothing stays nothing.
-Vec3 OneLong(const Vec3& a)
-{
-    const float squared = Dot(a, a);
-    return squared > 0 ? a * (1 / std::sqrt(squared)) : Vec3();
-}
-
-Vec3 Turned(const Mat3& a, const Vec3& p)
-{
-    return {a.m[0] * p.x + a.m[1] * p.y + a.m[2] * p.z, a.m[3] * p.x + a.m[4] * p.y + a.m[5] * p.z,
-            a.m[6] * p.x + a.m[7] * p.y + a.m[8] * p.z};
-}
-
-Transform Unmoved()
-{
-    Transform t;
-    t.rotation.m[0] = t.rotation.m[4] = t.rotation.m[8] = 1;
-    return t;
-}
-
-// b hangs under a.
-Transform Under(const Transform& a, const Placed& b)
-{
-    Transform t;
-    for (int i = 0; i < 3; ++i)
-        for (int j = 0; j < 3; ++j)
-            for (int k = 0; k < 3; ++k)
-                t.rotation.m[3 * i + j] += a.rotation.m[3 * i + k] * b.rotation.m[3 * k + j];
-    t.translation = a.translation + Turned(a.rotation, b.translation) * a.scale;
-    t.scale = a.scale * b.scale;
-    return t;
-}
 
 template <class T> void Take(const Model& model, Link link, const T*& to)
 {
@@ -78,33 +39,15 @@ void TakeLooks(const Model& model, const Placed& from, Look& look)
     }
 }
 
-// Calls f(placed, where it stands, its look) for everything in the tree, from the top down. When f gives false, what
-// hangs under it is left out. A model never holds a ring, but it can be a chain as long as the file: so no recursion.
+// Calls f(placed, where it stands, its look).
 template <class F> void Walk(const Model& model, F f)
 {
-    struct Step
-    {
-        const Placed* placed;
-        Transform above;
-        Look look;
-    };
-    std::vector<Step> steps;
-    for (std::size_t i = model.roots.size(); i-- > 0;)
-        if (const Placed* root = model.Get<Placed>(model.roots[i]))
-            steps.push_back({root, Unmoved(), {}});
-    while (!steps.empty())
-    {
-        Step step = steps.back();
-        steps.pop_back();
-        const Transform place = Under(step.above, *step.placed);
-        TakeLooks(model, *step.placed, step.look);
-        if (!f(*step.placed, place, step.look))
-            continue;
-        if (const Node* node = As<Node>(step.placed))
-            for (std::size_t i = node->children.size(); i-- > 0;)
-                if (const Placed* child = model.Get(node->children[i]))
-                    steps.push_back({child, place, step.look});
-    }
+    WalkTree<Look>(model,
+                   [&](const Placed& placed, const Transform& place, Look& look)
+                   {
+                       TakeLooks(model, placed, look);
+                       return f(placed, place, look);
+                   });
 }
 
 bool HasEditorMarker(const Model& model)

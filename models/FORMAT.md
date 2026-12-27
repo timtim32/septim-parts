@@ -87,7 +87,8 @@ All `[file]`. The number is how many files show it.
 - **Points of 16 bits** in `NiBSplineData`: value = bias + factor * point / 32767. `[niflib]`
 - **The names in a sequence** (which node, which controller) stand in a `NiStringPalette` from 10.2.0.0. The reader looks
   them up. The longest has 41 letters; the reader stops at 1024. `[file]`, `[own]`
-- **Collision** is in the units of the physics: 7 units of the model are 1 there. `[niflib]`
+- **Collision** is in the units of the physics: 7 units of the model are 1 there. `[niflib]` More under
+  [What stops things](#what-stops-things).
 - Some raw values, mostly in collision blocks, are leftovers from the memory of the program that made the file. `[file]`
 
 ## Pictures and the way they lie
@@ -111,6 +112,26 @@ All `[file]`. The number is how many files show it.
   - **3 repeats both ways.** Three pictures of one room, held beside the game's: where repeating matters they are 0.3 to 1.8 of 255
     off with it, and 9 to 13 without it across, down or both. `[measured]`
   - Which of the two bits is which is not proved: one shape has 2, and it goes past the edge across only, which fits; none has 1. `[file]`
+
+## What stops things
+
+Counted in the 8,026 files of the game's main archive that are read: 8,784 bodies in 6,461 files. Where a file has one body, the box around
+that is within a tenth of the size of the box around what is seen in 5,219 of 5,845 files, and all of the following had to be so for that. `[file]`
+
+- **Only `bhkRigidBodyT` uses the place and the turn it has.** In `bhkRigidBody` they are left over from something else: they lead away from
+  what is seen in 3,261 of the 3,299 where they are over 5 units, by 4,400 in the mean. `[file]`
+- **`bhkNiTriStripsShape` is in the units of the model,** and all other shapes in those of the physics. Its scale is 1, but for two
+  files with 0 0 0, whose shapes fit without it. So it does not count. `[file]` `bhkPackedNiTriStripsShape` is not in this archive: that it is in units of
+  the physics is `[niflib]`.
+- **The matrix of `bhkTransformShape` and `bhkConvexTransformShape`** stands column by column, with the move as its last one. The
+  fourth number of each column is no part of it: the last is 1 in 137 of 369. `[file]`
+- **The radius** of a box and a hull is a skin outside the size given: 0.1, which is 0.7 of the model, or 0.02. The box of a crate is as large
+  as the crate without it. That of a capsule is the capsule's own, and equal to both others in all 1,167. `[file]`
+- **The order of the corners** in strips says which side is the front: it agrees with the normals of 1,642,186 triangles and not with 2,316. The
+  others have no normals to compare. `[file]`
+- **`motion`** is 7 for what never moves, also for 40 parts of buildings and broken chests with a weight. It is 6 for 520 without a weight,
+  nearly all of layer 2, that an animation moves; and 2, 4 or 6 for the 2,828 with a weight. `[file]`
+- Shapes stand up to four deep in each other. `[file]`
 
 ## Which kinds
 
