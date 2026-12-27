@@ -1396,7 +1396,7 @@ private:
     {
         const Vec gone = SlideAlong(way);
         const float length = Length(way);
-        if (length < 1e-3f || Dot(gone, way) > 0.02f * length * length)
+        if (length < 1e-3f || Dot(gone, way) > 0.02f * length * length || Length(gone) > 0.05f * length)
             return gone;
         // Something stands straight before him. When it ends right at his middle, he goes round it.
         const Vec ahead = way * (1 / length), aside{-ahead.y, ahead.x, 0};
