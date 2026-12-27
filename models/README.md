@@ -24,6 +24,19 @@ else if (const Node* root = model->Get<Node>(model->roots[0]))
             Draw(model->Get(shape->data)); // a ShapeData, or null
 ```
 
+What a renderer asks stands in [Looks.h](include/septim/models/Looks.h):
+
+```cpp
+for (const PlacedShape& s : ShapesOf(*model)) // Not what is hidden, for the editor, or for collision.
+{
+    const Text picture = s.look.Picture();    // "textures\\wood\\WoodPost01.dds"; BesideOf(picture, "_n") are its bumps.
+    const Mixing mixing = MixingOf(s.look.alpha);
+    Directions ways;                          // Where the picture goes on the surface, for the bumps.
+    if (WaysOf(*model, s, ways))
+        Draw(s.data->vertices, s.place, ways.right, ways.down, CornersOf(*s.data));
+}
+```
+
 The bytes are not needed after reading. Any number of threads can read files at the same time, and look at one model.
 
 ## Design
@@ -46,6 +59,17 @@ The bytes are not needed after reading. Any number of threads can read files at 
 - **Old and new versions look the same.** Extra data that forms a chain is given as a list, the partition of a skin always
   stands with the skin, and turning keys go the short way round. All else is as in the file: BEHAVIOUR.md says what the game
   still has to do.
+
+## Looks
+
+- **A property counts for all that hangs under its node**, until one of the same kind comes nearer. In the game 746 of
+  25,391 nodes have one, nearly always for depth. `[file]` That the nearest wins is our choice. `[own]`
+- **`down` and not "up":** the first list of the tangents in a file goes to where the picture grows downward, and the
+  green of the bump pictures counts that way too. See [FORMAT.md](FORMAT.md#pictures-and-the-way-they-lie).
+- **Ways that are not in the file** are worked out from the corners: 3,666 of 35,330 shapes. Held against the lists of the
+  other shapes, 88 of 100 corners come within 26 degrees in both ways. How the game works them out is not known here.
+- Tried on the 8,026 files of the game's main archive that are read: every shape gives its triangles, and all but 382 their
+  ways. Those have no normals or no places in a picture. `[file]`
 
 ## Safe with any file
 

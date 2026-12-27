@@ -104,6 +104,10 @@ One row per source file. "Contact" is any earlier contact of the author with the
 | `models/tests/Made.h` | timtim32, with Claude (the session of the movie part, in `~/Projects/septim-parts`) | Own; begun in `TestModels.cpp` | None |
 | `models/tests/TestModels.cpp` | timtim32, with Claude (the session of the movie part, in `~/Projects/septim-parts`) | Own; the layout of the files made by hand as in `models/FORMAT.md` | None |
 | `models/tools/ModelInfo.cpp` | timtim32, with Claude (the session of the movie part, in `~/Projects/septim-parts`) | Own | None |
+| `models/include/septim/models/Looks.h` | timtim32, with Claude, session `room-files` | `models/BEHAVIOUR.md`, `models/FORMAT.md`; measured on the game's files | None |
+| `models/src/Looks.cpp` | timtim32, with Claude, session `room-files` | `models/BEHAVIOUR.md`, `models/FORMAT.md`; the ways on the surface by textbook mathematics | None |
+| `models/tests/Hand.h` | timtim32, with Claude, session `room-files` | Own; taken out of `TestModels.cpp` | None |
+| `models/tests/TestLooks.cpp` | timtim32, with Claude, session `room-files` | Own | None |
 | `animation/include/septim/animation/AnimationData.h` | timtim32, with Claude (an agent for `animation`, started from the session of the movie part) | `animation/BEHAVIOUR.md` | None |
 | `animation/include/septim/animation/Animation.h` | timtim32, with Claude (an agent for `animation`, started from the session of the movie part) | `animation/BEHAVIOUR.md` | None |
 | `animation/src/Numbers.h` | timtim32, with Claude (an agent for `animation`, started from the session of the movie part) | Own | None |

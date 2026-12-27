@@ -261,7 +261,9 @@ made.PutText("from here");
 - **`Close` tells whether all bytes got there.** The end of the object closes the file as well, but tells nobody.
 - **`Close` means that the system has the bytes.** `ToDisk` waits until the disk itself has them.
 - **`ReadAt` gives fewer bytes than asked** at the end, and when the disk refuses. Hold the place against `Size` to know which.
-- **`Opener`** opens a file by its name. A game that also looks in archives fills in two functions of its own.
+- **`Opener`** opens a file by its name, on disk. A game may fill in two functions of its own that also look elsewhere, but
+  there are none here for the game's archives: [archives](../archives) does not use it, and takes any row of bytes as a
+  `files::Source`.
 - On Windows several threads may use `ReadAt` on one file, but the system lets them in one after another.
 - Reading ahead takes 64 KB for each file, unless the file is smaller or is read in one go.
 

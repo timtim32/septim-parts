@@ -55,6 +55,9 @@ than in the game, and in draws of the same thing the two must not be mixed.
 - **All else stands in one storage buffer** for the whole frame, that is bound once.
 - **The rows of a mesh** stay as `geometry` makes them. Give each location of [Things.h](include/septim/things/Things.h) the offset
   that the layout of the mesh says; never a fixed one.
+- **`UP` is where the green of the bump picture counts, and in the game that is down in the picture:** the first list of
+  the tangents in a model file, as it stands there, and `RIGHT` is the second. So do not turn it round.
+  `WaysOf` of [models](../models) calls it `down`. `[measured]`, see [models/FORMAT.md](../models/FORMAT.md#pictures-and-the-way-they-lie).
 
 | What | Bytes | Once for each |
 |---|---:|---|
