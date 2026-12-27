@@ -23,7 +23,7 @@ program, so for that reader run the tests `movie_make` first.
 
 | Reader | What it reads |
 |---|---|
-| `models` | `.nif`, every kind of block in 14 versions, with and without a search for blocks of an unknown kind |
+| `models` | `.nif`, every kind of block in 14 versions, with and without a search for blocks of an unknown kind. What is read all the same goes on to `moving-models` and is played |
 | `pictures` | `.dds` in every format, `.bmp`, `.tga` |
 | `faces` | `.egm`, `.egt`, `.tri`, `.ctl` |
 | `animation` | No file: the part gets plain data. The tool has a form in bytes of its own for it, and damages that |
