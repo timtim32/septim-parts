@@ -462,7 +462,7 @@ struct PackedSplineFloat : SplineInterpolator
     float bias = 0, factor = 0;
 };
 struct SplineVec3 : SplineInterpolator { float raw[6] = {}; };
-// An offset of 0xffffffff says that there is no curve and the value itself counts.
+// An offset of 0xffff, or 0xffffffff, says that there is no curve and the value itself counts. See FORMAT.md.
 struct SplineTransform : SplineInterpolator
 {
     Vec3 translation;

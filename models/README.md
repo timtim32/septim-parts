@@ -45,6 +45,23 @@ for (const SolidBody& body : SolidsOf(*model, thing.size)) // The size is in the
         Add(thing.place * body.place, piece);
 ```
 
+What hangs on what stands in [Nodes.h](include/septim/models/Nodes.h), as a plain list from the top down, and how a skin hangs on its bones in
+[Skins.h](include/septim/models/Skins.h):
+
+```cpp
+const Tree tree = TreeOf(*model);
+for (const TreeNode& node : tree.nodes)           // Its name, its place, what it hangs on, whether it is hidden.
+    Add(node.name, node.above, node.place);
+tree.NumberOf(shapes[0].shape);                   // Which node a shape is, or a body (`on`), or a mark.
+
+Skin skin;
+if (SkinOf(*model, *shape, skin, error))          // The names of the bones, and four weights for each corner.
+    for (const Skin::Piece& piece : skin.pieces)
+        Draw(piece.triangles, piece.weights, piece.boneOf);
+```
+
+What moves in a model, [moving-models](../moving-models) turns into animations that can be played.
+
 The bytes are not needed after reading. Any number of threads can read files at the same time, and look at one model.
 
 ## Design
@@ -90,6 +107,13 @@ The bytes are not needed after reading. Any number of threads can read files at 
 - **Layers are given as they are.** What they mean the caller must know: 1 and 4 stop somebody who walks. `[own]`
 - **Not here yet:** joints, and what a phantom's own matrix does. It is none in the three that were looked at. `block` leads to both.
 - Tried on the 8,026 files: nothing is left out. See [FORMAT.md](FORMAT.md#what-stops-things). `[file]`
+
+## Nodes and skins
+
+- **One list for all:** the tree has the order in which `ShapesOf` and `SolidsOf` go, so a later node never stands above an earlier one.
+- **A node that hangs in two places** is there twice. The game has two such models, with a camera under the root that is a root itself too. `[file]`
+- **The pieces of a skin** are those of the file, with four weights for each corner. A skin without them becomes one piece, with the four
+  largest weights of each corner. `[own]` All 1,619 skins of the game have them. `[file]`
 
 ## Safe with any file
 
