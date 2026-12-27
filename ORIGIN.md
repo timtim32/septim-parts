@@ -199,6 +199,32 @@ One row per source file. "Contact" is any earlier contact of the author with the
 | `moving-models/tests/Made.h` | timtim32, with Claude, session `animation-things-and-movers` | Own | None |
 | `moving-models/tests/TestMoving.cpp` | timtim32, with Claude, session `animation-things-and-movers` | Own | None |
 | `tools/files/MovingFiles.cpp` | timtim32, with Claude, session `animation-things-and-movers` | Own | None |
+| `rules/include/septim/rules/Liking.h` | timtim32, with Claude, session `animation-things-and-movers` | `rules/BEHAVIOUR.md` | None |
+| `rules/include/septim/rules/Prices.h` | timtim32, with Claude, session `animation-things-and-movers` | `rules/BEHAVIOUR.md` | None |
+| `rules/include/septim/rules/Settings.h` | timtim32, with Claude, session `animation-things-and-movers` | `rules/BEHAVIOUR.md` | None |
+| `rules/include/septim/rules/Skills.h` | timtim32, with Claude, session `animation-things-and-movers` | `rules/BEHAVIOUR.md` | None |
+| `rules/include/septim/rules/Stealth.h` | timtim32, with Claude, session `animation-things-and-movers` | `rules/BEHAVIOUR.md` | None |
+| `rules/include/septim/rules/Steps.h` | timtim32, with Claude, session `animation-things-and-movers` | `rules/BEHAVIOUR.md` | None |
+| `rules/include/septim/rules/Values.h` | timtim32, with Claude, session `animation-things-and-movers` | `rules/BEHAVIOUR.md` | None |
+| `rules/include/septim/rules/Walking.h` | timtim32, with Claude, session `animation-things-and-movers` | `rules/BEHAVIOUR.md` | None |
+| `rules/src/Liking.cpp` | timtim32, with Claude, session `animation-things-and-movers` | `rules/BEHAVIOUR.md` | None |
+| `rules/src/Prices.cpp` | timtim32, with Claude, session `animation-things-and-movers` | `rules/BEHAVIOUR.md` | None |
+| `rules/src/Settings.cpp` | timtim32, with Claude, session `animation-things-and-movers` | `rules/BEHAVIOUR.md` | None |
+| `rules/src/Skills.cpp` | timtim32, with Claude, session `animation-things-and-movers` | `rules/BEHAVIOUR.md` | None |
+| `rules/src/Stealth.cpp` | timtim32, with Claude, session `animation-things-and-movers` | `rules/BEHAVIOUR.md` | None |
+| `rules/src/Steps.cpp` | timtim32, with Claude, session `animation-things-and-movers` | `rules/BEHAVIOUR.md` | None |
+| `rules/src/Sums.h` | timtim32, with Claude, session `animation-things-and-movers` | Own | None |
+| `rules/src/Values.cpp` | timtim32, with Claude, session `animation-things-and-movers` | `rules/BEHAVIOUR.md` | None |
+| `rules/src/Walking.cpp` | timtim32, with Claude, session `animation-things-and-movers` | `rules/BEHAVIOUR.md` | None |
+| `rules/tests/Page.h` | timtim32, with Claude, session `animation-things-and-movers` | Own | None |
+| `rules/tests/TestLiking.cpp` | timtim32, with Claude, session `animation-things-and-movers` | `rules/BEHAVIOUR.md`, own | None |
+| `rules/tests/TestPrices.cpp` | timtim32, with Claude, session `animation-things-and-movers` | `rules/BEHAVIOUR.md`, own | None |
+| `rules/tests/TestSettings.cpp` | timtim32, with Claude, session `animation-things-and-movers` | `rules/BEHAVIOUR.md`, own | None |
+| `rules/tests/TestSkills.cpp` | timtim32, with Claude, session `animation-things-and-movers` | `rules/BEHAVIOUR.md`, own | None |
+| `rules/tests/TestStealth.cpp` | timtim32, with Claude, session `animation-things-and-movers` | `rules/BEHAVIOUR.md`, own | None |
+| `rules/tests/TestStrange.cpp` | timtim32, with Claude, session `animation-things-and-movers` | Own | None |
+| `rules/tests/TestValues.cpp` | timtim32, with Claude, session `animation-things-and-movers` | `rules/BEHAVIOUR.md`, own | None |
+| `rules/tests/TestWalking.cpp` | timtim32, with Claude, session `animation-things-and-movers` | `rules/BEHAVIOUR.md`, own | None |
 | `core/include/septim/core/Numbers.h` | timtim32, with Claude, session in `~/Projects/septim-parts` | `core/BEHAVIOUR.md`; the order of the sums was found by trying against measured answers | None |
 | `core/include/septim/core/Points.h` | timtim32, with Claude, session in `~/Projects/septim-parts` | `core/BEHAVIOUR.md`; the order of the sums was found by trying against measured answers | None |
 | `core/include/septim/core/Matrix.h` | timtim32, with Claude, session in `~/Projects/septim-parts` | `core/BEHAVIOUR.md`; the order of the sums was found by trying against measured answers | None |
@@ -596,6 +622,7 @@ What could only be learned from the source of a replaced library is not passed o
 | `animation/BEHAVIOUR.md`, `animation/tests/cases/` | The describing side, 2026-12-23 | The present program from outside, made-up tracks, and the animation and model files of the game; each line there says which |
 | `animation/BEHAVIOUR.md` chapter 11 | The describing side, 2026-12-24 | New behaviour, thought up there; its numbers are measured on the present program from outside |
 | `animation/BEHAVIOUR.md` chapters 12 and 13 | timtim32, with Claude, 2026-12-26: the builder, after two pages of the describing side | Those pages, which rest on the behaviour of the present program, recordings of it, and the model files of the game |
+| `rules/BEHAVIOUR.md` | The describing side, 2026-12-27; the builder took over its chapters 1 to 6 | The present program, read and not yet tried; the values of the settings as it wrote them out; the game's own files. Each line there says which |
 | `particles/BEHAVIOUR.md`, `particles/measured/` | timtim32, with Claude, 2026-12-23 | Project Septim's program, the files of the game, and the present particles measured as a closed box |
 | `geometry/BEHAVIOUR.md`, `geometry/tests/cases.json`, `geometry/tests/layouts.csv` | timtim32, with Claude, 2026-12-23 | Project Septim's program and its behaviour, and the model files of the game; the cases are made up |
 | `core/BEHAVIOUR.md` | timtim32, with Claude, 2026-12-24: the builder, after a description by the describing side | That description, which rests on Project Septim's program and on answers of its functions |
