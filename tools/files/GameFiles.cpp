@@ -361,7 +361,7 @@ int ShowRoom(const records::Records& game, const char* name, const std::vector<c
         const Base& base = bases[thing.base];
         std::printf("%6x %s %-28s at %8.1f %8.1f %8.1f turn %6.2f %6.2f %6.2f size %.2f%s%s %s", thing.id,
                     Text(base.kind).c_str(), base.editorName.c_str(), thing.place[0], thing.place[1], thing.place[2],
-                    thing.turn[0], thing.turn[1], thing.turn[2], thing.size, base.loose ? " loose" : "",
+                    thing.turn[0], thing.turn[1], thing.turn[2], thing.size, base.canBeTaken ? " taken" : "",
                     thing.off ? " off" : "", base.model.c_str());
         if (base.lamp)
             std::printf(" [lamp: radius %u, colour %d %d %d, flags %x, fade %.2f]", base.lamp->radius,

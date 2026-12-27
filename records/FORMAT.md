@@ -68,7 +68,9 @@ another `[file]`.
   0x200 a spot, 0x400 a spot with shadow. In the file 31 of 35 lamps with "flicker" in their name have 0x8, and of 22 with "pulse" 14 have 0x80 and 7 have 0x100.
 - **`DOOR`, `FNAM`:** 0x1 a gate to Oblivion, 0x2 opens by itself, 0x4 hidden, 0x8 little used `[doc]`.
 - **`ALCH` and `INGR`, `ENIT`:** 8 bytes. In the fifth, 0x2 is something to eat or drink: exactly the bread, meat, fruit, wine and beer have it, and no plant, bone or potion `[file]`.
-- **What can be picked up:** `ALCH`, `AMMO`, `APPA`, `ARMO`, `BOOK`, `CLOT`, `INGR`, `KEYM`, `MISC`, `SGST`, `SLGM`, `WEAP`, and lamps that can be carried `[own]`.
+- **What can be picked up:** `ALCH`, `AMMO`, `APPA`, `ARMO`, `BOOK`, `CLOT`, `INGR`, `KEYM`, `MISC`, `SGST`, `SLGM`, `WEAP`, and lamps that can be carried `[own]`. Not a book with 0x2 in the first byte of `DATA`: that one can only be read `[measured]`; 9 of the 887 in the main file `[file]`.
+- **Whether a thing lies loose** stands nowhere in the record. The body in its model says it: whether that is one that moves by itself. Its weight does not: four book models have a body that stays still, and
+  three of these have a weight `[file]`, `[measured]`.
 
 ## The other kinds that are read
 

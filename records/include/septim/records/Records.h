@@ -246,8 +246,10 @@ struct Base
     // Below "meshes\". Of clothes and armour it is what lies on the ground, of a person or creature the skeleton.
     // Empty: it cannot be seen, as most lamps.
     std::string model;
-    bool loose = false; // The player can pick it up.
-    bool food = false;  // Something to eat or to drink. When it was taken, a new one comes after some days.
+    // By what it is; a book says itself when it can only be read. Whether it lies loose or stands still is another
+    // matter, and that the body in its model says.
+    bool canBeTaken = false;
+    bool food = false; // Something to eat or to drink. When it was taken, a new one comes after some days.
     std::optional<Lamp> lamp;
     std::uint8_t doorFlags = 0; // DoorFlag; only for a door.
 };
@@ -281,8 +283,8 @@ public:
     // Every record of all files by its kind, the known and the unknown, in the order in which they first come. The
     // heads are among them.
     const std::vector<Counted>& Kinds() const noexcept;
-    // Records that were passed over: of another kind than the form with their number, or a part of a form that is not
-    // there.
+    // Records that were passed over: of another kind than the form with their number, a part of a form that is not
+    // there, or a second new land at one place with all in it.
     std::uint32_t Refused() const noexcept;
 
     // Without a value when there is no such form.

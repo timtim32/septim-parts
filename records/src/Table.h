@@ -94,7 +94,7 @@ struct Records::Table
     std::vector<InRoom> inRooms;   // Of `start`, by room and then by number.
     std::vector<Group> groups;     // By room, then in the order of the files.
     std::vector<RoomPlace> rooms;  // By number.
-    std::vector<Spot> lands;       // By world and place, the last one that counts last.
+    std::vector<Spot> lands;       // By world and place.
     std::vector<Spot> always;      // Things that are always there, by the land that they stand on.
     std::vector<Named> names;      // By name, and then as they were read.
     std::vector<Setting> settings; // By name in small letters.
@@ -153,6 +153,7 @@ private:
     };
     bool ReadRecord(std::uint8_t file, std::uint32_t place, std::string& error);
     bool ReadLayers(const Row& row, const std::vector<Layer>& layers, std::string& error);
+    bool Same(const Kept& a, const Kept& b, std::size_t at) const;
 
     const Records::Table& table;
     std::size_t much;

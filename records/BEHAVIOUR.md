@@ -22,8 +22,8 @@ A "form" is one numbered thing in memory, a "record" what one file says about it
 - On are the names in `Plugins.txt`, one on a line; a line with `#` in front and a name that is not there do not count `[code]`. Their order there means nothing `[measured]`.
   A file that is on switches on all that it builds on `[measured]`. When none is on, the main file is `[code]`. Empty files do not count `[code]`.
 - A file on which another one builds and that is missing stops the start `[code]`. One made for a version above 1.0 stays off, with a message `[code]`; one that builds on that stops
-  the start `[own]`.
-- At most 255 files `[code]`. More of them give an error `[own]`.
+  the start `[code]`.
+- At most 254 files, the main one too `[code]`. **Other than the game, on purpose:** more of them are refused with a reason, as is a missing file. The game stops there too, but version 1.2 without a word `[code]`.
 - How many records the head of a file promises does not count `[measured]`.
 
 ## The first byte of a number
@@ -43,7 +43,7 @@ Files are read in their order, each from front to back.
 | has a new number | a new form `[measured]` |
 | has the number of a form of the same kind | takes the place of the whole record `[measured]` |
 | has the number of a form of another kind | is passed over `[measured]` |
-| flag 0x20, deleted | the form stays with what it said, and gets the mark. With a new number it is made, with the mark `[measured]` |
+| flag 0x20, deleted | the form stays with what it said, and gets the mark. With a new number it is made, with the mark `[measured]`. Fields that the record has are laid over the old ones like a part; of a thing in a room nobody looks at them `[code]` |
 | flag 0x4000, a part | its fields are laid over the old ones, and the flag is not kept. Without a form under it: passed over `[measured]` |
 | flag 0x1000, skipped | as if it was not there `[measured]` |
 
@@ -51,10 +51,13 @@ Files are read in their order, each from front to back.
 - **The row of files:** a master stands alone in it, and each plug-in that has the form goes behind `[measured]`.
 - **A field that is left out** goes back to the value of a new form `[code]`. Kept are the value of a `GLOB` `[measured]`, the regions of a room and the base of a thing `[code]`. The corners of a world only grow
   `[code]`.
-- **Which fields a part takes:** all of a kind that it has at least one of, at the place of the old ones `[own]`.
+- **Which fields a part takes:** a field that stands there once is replaced. One that repeats is added behind the old ones `[code]`. What is there already is not added twice: so for spells (`SPLO`) `[code]`, and here
+  also for likings (`XNAM`), groups of persons (`SNAM`) and what is in a chest (`CNTO`) `[own]`. Each number means what it means in its own file: the old game looks them all up by the last file, which is not
+  copied. The pictures and models of a race are a row whose order counts, so they go behind as they stand `[own]`. Any other field counts as one that repeats when the old record or the part has it more than
+  once `[own]`.
 - **`GMST`** goes by its name and is no form. A name that the game does not know is passed over `[measured]`. The game knows 2,304 names and only 382 stand in the main file `[measured]`: the program hands the
   list in. Without one all names are taken `[own]`.
-- **`MGEF`** goes by its name of four letters `[code]`.
+- **`MGEF`** goes by its name of four letters. It gets the values and also the number of the last record; the numbers before that are no forms any more `[code]`.
 - **`SKIL`** with another number than 3D to 51 is passed over `[code]`.
 - **Two forms with one name:** the one that was read later has it `[code]`. Only `RACE`, `GLOB`, `WRLD`, `CELL`, `SOUN`, `QUST` and `DIAL` can be asked by name `[measured]`.
 
@@ -64,10 +67,14 @@ Files are read in their order, each from front to back.
 - A thing whose base is not there is not in the room `[code]`.
 - **At the start** the game has everything of the plug-ins, and of the masters all but the loose things, ground and paths of a room (group 9) and the lands with all in them (groups 4 and 5)
   `[measured]`. Those come with the room or land, and only when their number does not exist yet `[code]`. So the plug-in wins there too, and what it deletes stays an empty form with the mark `[measured]`.
-- Between two masters the later one wins there `[own]`.
+- **Two masters with one room. Other than the game, on purpose:** what both have loose in it is laid over each other, and the later one wins. In the game it is the later one too, but what only the earlier one has there
+  is not there at all; that is a fault `[code]`.
+- **Two new lands at one place in a world:** the first one that is read stays. The other is refused with all that lies in it. So is a second room for what is always there in a world `[code]`. The first is here the first in the
+  order of the files, also when that is a master `[own]`. Another record of the same number is no new land.
 - **Things that are always there** hang in one room of their whole world, outside, and belong to the land that they stand on when that is read `[measured]`.
 - **Is a thing there at the start?** With `XESP` exactly when the other one is, or with 0x1 when that one is not; in a row each looks at the one before it, as that came out. Its own flag 0x800 counts only
-  without `XESP` `[measured]`. A row that comes back to itself, or that ends at a thing that is not there, ends with the flag `[own]`.
+  without `XESP` `[measured]`. A row that comes back to itself, or that ends at a thing that is not there, ends with the flag `[code]`. One that is
+  deleted is still followed: the flag 0x800 of its last record counts, and what it followed itself does not `[code]`.
 
 ## Rooms, lands and water
 
@@ -110,3 +117,8 @@ The tests have these, on files that they make themselves. G is the main file, A 
 | 26 | `VHGT` begins with 10; rows 1 2 0…, 5 0… | 88 104 104…; 128 128… | `[code]`, `[file]` |
 | 27 | `WATR` with `DATA` of 2 bytes | no harm, all else as in a new one | `[code]` |
 | 28 | `CLAS` with `DATA` of 48 bytes | teaches nothing | `[code]` |
+| 29 | B deletes a thing that others follow, with and without flag 0x800 | they go by that flag, also when it followed another | `[code]` |
+| 30 | A and B have a part of a `BSGN` with spells | all, none twice; 01000903 of B is of A | `[code]` |
+| 31 | A deletes a `GLOB` with `FLTV`, and a thing with fields | the new value and the mark; of the thing nothing new | `[code]` |
+| 32 | A and B each have a new land at one place | that of A, and nothing of the other | `[code]` |
+| 33 | A has an `MGEF` with a known name and another number | the new number is there, the old one not | `[code]` |

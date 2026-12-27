@@ -2,8 +2,10 @@
 #include "Table.h"
 
 #include <cmath>
+#include <set>
 #include <tuple>
 #include <unordered_map>
+#include <unordered_set>
 
 namespace septim::records
 {
@@ -69,20 +71,28 @@ private:
 
     bool WalkRecord(const Head& head, bool later);
     bool TakeSetting(const Head& head);
+    bool HasPlace(const Row& row, const Note& note);
     bool NoteOf(const Row& row, FormReader& reader, Note& note);
 
     Records::Table& table;
     std::string& error;
     std::unordered_map<std::string, Setting> settings; // By the name in small letters.
     bool onlyKnown = false;
-    std::unordered_map<std::string, Id> effects; // By their name of four letters.
-    std::vector<Noted> notes;                    // In the order of the files.
+    std::vector<Noted> notes; // In the order of the files.
+    // Magic effects by their name of four letters: the number of the last one that has it, and all rows of them.
+    std::unordered_map<std::string, Id> effects;
+    std::vector<std::pair<std::size_t, std::string>> effectRows;
+    // Rooms and lands that were made, and the places that are taken: the world, whether it is for what is always there
+    // in that, and which land.
+    std::unordered_set<Id> made;
+    std::set<std::tuple<Id, bool, std::int32_t, std::int32_t>> places;
 
     // Of the file that is walked.
     std::uint8_t file = 0;
     Window* window = nullptr;
     Fields fields;
     bool anyRoom = false, keeper = false;
+    bool counts = true;                // The last room or land; else nothing that lies in it does.
     Id room = 0, world = 0, topic = 0; // The last of each.
 };
 
@@ -129,6 +139,7 @@ bool Filling::Walk(std::uint8_t which)
     Window bytes(source, 1 << 18);
     window = &bytes;
     anyRoom = keeper = false;
+    counts = true;
     room = world = topic = 0;
     // Twenty bytes is the least that a record takes.
     if (on.master)
@@ -143,7 +154,7 @@ bool Filling::Walk(std::uint8_t which)
                 return true;
             if (!anyRoom)
                 return Fail(error, head.place, "things without the room that they are in");
-            if (on.master)
+            if (on.master && counts)
                 table.groups.push_back({room, head.place, head.size, file});
             return true;
         }
@@ -197,9 +208,17 @@ bool Filling::WalkRecord(const Head& head, bool later)
             return Fail(error, head.place, FIELDS_DAMAGED);
     }
     if (isRoom)
+    {
         keeper = !note.inside && (head.flags & FORM_ALWAYS) != 0;
+        counts = (head.flags & SKIPPED) != 0 || HasPlace(row, note);
+    }
     if ((head.flags & SKIPPED) != 0)
         return true;
+    if (!counts && (isRoom || IsInRoom(head.kind)))
+    {
+        ++table.refused;
+        return true;
+    }
     if (head.kind == Letters("GMST"))
         return TakeSetting(head);
     if (row.id == 0 || (head.kind == Letters("SKIL") && !IsSkill(row.id)))
@@ -208,10 +227,29 @@ bool Filling::WalkRecord(const Head& head, bool later)
         return true;
     }
     if (effect && !note.name.empty())
-        row.id = effects.emplace(SmallLetters(note.name), row.id).first->second;
+    {
+        std::string name = SmallLetters(note.name);
+        effects[name] = row.id;
+        effectRows.emplace_back(table.start.size(), std::move(name));
+    }
     if (noted && !effect)
         notes.push_back({file, head.place, std::move(note)});
     (later ? table.later : table.start).push_back(row);
+    return true;
+}
+
+// Of two new lands at one place in a world the first one stays, and so does the first room for what is always there in
+// that world. Another record of a land that is there already is no new one.
+bool Filling::HasPlace(const Row& row, const Note& note)
+{
+    if (made.count(row.id) != 0 || (row.flags & PARTIAL) != 0)
+        return true;
+    const Id its = row.belongs != 0 ? row.belongs : TAMRIEL;
+    if (!note.inside && keeper && !places.emplace(its, true, 0, 0).second)
+        return false;
+    if (!note.inside && !keeper && note.hasPlace && !places.emplace(its, false, note.x, note.y).second)
+        return false;
+    made.insert(row.id);
     return true;
 }
 
@@ -253,6 +291,9 @@ void Filling::SetSettings(const std::vector<Setting>& known)
 void Filling::LayOver()
 {
     std::vector<Row>& start = table.start;
+    // There is one effect for each name, with the number of the last record. The numbers before that are no forms.
+    for (const auto& [row, name] : effectRows)
+        start[row].id = effects.at(name);
     std::sort(start.begin(), start.end(),
               [](const Row& a, const Row& b)
               { return std::tie(a.id, a.file, a.place) < std::tie(b.id, b.file, b.place); });
@@ -276,8 +317,14 @@ void Filling::LayOver()
                 continue;
             }
             const std::uint32_t kept = form.flags & FORM_MASTER;
-            // A form that is deleted keeps what it was, and gets only the mark.
-            if (!there || (row.flags & FORM_DELETED) == 0)
+            // One that is deleted keeps what it was. The fields that its record has are laid over that like a part; but
+            // of a thing in a room nobody looks at them.
+            if (there && (row.flags & FORM_DELETED) != 0)
+            {
+                if (!IsThing(row.kind))
+                    more.layers.push_back({row.place, row.file, false});
+            }
+            else
             {
                 form = row;
                 if (!partial && !KeepsAny(row.kind))
