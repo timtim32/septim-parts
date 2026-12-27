@@ -104,7 +104,7 @@ TEST_CASE("bags: whose it is when he takes it")
     CHECK(state.PutDown(PLAYER, LOAF, 1, State::ANY, there, down, error));
     Now loaf;
     REQUIRE(down.size() == 1 && state.Ask(down[0], loaf, error));
-    CHECK(loaf.thing.owner == PLAYER_BASE && loaf.maker == Maker::PutDown && loaf.moved);
+    CHECK(loaf.thing.owner.who == PLAYER_BASE && loaf.maker == Maker::PutDown && loaf.moved);
     CHECK(state.PickUp(down[0], PLAYER, Whose::Another, error));
     CHECK_EQ(In(state, PLAYER), "a02 x1 (0) + 1 of a30 0 0; a01 x2 (1) + 1 of a30 0 0; a03 x1 (1)");
 }

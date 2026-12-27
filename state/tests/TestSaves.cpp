@@ -8,22 +8,22 @@ constexpr std::uint32_t OWN = 0x01000000;
 const std::vector<Id> KINDS{SWORD, LOAF, CUP, ARROW, LETTER};
 
 // A plug-in with a chest, a cup and a kind of its own.
-Bytes Mod(const std::string& name)
+Inside Mod()
 {
-    return PlugIn({Top("MISC", {Record("MISC", OWN | 0x800, Field("EDID", name))}),
-                   Top("CONT", {ChestOf(OWN | 0x801, 0, In(CUP, 3))}),
-                   Rooms({Room1(OWN | 0x810, name),
-                          Group(OWN | 0x810, 6,
-                                {Loose(OWN | 0x810, {Ref(OWN | 0x820, CUP, 1), Ref(OWN | 0x821, OWN | 0x801, 2)})})})});
+    Inside in;
+    in.kinds[OWN | 0x800] = {};
+    in.kinds[OWN | 0x801].holds = true;
+    in.contents[OWN | 0x801].lines = {{CUP, 3}};
+    in.rooms[OWN | 0x810].things = {Ref(OWN | 0x820, CUP, 1), Ref(OWN | 0x821, OWN | 0x801, 2)};
+    return in;
 }
 // Over the main file: twenty arrows in the chest, the cup elsewhere, a harder lock, and the lamp off.
-Bytes Harder()
+Inside Harder()
 {
-    return PlugIn(
-        {Top("CONT", {ChestOf(CHEST, 0, In(ARROW, 20))}),
-         Rooms({Room1(ROOM, "One"), Group(ROOM, 6,
-                                          {Loose(ROOM, {Ref(A_CUP, CUP, 77), Ref(A_CHEST, CHEST, 3, LockOf(60, 0)),
-                                                        Ref(SWITCHED, LAMP, 10, {}, 0x800)})})})});
+    Inside in;
+    in.contents[CHEST].lines = {{ARROW, 20}};
+    in.rooms[ROOM].things = {Ref(A_CUP, CUP, 77), Locked(Ref(A_CHEST, CHEST, 3), 60), Off(Ref(SWITCHED, LAMP, 10))};
+    return in;
 }
 Now Ask(const State& state, Id thing)
 {
@@ -76,9 +76,8 @@ TEST_CASE("saves: a mod changes what he touched, and what he did not")
 
 TEST_CASE("saves: a mod that is off, and on again")
 {
-    const Player with({MainFile(), {"Mine.esp", 1, Mod("Mine")}}), without({MainFile()});
-    const Player other({MainFile(), {"Other.esp", 1, Mod("Other")}, {"MINE.ESP", 2, Mod("Mine")}});
-    REQUIRE(with.Good() && other.Good());
+    const Player with({MainFile(), {"Mine.esp", 1, Mod()}}), without({MainFile()});
+    const Player other({MainFile(), {"Other.esp", 1, Mod()}, {"MINE.ESP", 2, Mod()}});
     State state(*with), off(*without), again(*with), moved(*other);
     std::string error;
     constexpr Id ITS_KIND = 0x01000800, ITS_ROOM = 0x01000810, ITS_CUP = 0x01000820, ITS_CHEST = 0x01000821;
@@ -98,7 +97,7 @@ TEST_CASE("saves: a mod that is off, and on again")
     std::vector<Held> held;
     CHECK(off.Inside(PLAYER, held, error) && held.empty());
     CHECK(off.Inside(A_CHEST, held, error) && held.size() == 1 && held[0].what == ARROW);
-    CHECK_EQ(Ask(off, A_PLANT).thing.owner, 0u);
+    CHECK_EQ(Ask(off, A_PLANT).thing.owner.who, 0u);
     CHECK_EQ(Ask(off, A_CUP).room, 0u); // It is in a room that is not there now.
     CHECK_EQ(off.Waiting(), std::size_t{3});
     std::vector<Now> all;
@@ -114,7 +113,7 @@ TEST_CASE("saves: a mod that is off, and on again")
     CHECK_EQ(again.HowMany(ITS_CHEST, CUP), 2);
     CHECK_EQ(again.HowMany(PLAYER, ITS_KIND), 4);
     CHECK(again.HowMany(A_CHEST, ITS_KIND) == 2 && again.HowMany(A_CHEST, ARROW) == 6);
-    CHECK_EQ(Ask(again, A_PLANT).thing.owner, ITS_KIND);
+    CHECK_EQ(Ask(again, A_PLANT).thing.owner.who, ITS_KIND);
     CHECK(Ask(again, A_CUP).room == ITS_ROOM && Ask(again, made).thing.base == ITS_KIND);
 
     // Another place in the order, and other capitals.
@@ -126,11 +125,11 @@ TEST_CASE("saves: a mod that is off, and on again")
 
 TEST_CASE("saves: anything at random comes back to the last bit, also through another order of files")
 {
-    const auto files = [](std::int64_t one, std::int64_t two) {
-        return std::vector<File>{MainFile(), {"One.esp", one, Mod("One")}, {"Two.esp", two, Mod("Two")}};
+    const auto files = [](int one, int two) {
+        return std::vector<File>{MainFile(), {"One.esp", one, Mod()}, {"Two.esp", two, Mod()}};
     };
     const Player player(files(1, 2)), turned(files(2, 1));
-    REQUIRE(player.Order() == "G One Two" && turned.Order() == "G Two One");
+    REQUIRE(player.Files()[1] == "One.esp" && turned.Files()[1] == "Two.esp");
     std::vector<Id> things, holders{A_CHEST, A_BARREL, A_SAFE, SHOP_CHEST, 0x01000821, 0x02000821};
     for (Id id = A_CUP; id <= GRANDCHILD; ++id)
         things.push_back(id);
@@ -140,7 +139,7 @@ TEST_CASE("saves: anything at random comes back to the last bit, also through an
     for (std::uint32_t seed = 0; seed < 40; ++seed)
     {
         State state(*player), same(*player), other(*turned), back(*player);
-        Anybody who(*player, things, holders, kinds, {ROOM, SHOP, 0x01000810, 0x02000810}, seed);
+        Anybody who(things, holders, kinds, {ROOM, SHOP, 0x01000810, 0x02000810}, seed);
         for (int i = 0; i < 300; ++i)
             who.Does(state);
         const Bytes bytes = Saved(state);
@@ -217,8 +216,7 @@ TEST_CASE("saves: what is refused, and changes nothing")
     }
     CHECK(taken > 0 && taken < 20000);
 
-    const Player elsewhere({{"Other.esm", 0, Main()}}, {"Other.esm"});
-    REQUIRE(elsewhere.Good());
+    const Player elsewhere({{"Other.esm", 0, Main()}});
     State strange(*elsewhere);
     CHECK(!strange.Load(good.data(), good.size(), files, error));
     CHECK(error.find("main file") != std::string::npos);
@@ -227,13 +225,10 @@ TEST_CASE("saves: what is refused, and changes nothing")
 TEST_CASE("saves: a number that is another kind of thing now does not count")
 {
     const Player before({MainFile()});
-    const Bytes person = PlugIn({Rooms({Room1(ROOM, "One")})});
-    const Bytes first = Join(
-        {HeadOf(0), Top("STAT", {Record("STAT", LAMP, {})}), Top("NPC_", {Record("NPC_", SOMEBODY, {})}),
-         Rooms(
-             {Room1(ROOM, "One"),
-              Group(ROOM, 6,
-                    {Loose(ROOM, {Record("ACHR", A_CUP, Join({Field("NAME", Numbers(SOMEBODY)), At(3, 0, 0)}))})})})});
+    Inside first;
+    first.kinds[SOMEBODY].holds = true;
+    first.rooms[ROOM].things = {Ref(A_CUP, SOMEBODY, 3)};
+    first.rooms[ROOM].things[0].what = What::Person;
     const Player after({{G, 0, first}});
     State state(*before), now(*after);
     std::string error;

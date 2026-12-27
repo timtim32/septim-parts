@@ -46,6 +46,8 @@ One row per source file. "Contact" is any earlier contact of the author with the
 | `tools/damage/TryArchives.cpp` | timtim32, with Claude, session `room-files` | Own | None |
 | `tools/damage/TryRecords.cpp` | timtim32, with Claude, session `room-files` | Own | None |
 | `tools/files/GameFiles.cpp` | timtim32, with Claude, session `room-files` | Own; the public documentation of Windows and Linux for the memory of a program | Not a replacement |
+| `tools/files/FromRecords.h` | timtim32, with Claude, session `room-files` | Own | Not a replacement |
+| `tools/files/TestFromRecords.cpp` | timtim32, with Claude, session `room-files` | Own | Not a replacement |
 | `tools/files/compare.py` | timtim32, with Claude, session `room-files` | Own; the game's main data file, and facts of the UESP wiki as a web search gave them; see `records/FORMAT.md` | Not a replacement |
 | `movie/include/septim/movie/Place.h` | timtim32, with Claude, session in `~/Projects/septim-parts` | `movie/BEHAVIOUR.md` | None |
 | `movie/src/Place.cpp` | timtim32, with Claude, session in `~/Projects/septim-parts` | `movie/BEHAVIOUR.md` | None |
@@ -280,6 +282,7 @@ One row per source file. "Contact" is any earlier contact of the author with the
 | `records/tests/TestMods.cpp` | timtim32, with Claude, session `room-files` | Own; the cases in `records/BEHAVIOUR.md` | None |
 | `records/tests/TestRecords.cpp` | timtim32, with Claude, session `room-files` | Own | None |
 | `state/include/septim/state/Rules.h` | timtim32, with Claude, session `room-files` | `state/BEHAVIOUR.md`, from a page of the describing side | None |
+| `state/include/septim/state/Start.h` | timtim32, with Claude, session `room-files` | Own | None |
 | `state/include/septim/state/State.h` | timtim32, with Claude, session `room-files` | `state/BEHAVIOUR.md`, from a page of the describing side | None |
 | `state/src/Bags.cpp` | timtim32, with Claude, session `room-files` | `state/BEHAVIOUR.md`, from a page of the describing side | None |
 | `state/src/Days.cpp` | timtim32, with Claude, session `room-files` | `state/BEHAVIOUR.md`, from a page of the describing side | None |

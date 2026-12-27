@@ -4,36 +4,29 @@
 
 namespace septim::state
 {
-using records::Letters;
 
 // ---- What a holder has ----
-
-bool State::Table::IsList(Id id) const
-{
-    const auto form = records->Find(id);
-    return form && form->kind == Letters("LVLI");
-}
 
 bool State::Table::Open(Id id, Holder& holder, std::string& error) const
 {
     holder = Holder();
-    if (!Start(id, holder.thing, error))
+    if (!AtStart(id, holder.thing, error))
         return false;
     holder.key = names.ToKey(id);
-    const auto base = records->Find(holder.thing.base);
-    const auto is = [&](records::Kind kind) { return base && base->kind == kind; };
-    if (is(Letters("CONT")) || is(Letters("NPC_")) || is(Letters("CREA")))
+    const std::optional<Kind> base = origin->KindOf(holder.thing.base);
+    if (base && base->holds)
     {
-        if (!Read(*records, holder.thing.base, holder.contents, error))
+        if (!origin->ReadContents(holder.thing.base, holder.contents, error))
             return false;
     }
     else if (id != PLAYER)
         return Fail(error, "is no chest and nobody, so there is nothing in it", id);
 
-    for (const records::Contents::Line& line : holder.contents.lines)
+    for (const Contents::Line& line : holder.contents.lines)
     {
         const Key what = names.ToKey(line.what);
-        if (what == 0 || IsList(line.what) || !records->Find(line.what))
+        const std::optional<Kind> kind = origin->KindOf(line.what);
+        if (what == 0 || !kind || kind->list)
             continue;
         const auto same = [what](const HeldK& one) { return one.what == what; };
         const auto found = std::find_if(holder.held.begin(), holder.held.end(), same);
@@ -79,7 +72,7 @@ bool State::Inside(Id id, std::vector<Held>& all, std::string& error) const
     {
         Held held{table->names.ToId(one.what), one.count, one.ordinary, {}};
         // What is of a file that is not on nobody can see, but it is kept.
-        if (held.what == 0 || held.count == 0 || (held.what < FIRST_MADE && !table->records->Find(held.what)))
+        if (held.what == 0 || held.count == 0 || (held.what < FIRST_MADE && !table->origin->KindOf(held.what)))
             continue;
         if (one.line != nullptr)
             for (const PileK& pile : one.line->piles)
@@ -202,12 +195,6 @@ bool State::TakeAway(Id id, Id what, std::int32_t count, int pile, std::string& 
 
 namespace
 {
-// Gold and arrows never get the mark of an owner.
-bool HasNoOwner(const records::Records& records, Id what)
-{
-    const auto form = records.Find(what);
-    return what == GOLD || (form && form->kind == Letters("AMMO"));
-}
 // Whose it is once he has it. `place` owns what has no owner of its own.
 void MarkOwner(MarksK& marks, const OwnerK& place, Key his, Whose whose, bool never)
 {
@@ -223,27 +210,6 @@ void MarkOwner(MarksK& marks, const OwnerK& place, Key his, Whose whose, bool ne
         marks.ownerRank = place.rank;
     }
 }
-OwnerK OwnerOfRoom(const records::Records& records, const Names& names, Id room)
-{
-    OwnerK owner;
-    records::FormFields fields;
-    std::string error;
-    if (!records.ReadFields(room, fields, error))
-        return owner;
-    for (const records::FormFields::One& field : fields.all)
-    {
-        if (field.size != 4)
-            continue;
-        const std::uint32_t value = files::U32(fields.bytes.data() + field.at);
-        if (field.kind == Letters("XOWN"))
-            owner.who = names.ToKey(records.NumberIn(field.file, value));
-        else if (field.kind == Letters("XGLB"))
-            owner.global = names.ToKey(records.NumberIn(field.file, value));
-        else if (field.kind == Letters("XRNK"))
-            owner.rank = static_cast<std::int32_t>(value);
-    }
-    return owner;
-}
 } // namespace
 
 bool State::Give(Id from, Id to, Id what, std::int32_t count, int pile, Whose whose, std::string& error)
@@ -254,7 +220,7 @@ bool State::Give(Id from, Id to, Id what, std::int32_t count, int pile, Whose wh
     if (!table->Open(from, giver, error) || !table->Open(to, taker, error))
         return false;
     OwnerK place;
-    if (giver.thing.what == records::What::Object) // What a person has says itself whose it is.
+    if (giver.thing.what == What::Object) // What a person has says itself whose it is.
         place = table->OwnerOf(giver.thing, table->Find(giver.key, giver.thing.what));
     std::vector<PileK> out;
     const Key key = table->names.ToKey(what);
@@ -263,8 +229,8 @@ bool State::Give(Id from, Id to, Id what, std::int32_t count, int pile, Whose wh
     for (PileK& one : out)
     {
         // Into a chest it goes as it is.
-        if (taker.thing.what != records::What::Object)
-            MarkOwner(one.marks, place, table->names.ToKey(taker.thing.base), whose, HasNoOwner(*table->records, what));
+        if (taker.thing.what != What::Object)
+            MarkOwner(one.marks, place, table->names.ToKey(taker.thing.base), whose, table->KindOf(key).neverOwned);
         table->Put(taker, key, one, Source::Bag);
     }
     return true;
@@ -273,13 +239,13 @@ bool State::Give(Id from, Id to, Id what, std::int32_t count, int pile, Whose wh
 bool State::PickUp(Id thing, Id who, Whose whose, std::string& error)
 {
     Table::Holder taker;
-    records::Thing start;
-    if (!table->Open(who, taker, error) || !table->Start(thing, start, error))
+    Thing start;
+    if (!table->Open(who, taker, error) || !table->AtStart(thing, start, error))
         return false;
     Now now;
     if (!Ask(thing, now, error))
         return false;
-    if (thing == who || !now.There() || now.thing.what != records::What::Object)
+    if (thing == who || !now.There() || now.thing.what != What::Object)
         return Fail(error, "it is not there to be taken", thing);
     const Key key = table->names.ToKey(thing);
     const Changed* const known = table->Find(key, start.what);
@@ -292,9 +258,9 @@ bool State::PickUp(Id thing, Id who, Whose whose, std::string& error)
     pile.marks.owner = owner.who;
     pile.marks.ownerGlobal = owner.global;
     pile.marks.ownerRank = owner.rank;
-    MarkOwner(pile.marks, OwnerOfRoom(*table->records, table->names, now.room), table->names.ToKey(taker.thing.base),
-              whose, HasNoOwner(*table->records, start.base));
-    if (!IsMade(key) && (start.flags & records::FORM_ALWAYS) != 0)
+    MarkOwner(pile.marks, table->InKeys(table->origin->OwnerOfRoom(now.room)), table->names.ToKey(taker.thing.base),
+              whose, table->KindOf(table->names.ToKey(start.base)).neverOwned);
+    if (!IsMade(key) && start.always)
         pile.marks.thing = key;
     if (!Remove(thing, error))
         return false;
@@ -307,7 +273,7 @@ bool State::PutDown(Id who, Id what, std::int32_t count, int pile, const Where& 
 {
     things.clear();
     Table::Holder giver;
-    if (table->records->FindRoom(where.room) == nullptr || !Finite(where.place) || !Finite(where.turn))
+    if (!table->origin->IsRoom(where.room) || !Finite(where.place) || !Finite(where.turn))
         return Fail(error, "put down in no room or no place", who);
     if (!table->Open(who, giver, error))
         return false;
@@ -315,7 +281,7 @@ bool State::PutDown(Id who, Id what, std::int32_t count, int pile, const Where& 
     const Key key = table->names.ToKey(what), his = table->names.ToKey(giver.thing.base);
     if (!table->Take(giver, key, count, pile, out, error))
         return false;
-    const OwnerK room = OwnerOfRoom(*table->records, table->names, where.room);
+    const OwnerK room = table->InKeys(table->origin->OwnerOfRoom(where.room));
     const Maker maker = who == PLAYER ? Maker::PutDown : Maker::Dropped;
     for (PileK& one : out)
     {
@@ -336,13 +302,13 @@ bool State::PutDown(Id who, Id what, std::int32_t count, int pile, const Where& 
         one.marks.bySpell = false;
         changed.marks = one.marks;
 
-        records::Thing start;
+        Thing start;
         std::string why;
         Key number = itself;
         // The place it had in the world may be gone, with its file or without. Then it is a thing like any other.
-        if (itself == 0 || !table->Start(table->names.ToId(itself), start, why))
+        if (itself == 0 || !table->AtStart(table->names.ToId(itself), start, why))
         {
-            start = records::Thing();
+            start = Thing();
             number = table->NewNumber();
             changed.made = MadeK{key, giver.key, maker};
         }
@@ -350,7 +316,7 @@ bool State::PutDown(Id who, Id what, std::int32_t count, int pile, const Where& 
             changed.size = size.value_or(1);
         if (one.count != start.count)
             changed.count = one.count;
-        if (!(owner == OwnerK{table->names.ToKey(start.owner), table->names.ToKey(start.ownerGlobal), start.ownerRank}))
+        if (!(owner == table->InKeys(start.owner)))
             changed.owner = owner;
         table->Keep(number, std::move(changed));
         things.push_back(table->names.ToId(number));
@@ -360,8 +326,8 @@ bool State::PutDown(Id who, Id what, std::int32_t count, int pile, const Where& 
 
 bool State::SetMarks(Id thing, std::int32_t count, const Marks& marks, std::string& error)
 {
-    records::Thing start;
-    if (!table->Start(thing, start, error))
+    Thing start;
+    if (!table->AtStart(thing, start, error))
         return false;
     MarksK its = Turned<Key>(marks, [this](Id one) { return table->names.ToKey(one); });
     if (count <= 0 || count > MOST || !Good(its))
@@ -391,9 +357,9 @@ bool State::ReadyOne(Id id, const Draw& draw, std::string& error)
         return true;
     std::vector<Drawn> out;
     bool any = false;
-    for (const records::Contents::Line& line : holder.contents.lines)
+    for (const Contents::Line& line : holder.contents.lines)
     {
-        if (!table->IsList(line.what))
+        if (!table->KindOf(table->names.ToKey(line.what)).list)
             continue;
         any = true;
         out.clear();
@@ -423,9 +389,7 @@ bool State::Ready(Id room, const Draw& draw, std::string& error)
         return false;
     for (const Now& one : things)
     {
-        const auto base = table->records->Find(one.thing.base);
-        if (base && (base->kind == Letters("CONT") || base->kind == Letters("NPC_") || base->kind == Letters("CREA")) &&
-            !ReadyOne(one.thing.id, draw, error))
+        if (table->KindOf(table->names.ToKey(one.thing.base)).holds && !ReadyOne(one.thing.id, draw, error))
             return false;
     }
     return true;

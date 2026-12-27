@@ -254,7 +254,7 @@ template <class Way, class C> void Everything(Way& way, C& c)
 bool Good(Key key, const Changed& c)
 {
     const auto count = [](std::int64_t many) { return many > 0 && many <= MOST; };
-    if (c.what > records::What::Creature || c.Nothing() || (c.count && !count(*c.count)) || (c.size && *c.size <= 0) ||
+    if (c.what > What::Creature || c.Nothing() || (c.count && !count(*c.count)) || (c.size && *c.size <= 0) ||
         IsMade(key) != c.made.has_value())
         return false;
     if (c.made &&
@@ -292,7 +292,7 @@ void State::Save(common::Bytes& bytes) const
     common::Begin(bytes, MARK, VERSION);
     Writer way(bytes);
     way.place = [&](std::size_t name) { return places[name]; };
-    way(table->records->Files().front().name);
+    way(table->origin->Files().front());
     way(static_cast<std::uint32_t>(sorted.size()));
     for (const std::size_t name : sorted)
     {
@@ -349,11 +349,11 @@ bool State::Load(const std::uint8_t* bytes, std::size_t size, Files& files, std:
     Reader way(bytes + common::HEAD, size - common::HEAD);
     std::string mainFile;
     way(mainFile);
-    if (!way.Bad() && !SameName(mainFile, table->records->Files().front().name))
+    if (!way.Bad() && !SameName(mainFile, table->origin->Files().front()))
         return refuse("its main file is " + mainFile);
 
     // Into a new one, with the names that are on first and then those of the save.
-    Table fresh(*table->records, table->rules);
+    Table fresh(*table->origin, table->rules);
     std::vector<std::string> names;
     std::vector<bool> on;
     std::uint32_t count = 0;
@@ -379,13 +379,13 @@ bool State::Load(const std::uint8_t* bytes, std::size_t size, Files& files, std:
         if (on[i] && !fresh.names.IsOn(KeyOf(places.back(), 0x800)))
             files.missing.push_back(names[i]);
     }
-    for (const records::FileOn& file : table->records->Files())
+    for (const std::string& file : table->origin->Files())
     {
         std::size_t i = 0;
-        while (i < names.size() && !(on[i] && SameName(names[i], file.name)))
+        while (i < names.size() && !(on[i] && SameName(names[i], file)))
             ++i;
         if (i == names.size())
-            files.added.push_back(file.name);
+            files.added.push_back(file);
     }
 
     const auto here = [&](Key& key) { key = KeyOf(places[NameOf(key)], static_cast<std::uint32_t>(key & DIGITS)); };

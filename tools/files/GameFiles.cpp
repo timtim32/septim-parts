@@ -18,6 +18,7 @@
 // `--plugins Plugins.txt` before the command only the files count that this one names. compare.py reads the lines of
 // `files`, `things` and `forms`.
 #include "../../state/tests/Anybody.h"
+#include "FromRecords.h"
 #include "septim/archives/Archive.h"
 #include "septim/core/Files.h"
 #include "septim/records/Kinds.h"
@@ -542,6 +543,20 @@ bool SameEverywhere(const state::State& a, const state::State& b, const std::vec
     return different == 0;
 }
 
+// Field by field, so that it does not lean on what FromRecords.h makes of it.
+bool SaysTheSame(const records::Thing& a, const state::Thing& b)
+{
+    const bool lock = a.lock.has_value() == b.lock.has_value() &&
+                      (!a.lock || (a.lock->level == b.lock->level && a.lock->key == b.lock->key &&
+                                   a.lock->leveled == b.lock->leveled));
+    return a.id == b.id && a.base == b.base && static_cast<int>(a.what) == static_cast<int>(b.what) &&
+           a.place == b.place && a.turn == b.turn && a.size == b.size && a.off == b.off && a.follows == b.follows &&
+           a.against == b.against && lock && a.owner == b.owner.who && a.ownerGlobal == b.owner.global &&
+           a.ownerRank == b.owner.rank && a.count == b.count && a.open == b.open &&
+           b.always == ((a.flags & records::FORM_ALWAYS) != 0) &&
+           b.startsOff == ((a.flags & records::FORM_STARTS_OFF) != 0) && b.leadsTo == (a.exit ? a.exit->door : 0);
+}
+
 // Every thing in its room, and alone, while nothing is known of it: as its record says.
 bool FreshIsTheRecord(const records::Records& game, const state::State& fresh, std::vector<records::Id>& things,
                       std::vector<records::Id>& holders, std::vector<records::Id>& kinds)
@@ -571,9 +586,7 @@ bool FreshIsTheRecord(const records::Records& game, const state::State& fresh, s
         {
             const Thing& thing = room.things[i];
             things.push_back(thing.id);
-            state::Now start, alone;
-            start.thing = thing;
-            start.room = place.id;
+            Thing its = thing;
             // A door has the lock and the owner of its other side when it has none.
             Thing other;
             if (thing.exit && game.ReadThing(thing.exit->door, other, error) && other.exit &&
@@ -581,20 +594,23 @@ bool FreshIsTheRecord(const records::Records& game, const state::State& fresh, s
             {
                 shared += (!thing.lock && other.lock) || (thing.owner == 0 && other.owner != 0);
                 if (!thing.lock)
-                    start.thing.lock = other.lock;
+                    its.lock = other.lock;
                 if (thing.owner == 0)
                 {
-                    start.thing.owner = other.owner;
-                    start.thing.ownerGlobal = other.ownerGlobal;
-                    start.thing.ownerRank = other.ownerRank;
+                    its.owner = other.owner;
+                    its.ownerGlobal = other.ownerGlobal;
+                    its.ownerRank = other.ownerRank;
                 }
             }
-            start.locked = start.thing.lock.has_value();
-            const std::string its = anybody::Said(start);
-            if (its != anybody::Said(all[i]))
-                wrong(thing.id, its, anybody::Said(all[i]));
-            if (!fresh.Ask(thing.id, alone, error) || its != anybody::Said(alone))
-                wrong(thing.id, its, anybody::Said(alone));
+            state::Now start, alone; // Nothing but the thing, its room and whether it is locked.
+            start.thing = all[i].thing;
+            start.room = place.id;
+            start.locked = its.lock.has_value();
+            const std::string said = anybody::Said(all[i]);
+            if (!SaysTheSame(its, all[i].thing) || said != anybody::Said(start))
+                wrong(thing.id, "is not as its record", said);
+            if (!fresh.Ask(thing.id, alone, error) || said != anybody::Said(alone))
+                wrong(thing.id, said, anybody::Said(alone));
             const auto base = game.Find(thing.base);
             if (!base ||
                 (base->kind != Letters("CONT") && base->kind != Letters("NPC_") && base->kind != Letters("CREA")))
@@ -641,7 +657,9 @@ int TryState(const char* path, const char* plugins, std::size_t many, std::uint3
         return 1;
     std::string error;
     std::vector<Id> things, holders, kinds, rooms;
-    const state::State fresh(*game.records);
+    const fromrecords::Start start(*game.records), turned(*other.records);
+    const state::Rules rules = fromrecords::RulesOf(*game.records);
+    const state::State fresh(start, rules);
     if (!FreshIsTheRecord(*game.records, fresh, things, holders, kinds) || things.empty() || holders.empty())
         return 1;
     for (const RoomPlace& place : game.records->Rooms())
@@ -662,10 +680,10 @@ int TryState(const char* path, const char* plugins, std::size_t many, std::uint3
     everyRoom("with nothing changed", [&](Id id) { return fresh.InRoom(id, all, error); });
 
     const double before = Memory(true);
-    state::State changed(*game.records);
+    state::State changed(start, rules);
     const double nothing = Memory(true);
     {
-        anybody::Anybody who(*game.records, things, holders, kinds, rooms, seed);
+        anybody::Anybody who(things, holders, kinds, rooms, seed);
         const Clock::time_point begin = Clock::now();
         std::size_t times = 0;
         for (; changed.Known() < many; ++times)
@@ -682,7 +700,7 @@ int TryState(const char* path, const char* plugins, std::size_t many, std::uint3
     const double saving = Since(begin);
     state::Files files;
     const double loaded = Memory(true);
-    state::State same(*game.records);
+    state::State same(start, rules);
     begin = Clock::now();
     if (!same.Load(bytes.data(), bytes.size(), files, error))
         return Wrong(error);
@@ -698,7 +716,7 @@ int TryState(const char* path, const char* plugins, std::size_t many, std::uint3
     for (const FileOn& file : other.records->Files())
         std::printf(" %s", file.name.c_str());
     std::printf("\n");
-    state::State there(*other.records), back(*game.records);
+    state::State there(turned, rules), back(start, rules);
     common::Bytes again, once;
     if (!there.Load(bytes.data(), bytes.size(), files, error))
         return Wrong(error);

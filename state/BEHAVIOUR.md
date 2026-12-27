@@ -3,6 +3,8 @@
 In the builder's own words, from the page "The state of things" of the describing side (27 December 2026) and the order that goes with it. Marks: `[file]` seen in the game's files or in saves,
 `[measured]` in the running game, `[code]` only read there by the describing side and not tried, `[decided]` by the user or in the order, `[own]` a choice of the builder. **A line without a mark is `[code]`.**
 
+"The record" below is how something is at the start, as `Start` gives it `[own]`.
+
 ## A thing
 
 - The state says only what differs from the record, belongs to the number, and is there also when the room is not in memory.

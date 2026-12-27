@@ -1,9 +1,9 @@
-// What differs from the records: of each thing in the world, by its number, also when its room is not in memory. What
-// nobody has changed takes no memory and follows the records, so it follows a mod too.
+// What differs from the start: of each thing in the world, by its number, also when its room is not in memory. What
+// nobody has changed takes no memory and is as the start says, so it follows a mod too.
 //
-//     State state(records);
+//     State state(start, rules); // The start says how everything was: Start.h.
 //     std::vector<Now> things;
-//     state.InRoom(room, things, error);         // Records and state together: this is how they are now.
+//     state.InRoom(room, things, error);         // Start and state together: this is how they are now.
 //     state.PickUp(cup, PLAYER, Whose::Another, error);
 //     state.Leave(room, WholeHours(day, hour));
 //     ...
@@ -13,13 +13,13 @@
 //
 // It draws nothing, stops nobody and runs no script. The questions are const and may be asked by several threads at
 // once, as long as nobody changes anything meanwhile. Whatever gives a bool gives false with the reason in `error`, and
-// has changed nothing then. The records have to stay as long as the state.
+// has changed nothing then. The start has to stay as long as the state.
 #ifndef SEPTIM_STATE_STATE_H
 #define SEPTIM_STATE_STATE_H
 
 #include "septim/common/Bytes.h"
-#include "septim/records/Records.h"
 #include "septim/state/Rules.h"
+#include "septim/state/Start.h"
 
 #include <array>
 #include <functional>
@@ -39,14 +39,6 @@ struct Where
     Id room = 0; // Or land.
     std::array<float, 3> place{}, turn{};
     bool operator==(const Where& o) const { return room == o.room && place == o.place && turn == o.turn; }
-};
-
-struct Owner
-{
-    Id who = 0; // A person or a group. 0: nobody.
-    Id global = 0;
-    std::int32_t rank = 0;
-    bool operator==(const Owner& o) const { return who == o.who && global == o.global && rank == o.rank; }
 };
 
 // The moving parts of a thing.
@@ -73,9 +65,9 @@ enum class Maker : std::uint8_t
 // How a thing is now.
 struct Now
 {
-    // As the records have it, with all changes in it: place, turn, size, count, owner and `off`. Also of a thing that
+    // As at the start, with all changes in it: place, turn, size, count, owner and `off`. Also of a thing that
     // was made while playing. Of a door the lock and the owner may be those of the door on the other side.
-    records::Thing thing;
+    Thing thing;
     Id room = 0;         // Where it is now. 0: in none of the files that are on.
     bool gone = false;   // Taken, or done away with. It does not come on again by itself.
     bool locked = false; // thing.lock says how, also when it is not locked now.
@@ -129,27 +121,26 @@ enum class Whose
 struct Files
 {
     std::vector<std::string> missing; // On then and not now. What is known of their things is kept for later.
-    std::vector<std::string> added;   // Now, and not then. Their things are as their records say.
+    std::vector<std::string> added;   // Now, and not then. Their things are as at the start.
 };
 
 class State
 {
 public:
-    explicit State(const records::Records& records);
-    State(const records::Records& records, const Rules& rules);
+    explicit State(const Start& start, const Rules& rules = {});
     State(State&&) noexcept;
     State& operator=(State&&) noexcept;
     ~State();
 
-    const records::Records& Records() const;
+    const Start& AtStart() const;
     const Rules& Settings() const;
 
     // ---- Questions ----
 
     // False when there is no such thing: no file that is on has it, and it was not made while playing.
     bool Ask(Id thing, Now& now, std::string& error) const;
-    // All that is in a room or land now, off or not, but nothing that is gone: first what its records have, and then
-    // what came there.
+    // All that is in a room or land now, off or not, but nothing that is gone: first what was there at the start, and
+    // then what came there.
     bool InRoom(Id room, std::vector<Now>& things, std::string& error) const;
     // What a chest or a person has. Those that come from lists are there after Ready.
     bool Inside(Id holder, std::vector<Held>& all, std::string& error) const;
@@ -170,7 +161,7 @@ public:
     bool SetOwner(Id thing, const Owner& owner, std::string& error);
     bool Unlock(Id thing, std::string& error);
     // Without a level the one it has. An open door shuts.
-    bool Lock(Id thing, std::optional<records::Lock> lock, std::string& error);
+    bool Lock(Id thing, std::optional<state::Lock> lock, std::string& error);
     bool SetOpen(Id door, bool open, std::string& error);
     bool SetEmpty(Id plant, bool empty, std::string& error);
     bool SetBroken(Id thing, bool broken, std::string& error);
@@ -201,7 +192,7 @@ public:
     // ---- Made while playing ----
 
     // 0 with the reason in `error`.
-    Id Make(Id base, records::What what, const Where& where, Maker maker, Id from, std::string& error);
+    Id Make(Id base, What what, const Where& where, Maker maker, Id from, std::string& error);
     // Of a thing that leaves nothing, as a spell that hit. If it was the last one made, its number is given again.
     bool ThrowAway(Id made, std::string& error);
     // A number for something that is no thing in the world, such as a potion that he brewed. It is kept until it is

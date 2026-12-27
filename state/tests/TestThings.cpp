@@ -22,30 +22,30 @@ bool Has(const State& state, Id room, Id thing)
 const Where THERE{ROOM, {50, 60, 70}, {0, 0, 1}};
 } // namespace
 
-TEST_CASE("things: nothing is known, so all is as the records say")
+TEST_CASE("things: nothing is known, so all is as at the start")
 {
     const Player player({MainFile()});
-    REQUIRE(player.Good());
     const State state(*player);
     CHECK_EQ(state.Known(), std::size_t{0});
     for (const Id room : {ROOM, SHOP})
     {
-        const Room start = player.In(room);
+        std::vector<Thing> start;
         std::vector<Now> all;
         std::string error;
+        REQUIRE(player.ReadRoom(room, start, error));
         REQUIRE(state.InRoom(room, all, error));
-        REQUIRE(all.size() == start.things.size());
+        REQUIRE(all.size() == start.size());
         for (std::size_t i = 0; i < all.size(); ++i)
         {
             Now now;
-            now.thing = start.things[i];
+            now.thing = start[i];
             now.room = room;
             now.locked = now.thing.lock.has_value();
             if (now.thing.id == A_DOOR) // From the other side.
             {
                 now.locked = true;
-                now.thing.lock = records::Lock{60, 0, false};
-                now.thing.owner = SOMEBODY;
+                now.thing.lock = septim::state::Lock{60, 0, false};
+                now.thing.owner.who = SOMEBODY;
             }
             CHECK_EQ(Said(all[i]), Said(now));
             CHECK_EQ(Said(Ask(state, now.thing.id)), Said(now));
@@ -128,14 +128,14 @@ TEST_CASE("things: a lock, and two doors that share it")
     CHECK(state.Unlock(A_DOOR, error)); // The lock is on the other side.
     CHECK(!Ask(state, A_DOOR).locked && !Ask(state, OTHER_DOOR).locked);
     CHECK(state.SetOpen(A_DOOR, true, error) && Ask(state, A_DOOR).IsOpen());
-    CHECK(state.Lock(A_DOOR, records::Lock{70, 0, true}, error)); // This shuts it.
+    CHECK(state.Lock(A_DOOR, septim::state::Lock{70, 0, true}, error)); // This shuts it.
     CHECK(Ask(state, OTHER_DOOR).locked && Ask(state, OTHER_DOOR).thing.lock->level == 70);
     CHECK(!Ask(state, A_DOOR).IsOpen());
 
     CHECK(state.SetOwner(A_DOOR, {PLAYER_BASE, 0, 0}, error));
-    CHECK(Ask(state, A_DOOR).thing.owner == PLAYER_BASE && Ask(state, OTHER_DOOR).thing.owner == PLAYER_BASE);
+    CHECK(Ask(state, A_DOOR).thing.owner.who == PLAYER_BASE && Ask(state, OTHER_DOOR).thing.owner.who == PLAYER_BASE);
     CHECK(state.SetOwner(OTHER_DOOR, {SOMEBODY, 0, 2}, error));
-    CHECK(Ask(state, A_DOOR).thing.owner == SOMEBODY && Ask(state, A_DOOR).thing.ownerRank == 2);
+    CHECK(Ask(state, A_DOOR).thing.owner.who == SOMEBODY && Ask(state, A_DOOR).thing.owner.rank == 2);
 }
 
 TEST_CASE("things: all the other things that can be known of one")

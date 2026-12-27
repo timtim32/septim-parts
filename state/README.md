@@ -1,7 +1,10 @@
 # State
 
-What differs from the [records](../records), for each thing in the world by its number, also when its room is not in memory: where it lies, on or off, gone, whose it is, its lock, what
-is in a chest, and what was made while playing. It draws nothing, stops nobody and knows no engine. It uses `records` and `common`, keeps no global state and starts no threads.
+What differs from the start, for each thing in the world by its number, also when its room is not in memory: where it lies, on or off, gone, whose it is, its lock, what
+is in a chest, and what was made while playing. It draws nothing, stops nobody and knows no engine. It uses `common` only, keeps no global state and starts no threads.
+
+How everything is at the start it asks through a small interface, `Start` in [Start.h](include/septim/state/Start.h): one thing, one room, one kind, what a chest holds. With the part [records](../records) the file
+[FromRecords.h](../tools/files/FromRecords.h) fills it; neither of the two parts knows the other.
 
 - [BEHAVIOUR.md](BEHAVIOUR.md): the rules, each with its source, and the cases to try them with.
 - [QUESTIONS.md](QUESTIONS.md): what is open, with the choice that works now.
@@ -9,11 +12,13 @@ is in a chest, and what was made while playing. It draws nothing, stops nobody a
 ## Use
 
 ```cpp
+#include "FromRecords.h" // Or a Start of your own.
 #include "septim/state/State.h"
 
-State state(records); // The records must stay as long as this.
+const fromrecords::Start start(records); // This and the records must stay as long as the state.
+State state(start, fromrecords::RulesOf(records));
 std::vector<Now> things;
-if (!state.InRoom(room, things, error)) // Records and state together: this is how they are now.
+if (!state.InRoom(room, things, error)) // Start and state together: this is how they are now.
     return Log(error);
 
 state.ComeBack(room, hour, wasSetBack, error);    // He comes. Before InRoom.
@@ -29,7 +34,7 @@ if (!other.Load(bytes.data(), bytes.size(), files, error))
     Log(error);                                   // And nothing has changed.
 ```
 
-- **Nothing changed costs nothing.** Only differences are kept. So a thing that nobody touched follows a mod, and one that is put back as its record says is forgotten again.
+- **Nothing changed costs nothing.** Only differences are kept. So a thing that nobody touched follows a mod, and one that is put back as it was at the start is forgotten again.
 - **Every call gives false with a reason** when there is no such thing, room or count, and then nothing has changed.
 - **The caller says** what hour it is, what level he has (`LevelNow`), what a list by level draws, and whether something is his or stolen.
 - **Reading from several threads** is fine while nobody changes anything.
@@ -47,13 +52,13 @@ if (!other.Load(bytes.data(), bytes.size(), files, error))
 - In the tests: every table of the page, 40 rows of 300 acts in two rooms with two plug-ins, a save cut off at each byte and with each byte changed, and 20,000 saves with wrong bytes and a right checksum. All
   tests with the address checker of MSVC: nothing.
 
-Time and memory, on a Windows PC that did other work too:
+Time and memory, on a Windows PC. When it did much other work the times were two to six times as long:
 
 | | nothing changed | 10,000 things changed |
 |---|---:|---:|
-| Memory | 0 | 4.4 MB |
-| All 35,565 rooms and lands (from the records alone: 4.1 to 4.2 s) | 4.2 to 4.3 s | 22 to 48 s |
-| Save, load | | 5 to 9 ms each |
-| Size of the save | | 370 to 390 kB |
+| Memory | 0 | 3.9 MB |
+| All 35,565 rooms and lands (from the records alone: 1.9 s) | 2.1 s | 8.1 s |
+| Save, load | | 4 ms each |
+| Size of the save | | 366 kB |
 
-With 10,000 things changed a room takes about 1 ms more than from its record, because `InRoom` walks all states to find what came from elsewhere. A list for each room would mend that; it is left for later.
+With 10,000 things changed a room takes about 0.2 ms more than with nothing changed, because `InRoom` walks all states to find what came from elsewhere. A list for each room would mend that; it is left for later.

@@ -46,15 +46,15 @@ inline std::string Said(const Marks& m)
 }
 inline std::string Said(const Now& now)
 {
-    const records::Thing& t = now.thing;
+    const Thing& t = now.thing;
     std::ostringstream s;
-    s << std::setprecision(17) << std::hex << t.id << ' ' << t.base << ' ' << static_cast<int>(t.what) << ' ' << t.flags
-      << " in " << now.room << std::dec;
+    s << std::setprecision(17) << std::hex << t.id << ' ' << t.base << ' ' << static_cast<int>(t.what) << ' '
+      << t.always << t.startsOff << " in " << now.room << std::dec;
     for (const auto& three : {t.place, t.turn})
         for (const float value : three)
             s << ' ' << value;
     s << " size " << t.size << " many " << t.count << " off " << t.off << " open " << t.open << std::hex << " of "
-      << t.owner << ' ' << t.ownerGlobal << ' ' << std::dec << t.ownerRank;
+      << t.owner.who << ' ' << t.owner.global << ' ' << std::dec << t.owner.rank;
     if (t.lock)
         s << " lock " << int{t.lock->level} << ' ' << t.lock->leveled << ' ' << std::hex << t.lock->key << std::dec;
     s << " is " << now.gone << now.locked << now.pushed << now.moved << now.empty << now.broken << ' '
@@ -97,10 +97,8 @@ inline std::vector<std::uint8_t> Saved(const State& state)
 class Anybody
 {
 public:
-    Anybody(const records::Records& r, std::vector<Id> all, std::vector<Id> bags, std::vector<Id> its,
-            std::vector<Id> where, std::uint32_t seed)
-        : records(r), things(std::move(all)), holders(std::move(bags)), kinds(std::move(its)), rooms(std::move(where)),
-          dice(seed)
+    Anybody(std::vector<Id> all, std::vector<Id> bags, std::vector<Id> its, std::vector<Id> where, std::uint32_t seed)
+        : things(std::move(all)), holders(std::move(bags)), kinds(std::move(its)), rooms(std::move(where)), dice(seed)
     {
         holders.push_back(PLAYER);
     }
@@ -144,7 +142,7 @@ public:
             state.Unlock(thing, error);
             break;
         case 8:
-            state.Lock(thing, records::Lock{static_cast<std::uint8_t>(dice() % 101), kind, yes()}, error);
+            state.Lock(thing, septim::state::Lock{static_cast<std::uint8_t>(dice() % 101), kind, yes()}, error);
             break;
         case 9:
             state.SetOpen(thing, yes(), error);
@@ -201,8 +199,7 @@ public:
             state.ComeBack(room, hour, back, error);
             break;
         case 23:
-            if (const Id made =
-                    state.Make(kind, records::What::Object, where, yes() ? Maker::Script : Maker::Spell, 0, error))
+            if (const Id made = state.Make(kind, What::Object, where, yes() ? Maker::Script : Maker::Spell, 0, error))
                 down.push_back(made);
             if (yes() && !down.empty())
                 state.ThrowAway(down.back(), error);
@@ -236,7 +233,6 @@ private:
         return marks;
     }
 
-    const records::Records& records;
     std::vector<Id> kinds, rooms;
     std::mt19937 dice;
     std::int64_t hour = 0;

@@ -2,7 +2,6 @@
 #ifndef SEPTIM_STATE_TABLE_H
 #define SEPTIM_STATE_TABLE_H
 
-#include "septim/records/Kinds.h"
 #include "septim/state/State.h"
 
 #include <algorithm>
@@ -33,7 +32,7 @@ bool NameBefore(const std::string& a, const std::string& b);
 class Names
 {
 public:
-    explicit Names(const records::Records& records);
+    explicit Names(const Start& start);
     Key ToKey(Id id) const; // 0 for nothing, and for a number of no file.
     Id ToId(Key key) const; // 0 for nothing, and when its file is not on.
     bool IsOn(Key key) const { return key == 0 || ToId(key) != 0; }
@@ -113,7 +112,7 @@ struct MadeK
 // What is known of one thing. Everything as it is here: nothing is known.
 struct Changed
 {
-    records::What what = records::What::Object; // When the records say otherwise, none of this counts.
+    What what = What::Object; // When the start says otherwise, none of this counts.
     bool gone = false;
     bool ordered = false;  // `where` comes from more than pushes.
     bool otherWay = false; // A door stands other than at the start.
@@ -156,9 +155,9 @@ struct HeldK
 
 struct State::Table
 {
-    Table(const records::Records& r, const Rules& s) : records(&r), rules(s), names(r) {}
+    Table(const Start& s, const Rules& r) : origin(&s), rules(r), names(s) {}
 
-    const records::Records* records;
+    const Start* origin;
     Rules rules;
     Names names;
     std::map<Key, Changed> things; // Without those of which nothing is known.
@@ -167,36 +166,35 @@ struct State::Table
     Id next = FIRST_MADE;
 
     // How it is at the start, with the number of that; for a made thing what Changed::made says.
-    bool Start(Id id, records::Thing& thing, std::string& error) const;
+    bool AtStart(Id id, Thing& thing, std::string& error) const;
     // Null when nothing is known.
-    const Changed* Find(Key key, records::What what) const;
+    const Changed* Find(Key key, What what) const;
     // What is known, to be changed and kept. Nothing known is not kept.
-    Changed Copy(Key key, records::What what) const;
+    Changed Copy(Key key, What what) const;
     void Keep(Key key, Changed changed);
 
-    // `now` has the thing as the records have it.
+    // `now` has the thing as at the start.
     void Fill(Now& now) const;
-    bool IsOff(const records::Thing& thing, const Changed* changed) const;
+    bool IsOff(const Thing& thing, const Changed* changed) const;
     // The door on the other side, when it leads back to this one.
-    std::optional<records::Thing> OtherSide(const records::Thing& door) const;
-    OwnerK OwnerOf(const records::Thing& thing, const Changed* changed) const;
-    std::optional<LockK> LockOf(const records::Thing& thing, const Changed* changed) const;
+    std::optional<Thing> OtherSide(const Thing& door) const;
+    OwnerK OwnerOf(const Thing& thing, const Changed* changed) const;
+    std::optional<LockK> LockOf(const Thing& thing, const Changed* changed) const;
     Id HomeOf(Key key, const Changed& changed) const; // The room whose days count for it.
 
-    bool ForQuest(Key what) const;
-    bool Food(Key what) const;
+    Kind KindOf(Key what) const; // Nothing in particular when no file has it.
+    OwnerK InKeys(const Owner& owner) const;
 
     // Chests: `contents` is what the record of the holder says.
     struct Holder
     {
         Key key = 0;
-        records::Thing thing;
-        records::Contents contents;
+        Thing thing;
+        Contents contents;
         bool drawn = false;
         std::vector<HeldK> held;
     };
     bool Open(Id id, Holder& holder, std::string& error) const;
-    bool IsList(Id id) const;
     void Put(const Holder& holder, Key what, const PileK& pile, Source from);
     // Nothing is taken when there are not so many.
     bool Take(Holder& holder, Key what, std::int32_t count, int pile, std::vector<PileK>& out, std::string& error);

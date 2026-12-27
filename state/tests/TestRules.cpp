@@ -148,17 +148,3 @@ TEST_CASE("rules: whole hours")
     CHECK(IsDue(hours(10, 23, 59), hours(14, 0, 1), rules));
     CHECK(!IsDue(hours(10, 0, 0), hours(9, 0, 0), rules)); // The clock went back.
 }
-
-TEST_CASE("rules: from the settings of the data files")
-{
-    const auto one = [](std::uint32_t id, const std::string& name, const Bytes& value) {
-        return Record("GMST", id, Join({Field("EDID", name), Field("DATA", value)}));
-    };
-    const Player with({{G, 0,
-                        Join({HeadOf(0), Top("GMST", {one(0x900, "iHoursToRespawnCell", Numbers(5u)),
-                                                      one(0x901, "fLeveledLockMult", Numbers(2.0f))})})}});
-    REQUIRE(with.Good());
-    CHECK(RulesOf(*with).hoursAway == 5 && RulesOf(*with).lockTimes == 2);
-    const Player without({{G, 0, HeadOf(0)}});
-    CHECK(RulesOf(*without).hoursAway == 72 && RulesOf(*without).lockTimes == 1.5f);
-}

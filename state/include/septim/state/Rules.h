@@ -3,7 +3,7 @@
 #ifndef SEPTIM_STATE_RULES_H
 #define SEPTIM_STATE_RULES_H
 
-#include "septim/records/Records.h"
+#include "septim/state/Start.h"
 
 #include <algorithm>
 #include <cstdint>
@@ -13,16 +13,12 @@
 
 namespace septim::state
 {
-using records::Id;
-
 // Settings of the game that count here.
 struct Rules
 {
     std::int32_t hoursAway = 72; // A room is set back after more than so many: iHoursToRespawnCell.
     float lockTimes = 1.5f;      // fLeveledLockMult.
 };
-// With what the data files say about them.
-Rules RulesOf(const records::Records& records);
 
 // A value that a script keeps with a thing: which one, and how much.
 struct Variable
@@ -144,7 +140,7 @@ inline std::int32_t HowMany(std::optional<std::int32_t> record, std::int64_t dif
 
 constexpr int ONLY_WITH_KEY = 100;
 // How hard a lock is for somebody of this level, or ONLY_WITH_KEY. It is worked out each time somebody asks.
-int LevelNow(const records::Lock& lock, int level, const Rules& rules);
+int LevelNow(const Lock& lock, int level, const Rules& rules);
 
 // ---- Days ----
 

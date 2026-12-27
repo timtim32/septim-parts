@@ -15,11 +15,11 @@ Key State::Table::NewNumber()
     return key;
 }
 
-Id State::Make(Id base, records::What what, const Where& where, Maker maker, Id from, std::string& error)
+Id State::Make(Id base, What what, const Where& where, Maker maker, Id from, std::string& error)
 {
     error.clear();
-    const bool known = table->records->Find(base) || base >= FIRST_MADE;
-    if (!known || maker == Maker::Nobody || maker >= Maker::MAKERS || table->records->FindRoom(where.room) == nullptr ||
+    const bool known = table->origin->KindOf(base) || base >= FIRST_MADE;
+    if (!known || maker == Maker::Nobody || maker >= Maker::MAKERS || !table->origin->IsRoom(where.room) ||
         !Finite(where.place) || !Finite(where.turn))
     {
         Fail(error, "cannot be made, or not there", base);
@@ -65,8 +65,8 @@ void State::ForgetDropped(Id who)
     for (auto it = table->things.begin(); it != table->things.end();)
     {
         const auto& made = it->second.made;
-        const bool goes =
-            made && made->maker == Maker::Dropped && made->from == from && from != 0 && !table->ForQuest(made->base);
+        const bool goes = made && made->maker == Maker::Dropped && made->from == from && from != 0 &&
+                          !table->KindOf(made->base).quest;
         it = goes ? table->things.erase(it) : std::next(it);
     }
 }
@@ -88,7 +88,7 @@ void State::Table::SetBack(Id room, bool all)
         if (known.made)
         {
             const Maker maker = known.made->maker;
-            if ((all || maker == Maker::List || maker == Maker::Spell) && !ForQuest(known.made->base))
+            if ((all || maker == Maker::List || maker == Maker::Spell) && !KindOf(known.made->base).quest)
                 things.erase(key);
             else if (known.empty)
             {
@@ -98,15 +98,15 @@ void State::Table::SetBack(Id room, bool all)
             }
             continue;
         }
-        records::Thing start;
+        Thing start;
         std::string error;
-        if (known.what != records::What::Object || !Start(id, start, error) || start.what != known.what)
+        if (known.what != What::Object || !AtStart(id, start, error) || start.what != known.what)
             continue;
         const Key base = names.ToKey(start.base);
         if (known.gone)
         {
             // One that is always there may be in his bag, under its own number.
-            if ((start.flags & records::FORM_ALWAYS) == 0 && Food(base))
+            if (!start.always && KindOf(base).food)
                 things.erase(key);
             continue;
         }
@@ -114,12 +114,12 @@ void State::Table::SetBack(Id room, bool all)
         if (!changed.ordered)
             changed.where.reset();
         changed.empty = false;
-        records::Contents contents;
-        if (Read(*records, start.base, contents, error) && contents.comesBack)
+        Contents contents;
+        if (origin->ReadContents(start.base, contents, error) && contents.comesBack)
         {
             Holder holder;
             const bool open = Open(id, holder, error);
-            const auto quest = [this](const HeldK& one) { return one.count > 0 && ForQuest(one.what); };
+            const auto quest = [this](const HeldK& one) { return one.count > 0 && KindOf(one.what).quest; };
             if (open && std::any_of(holder.held.begin(), holder.held.end(), quest))
             {
                 // Only what came from lists.
@@ -159,7 +159,7 @@ bool State::ComeBack(Id room, std::int64_t hour, bool& setBack, std::string& err
 {
     setBack = false;
     error.clear();
-    if (table->records->FindRoom(room) == nullptr)
+    if (!table->origin->IsRoom(room))
         return Fail(error, "there is no such room", room);
     const auto found = table->rooms.find(table->names.ToKey(room));
     if (found == table->rooms.end())
@@ -176,7 +176,7 @@ bool State::BeforeSave(std::int64_t hour, std::string& error)
     std::vector<Id> due;
     for (const auto& [key, left] : table->rooms)
         if (left.hour && (left.ordered || IsDue(*left.hour, hour, table->rules)))
-            if (const Id room = table->names.ToId(key); room != 0 && table->records->FindRoom(room) != nullptr)
+            if (const Id room = table->names.ToId(key); room != 0 && table->origin->IsRoom(room))
                 due.push_back(room);
     bool setBack = false;
     for (const Id room : due)

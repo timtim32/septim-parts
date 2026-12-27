@@ -4,8 +4,6 @@
 
 namespace septim::state
 {
-using records::Thing;
-using records::What;
 
 std::string Hex(Id id)
 {
@@ -37,13 +35,13 @@ bool NameBefore(const std::string& a, const std::string& b)
                                         [](char x, char y) { return SmallLetter(x) < SmallLetter(y); });
 }
 
-Names::Names(const records::Records& records) : names(FIRST_FILE), fileAt(FIRST_FILE, -1)
+Names::Names(const Start& start) : names(FIRST_FILE), fileAt(FIRST_FILE, -1)
 {
-    for (const records::FileOn& file : records.Files())
+    for (const std::string& file : start.Files())
     {
         nameAt.push_back(names.size());
         fileAt.push_back(static_cast<int>(nameAt.size()) - 1);
-        names.push_back(file.name);
+        names.push_back(file);
     }
 }
 Key Names::ToKey(Id id) const
@@ -97,7 +95,7 @@ void State::Table::Keep(Key key, Changed changed)
         things[key] = std::move(changed);
 }
 
-bool State::Table::Start(Id id, Thing& thing, std::string& error) const
+bool State::Table::AtStart(Id id, Thing& thing, std::string& error) const
 {
     error.clear();
     thing = Thing();
@@ -106,11 +104,11 @@ bool State::Table::Start(Id id, Thing& thing, std::string& error) const
         thing.id = PLAYER;
         thing.base = PLAYER_BASE;
         thing.what = What::Person;
-        thing.flags = records::FORM_ALWAYS;
+        thing.always = true;
         return true;
     }
     if (id >> 24 != 0xFF)
-        return records->ReadThing(id, thing, error);
+        return origin->ReadThing(id, thing, error);
     const auto found = things.find(names.ToKey(id));
     if (found == things.end() || !found->second.made)
         return Fail(error, "nothing was made with this number", id);
@@ -120,7 +118,7 @@ bool State::Table::Start(Id id, Thing& thing, std::string& error) const
     thing.what = changed.what;
     if (thing.base == 0)
         return Fail(error, "the file of what it is, is not on", id);
-    if (id == 0 || (thing.base >> 24 != 0xFF && !records->Find(thing.base)))
+    if (id == 0 || (thing.base >> 24 != 0xFF && !origin->KindOf(thing.base)))
         return Fail(error, "what it is does not exist any more", id);
     return true;
 }
@@ -129,18 +127,18 @@ std::optional<Thing> State::Table::OtherSide(const Thing& door) const
 {
     Thing other;
     std::string error;
-    if (door.exit && door.exit->door != door.id && records->ReadThing(door.exit->door, other, error) && other.exit &&
-        other.exit->door == door.id)
+    if (door.leadsTo != 0 && door.leadsTo != door.id && origin->ReadThing(door.leadsTo, other, error) &&
+        other.leadsTo == door.id)
         return other;
     return std::nullopt;
 }
 
+OwnerK State::Table::InKeys(const Owner& owner) const
+{
+    return {names.ToKey(owner.who), names.ToKey(owner.global), owner.rank};
+}
 namespace
 {
-OwnerK StartsWith(const Names& names, const Thing& thing)
-{
-    return {names.ToKey(thing.owner), names.ToKey(thing.ownerGlobal), thing.ownerRank};
-}
 std::optional<LockK> LockAtStart(const Names& names, const Thing& thing)
 {
     if (!thing.lock)
@@ -152,13 +150,13 @@ std::optional<LockK> LockAtStart(const Names& names, const Thing& thing)
 // This side first, then the other one.
 OwnerK State::Table::OwnerOf(const Thing& thing, const Changed* changed) const
 {
-    const OwnerK own = changed != nullptr && changed->owner ? *changed->owner : StartsWith(names, thing);
+    const OwnerK own = changed != nullptr && changed->owner ? *changed->owner : InKeys(thing.owner);
     if (own.who != 0)
         return own;
     if (const std::optional<Thing> other = OtherSide(thing))
     {
         const Changed* const its = Find(names.ToKey(other->id), other->what);
-        return its != nullptr && its->owner ? *its->owner : StartsWith(names, *other);
+        return its != nullptr && its->owner ? *its->owner : InKeys(other->owner);
     }
     return own;
 }
@@ -177,7 +175,7 @@ std::optional<LockK> State::Table::LockOf(const Thing& thing, const Changed* cha
 }
 
 // In a row of things that follow each other the first one says it, turned round for each that is there against it. As
-// `records` has it at the start: one that comes back to itself, or follows what is not there, is the first.
+// at the start: one that comes back to itself, or follows what is not there, is the first.
 bool State::Table::IsOff(const Thing& thing, const Changed* changed) const
 {
     std::vector<Id> before{thing.id};
@@ -187,14 +185,14 @@ bool State::Table::IsOff(const Thing& thing, const Changed* changed) const
     {
         Thing parent;
         std::string error;
-        if (!records->ReadThing(at.follows, parent, error))
+        if (!origin->ReadThing(at.follows, parent, error))
             break;
         turned = turned != at.against;
         before.push_back(parent.id);
         at = parent;
         changed = Find(names.ToKey(at.id), at.what);
     }
-    const bool off = changed != nullptr && changed->on ? !*changed->on : (at.flags & records::FORM_STARTS_OFF) != 0;
+    const bool off = changed != nullptr && changed->on ? !*changed->on : at.startsOff;
     return off != turned;
 }
 
@@ -204,17 +202,15 @@ void State::Table::Fill(Now& now) const
     const auto id = [this](Key key) { return names.ToId(key); };
     const Key key = names.ToKey(thing.id);
     const Changed* const changed = Find(key, thing.what);
-    if (!things.empty()) // Or it is all as the records have it.
+    if (!things.empty()) // Or it is all as at the start.
         thing.off = IsOff(thing, changed);
     if (const std::optional<LockK> lock = LockOf(thing, changed))
     {
-        thing.lock = records::Lock{lock->level, id(lock->key), lock->leveled};
+        thing.lock = state::Lock{lock->level, id(lock->key), lock->leveled};
         now.locked = lock->locked;
     }
     const OwnerK owner = OwnerOf(thing, changed);
-    thing.owner = id(owner.who);
-    thing.ownerGlobal = id(owner.global);
-    thing.ownerRank = owner.rank;
+    thing.owner = {id(owner.who), id(owner.global), owner.rank};
     if (changed == nullptr)
         return;
     now.gone = changed->gone;
@@ -246,31 +242,24 @@ Id State::Table::HomeOf(Key key, const Changed& changed) const
 {
     if (changed.made)
         return changed.where ? names.ToId(changed.where->room) : 0;
-    const records::RoomPlace* const room = records->RoomOf(names.ToId(key));
-    return room != nullptr ? room->id : 0;
+    return origin->RoomOf(names.ToId(key));
 }
 
-bool State::Table::ForQuest(Key what) const
+Kind State::Table::KindOf(Key what) const
 {
-    const auto form = records->Find(names.ToId(what));
-    return form && (form->flags & records::FORM_ALWAYS) != 0;
-}
-bool State::Table::Food(Key what) const
-{
-    records::Base base;
-    std::string error;
-    return records->ReadBase(names.ToId(what), base, error) && base.food;
+    Kind kind = origin->KindOf(names.ToId(what)).value_or(Kind());
+    kind.neverOwned |= what == GOLD;
+    return kind;
 }
 
 // ---- State ----
 
-State::State(const records::Records& records) : State(records, RulesOf(records)) {}
-State::State(const records::Records& records, const Rules& rules) : table(std::make_unique<Table>(records, rules)) {}
+State::State(const Start& start, const Rules& rules) : table(std::make_unique<Table>(start, rules)) {}
 State::State(State&&) noexcept = default;
 State& State::operator=(State&&) noexcept = default;
 State::~State() = default;
 
-const records::Records& State::Records() const { return *table->records; }
+const Start& State::AtStart() const { return *table->origin; }
 const Rules& State::Settings() const { return table->rules; }
 std::size_t State::Known() const { return table->things.size(); }
 std::size_t State::Waiting() const
@@ -287,10 +276,9 @@ std::size_t State::Waiting() const
 bool State::Ask(Id thing, Now& now, std::string& error) const
 {
     now = Now();
-    if (!table->Start(thing, now.thing, error))
+    if (!table->AtStart(thing, now.thing, error))
         return false;
-    if (const records::RoomPlace* const room = table->records->RoomOf(thing))
-        now.room = room->id;
+    now.room = table->origin->RoomOf(thing);
     table->Fill(now);
     return true;
 }
@@ -298,18 +286,15 @@ bool State::Ask(Id thing, Now& now, std::string& error) const
 bool State::InRoom(Id room, std::vector<Now>& all, std::string& error) const
 {
     all.clear();
-    records::Room start;
-    if (!table->records->ReadRoom(room, start, error))
+    std::vector<Thing> start;
+    if (!table->origin->ReadRoom(room, start, error))
         return false;
     const auto stays = [room](const Now& now) { return !now.gone && now.room == room; };
-    // The room that keeps what is always there in a world has it all in its record; but each stands on some land.
-    const bool keeper = table->records->FindRoom(room)->keeper;
-    for (const Thing& thing : start.things)
+    for (const Thing& thing : start)
     {
         Now now;
         now.thing = thing;
-        const records::RoomPlace* const land = keeper ? table->records->RoomOf(thing.id) : nullptr;
-        now.room = land != nullptr ? land->id : room;
+        now.room = room;
         table->Fill(now);
         if (stays(now))
             all.push_back(std::move(now));
@@ -338,7 +323,7 @@ namespace
 template <class Work> bool Changing(State::Table& table, Id id, std::string& error, const Work& work)
 {
     Thing start;
-    if (!table.Start(id, start, error))
+    if (!table.AtStart(id, start, error))
         return false;
     const Key key = table.names.ToKey(id);
     Changed changed = table.Copy(key, start.what);
@@ -352,13 +337,12 @@ template <class Work> bool Changing(State::Table& table, Id id, std::string& err
 bool State::Push(Id thing, const Where& where, std::string& error)
 {
     const Key room = table->names.ToKey(where.room);
-    if (table->records->FindRoom(where.room) == nullptr || !Finite(where.place) || !Finite(where.turn))
+    if (!table->origin->IsRoom(where.room) || !Finite(where.place) || !Finite(where.turn))
         return Fail(error, "pushed to no room or no place", thing);
     return Changing(*table, thing, error,
                     [&](const Thing& start, Changed& changed)
                     {
-                        const records::RoomPlace* const home = table->records->RoomOf(thing);
-                        if (!changed.ordered && home != nullptr && home->id == where.room &&
+                        if (!changed.ordered && table->origin->RoomOf(thing) == where.room &&
                             start.place == where.place && start.turn == where.turn)
                             changed.where.reset();
                         else
@@ -369,7 +353,7 @@ bool State::Push(Id thing, const Where& where, std::string& error)
 bool State::MoveTo(Id thing, const Where& where, std::string& error)
 {
     const Key room = table->names.ToKey(where.room);
-    if (table->records->FindRoom(where.room) == nullptr || !Finite(where.place) || !Finite(where.turn))
+    if (!table->origin->IsRoom(where.room) || !Finite(where.place) || !Finite(where.turn))
         return Fail(error, "moved to no room or no place", thing);
     return Changing(*table, thing, error,
                     [&](const Thing&, Changed& changed)
@@ -387,7 +371,7 @@ bool State::Switch(Id thing, bool on, std::string& error)
                         if (start.follows != 0)
                             return Fail(error, "it follows another thing, so nobody can switch it", thing);
                         changed.on.reset();
-                        if (on == ((start.flags & records::FORM_STARTS_OFF) != 0))
+                        if (on == (start.startsOff))
                             changed.on = on;
                         return true;
                     });
@@ -397,7 +381,7 @@ bool State::Remove(Id thing, std::string& error)
     if (thing == PLAYER)
         return Fail(error, "the player cannot go", thing);
     Thing start;
-    if (!table->Start(thing, start, error))
+    if (!table->AtStart(thing, start, error))
         return false;
     const Key key = table->names.ToKey(thing);
     if (IsMade(key))
@@ -428,9 +412,9 @@ bool State::SetOwner(Id thing, const Owner& owner, std::string& error)
 {
     const auto set = [&](const Thing& start, Changed& changed, const Owner& its)
     {
-        const OwnerK wanted{table->names.ToKey(its.who), table->names.ToKey(its.global), its.rank};
+        const OwnerK wanted = table->InKeys(its);
         changed.owner.reset();
-        if (!(wanted == StartsWith(table->names, start)))
+        if (!(wanted == table->InKeys(start.owner)))
             changed.owner = wanted;
         return true;
     };
@@ -452,7 +436,7 @@ namespace
 template <class Work> bool ChangingLock(State::Table& table, Id id, std::string& error, const Work& work)
 {
     Thing start;
-    if (!table.Start(id, start, error))
+    if (!table.AtStart(id, start, error))
         return false;
     const Changed* const changed = table.Find(table.names.ToKey(id), start.what);
     if (!start.lock && (changed == nullptr || !changed->lock))
@@ -487,7 +471,7 @@ bool State::Unlock(Id thing, std::string& error)
                             return true;
                         });
 }
-bool State::Lock(Id thing, std::optional<records::Lock> with, std::string& error)
+bool State::Lock(Id thing, std::optional<state::Lock> with, std::string& error)
 {
     const bool locked = ChangingLock(*table, thing, error,
                                      [&](std::optional<LockK>& lock)
