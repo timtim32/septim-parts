@@ -3,6 +3,7 @@
 
 #include "Hand.h"
 #include "Made.h"
+#include "septim/models/Looks.h"
 
 #include <algorithm>
 #include <chrono>
@@ -18,12 +19,35 @@ using namespace septim::models::made;
 namespace
 {
 
+// Asks Looks.h all there is to ask, so that it meets each damaged file here too.
+void AskLooks(const Model& model)
+{
+    Transform place;
+    FindPlaced(model, "no such name", place);
+    for (const PlacedShape& shape : ShapesOf(model, {true, true, true}))
+    {
+        Directions ways;
+        if (WaysOf(model, shape, ways))
+            CHECK(ways.right.size() == shape.data->vertices.size() && ways.down.size() == ways.right.size());
+        const Corners corners = CornersOf(*shape.data);
+        std::uint32_t sum = 0;
+        for (std::size_t i = 0; i < corners.count; ++i)
+            sum += corners.numbers[i];
+        CHECK(corners.count > 0 || sum == 0);
+        MixingOf(shape.look.alpha);
+        BesideOf(shape.look.Picture(), "_n");
+    }
+}
+
 std::unique_ptr<const Model> Read(const Bytes& bytes, std::string& error, bool guess = false)
 {
     error.clear();
     ReadSettings settings;
     settings.guess = guess;
-    return ReadModel(bytes.data(), bytes.size(), error, settings);
+    auto model = ReadModel(bytes.data(), bytes.size(), error, settings);
+    if (model)
+        AskLooks(*model);
+    return model;
 }
 
 std::unique_ptr<const Model> Read(const Bytes& bytes, bool guess = false)
