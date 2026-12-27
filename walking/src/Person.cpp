@@ -2036,6 +2036,7 @@ const Outcome& Person::Step(const World& world, const Ask& ask, float seconds)
     const int pieces = std::max(1, static_cast<int>(std::ceil(seconds / LONGEST_STEP - 0.01f)));
     const float t = seconds / static_cast<float>(pieces);
     const bool goesBack = !slide.now && !ask.afterBody && move.Returns(seconds);
+    outcome.goesBack = goesBack;
     const auto goes = [&](const Ask& all, float lasts)
     {
         const Ask his = move.Asked(all);
@@ -2139,7 +2140,7 @@ const Outcome& Person::StandsStill()
     outcome.state = inWater || afloat ? State::Water : onGround ? State::Ground : State::Air;
     outcome.speed = outcome.push = {};
     outcome.pushes = {};
-    outcome.mayJump = false;
+    outcome.mayJump = outcome.goesBack = false;
     outcome.hardTime = 0;
     return outcome;
 }

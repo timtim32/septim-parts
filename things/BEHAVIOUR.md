@@ -28,6 +28,8 @@ Colours are light and may be far above 1. They are handed on like that. `[code]`
 - **A lamp stands** at the node `AttachLight` of its model, moved and scaled with the thing, or else at the place of the thing. Its fade multiplies its
   light and counts as 1 above 1. Its falloff does nothing. `[measured]`
 - Lights add up and nothing is held at 1. `[point]` All lamps are in one draw, where the game takes several. `[own]`
+  In the original look of the old game sky, own light and lamps together are at most 1 for each colour, before the picture; in its default look there is no such
+  limit: own light 1 and a lamp of 0.34 gave 1.34 there. `[measured]` That this part has none is a choice.
 
 **Bumps.** The bump picture says for each pixel which way it faces: half is nothing, red goes to the right in the picture on the
 surface, green to the bottom of the picture, blue straight out. Of 415 bump pictures 403 have green down, 4 the other way, and 8 are

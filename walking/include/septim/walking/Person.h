@@ -141,6 +141,7 @@ struct Outcome
     JPH::BodyID pushes;           // Somebody who gives way, or invalid,
     Vec push;                     // and what to hand to that one's next step.
     float lean = 0;               // In radians: the ground under it rises ahead.
+    bool goesBack = false;        // Out of a crevice, through what holds him.
 };
 
 class Person

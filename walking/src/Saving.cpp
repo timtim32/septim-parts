@@ -9,7 +9,7 @@ namespace walking
 namespace
 {
 constexpr std::uint32_t MARK = 0x4b4c4157; // "WALK"
-constexpr std::uint32_t VERSION = 1;       // Goes up with each change of the lists below.
+constexpr std::uint32_t VERSION = 2;       // Goes up with each change of the lists below.
 
 template <class Way> void One(Way& way, const Vec& v)
 {
@@ -82,6 +82,7 @@ struct Person::Kept
         One(way, out.pushes);
         One(way, out.push);
         way(out.lean);
+        way(out.goesBack);
 
         One(way, his.feet);
         One(way, his.speed);

@@ -1242,6 +1242,7 @@ TEST_CASE("Out of a crevice into which he slid he goes back too")
     std::mt19937 random(5);
     const auto any = [&](float from, float to)
     { return from + (to - from) * static_cast<float>(random() % 65536) / 65536.0f; };
+    int back = 0;
     for (int n = 0; n < 600; ++n)
     {
         const Vec one{any(0.4f, 0.7f), -any(0.7f, 0.9f), -any(0, 0.2f)};
@@ -1261,6 +1262,7 @@ TEST_CASE("Out of a crevice into which he slid he goes back too")
                 wish = {std::sin(to) * speed, std::cos(to) * speed, 0};
             }
             const Vec now = person.Step(stage.scene.World(), Asks(wish), stage.Frame()).place;
+            back += person.Now().goesBack;
             held += 1 / 60.0f;
             if (std::hypot(now.x - last.x, now.y - last.y, now.z - last.z) > 8)
             {
@@ -1271,6 +1273,7 @@ TEST_CASE("Out of a crevice into which he slid he goes back too")
         }
         CHECK(longest < 6);
     }
+    CHECK(back > 0); // And he says so.
 }
 
 TEST_CASE("Stairs whose steps are less deep than he is wide")
