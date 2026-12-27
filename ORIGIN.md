@@ -20,6 +20,12 @@ One row per source file. "Contact" is any earlier contact of the author with the
 | `common/tests/card/CardTest.h` | timtim32, with Claude, session `render-part` | Own; put together from the card tests of the parts | None |
 | `common/tests/card/Recording.h` | timtim32, with Claude, session `tree-part`, then `render-part` | Own; begun in `foliage`; the layout of the recordings of the describing side; the public description of DDS files | None |
 | `common/tests/card/CrownCase.h` | timtim32, with Claude, session `render-part` | Own, begun in `ground`; the layout of the points of the describing side | None |
+| `common/files/include/septim/files/Source.h` | timtim32, with Claude, session `room-files` | Own | Not a replacement |
+| `common/files/include/septim/files/Unpack.h` | timtim32, with Claude, session `room-files` | Own; the public RFC 1950 and RFC 1951 | Not a replacement |
+| `common/files/src/Unpack.cpp` | timtim32, with Claude, session `room-files` | Own; the public RFC 1950 and RFC 1951 | Not a replacement |
+| `common/files/tests/Made.h` | timtim32, with Claude, session `room-files` | Own; the public RFC 1950 and RFC 1951 | Not a replacement |
+| `common/files/tests/Packed.h` | timtim32, with Claude, session `room-files` | Own words and bytes, packed by the `zlib` module of Python | Not a replacement |
+| `common/files/tests/TestUnpack.cpp` | timtim32, with Claude, session `room-files` | Own; what zlib itself says of the same bytes | Not a replacement |
 | `tools/bsa.py` | timtim32, with Claude (session `tree-reader-9de358`) | Own; the archive layout from UESP, [BSA File Format](https://en.uesp.net/wiki/Oblivion_Mod:BSA_File_Format) | Not a replacement |
 | `tools/check_origin.py` | timtim32, with Claude | Own | Not a replacement |
 | `tools/test_check_origin.py` | timtim32, with Claude, session in `~/Projects/septim-parts` | Own | Not a replacement |
