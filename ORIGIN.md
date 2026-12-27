@@ -245,6 +245,10 @@ One row per source file. "Contact" is any earlier contact of the author with the
 | `scene/tests/CountMemory.cpp` | timtim32, with Claude, session `tree-of-objects` | Own; after `faces/tests/CountMemory.cpp` | None |
 | `scene/tests/TestThing.cpp` | timtim32, with Claude, session `tree-of-objects` | Own; what it expects follows from `scene/BEHAVIOUR.md` | None |
 | `scene/tools/SceneTime.cpp` | timtim32, with Claude, session `tree-of-objects` | Own | None |
+| `archives/include/septim/archives/Archive.h` | timtim32, with Claude, session `room-files` | Own; the archive layout from UESP as in `tools/bsa.py`, and the game's archives; see `archives/FORMAT.md` | None |
+| `archives/src/Archive.cpp` | timtim32, with Claude, session `room-files` | Own; the archive layout from UESP as in `tools/bsa.py`, and the game's archives; see `archives/FORMAT.md` | None |
+| `archives/tests/Made.h` | timtim32, with Claude, session `room-files` | Own; the archive layout from UESP as in `tools/bsa.py`, and the game's archives; see `archives/FORMAT.md` | None |
+| `archives/tests/TestArchives.cpp` | timtim32, with Claude, session `room-files` | Own | None |
 | `pictures/include/septim/pictures/Format.h` | timtim32, with Claude, session in `~/Projects/septim-parts` | `pictures/BEHAVIOUR.md`; the public names of Vulkan | None |
 | `pictures/include/septim/pictures/Picture.h` | timtim32, with Claude, session in `~/Projects/septim-parts` | `pictures/BEHAVIOUR.md` | None |
 | `pictures/src/Format.cpp` | timtim32, with Claude, session in `~/Projects/septim-parts` | `pictures/BEHAVIOUR.md` | None |
@@ -576,3 +580,4 @@ What could only be learned from the source of a replaced library is not passed o
 | `water/SURFACE.md` | timtim32, with Claude, 2026-12-24: the builder, after a description by the describing side | That description, which rests on Project Septim's program and on draws recorded in the running game |
 | `faces/BEHAVIOUR.md`, `faces/tests/cases/` | The describing side, 2026-12-24; the page shortened and filled in by the builder, session `tree-part` | Project Septim's program, its functions as a closed box, and the face files of the game; the files in `cases` are made up |
 | `scene/BEHAVIOUR.md` | timtim32, with Claude, session `tree-of-objects`, 2026-12-26: the builder, after page 1 of a description by the describing side; the design is the builder's own | That description, which rests on Project Septim's program |
+| `archives/BEHAVIOUR.md` | timtim32, with Claude, session `room-files`, 2026-12-27: the builder, from the order for this work; there is no description by the describing side | The order |
