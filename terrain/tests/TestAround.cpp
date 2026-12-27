@@ -2,6 +2,7 @@
 
 #include "septim/terrain/Around.h"
 
+#include <algorithm>
 #include <cmath>
 #include <random>
 
