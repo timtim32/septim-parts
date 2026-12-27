@@ -77,7 +77,10 @@ bool ReadThing(const FormReader& reader, const Row& row, Thing& thing, Room& roo
         if (field.kind == Letters("NAME") && field.size == 4)
             thing.base = reader.Number(field);
         else if (field.kind == Letters("DATA") && field.size == 24)
-            placed = Triple(p, thing.place) & Triple(p + 12, thing.turn);
+        {
+            const bool place = Triple(p, thing.place), turn = Triple(p + 12, thing.turn);
+            placed = place && turn;
+        }
         else if (field.kind == Letters("XSCL") && field.size == 4)
         {
             const float size = F32(p);
@@ -92,7 +95,8 @@ bool ReadThing(const FormReader& reader, const Row& row, Thing& thing, Room& roo
         {
             Exit exit;
             exit.door = reader.Number(field);
-            if (Triple(p + 4, exit.place) & Triple(p + 16, exit.turn))
+            const bool place = Triple(p + 4, exit.place), turn = Triple(p + 16, exit.turn);
+            if (place && turn)
                 thing.exit = exit;
         }
         else if (field.kind == Letters("XLOC") && (field.size == 12 || field.size == 16))
