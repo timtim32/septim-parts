@@ -1,6 +1,7 @@
 // A world as bytes, exactly: what is given back goes on as if nobody had saved, to the last bit.
 #include "Saving.h"
 #include "Inside.h"
+#include "septim/common/Bytes.h"
 
 namespace septim
 {
@@ -10,15 +11,6 @@ namespace
 {
 constexpr std::uint32_t MARK = 0x54534253; // "SBST"
 constexpr std::uint32_t VERSION = 1;       // Goes up with each change of what is written below.
-
-// FNV-1a, public domain. It finds what was damaged, and is no guard against who wants to deceive.
-constexpr std::uint64_t HASH = 14695981039346656037ull;
-std::uint64_t Hash(const std::uint8_t* bytes, std::size_t size, std::uint64_t hash = HASH)
-{
-    for (std::size_t i = 0; i < size; ++i)
-        hash = (hash ^ bytes[i]) * 1099511628211ull;
-    return hash;
-}
 
 // Beside a body. What only the game changes is not here: it has to be the same already, see `What`.
 template <class Way, class Kept> void Beside(const Way& way, Kept& its)
@@ -148,7 +140,7 @@ std::uint64_t What(const World::Inside& in, const JPH::Body& body)
         for (const std::uint32_t joint : its.joints)
             put(joint);
     }
-    return Hash(bytes.data(), bytes.size());
+    return common::Hash(bytes.data(), bytes.size());
 }
 
 // Which joint each constraint of the world belongs to, in their order, which counts for the solver.
@@ -175,13 +167,9 @@ std::vector<std::uint64_t> Ties(const World::Inside& in)
 void World::Save(std::vector<std::uint8_t>& bytes) const
 {
     const Inside& in = *inside;
-    bytes.clear();
+    common::Begin(bytes, MARK, VERSION);
     Out out(bytes);
     const Writes put{out};
-    put(MARK);
-    put(VERSION);
-    put(std::uint64_t{0}); // Room for the hash of what follows.
-    const std::size_t begins = bytes.size();
 
     put(in.settings.unit);
     Three(put, in.settings.gravity);
@@ -226,8 +214,7 @@ void World::Save(std::vector<std::uint8_t>& bytes) const
     Each(put, moved, [&](const State& state) { OneState(put, state); });
     Each(put, touches, [&](const Touch& touch) { OneTouch(put, touch); });
 
-    const std::uint64_t hash = Hash(bytes.data() + begins, bytes.size() - begins);
-    std::memcpy(bytes.data() + begins - sizeof(hash), &hash, sizeof(hash));
+    common::Seal(bytes);
 }
 
 bool World::Restore(const std::uint8_t* bytes, std::size_t size, std::string* wrong)
@@ -239,20 +226,11 @@ bool World::Restore(const std::uint8_t* bytes, std::size_t size, std::string* wr
         return false;
     };
     Inside& in = *inside;
-    In stream(bytes, bytes != nullptr ? size : 0);
+    const std::string broken = common::Broken(bytes, size, MARK, VERSION, "a world of bodies");
+    if (!broken.empty())
+        return fail(broken);
+    In stream(bytes + common::HEAD, size - common::HEAD);
     const Reads take{stream};
-    std::uint32_t mark = 0, version = 0;
-    std::uint64_t hash = 0;
-    take(mark);
-    take(version);
-    take(hash);
-    if (mark != MARK)
-        return fail("these are not the bodies of a world");
-    if (version != VERSION)
-        return fail("they were saved by version " + std::to_string(version) + ", and this is " +
-                    std::to_string(VERSION));
-    if (stream.IsFailed() || Hash(bytes + size - stream.Left(), stream.Left()) != hash)
-        return fail("the bytes are damaged or cut off");
 
     // Everything that has to be the same already.
     float unit = 0;

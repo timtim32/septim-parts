@@ -49,6 +49,8 @@ const Outcome& now = person.Step(world, ask, seconds);
 - **Set down** he is at that place to the unit, and at the first step after it he is let out of what he is inside of, if anything. So whatever stands
   there must be in the world by then. Where room is hard to find that takes some steps more; until then he stands still and does nothing that is asked. With a speed he is in the air: a saved game can go on in the middle of a fall. How long he had already fallen too fast
   is not known then, and does not count for damage.
+- **The same to the last bit**: `Save` writes all that he is as bytes, and `Restore` gives it back to somebody of the same shape and rules. In a world that is as it was he
+  then goes on as if nobody had saved: in the middle of a jump, or while he is looked a place for. With `bodies`, whose `Save` does the same for the world, a trial can go back to any step.
 - **Water walking** is `Ask::onWater`, with the height of the water in `Ask::surface`. The game says it as long as he has it and there is water where he is, and then
   does not ask whether he swims. When it ends, it keeps giving `surface` until he swims or stands. His state is "water" in both, so `Outcome::swims` says whether the 97 of
   a swimmer count in his place.

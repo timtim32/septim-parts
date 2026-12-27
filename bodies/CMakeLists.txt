@@ -6,7 +6,7 @@ endif()
 
 add_library(septim_bodies STATIC src/Blows.cpp src/Bounces.cpp src/Joining.cpp src/Looking.cpp src/Pulls.cpp src/Saving.cpp src/Seams.cpp src/Shape.cpp src/Sticking.cpp src/Touching.cpp src/Turning.cpp src/World.cpp)
 target_include_directories(septim_bodies PUBLIC include)
-target_link_libraries(septim_bodies PRIVATE septim_jolt)
+target_link_libraries(septim_bodies PRIVATE septim_common septim_jolt)
 
 if(PROJECT_IS_TOP_LEVEL)
     add_executable(bodies_cases tools/Cases.cpp tools/Scene.cpp)

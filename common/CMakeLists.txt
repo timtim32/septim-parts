@@ -7,7 +7,7 @@ if(SEPTIM_PARTS_TESTS)
     add_library(septim_test OBJECT tests/Main.cpp)
     target_include_directories(septim_test PUBLIC tests)
 
-    add_executable(common_tests tests/TestCheck.cpp tests/TestFrame.cpp)
+    add_executable(common_tests tests/TestBytes.cpp tests/TestCheck.cpp tests/TestFrame.cpp)
     target_link_libraries(common_tests PRIVATE septim_common septim_test)
     add_test(NAME common COMMAND common_tests)
 endif()

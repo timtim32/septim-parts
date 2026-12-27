@@ -8,12 +8,14 @@ One row per source file. "Contact" is any earlier contact of the author with the
 | `common/tests/Main.cpp` | timtim32, with Claude | Project Septim's own test helper (`tests/TestMain.cpp`, MIT), made smaller | Not a replacement |
 | `common/tests/TestCheck.cpp` | timtim32, with Claude | Own | Not a replacement |
 | `common/include/septim/common/Frame.h` | timtim32, with Claude, session `tree-part`, then `render-part` | `foliage/BEHAVIOUR.md`, `ground/BEHAVIOUR.md`; begun in `foliage` and `shadows` | None |
+| `common/include/septim/common/Bytes.h` | timtim32, with Claude, session `room-files` | Own; the hash is FNV-1a, in the public domain, written out from memory | None |
 | `common/shaders/rows.glsl` | timtim32, with Claude, session `tree-part` | Own; begun in `foliage` | None |
 | `common/shaders/to_screen.glsl` | timtim32, with Claude, session `render-part`, then `tree-part` | Own; begun in `shadows` | None |
 | `common/shaders/bones.glsl` | timtim32, with Claude, session `render-part`, then `tree-part` | `shadows/BEHAVIOUR.md`; begun in `shadows`; the public specification of GLSL | None |
 | `common/shaders/light.glsl` | timtim32, with Claude, session `tree-part` | `foliage/BEHAVIOUR.md`; begun in `foliage`; the public specification of GLSL | None |
 | `common/shaders/crowns.glsl` | timtim32, with Claude, session `render-part` | `ground/BEHAVIOUR.md`, `things/BEHAVIOUR.md`; the public specification of GLSL | None |
 | `common/tests/TestFrame.cpp` | timtim32, with Claude, session `tree-part`, then `render-part` | Own; what it expects follows from `things/BEHAVIOUR.md` and `ground/BEHAVIOUR.md` | None |
+| `common/tests/TestBytes.cpp` | timtim32, with Claude, session `room-files` | Own | None |
 | `common/tests/card/Card.h` | timtim32, with Claude, session `tree-part`, then `render-part` | Own; begun as `shadows/tests/Card.h`, then in `foliage` | None |
 | `common/tests/card/Card.cpp` | timtim32, with Claude, session `tree-part`, then `render-part` | Own; begun as `shadows/tests/Card.cpp`, then in `foliage`; the public specification of Vulkan | None |
 | `common/tests/card/Made.h` | timtim32, with Claude, session `render-part` | Own; put together from the card tests of the parts | None |
@@ -446,6 +448,7 @@ One row per source file. "Contact" is any earlier contact of the author with the
 | `walking/src/Person.cpp` | timtim32, with Claude, session in `~/Projects/septim-parts` | `walking/BEHAVIOUR.md`; calls Jolt Physics (MIT), nothing copied from it. The numbers at the top were fitted to the measured tracks | None |
 | `walking/src/Queries.h` | timtim32, with Claude, session in `~/Projects/septim-parts` | `walking/BEHAVIOUR.md`; calls Jolt Physics (MIT), nothing copied from it | None |
 | `walking/src/Queries.cpp` | timtim32, with Claude, session in `~/Projects/septim-parts` | `walking/BEHAVIOUR.md`; calls Jolt Physics (MIT), nothing copied from it | None |
+| `walking/src/Saving.cpp` | timtim32, with Claude, session `room-files` | Own; calls Jolt Physics (MIT), nothing copied from it | None |
 | `walking/tools/Scene.h` | timtim32, with Claude, session in `~/Projects/septim-parts` | The describing side's page about its files; calls Jolt Physics (MIT), nothing copied from it | None |
 | `walking/tools/Scene.cpp` | timtim32, with Claude, session in `~/Projects/septim-parts` | The describing side's page about its files; calls Jolt Physics (MIT), nothing copied from it | None |
 | `walking/tools/Routes.cpp` | timtim32, with Claude, session in `~/Projects/septim-parts` | The describing side's page about its files | None |
@@ -455,6 +458,7 @@ One row per source file. "Contact" is any earlier contact of the author with the
 | `walking/tools/Animals.h` | timtim32, with Claude, session `bodies-part` | The measured sizes and steps in `walking/BEHAVIOUR.md` | None |
 | `walking/tools/compare.py` | timtim32, with Claude, session in `~/Projects/septim-parts` | The describing side's page about its files | None |
 | `walking/tests/TestWalking.cpp` | timtim32, with Claude, session in `~/Projects/septim-parts` | `walking/BEHAVIOUR.md`; the places are made up | None |
+| `walking/tests/TestExact.cpp` | timtim32, with Claude, session `room-files` | Own; the place is made up | None |
 | `walking/tests/TestSizes.cpp` | timtim32, with Claude, session `bodies-part` | `walking/BEHAVIOUR.md`; the places are made up | None |
 | `common/jolt/include/septim/jolt/Start.h` | timtim32, with Claude (session `bodies-part`) | Own; calls Jolt Physics (MIT), nothing copied from it | None |
 | `common/jolt/src/Start.cpp` | timtim32, with Claude (session `bodies-part`) | Own; calls Jolt Physics (MIT), nothing copied from it | None |

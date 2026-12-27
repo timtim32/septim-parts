@@ -15,6 +15,8 @@
 #include <Jolt/Physics/Collision/ObjectLayer.h>
 #include <Jolt/Physics/Collision/Shape/SubShapeID.h>
 
+#include <cstdint>
+#include <string>
 #include <vector>
 
 namespace septim
@@ -159,6 +161,13 @@ public:
     const Outcome& Now() const { return outcome; }
     const Settings& Rules() const { return settings; }
 
+    // All that he is, as bytes. Given back to somebody of the same shape and rules he goes on as if nobody had saved,
+    // to the last bit, in the same build of a program and in a world that is as it was; what he stands on is known by
+    // the number of its body. Refused, with nothing changed, when the bytes are damaged, cut off, of another version or
+    // of somebody else. For any other world there is `SetDown`.
+    void Save(std::vector<std::uint8_t>& bytes) const;
+    bool Restore(const std::uint8_t* bytes, std::size_t size, std::string* wrong = nullptr);
+
     // Between two steps. Is there room for him at that place, on his feet? Where he is now it says whether he is inside
     // something. Others in the way count, or only things.
     bool HasRoom(const World& world, const Vec& place, float heading = 0, bool others = true);
@@ -171,7 +180,8 @@ public:
     static JPH::RefConst<JPH::Shape> BodyForOthers(const Shape& shape, float height, float unit = 1.0f / 70.0f);
 
 private:
-    class Move; // One frame of work.
+    class Move;  // One frame of work.
+    struct Kept; // See Saving.cpp.
     const Outcome& StandsStill();
 
     // What carries him, or did a moment ago.
