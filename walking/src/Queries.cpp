@@ -69,27 +69,29 @@ private:
     const Who who;
 };
 
-// Whether a direction out of a surface of triangles can be. Where one of them goes up from the point towards that
+// Which of two directions out of a surface of triangles can be. Where a triangle goes up from the point towards such a
 // direction, whoever comes from there would have met it first.
 class Rises final : public JPH::CollideShapeCollector
 {
 public:
-    explicit Rises(JPH::Vec3Arg out) : away(out) {}
-    void AddHit(const JPH::CollideShapeResult& near) override
+    Rises(JPH::Vec3Arg one, JPH::Vec3Arg other, float near) : first(one), second(other), point(near) {}
+    void AddHit(const JPH::CollideShapeResult& hit) override
     {
         constexpr float FLAT = 0.05f; // As the sine of an angle: nearly level counts as level.
-        for (const JPH::Vec3 corner : near.mShape2Face) // From the point.
-            if (corner.Dot(away) > FLAT * corner.Length())
-            {
-                found = true;
-                ForceEarlyOut();
-                return;
-            }
+        for (const JPH::Vec3 corner : hit.mShape2Face) // From the point.
+        {
+            const float level = point + FLAT * corner.Length();
+            towardsFirst = towardsFirst || corner.Dot(first) > level;
+            towardsSecond = towardsSecond || corner.Dot(second) > level;
+        }
+        if (towardsFirst && towardsSecond)
+            ForceEarlyOut();
     }
-    bool found = false;
+    bool towardsFirst = false, towardsSecond = false;
 
 private:
-    JPH::Vec3 away;
+    JPH::Vec3 first, second;
+    float point; // So near to it the direction to a corner says nothing.
 };
 
 // The nearest hit that is in the way: what he only touches and leaves is not. With the normal towards him, also from
@@ -97,8 +99,8 @@ private:
 class Nearest final : public JPH::CastShapeCollector
 {
 public:
-    Nearest(JPH::RVec3Arg middle, JPH::Vec3Arg goes, float up, float most, JPH::Vec3Arg front, float unit)
-        : base(middle), way(goes), ahead(front), minimumUp(up), deepest(most), point(POINT * unit)
+    Nearest(const JPH::RShapeCast& his, JPH::RVec3Arg middle, JPH::Vec3Arg goes, float up, float most, JPH::Vec3Arg front, float unit)
+        : cast(his), base(middle), way(goes), ahead(front), minimumUp(up), deepest(most), point(POINT * unit)
     {
         point.SetEmbedded();
     }
@@ -146,6 +148,7 @@ private:
     // side, it says of every edge that it is hollow. So what lies about the point decides, whichever way it faces.
     JPH::Vec3 OfSurface(const JPH::ShapeCastResult& result, JPH::Vec3Arg towards, JPH::Vec3Arg from) const
     {
+        constexpr float SAME = 0.9998f; // Within a degree.
         const JPH::TransformedShape& other = *GetContext();
         JPH::SubShapeID rest;
         const JPH::Shape* leaf = other.mShape->GetLeafShape(result.mSubShapeID2, rest);
@@ -153,20 +156,26 @@ private:
             return towards;
         const JPH::RVec3 at = base + result.mContactPointOn2;
         JPH::Vec3 face = other.GetWorldSpaceSurfaceNormal(result.mSubShapeID2, at);
-        if (std::abs(face.Dot(towards)) > 0.9998f) // Within a degree.
-            return towards;
+        if (face.Dot(from) < 0)
+            face = -face;
+        // Where his side touches, that side says it best: what Jolt finds when two things just touch may be far off, and
+        // differs with the order of the corners of a triangle.
+        const JPH::Vec3 his(cast.mCenterOfMassStart.InversedRotationTranslation() *
+                            (base + result.mContactPointOn1 - result.mFraction * way));
+        const JPH::Vec3 side = -cast.mCenterOfMassStart.Multiply3x3(cast.mShape->GetSurfaceNormal(result.mSubShapeID1, his));
+        if (std::abs(face.Dot(side)) > SAME)
+            return face;
         JPH::CollideShapeSettings settings;
         settings.mActiveEdgeMode = JPH::EActiveEdgeMode::CollideWithAll;
         settings.mBackFaceMode = JPH::EBackFaceMode::CollideWithBackFaces;
         settings.mCollectFacesMode = JPH::ECollectFacesMode::CollectFaces;
-        Rises rises(towards);
+        Rises rises(side, towards, point.GetRadius());
         other.CollideShape(&point, JPH::Vec3::sReplicate(1), JPH::RMat44::sTranslation(at), settings, at, rises);
-        if (!rises.found)
-            return towards;
-        return face.Dot(from) < 0 ? -face : face;
+        return !rises.towardsFirst ? side : rises.towardsSecond || std::abs(face.Dot(towards)) > SAME ? face : towards;
     }
 
     static constexpr float POINT = 0.05f; // In game units: what is this near to a point lies at it.
+    const JPH::RShapeCast& cast;
     const JPH::RVec3 base;
     JPH::Vec3 way, ahead;
     float minimumUp, deepest;
@@ -209,7 +218,7 @@ Hit Queries::CastOnce(const JPH::Shape& shape, const Vec& middle, const Vec& way
     settings.mActiveEdgeMode = JPH::EActiveEdgeMode::CollideWithAll; // Nearest finds out itself what is an edge.
     settings.mReturnDeepestPoint = true;
     const float ahead = length * world.unit;
-    Nearest nearest(base, goes, minimumUp, deepest * world.unit,
+    Nearest nearest(cast, base, goes, minimumUp, deepest * world.unit,
                     ahead > 0 ? JPH::Vec3(std::sin(turned) * ahead, std::cos(turned) * ahead, 0) : JPH::Vec3::sZero(),
                     world.unit);
     world.query->CastShape(cast, settings, base, nearest, Or(world.broadPhase, allBroadPhase),
