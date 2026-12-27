@@ -53,8 +53,10 @@ than in the game, and in draws of the same thing the two must not be mixed.
 - **The numbers of a draw are push constants,** 84 bytes; every card takes 128. What a thing has, such as fog or shine, is a number too,
   so one pipeline serves things with and without.
 - **All else stands in one storage buffer** for the whole frame, that is bound once.
-- **When a thing shines this part does not say.** The game's program sets `SHINE` or leaves it out. A bump picture whose format has no alpha
-  cannot say how much, so there it is left out; `HasAlpha` of [pictures](../pictures) tells. `[own]`
+- **When a thing shines the program says,** by `SHINE`. It is when the bump picture has an alpha: `HasAlpha` of [pictures](../pictures) tells.
+  How much is left far away, and how a lamp flickers, stand in [BEHAVIOUR.md](BEHAVIOUR.md) and are worked out by the program too. `[measured]`
+- **Two parts in one buffer:** what is drawn after the things with another part, such as [overlays](../overlays), goes on behind them with
+  `overlays::Rows more(memory, bytes, rows.BytesUsed())`. The numbers of its rows then count from the begin of the buffer.
 - **The rows of a mesh** stay as `geometry` makes them. Give each location of [Things.h](include/septim/things/Things.h) the offset
   that the layout of the mesh says; never a fixed one.
 - **`UP` is where the green of the bump picture counts, and in the game that is down in the picture:** the first list of

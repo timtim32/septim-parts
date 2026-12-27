@@ -104,9 +104,13 @@ constexpr std::uint32_t NONE = 0xFFFFFFFF;
 class Rows
 {
 public:
-    // The memory must begin where the storage buffer is bound.
-    Rows(void* memory, std::size_t bytes) noexcept : data(static_cast<unsigned char*>(memory)), size(memory ? bytes : 0)
+    // The memory must begin where the storage buffer is bound. `taken`: the BytesUsed of the Rows of another part, when
+    // this one goes on behind it in the same buffer. `bytes` stays the size of all of it.
+    Rows(void* memory, std::size_t bytes, std::size_t taken = 0) noexcept
+        : data(static_cast<unsigned char*>(memory)), size(memory ? bytes : 0),
+          used(taken < size ? (taken + 15) / 16 * 16 : size)
     {
+        used = used < size ? used : size;
     }
 
     // The number of the first row. NONE, with nothing written, when it does not fit.
@@ -142,7 +146,7 @@ protected:
 
 private:
     unsigned char* data;
-    std::size_t size, used = 0;
+    std::size_t size, used;
 };
 } // namespace common
 } // namespace septim

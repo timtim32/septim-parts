@@ -622,6 +622,28 @@ TEST_CASE("Blood on a wall: its size, its distance, its angle, the order of stai
     CHECK(hole.depth[8 * SIDE + 8] >= 1);
 }
 
+TEST_CASE("overlays: rows that go on behind those of the things")
+{
+    std::vector<std::uint32_t> memory(1024, 7);
+    const std::size_t bytes = memory.size() * 4;
+    septim::things::Rows first(memory.data(), bytes);
+    CHECK_EQ(first.Put(septim::things::Thing{}), 0u);
+    const std::size_t used = first.BytesUsed();
+    Rows more(memory.data(), bytes, used);
+    Small small;
+    small.solid = 0.5f;
+    CHECK_EQ(more.Put(small), static_cast<std::uint32_t>(used / 16)); // Counted from the begin of the buffer.
+    CHECK_EQ(more.BytesUsed(), used + sizeof(Small));
+    Small back;
+    std::memcpy(&back, memory.data() + used / 4, sizeof(back));
+    CHECK_EQ(back.solid, 0.5f);
+    // Not in the middle of a row, and nothing past the end.
+    CHECK_EQ(Rows(memory.data(), bytes, 17).Put(small), 2u);
+    CHECK(Rows(memory.data(), bytes, bytes).Put(small) == NONE);
+    CHECK(Rows(memory.data(), bytes, bytes + 100).Put(small) == NONE);
+    CHECK(Rows(memory.data(), bytes, bytes - 3).Put(small) == NONE);
+}
+
 TEST_CASE("Stains and bones that do not fit are refused")
 {
     std::vector<float> memory(4 * 4 * MOST_STAINS);

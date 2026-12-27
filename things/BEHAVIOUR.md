@@ -22,6 +22,11 @@ Colours are light and may be far above 1. They are handed on like that. `[code]`
 - **A lamp** does the same by its angle, times 1 less the square of the distance as a part of its reach: 0.75 at half its reach. `[point]`
 - **The sky** gives the same on every side and does not notice bumps. It may be a little below 0 in a dark mood, and takes from the
   other light then; the sum is never below 0. `[point]`
+- **A lamp flickers** when its record says so, each by itself: between 0.75 and 0.91 of its full light, 0.82 on average, half of the time between 0.79 and
+  0.85, and never all of it. The slow kind (0x40) passes its average 2.7 times a second and the other (0x8) 5.3 times, without a fixed beat and without jumps. The
+  program works out the number. `[measured]`
+- **A lamp stands** at the node `AttachLight` of its model, moved and scaled with the thing, or else at the place of the thing. Its fade multiplies its
+  light and counts as 1 above 1. Its falloff does nothing. `[measured]`
 - Lights add up and nothing is held at 1. `[point]` All lamps are in one draw, where the game takes several. `[own]`
 
 **Bumps.** The bump picture says for each pixel which way it faces: half is nothing, red goes to the right in the picture on the
@@ -52,8 +57,13 @@ light, to a power that belongs to the material. `[point]`
 - Times the alpha of the bump picture, times the light, and at most 1 for each colour and each light. For a lamp the distance counts as for its
   light, before it is held at 1. `[point]`
 - A thing says how much of its shine is left, 0 to 1. For the sun and for every lamp that makes the light weaker that shines, before the 1
-  where it is held; the light itself stays. So a light of 2 with half left still gives all of its shine. `[point]` The game lets shine go like
-  that between some 500 and 800 units from the eye; the program works out the number. `[code]`
+  where it is held; the light itself stays. So a light of 2 with half left still gives all of its shine. `[point]`
+- **How much is left** the program works out, once for a whole shape, by the way from the eye to the edge of the ball around it: all of it up to 750
+  units, nothing from 1050 on, and a straight line in between. Those are the settings of the original pictures; with the default ones it is 1000 and 1300.
+  `[measured]`
+- **Which things shine:** those whose bump picture has an alpha: DXT3, DXT5 and plain pictures of 32 bits. Not with DXT1 or 24 bits. The colours that a
+  material has for this, and the mark in a model that switches shine on or off, do nothing. `[measured]`
+- **Glossiness 0** is a shine that is equally strong wherever the lamp reaches, as any number to the power 0 is 1. `[measured]`
 - It comes on top: neither the picture nor the corner colour counts. Sky and glow give none. `[point]`
 - Where the light goes down it ends: all of it up to about 73 degrees, half at 90, nothing from 120. The game has a step at 78; here
   it is smooth. `[point]` `[own]`
