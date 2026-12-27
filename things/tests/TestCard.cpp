@@ -168,8 +168,10 @@ Four Seen(card::Card& card, Square square, std::size_t x = SIDE / 2, std::size_t
     return Pixel(card, draw, SIDE, x, y);
 }
 
+constexpr double NO_SWAY[2] = {0, 0}; // By name: MSVC 14.40 does not take {0, 0} as what is usual below.
+
 // Under a mask of 200 wide around the middle of the world, with leaves that repeat every 8.
-TurnedCrowns CrownsAt(const float (&toWorld)[3][4], const double (&sway)[2] = {0, 0})
+TurnedCrowns CrownsAt(const float (&toWorld)[3][4], const double (&sway)[2] = NO_SWAY)
 {
     return septim::common::TurnedCrownsOf(toWorld, {-100, -100}, 200, sway, 8);
 }
