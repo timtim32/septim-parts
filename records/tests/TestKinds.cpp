@@ -178,7 +178,7 @@ TEST_CASE("kinds: a race")
 {
     Bytes data{12, 5, 14, 10, 0xFF, 0, 0xFF, 0, 0xFF, 0, 0xFF, 0, 0xFF, 0, 0, 0};
     const Bytes rest = Numbers(1.1f, 1.0f, 0.9f, 1.05f, 1u);
-    data.insert(data.end(), rest.begin(), rest.end());
+    Put(data, rest);
     Bytes attributes;
     for (std::uint8_t i = 0; i < 16; ++i)
         attributes.push_back(static_cast<std::uint8_t>(30 + i));

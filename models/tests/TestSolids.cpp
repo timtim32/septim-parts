@@ -22,9 +22,9 @@ bool Near(const Vec3& a, const Vec3& b, float off = 1e-4f)
 struct Rigid
 {
     int shape = 0, layer = 1, motion = 7;
-    Vec3 move;
+    Vec3 move{};
     Vec4 turn{0, 0, 0, 1};
-    Vec3 inertia, center;
+    Vec3 inertia{}, center{};
     float weight = 0;
 };
 Hand& Body(Hand& hand, const Rigid& r)

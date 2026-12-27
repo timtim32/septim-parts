@@ -2,6 +2,7 @@
 #ifndef SEPTIM_MODELS_TESTS_HAND_H
 #define SEPTIM_MODELS_TESTS_HAND_H
 
+#include <cstddef>
 #include <cstdint>
 #include <initializer_list>
 #include <string>
@@ -16,13 +17,15 @@ struct Hand
 
     Hand& Raw(const std::string& text)
     {
-        bytes.insert(bytes.end(), text.begin(), text.end());
+        for (const char c : text) // One by one, for GCC 12: see common/files/tests/Made.h.
+            bytes.push_back(static_cast<std::uint8_t>(c));
         return *this;
     }
     template <class T> Hand& Put(T value)
     {
         const auto* from = reinterpret_cast<const std::uint8_t*>(&value);
-        bytes.insert(bytes.end(), from, from + sizeof(T));
+        for (std::size_t i = 0; i < sizeof(T); ++i)
+            bytes.push_back(from[i]);
         return *this;
     }
     Hand& B(int value) { return Put(static_cast<std::uint8_t>(value)); }

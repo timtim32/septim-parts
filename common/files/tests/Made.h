@@ -15,7 +15,17 @@ inline void Put(Bytes& to, std::uint32_t value)
     for (int i = 0; i < 4; ++i)
         to.push_back(static_cast<std::uint8_t>(value >> (8 * i)));
 }
-inline void Put(Bytes& to, const std::string& text) { to.insert(to.end(), text.begin(), text.end()); }
+// One by one: GCC 12 wrongly warns of a write past the end when a range goes into a vector that was just made.
+inline void Put(Bytes& to, const std::string& text)
+{
+    for (const char c : text)
+        to.push_back(static_cast<std::uint8_t>(c));
+}
+inline void Put(Bytes& to, const Bytes& bytes)
+{
+    for (const std::uint8_t byte : bytes)
+        to.push_back(byte);
+}
 
 // As zlib would when nothing can be made smaller; up to 65,535 bytes.
 inline Bytes Packed(const std::string& text)

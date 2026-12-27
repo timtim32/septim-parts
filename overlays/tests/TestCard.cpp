@@ -635,7 +635,7 @@ TEST_CASE("overlays: rows that go on behind those of the things")
     CHECK_EQ(more.Put(small), static_cast<std::uint32_t>(used / 16)); // Counted from the begin of the buffer.
     CHECK_EQ(more.BytesUsed(), used + sizeof(Small));
     Small back;
-    std::memcpy(&back, memory.data() + used / 4, sizeof(back));
+    std::memcpy(static_cast<void*>(&back), memory.data() + used / 4, sizeof(back));
     CHECK_EQ(back.solid, 0.5f);
     // Not in the middle of a row, and nothing past the end.
     CHECK_EQ(Rows(memory.data(), bytes, 17).Put(small), 2u);

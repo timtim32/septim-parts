@@ -21,7 +21,7 @@ inline Bytes Join(const std::vector<Bytes>& parts)
 {
     Bytes all;
     for (const Bytes& part : parts)
-        all.insert(all.end(), part.begin(), part.end());
+        Put(all, part);
     return all;
 }
 
@@ -37,7 +37,7 @@ inline Bytes Field(const std::string& kind, const Bytes& bytes)
     const std::size_t size = bytes.size() > 0xFFFF ? 0 : bytes.size();
     all.push_back(static_cast<std::uint8_t>(size));
     all.push_back(static_cast<std::uint8_t>(size >> 8));
-    all.insert(all.end(), bytes.begin(), bytes.end());
+    Put(all, bytes);
     return all;
 }
 inline Bytes Field(const std::string& kind, const std::string& text)
@@ -59,7 +59,7 @@ inline Bytes Record(const std::string& kind, std::uint32_t id, const Bytes& fiel
     Put(all, kind);
     for (const std::uint32_t value : {static_cast<std::uint32_t>(fields.size()), flags, id, 0u})
         Put(all, value);
-    all.insert(all.end(), fields.begin(), fields.end());
+    Put(all, fields);
     return all;
 }
 inline Bytes PackedRecord(const std::string& kind, std::uint32_t id, const Bytes& fields)
@@ -67,7 +67,7 @@ inline Bytes PackedRecord(const std::string& kind, std::uint32_t id, const Bytes
     Bytes all;
     Put(all, static_cast<std::uint32_t>(fields.size()));
     const Bytes packed = madebytes::Packed(std::string(fields.begin(), fields.end()));
-    all.insert(all.end(), packed.begin(), packed.end());
+    Put(all, packed);
     return Record(kind, id, all, 0x40000);
 }
 inline Bytes Group(std::uint32_t label, std::uint32_t type, const std::vector<Bytes>& in)
@@ -77,7 +77,7 @@ inline Bytes Group(std::uint32_t label, std::uint32_t type, const std::vector<By
     Put(all, std::string("GRUP"));
     for (const std::uint32_t value : {static_cast<std::uint32_t>(inside.size()) + 20, label, type, 0u})
         Put(all, value);
-    all.insert(all.end(), inside.begin(), inside.end());
+    Put(all, inside);
     return all;
 }
 // `flags` 1: a master.
@@ -213,7 +213,7 @@ inline Bytes Layer(std::uint32_t ground, std::uint8_t part, std::uint16_t number
     for (const auto& [point, share] : in)
     {
         const Bytes one = Numbers(static_cast<std::uint32_t>(point), share);
-        shares.insert(shares.end(), one.begin(), one.end());
+        Put(shares, one);
     }
     return Join(
         {Field("ATXT", Numbers(ground, std::uint32_t{part} | std::uint32_t{number} << 16)), Field("VTXT", shares)});

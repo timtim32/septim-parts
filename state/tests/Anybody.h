@@ -229,7 +229,7 @@ private:
             marks.soul = static_cast<std::uint8_t>(dice() % 6);
         marks.worn = dice() % 6 == 0;
         if (dice() % 8 == 0)
-            marks.variables.push_back({dice() % 3, 1.5});
+            marks.variables.push_back({static_cast<std::uint32_t>(dice() % 3), 1.5});
         return marks;
     }
 

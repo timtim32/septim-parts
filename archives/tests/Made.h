@@ -49,15 +49,14 @@ inline Bytes Archive(const std::vector<Folder>& folders, bool packed)
             {
                 Put(bytes, static_cast<std::uint32_t>(file.text.size()));
                 if (!file.text.empty())
-                    for (const std::uint8_t byte : Packed(file.text))
-                        bytes.push_back(byte);
+                    Put(bytes, Packed(file.text));
             }
             else
                 Put(bytes, file.text);
             Put(blocks, 0), Put(blocks, 0);
             Put(blocks, static_cast<std::uint32_t>(bytes.size()) | (file.otherWay ? 0x40000000u : 0));
             Put(blocks, begin + static_cast<std::uint32_t>(data.size()));
-            data.insert(data.end(), bytes.begin(), bytes.end());
+            Put(data, bytes);
         }
     }
     Bytes all;
@@ -65,7 +64,7 @@ inline Bytes Archive(const std::vector<Folder>& folders, bool packed)
                                       static_cast<std::uint32_t>(names.size()), 0u})
         Put(all, value);
     for (const Bytes* part : {&rows, &blocks, &names, &data})
-        all.insert(all.end(), part->begin(), part->end());
+        Put(all, *part);
     return all;
 }
 

@@ -173,9 +173,12 @@ bool InRoomOf(const Records::Table& table, const RoomPlace& room, FormReader& re
     for (const InRoom& one : table.In(room.id))
         all.push_back(table.Find(one.form));
     if (!room.keeper && room.hasPlace)
-        for (const Spot& one : EqualIn(table.always, std::make_tuple(room.world, room.x, room.y),
-                                       [](const Spot& spot) { return std::make_tuple(spot.world, spot.x, spot.y); }))
+    {
+        const auto spots = EqualIn(table.always, std::make_tuple(room.world, room.x, room.y),
+                                   [](const Spot& spot) { return std::make_tuple(spot.world, spot.x, spot.y); });
+        for (const Spot& one : spots)
             all.push_back(table.Find(one.what));
+    }
     for (const Group& group : EqualIn(table.groups, room.id, [](const Group& one) { return one.room; }))
     {
         const auto see = [&](const Head& head, const auto&)
