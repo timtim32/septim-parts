@@ -1,8 +1,9 @@
 #include "Made.h"
 
+#include <vector>
+
 namespace
 {
-// Somebody whose strikes last a while.
 struct Fighter : Player
 {
     StrikeKey key;
@@ -17,19 +18,56 @@ struct Fighter : Player
             he.striking = true;
         return now;
     }
-    // Holds that long, lets go, and gives the last thing that came of it.
-    Does Hold(double seconds)
+};
+// Somebody whose strikes last a while, with the times of one sword: it hits 0.35 s after it began to run, and the next
+// one may follow at 0.45 s; a strong one hits at 0.33 s and is over at 0.9 s.
+struct Swordsman : Fighter
+{
+    struct Seen
     {
-        he.striking = false;
+        char what; // o: ordinary, S: strong, h: one hits.
+        double at;
+    };
+    std::vector<Seen> seen;
+    double time = 0, ran = 0;
+    bool strong = false;
+
+    void For(double seconds)
+    {
+        for (long i = std::lround(seconds / picture); i > 0; --i)
+        {
+            const StrikeNow now = Go();
+            if (now.does == Does::Strikes || now.does == Does::StrikesHard)
+            {
+                strong = now.does == Does::StrikesHard;
+                seen.push_back({strong ? 'S' : 'o', time});
+                ran = 0;
+                he.pastHit = false;
+            }
+            time += picture;
+            if (!he.striking || now.waits)
+                continue;
+            ran += picture;
+            if (!he.pastHit && ran >= (strong ? 0.33 : 0.35))
+            {
+                he.pastHit = true;
+                seen.push_back({'h', time});
+            }
+            he.striking = ran < (strong ? 0.9 : 0.45);
+        }
+    }
+    void Hold(double seconds)
+    {
         Mouse(MOUSE_LEFT, true);
-        Does last = Go().does;
-        for (int i = 0; i < std::lround(seconds / picture); ++i)
-            if (const Does one = Go().does; one != Does::Nothing)
-                last = one;
+        For(seconds);
         Mouse(MOUSE_LEFT, false);
-        if (const Does one = Go().does; one != Does::Nothing)
-            last = one;
-        return last;
+    }
+    std::string All() const
+    {
+        std::string all;
+        for (const Seen& one : seen)
+            all += one.what;
+        return all;
     }
 };
 } // namespace
@@ -38,24 +76,90 @@ TEST_CASE("strike: tap and hold")
 {
     for (const int pictures : {30, 60, 120})
     {
-        Fighter he;
+        const auto hold = [&](double seconds)
+        {
+            Swordsman he;
+            he.picture = 1.0 / pictures;
+            he.Hold(seconds);
+            he.For(3);
+            return he.All();
+        };
+        CHECK_EQ(hold(0.034), "oh");
+        CHECK_EQ(hold(0.20), "oh");
+        CHECK_EQ(hold(0.30), "oh");   // More than 0.3 s.
+        CHECK_EQ(hold(0.37), "ohSh"); // Both hit, also when he lets go before the strong one begins.
+        CHECK_EQ(hold(1), "ohSh");
+
+        Swordsman he;
         he.picture = 1.0 / pictures;
-        CHECK(he.Hold(0) == Does::Strikes);
-        CHECK(he.Hold(0.25) == Does::Strikes);
-        CHECK(he.Hold(0.30) == Does::Strikes); // More than 0.3 s.
-        CHECK(he.Hold(0.35) == Does::StrikesHard);
-        CHECK(he.Hold(2) == Does::StrikesHard);
+        he.Hold(1);
+        he.For(2);
+        CHECK_EQ(he.seen.size(), std::size_t{4});
+        if (he.seen.size() != 4)
+            continue;
+        CHECK(he.seen[1].at >= 0.5 && he.seen[1].at <= 0.6 + he.picture);
+        CHECK(he.seen[2].at >= 0.6 && he.seen[2].at <= 0.7 + he.picture);
+        CHECK_NEAR(he.seen[3].at - he.seen[2].at, 0.33, 1.01 * he.picture);
     }
-    // It waits in its first picture as long as it can still become a strong one.
+}
+
+TEST_CASE("strike: held after a strong one, the next strong one follows")
+{
+    for (const int pictures : {30, 60, 120})
+    {
+        Swordsman he;
+        he.picture = 1.0 / pictures;
+        he.Hold(6);
+        he.For(3);
+        const std::string all = he.All();
+        CHECK(all.size() >= 10 && all.substr(0, 4) == "ohSh");
+        double before = 0;
+        for (std::size_t i = 2; i < all.size(); i += 2)
+        {
+            CHECK(all[i] == 'S' && all[i + 1] == 'h');
+            if (i > 2)
+                CHECK_NEAR(he.seen[i].at - before, 0.9 + 0.3, 2.01 * he.picture);
+            before = he.seen[i].at;
+        }
+    }
+    // Something forbids it before it begins: nothing follows. [own]
+    Swordsman wet;
+    wet.Hold(0.4);
+    wet.he.swims = true;
+    wet.For(3);
+    CHECK_EQ(wet.All(), "oh");
+    // Let go during the strong one: no more. Something forbids it: neither.
+    Swordsman he;
+    he.Hold(0.8);
+    he.For(3);
+    CHECK_EQ(he.All(), "ohSh");
+    he.seen.clear();
+    he.Mouse(MOUSE_LEFT, true);
+    he.For(0.8);
+    he.he.swims = true;
+    he.For(3);
+    CHECK_EQ(he.All(), "ohSh");
+}
+
+TEST_CASE("strike: the first picture, and how long it waits")
+{
     Fighter he;
     he.Mouse(MOUSE_LEFT, true);
     StrikeNow now = he.Go();
     CHECK(now.does == Does::Strikes && now.waits);
-    now = he.Go();
-    CHECK(now.does == Does::Nothing && now.waits);
+    int pictures = 1;
+    while (he.Go().waits)
+        ++pictures;
+    CHECK(pictures == 12 || pictures == 13); // 0.2 s: before the clock is over, so it always runs on by itself.
+    he.Mouse(MOUSE_LEFT, false);
+    he.Go();
+    he.he.striking = false;
+    he.Mouse(MOUSE_LEFT, true);
+    CHECK(he.Go().waits && he.Go().waits);
     he.Mouse(MOUSE_LEFT, false);
     CHECK(!he.Go().waits);
-    he.settings.strikeRunsOn = 1; // Ours: it runs on.
+    // Ours: it runs on at once, and until it hits the strong one takes its place.
+    he.settings.strikeRunsOn = 1;
     he.he.striking = false;
     he.Mouse(MOUSE_LEFT, true);
     now = he.Go();
@@ -64,29 +168,37 @@ TEST_CASE("strike: tap and hold")
     now = he.Go();
     CHECK(now.does == Does::StrikesHard && !now.waits);
     CHECK(he.Go().does == Does::Nothing); // Once.
+
+    Swordsman sword;
+    sword.settings.strikeRunsOn = 1;
+    sword.Hold(0.5);
+    sword.For(2);
+    CHECK_EQ(sword.All(), "oSh");
+    CHECK_NEAR(sword.seen[1].at, 0.3, 0.034);
+    // Past the hit it comes after it.
+    sword.seen.clear();
+    sword.settings.strongStrikeAfter = 0.4f;
+    sword.Hold(0.5);
+    sword.For(2);
+    CHECK_EQ(sword.All(), "ohSh");
 }
 
 TEST_CASE("strike: when a long hold gives an ordinary one")
 {
     const auto hold = [](auto change)
     {
-        Fighter he;
+        Swordsman he;
         change(he.he);
-        return he.Hold(1);
+        he.Hold(1);
+        he.For(1);
+        return he.All();
     };
-    CHECK(hold([](Striker&) {}) == Does::StrikesHard);
-    CHECK(hold([](Striker& he) { he.swims = true; }) == Does::Strikes);
-    CHECK(hold([](Striker& he) { he.tooHeavy = true; }) == Does::Strikes);
-    CHECK(hold([](Striker& he) { he.kind = WeaponKind::Staff; }) == Does::Strikes);
-    CHECK(hold([](Striker& he) { he.inAir = true, he.acrobatics = 49; }) == Does::Strikes);
-    CHECK(hold([](Striker& he) { he.inAir = true, he.acrobatics = 50; }) == Does::StrikesHard);
-    Fighter he;
-    he.he.swims = true;
-    he.Mouse(MOUSE_LEFT, true);
-    CHECK(he.Go().waits);
-    for (int i = 0; i < 30; ++i)
-        he.Go();
-    CHECK(!he.Go().waits); // Then it runs.
+    CHECK(hold([](Striker&) {}) == "ohSh");
+    CHECK(hold([](Striker& he) { he.swims = true; }) == "oh");
+    CHECK(hold([](Striker& he) { he.tooHeavy = true; }) == "oh");
+    CHECK(hold([](Striker& he) { he.kind = WeaponKind::Staff; }) == "oh");
+    CHECK(hold([](Striker& he) { he.inAir = true, he.acrobatics = 49; }) == "oh");
+    CHECK(hold([](Striker& he) { he.inAir = true, he.acrobatics = 50; }) == "ohSh");
 }
 
 TEST_CASE("strike: the weapon is away")
@@ -107,9 +219,41 @@ TEST_CASE("strike: the weapon is away")
     CHECK(now.does == Does::StrikesHard);
     CHECK_EQ(pictures, 20); // The one in which it is out, 18 for 0.3 s, and one more.
 
+    // The same for a press while it comes out; a tap is lost.
+    Fighter later;
+    later.he.weapon = Weapon::ComesOut;
+    later.Go();
+    later.Mouse(MOUSE_LEFT, true);
+    CHECK(later.Go().does == Does::Nothing);
+    later.he.weapon = Weapon::Out;
+    pictures = 0;
+    now = {};
+    while (now.does == Does::Nothing && pictures < 100)
+        now = later.Go(), ++pictures;
+    CHECK(now.does == Does::StrikesHard);
+    CHECK_EQ(pictures, 20);
+    // A bow is drawn at once.
+    Fighter archer;
+    archer.he.kind = WeaponKind::Bow;
+    archer.he.weapon = Weapon::Away;
+    archer.Mouse(MOUSE_LEFT, true);
+    CHECK(archer.Go().does == Does::TakesOut);
+    archer.he.weapon = Weapon::ComesOut;
+    CHECK(archer.Go().does == Does::Nothing);
+    archer.he.weapon = Weapon::Out;
+    CHECK(archer.Go().does == Does::Draws);
+
     Fighter tap;
     tap.he.weapon = Weapon::Away;
-    CHECK(tap.Hold(0) == Does::TakesOut);
+    tap.Mouse(MOUSE_LEFT, true);
+    CHECK(tap.Go().does == Does::TakesOut);
+    tap.Mouse(MOUSE_LEFT, false);
+    tap.he.weapon = Weapon::ComesOut;
+    CHECK(tap.Go().does == Does::Nothing);
+    tap.Mouse(MOUSE_LEFT, true);
+    CHECK(tap.Go().does == Does::Nothing);
+    tap.Mouse(MOUSE_LEFT, false);
+    CHECK(tap.Go().does == Does::Nothing);
     tap.he.weapon = Weapon::Out;
     for (int i = 0; i < 60; ++i)
         CHECK(tap.Go().does == Does::Nothing); // That press does not strike.
@@ -119,48 +263,64 @@ TEST_CASE("strike: the weapon is away")
 
 TEST_CASE("strike: a press during a strike is kept")
 {
-    Fighter he;
-    he.Hold(0);
+    Swordsman he;
+    he.Hold(0.05);
     for (int i = 0; i < 3; ++i) // One is kept, never two.
     {
-        he.Mouse(MOUSE_LEFT, true);
-        CHECK(he.Go().does == Does::Nothing);
-        he.Mouse(MOUSE_LEFT, false);
-        CHECK(he.Go().does == Does::Nothing);
+        he.Hold(0.05);
+        he.For(0.05);
     }
-    he.he.striking = false;
-    StrikeNow now = he.Go();
-    CHECK(now.does == Does::Strikes && !now.waits); // He let go already.
-    he.he.striking = false;
-    CHECK(he.Go().does == Does::Nothing);
-    // Held into the next one it can become a strong one.
-    he.Hold(0);
-    he.Mouse(MOUSE_LEFT, true);
-    he.Go();
-    he.he.striking = false;
-    now = he.Go();
-    CHECK(now.does == Does::Strikes && now.waits);
-    he.picture = 1;
-    CHECK(he.Go().does == Does::StrikesHard);
-    he.Mouse(MOUSE_LEFT, false);
-    // Not when he sneaks.
-    he.Hold(0);
+    he.For(3);
+    CHECK_EQ(he.All(), "ohoh"); // He let go already.
+    // Held into the next one: the clock runs from the beginning of that, however long he holds before.
+    he.seen.clear();
+    he.Hold(0.05);
+    he.For(0.05);
+    he.Hold(2);
+    he.For(3);
+    CHECK_EQ(he.All().substr(0, 6), "ohohSh");
+    CHECK(he.seen[4].at - he.seen[2].at >= 0.45 && he.seen[4].at - he.seen[2].at <= 0.7);
+    // During a strong one too: it comes when that is over, as an ordinary one.
+    he.seen.clear();
+    he.Hold(0.8);
+    he.For(0.1);
+    he.Hold(0.05);
+    he.For(3);
+    CHECK_EQ(he.All(), "ohShoh");
+    CHECK_NEAR(he.seen[4].at - he.seen[2].at, 0.9, 0.034);
+    // Pressed once more while the strong one is kept: that changes nothing.
+    he.seen.clear();
+    he.Hold(0.4);
+    he.For(0.05);
+    he.Hold(0.05);
+    he.For(3);
+    CHECK_EQ(he.All(), "ohSh");
+    // Not when he sneaks. A strong one does come. [own]
+    he.seen.clear();
     he.he.sneaks = true;
-    he.Mouse(MOUSE_LEFT, true);
-    he.Go();
-    he.he.striking = false;
-    CHECK(he.Go().does == Does::Nothing);
+    he.Hold(0.05);
+    he.For(0.05);
+    he.Hold(1);
+    he.For(3);
+    CHECK_EQ(he.All(), "oh");
+    he.seen.clear();
+    he.Hold(1);
+    he.For(3);
+    CHECK_EQ(he.All(), "ohSh");
     he.he.sneaks = false;
-    // Staggering drops it.
-    he.Mouse(MOUSE_LEFT, false);
-    he.Hold(0);
-    he.Mouse(MOUSE_LEFT, true);
-    he.Go();
-    he.may = false;
-    CHECK(he.Go().does == Does::Nothing);
-    he.may = true;
-    he.he.striking = false;
-    CHECK(he.Go().does == Does::Nothing);
+    // Staggering drops it, a kept strong one as well.
+    for (const double seconds : {0.05, 0.4})
+    {
+        he.seen.clear();
+        he.Hold(0.05);
+        he.For(0.05);
+        he.Hold(seconds);
+        he.may = false;
+        he.For(0.05);
+        he.may = true;
+        he.For(3);
+        CHECK_EQ(he.All(), "oh");
+    }
 }
 
 TEST_CASE("strike: the bow")
@@ -187,7 +347,34 @@ TEST_CASE("strike: the bow")
     // A menu opens.
     const StrikeNow now = he.key.Go({}, he.he, true, 0.01, GAME);
     CHECK(now.does == Does::TakesArrowOff);
-    // Pressed and let go while the last arrow flies: nothing to draw any more.
+    // He still holds when it closes: nothing, until he let go and his arms do nothing.
+    CHECK(he.Go().does == Does::Nothing);
+    he.he.striking = true;
+    he.Mouse(MOUSE_LEFT, false);
+    CHECK(he.Go().does == Does::Nothing);
+    he.Mouse(MOUSE_LEFT, true);
+    CHECK(he.Go().does == Does::Nothing);
+    he.he.striking = false;
+    CHECK(he.Go().does == Does::Draws);
+    he.may = false; // Staggering is the same.
+    CHECK(he.Go().does == Does::Nothing);
+    he.may = true;
+    CHECK(he.Go().does == Does::Nothing);
+    he.Mouse(MOUSE_LEFT, false);
+    he.Go();
+    he.Mouse(MOUSE_LEFT, true);
+    CHECK(he.Go().does == Does::Draws);
+    he.Mouse(MOUSE_LEFT, false);
+    CHECK(he.Go().does == Does::LetsGo);
+    // Without an arrow nothing happens.
+    he.he.arrows = false;
+    he.Mouse(MOUSE_LEFT, true);
+    CHECK(he.Go().does == Does::Nothing);
+    he.he.arrows = true;
+    CHECK(he.Go().does == Does::Draws);
+    he.Mouse(MOUSE_LEFT, false);
+    CHECK(he.Go().does == Does::LetsGo);
+    // Pressed and let go while the last arrow flies: a tap is lost.
     he.he.striking = true;
     he.Mouse(MOUSE_LEFT, false);
     he.Go();
@@ -226,8 +413,23 @@ TEST_CASE("another window in front: what was held is dropped")
     CHECK(away().does == Does::Nothing);
     he.settings.strikeRunsOn = 0;
     // The next strike that he asked for with a held key is dropped too.
-    he.Hold(0);
+    for (int i = 0; i < 2; ++i)
+    {
+        he.Mouse(MOUSE_LEFT, true);
+        if (i == 0)
+            he.Go();
+        he.Mouse(MOUSE_LEFT, false);
+        if (i == 0)
+            he.Go();
+    }
     he.Mouse(MOUSE_LEFT, true);
+    CHECK(away().does == Does::Nothing);
+    // So is a strong one that was chosen, but an ordinary strike that runs goes on.
+    he.Mouse(MOUSE_LEFT, true);
+    CHECK(he.Go().does == Does::Strikes);
+    for (int i = 0; i < 30; ++i)
+        he.Go();
+    CHECK(he.key.next == StrikeKey::Next::Strong);
     CHECK(away().does == Does::Nothing);
 
     Player quick;

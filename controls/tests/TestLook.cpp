@@ -77,13 +77,16 @@ TEST_CASE("look: the borders")
     CHECK_LIKE(Degrees(view.head), 90);
     Look(view, {-9, 0}, {}, Seat::Horse, false, GAME);
     CHECK_LIKE(Degrees(view.head), -90);
-    // When he gets up he looks where he looked.
+    // When he gets up he stands as the seat stood, not as he looked. Up and down stays.
+    view.down = 0.3f;
     Look(view, {}, {}, Seat::Feet, false, GAME);
-    CHECK_NEAR(view.heading, 0.1 + 1.5 * PI, 1e-5);
+    CHECK_NEAR(view.heading, 0.1, 1e-5);
     CHECK_EQ(view.head, 0.0f);
+    CHECK_EQ(view.down, 0.3f);
+    view.down = 0;
     // Dead, staggering and so on: only up and down.
     Look(view, {1, 0.1f}, {1, 0.1f}, Seat::Feet, true, GAME);
-    CHECK_NEAR(view.heading, 0.1 + 1.5 * PI, 1e-5);
+    CHECK_NEAR(view.heading, 0.1, 1e-5);
     CHECK_NEAR(view.down, 0.2, 1e-5);
 }
 
@@ -208,10 +211,26 @@ TEST_CASE("camera: the wheel")
     CHECK(!camera.third);
     Wheel(camera, -120, false, GAME);
     CHECK(camera.third && camera.distance == 50);
-    camera.third = false;
-    Wheel(camera, -480, false, GAME); // "At 50 or farther."
-    CHECK(camera.third);
-    CHECK_LIKE(camera.distance, 78);
+    // In by the view key at 182: there it comes back, however many notches in one picture. At the start it is 150.
+    for (const float notches : {1.0f, 3.0f})
+    {
+        camera = {};
+        Wheel(camera, -120 * notches, false, GAME);
+        CHECK(camera.third && camera.distance == 150);
+        camera.third = false;
+        camera.distance = 182;
+        Wheel(camera, 120, false, GAME); // Forwards does nothing in his own eyes.
+        CHECK(!camera.third && camera.distance == 182);
+        Wheel(camera, -120 * notches, false, GAME);
+        CHECK(camera.third && camera.distance == 182);
+    }
+    // Sitting down and so on.
+    SeatChanges(camera, GAME);
+    CHECK_EQ(camera.distance, 300.0f);
+    camera.distance = 400;
+    SeatChanges(camera, GAME);
+    CHECK_EQ(camera.distance, 400.0f);
+    camera.distance = 78;
     Wheel(camera, 480, true, GAME);
     CHECK(camera.third && camera.distance == 75);
     Wheel(camera, 0, true, GAME);
@@ -246,57 +265,109 @@ TEST_CASE("camera: by itself after 120 seconds")
     for (const int pictures : {20, 60})
     {
         Camera camera;
-        for (int i = 0; i < 119 * pictures; ++i)
-            ByItself(camera, false, 1.0 / pictures, GAME);
+        const auto go = [&](double seconds)
+        {
+            for (long i = std::lround(seconds * pictures); i > 0; --i)
+                ByItself(camera, false, 1.0 / pictures, GAME);
+        };
+        const auto left = [&] { return camera.right == 0 ? 0 : 360 - Degrees(camera.right); };
+        go(119);
         CHECK(!camera.byItself);
-        for (int i = 0; i < 11 * pictures; ++i)
-            ByItself(camera, false, 1.0 / pictures, GAME);
+        go(11);
         CHECK(camera.byItself);
-        CHECK_NEAR(Degrees(camera.right), 70, 0.4);
+        CHECK_NEAR(left(), 70, 0.4); // 7 degrees a second, to the left.
+        CHECK_NEAR(Degrees(camera.down), 22 * std::sin(20 * PI / 180), 0.05);
         Around(camera, false, {}, {}, GAME);
         CHECK(camera.right != 0);
-        float most = 0;
-        for (int i = 0; i < 60 * pictures; ++i)
-        {
-            ByItself(camera, false, 1.0 / pictures, GAME);
-            most = std::max(most, std::fabs(Degrees(camera.down)));
-        }
-        CHECK_NEAR(most, 22, 0.1);
+        go(35);
+        CHECK_NEAR(Degrees(camera.down), 22, 0.01); // Lowest look after 45 s, and a whole swing takes 180.
+        CHECK_NEAR(left(), 315, 0.4);
+        go(6.4286);
+        CHECK(left() < 0.5 || left() > 359.5); // Once round in 51.4 s.
+        go(45 - 6.4286);
+        CHECK_NEAR(Degrees(camera.down), 0, 0.05);
+        // The wheel changes how far, and does not end it.
+        camera.distance = 100;
+        Wheel(camera, -120, false, GAME);
+        CHECK(camera.byItself);
+        CHECK_LIKE(camera.distance, 112);
+        Wheel(camera, 120 * 9, false, GAME);
+        CHECK(camera.distance == 30 && !camera.third);
         ByItself(camera, true, 1.0 / pictures, GAME);
-        CHECK(!camera.byItself && camera.right == 0 && camera.untouched == 0);
+        CHECK(!camera.byItself && camera.right == 0 && camera.down == 0 && camera.untouched == 0);
+        // The next time it begins behind him again, but up and down goes on where it was.
+        go(120 + 45);
+        CHECK_NEAR(left(), 315, 0.4);
+        CHECK_NEAR(Degrees(camera.down), -22, 0.01);
     }
+}
 
+TEST_CASE("camera: what counts as touching")
+{
     Player he;
     he.devices.pad = PAD;
+    Now now;
+    Able able;
+    Camera camera;
     const auto touched = [&]
     {
         he.controls.Read(he.devices, he.layout, he.settings);
-        const bool one = Touched(he.controls, he.devices, he.settings);
+        const bool one = Touched(he.controls, he.devices, camera, now, able, he.settings);
         he.devices.NextPicture();
         return one;
     };
+    // The answers of three pictures: pressed, held, let go.
+    const auto uses = [&](Action action)
+    {
+        const Device device = he.layout[action].of[KEYS] != NONE ? KEYS : MOUSE;
+        std::string all;
+        for (const bool down : {true, true, false})
+        {
+            Turned(he.devices, device, he.layout[action].of[device], down);
+            all += touched() ? 'x' : '-';
+        }
+        CHECK(!touched());
+        return all;
+    };
     CHECK(!touched());
     he.devices.right = 1;
-    CHECK(touched());
+    CHECK(touched() && !touched());
     he.devices.axes[AXIS_RIGHT_DOWN] = 1;
     CHECK(touched());
     he.devices.axes = {};
-    const Action quiet[] = {ALWAYS_RUN, MENUS, WAIT, QUICK_MENU, QUICK_SAVE, QUICK_LOAD};
-    for (int i = 0; i < ACTIONS_OF_FILE; ++i)
+    he.devices.wheel = 120;
+    CHECK(touched());
+    camera.byItself = true;
+    he.devices.wheel = 120;
+    CHECK(!touched());
+
+    for (int i = 0; i < ACTIONS; ++i)
     {
         const auto action = static_cast<Action>(i);
-        he.controls = {};
-        he.devices.down = {};
-        Turned(he.devices, he.layout[action].of[KEYS] != NONE ? KEYS : MOUSE,
-               he.layout[action].of[he.layout[action].of[KEYS] != NONE ? KEYS : MOUSE], true);
-        const bool one = touched();
-        CHECK_EQ(one, std::find(std::begin(quiet), std::end(quiet), action) == std::end(quiet));
+        const char* page = "---";
+        if (action <= RIGHT || action == USE || action == CAST)
+            page = "xx-";
+        else if (action == BLOCK)
+            page = "x-x";
+        else if (action == JUMP || action == ACTIVATE)
+            page = "x--";
+        else if (action == VIEW)
+            page = "xxx";
+        if (i < ACTIONS_OF_FILE)
+            CHECK_EQ(std::to_string(i) + uses(action), std::to_string(i) + page);
     }
-    // Running for ever is pressed by the game.
-    he.devices.down = {};
+    able.weaponOut = able.casts = able.jumps = false;
+    CHECK_EQ(uses(USE), "x--"); // It takes the weapon out.
+    CHECK(uses(CAST) == "---" && uses(JUMP) == "---");
+    able = {};
+    now.seat = Seat::Chair;
+    CHECK(uses(USE) == "---" && uses(BLOCK) == "---" && uses(CAST) == "---" && uses(JUMP) == "---");
+    CHECK(uses(VIEW) == "xxx" && uses(ACTIVATE) == "x--");
+    now.seat = Seat::Feet;
+    // Walking on by itself and a stick count too: GoWalk presses the action for them.
     he.Picture();
     he.controls.Press(RUN);
-    CHECK(!Touched(he.controls, he.devices, he.settings));
+    CHECK(!Touched(he.controls, he.devices, camera, now, able, he.settings));
     he.controls.Press(FORWARD);
-    CHECK(Touched(he.controls, he.devices, he.settings));
+    CHECK(Touched(he.controls, he.devices, camera, now, able, he.settings));
 }

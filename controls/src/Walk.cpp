@@ -10,7 +10,7 @@ namespace
 {
 constexpr double SPEED_OF_TILT = 0.02; // So from half way on it is his whole speed.
 constexpr double RUNS_FROM = 90;       // The tilt of both axes together.
-constexpr double MOST_OF_HORSE = 1.5;
+constexpr double MOST_OF_HORSE = 1.5;  // Of the tilt; and always with keys.
 } // namespace
 
 Walk GoWalk(Feet& feet, Controls& controls, Tilt stick, const Now& now, const Settings& settings) noexcept
@@ -20,17 +20,15 @@ Walk GoWalk(Feet& feet, Controls& controls, Tilt stick, const Now& now, const Se
     const double tilt = std::hypot(static_cast<double>(stick.right), static_cast<double>(stick.down));
     const bool rests = !(tilt > 0) || !std::isfinite(tilt);
 
-    // A new step ends walking on by itself: a key that was held already does not, or it could not be turned on while
-    // he walks. On a horse the side steps steer.
-    const bool side = !horse && (controls.Pressed(LEFT) || controls.Pressed(RIGHT));
-    const bool stickSteps = !rests && feet.stickRested && (!horse || std::fabs(stick.down) >= std::fabs(stick.right));
-    if (works(FORWARD) && (controls.Pressed(FORWARD) || controls.Pressed(BACK) || side || stickSteps))
-        feet.autoMove = false;
     if (works(AUTO_MOVE) && controls.Pressed(AUTO_MOVE))
         feet.autoMove = !feet.autoMove;
+    // It asks what is down, so with a key held it goes on and off again in this one picture. On a horse the side steps
+    // steer.
+    const bool side = !horse && (controls.Down(LEFT) || controls.Down(RIGHT));
+    if (works(FORWARD) && (controls.Down(FORWARD) || controls.Down(BACK) || side))
+        feet.autoMove = false;
     if (works(ALWAYS_RUN) && controls.Pressed(ALWAYS_RUN))
         feet.alwaysRun = !feet.alwaysRun;
-    feet.stickRested = rests;
 
     Walk walk;
     if (!works(FORWARD))
@@ -57,8 +55,7 @@ Walk GoWalk(Feet& feet, Controls& controls, Tilt stick, const Now& now, const Se
         walk.speed = Short(Held(most * SPEED_OF_TILT, 0, 1));
         walk.runs = tilt >= RUNS_FROM;
     }
-    // On a horse he can steer meanwhile.
-    if (feet.autoMove && !walk.forward && !walk.back)
+    if (feet.autoMove) // A stick, or on a horse a key to the side, adds its direction.
     {
         walk.forward = true;
         walk.byStick = false;
@@ -85,20 +82,23 @@ Walk GoWalk(Feet& feet, Controls& controls, Tilt stick, const Now& now, const Se
 
 float HorseTurn::Go(const Walk& walk, Tilt stick, double passed, const Settings& settings) noexcept
 {
-    const int now = walk.right - walk.left;
-    if (now != way)
-        speed = 0;
-    way = now;
-    if (way == 0)
-        return 0;
-    // Summed over the picture, so that the number of pictures does not matter.
     const double most = Held(settings.horseTurns, 0, 1e6), grows = Held(settings.horseTurnGrows, 0, 1e9);
-    const double seconds = Seconds(passed), begins = std::min(speed, most);
-    const double growing = grows > 0 ? std::min(seconds, (most - begins) / grows) : 0;
-    speed = grows > 0 ? std::min(begins + grows * growing, most) : begins;
-    const double degrees = (begins + speed) / 2 * growing + speed * (seconds - growing);
-    const double times =
-        walk.sideByStick ? Held(std::fabs(static_cast<double>(stick.right)) * SPEED_OF_TILT, 0, MOST_OF_HORSE) : 1;
-    return Short(way * degrees * times * DEGREE);
+    const double seconds = Seconds(passed);
+    // The degrees of one side. Summed over the picture, so that the number of pictures does not matter.
+    const auto side = [&](bool down, double& speed)
+    {
+        const double begins = down ? std::min(speed, most) : 0;
+        speed = begins;
+        if (!down)
+            return 0.0;
+        const double growing = grows > 0 ? std::min(seconds, (most - begins) / grows) : 0;
+        speed = grows > 0 ? std::min(begins + grows * growing, most) : begins;
+        return (begins + speed) / 2 * growing + speed * (seconds - growing);
+    };
+    const double toLeft = side(walk.left, left), toRight = side(walk.right, right);
+    const double times = walk.sideByStick
+                             ? Held(std::fabs(static_cast<double>(stick.right)) * SPEED_OF_TILT, 0, MOST_OF_HORSE)
+                             : MOST_OF_HORSE;
+    return Short((toRight - toLeft) * times * DEGREE);
 }
 } // namespace septim::controls

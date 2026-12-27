@@ -52,15 +52,22 @@ struct Settings
     float aroundRight = 30, aroundDown = 10;              // fVanityModeXMult, fVanityModeYMult
     float wheel = 0.1f;                                   // fVanityModeWheelMult
     float nearest = 30, farthest = 600, nearestDead = 75; // fVanityModeWheelMin, ...Max, ...DeadMin
+    float seatDistance = 300;                             // fVanityModeForceDefault
+    float byItselfTurns = 7, byItselfSwings = 2;          // fVanityModeAutoXSpeed, fVanityModeAutoYSpeed
+    float byItselfHeight = 22;                            // fVanityModeAutoYDegrees
     float horseDown = 40, chairDown = 40;                 // fMountedMaxLookingDown, fSittingMaxLookingDown
     float horseTurns = 45, horseTurnGrows = 80; // iHorseTurnDegreesPerSecond, iHorseTurnDegreesRampUpPerSecond
-    float strikeRunsOn = 0;                     // iGFAttackOnPress, ours: an ordinary strike does not wait for the key.
+    // iGFAttackOnPress, ours: an ordinary strike runs on while he holds, and a strong one can take its place. It stands
+    // in [GameFeel], where the game looks: it gives 1 only when its other conditions are true too, and may change it
+    // for each picture.
+    float strikeRunsOn = 0;
 
     // The page gives no name for these.
     float up = 89, down = 89, headAside = 90;
-    float thirdFrom = 50; // The camera when he goes from his own eyes to behind him.
-    float byItselfTurns = 7, byItselfHeight = 22;
+    float thirdFrom = 50;     // The camera when he goes from his own eyes to behind him.
     float strongFromAir = 50; // Acrobatics for a strong strike in the air.
+    float strikeWaits = 0.2f; // So long an ordinary strike stands in its first picture while he holds. In the old game
+                              // it is 0.1 to 0.3, by chance. [own]
 };
 
 // Any numbered setting by its name, capitals do not matter. False, and nothing changes, for a name that is not used

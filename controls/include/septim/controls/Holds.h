@@ -15,7 +15,7 @@ namespace septim::controls
 enum class Weapon : std::uint8_t
 {
     Away,
-    ComesOut,
+    ComesOut, // Or goes away: his arms are at it.
     Out
 };
 enum class WeaponKind : std::uint8_t
@@ -28,7 +28,11 @@ struct Striker
 {
     Weapon weapon = Weapon::Out;
     WeaponKind kind = WeaponKind::Hand;
-    bool striking = false; // A strike goes on, or he lets an arrow go; also the first picture that waits.
+    // From the picture after Strikes or StrikesHard on. An ordinary strike: until the next one may follow. A strong
+    // one: until it is over. An arrow: from LetsGo until it leaves the bow.
+    bool striking = false;
+    bool pastHit = false; // The strike that goes on is past the moment in which it hits.
+    bool arrows = true;   // He has one for this bow.
     bool sneaks = false;
     bool swims = false;
     bool inAir = false;
@@ -40,7 +44,7 @@ enum class Does : std::uint8_t
     Nothing,
     TakesOut,      // The weapon.
     Strikes,       // Also with a staff. A strike ends blocking.
-    StrikesHard,   // The strike that goes on becomes a strong one, in the direction he walks. Without one it begins so.
+    StrikesHard,   // A strong one begins, in the direction he walks. It takes the place of a strike that still goes on.
     Draws,         // The bow, as long as he holds.
     LetsGo,        // The arrow.
     TakesArrowOff, // The action stopped working, such as by a menu, or another window came in front.
@@ -49,20 +53,31 @@ enum class Does : std::uint8_t
 struct StrikeNow
 {
     Does does = Does::Nothing;
-    bool waits = false; // The strike stands in its first picture, as it may still become a strong one.
+    bool waits = false; // The ordinary strike stands in its first picture; when this ends it runs on.
 };
+// A tap is an ordinary strike. Held for more than 0.3 s, the ordinary strike hits first, and a strong one follows it
+// and hits too. Who holds on gets the next strong one 0.3 s after the end of that.
 struct StrikeKey
 {
-    // `mayStrike`: false drops everything, such as when he staggers.
+    // `mayStrike`: false drops everything, such as when he staggers. When it happens, or USE stops working, while the
+    // bow is drawn, then nothing counts until he has let go of the button and his arms do nothing.
     StrikeNow Go(const Answer& use, const Striker& he, bool mayStrike, double seconds,
                  const Settings& settings) noexcept;
 
-    double held = 0;       // Seconds since the strike began, or since the weapon was out.
-    bool runs = false;     // That clock.
-    bool strike = false;   // It began with a strike.
-    bool afterOut = false; // The press took the weapon out, and he still holds.
+    enum class Next : std::uint8_t
+    {
+        None,
+        Ordinary, // He pressed during a strike.
+        Strong    // He held long enough during an ordinary one.
+    };
+    Next next = Next::None; // One is kept, never two.
+    double held = 0;        // Seconds since the strike began, or since his arms were free.
+    bool runs = false;      // That clock.
+    bool waits = false;     // As in StrikeNow.
+    bool holdsOn = false;  // He holds while the weapon comes out or a strong strike goes on: the clock runs after that.
     bool drawn = false;    // The bow.
-    bool kept = false;     // One press for the next strike.
+    bool stopped = false;  // The game itself made him let go of the bow;
+    bool released = false; // and since then he let go of the button.
 };
 bool StrongStrikeAllowed(const Striker& he, const Settings& settings) noexcept;
 

@@ -6,8 +6,9 @@ walks, and what tapping and holding mean.
 Plain states in, plain answers out. It opens no device and no window, and reads no clock: the program says what is down
 now and how long a picture took.
 
-- [BEHAVIOUR.md](BEHAVIOUR.md): what the part must do. **Only the values of the settings were measured in the running
-  game; the rules were read by the describing side.** What it calls ours was made for this project.
+- [BEHAVIOUR.md](BEHAVIOUR.md): what the part must do. **The values of the settings and the rules marked
+  `[measured]` were tried in the running game; the other rules were only read by the describing side.** What it calls
+  ours was made for this project.
 - [QUESTIONS.md](QUESTIONS.md): what is open, and what the part does meanwhile.
 
 ## Use
@@ -41,6 +42,10 @@ Walk walk = GoWalk(feet, controls, WalkTilt(devices, settings), now, settings); 
 Turn mouse = MouseTurn(devices, settings);
 Turn stick = stickTurn.Go(LookTilt(devices, settings), seconds, settings);
 ViewKey::Outcome key = viewKey.Go(AskNow(controls, VIEW, now), seconds, settings);
+if (hePlays) // Not in a menu that stops the world, not when the game moves him or he is dead.
+    ByItself(camera, Touched(controls, devices, camera, now, able, settings), seconds, settings);
+if (WheelWorksNow(now))
+    Wheel(camera, devices.wheel, dead, settings);
 Around(camera, key.around, devices, stick, settings);
 if (LooksNow(now) && !key.around)
     Look(view, mouse, stick, now.seat, stiff, settings);
@@ -68,6 +73,8 @@ devices.NextPicture();
   let go and pressed again.
 - **Dropped is not let go.** What was held when another window came in front gives `dropped`, and so does a stick that
   became half of the console. No arrow flies then: `Does::TakesArrowOff`.
+- **Held long, two strikes hit:** the ordinary one, and then the strong one. So it is always; in the old game it was so
+  in 13 of 14 tries, and by chance the strong one took the place of the ordinary one.
 - **Angles are in radian,** as the game counts them; `Degrees` turns them round. Borders and speeds in `Settings` are in
   degrees.
 - **The number of pictures does not matter:** what goes with time is summed over the picture, not taken at one moment of

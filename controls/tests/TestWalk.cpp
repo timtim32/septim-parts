@@ -75,18 +75,22 @@ TEST_CASE("walk: on by itself")
         he.Tap(key);
         CHECK(!he.feet.autoMove && !he.Go().Any());
     }
-    // He holds W, taps Q and lets go of W.
+    // He holds W and taps Q: on and off again in one picture. He lets go of W and stands.
     he.Key(W, true);
     he.Go();
     he.Tap(Q);
-    he.Key(W, false);
-    CHECK(he.Go().forward);
-    CHECK_EQ(he.Says(FORWARD), "dpl"); // The key goes, the game goes on.
-    CHECK(he.Go().forward);
-    // A stick ends it when it leaves its rest.
-    he.Go({0, -50});
     CHECK(!he.feet.autoMove);
+    CHECK(he.Go().forward);
+    he.Key(W, false);
+    CHECK(!he.Go().Any());
+    // A stick does not end it, and adds its direction.
     he.Tap(Q);
+    CHECK(he.Go().forward);
+    Walk both = he.Go({80, 0});
+    CHECK(he.feet.autoMove && both.forward && both.right && !both.left && !both.back);
+    CHECK_LIKE(both.toRight, 0.7071);
+    CHECK_LIKE(both.ahead, 0.7071);
+    CHECK(he.Go({0, -80}).forward && he.Go({0, 80}).forward && he.feet.autoMove);
     // On a horse a side step steers.
     he.now.seat = Seat::Horse;
     he.Key(A, true);
@@ -95,8 +99,7 @@ TEST_CASE("walk: on by itself")
     he.Key(A, false);
     walk = he.Go({80, 10});
     CHECK(he.feet.autoMove && walk.forward && walk.right && !walk.byStick && walk.sideByStick && !walk.runs);
-    he.Go();
-    he.Go({10, -80});
+    he.Tap(S);
     CHECK(!he.feet.autoMove);
 }
 
@@ -174,27 +177,40 @@ TEST_CASE("walk: in a menu, and with the controls off")
 
 TEST_CASE("walk: turning a horse")
 {
-    Walk left, right, both, stick;
+    Walk none, left, right, both, stick;
     left.left = right.right = both.left = both.right = stick.right = stick.sideByStick = true;
+    const auto turns = [](HorseTurn& horse, const Walk& walk, double seconds, Tilt tilt = {})
+    { return Degrees(horse.Go(walk, tilt, seconds, GAME)); };
     for (const int pictures : {30, 60, 120})
     {
         HorseTurn horse;
-        double turned = 0;
-        for (int i = 0; i < 2 * pictures; ++i)
-            turned += horse.Go(right, {}, 1.0 / pictures, GAME);
-        // Full after 45 / 80 = 0.5625 seconds.
-        CHECK_NEAR(Degrees(static_cast<float>(turned)), 45 * (2 - 0.5625 / 2), 0.01);
-        CHECK_LIKE(horse.speed, 45);
+        const auto go = [&](const Walk& walk, double seconds)
+        {
+            double turned = 0;
+            for (long i = std::lround(seconds * pictures); i > 0; --i)
+                turned += turns(horse, walk, 1.0 / pictures);
+            return turned;
+        };
+        // Full after 45 / 80 = 0.5625 seconds; with keys all is times 1.5: 67.5 degrees a second.
+        CHECK_NEAR(go(right, 2), 67.5 * (2 - 0.5625 / 2), 0.01);
+        CHECK_NEAR(go(right, 1), 67.5, 0.01);
+        CHECK_NEAR(go(none, 1), 0, 0);
+        // Left at full speed, then right too: ever slower to the left, and straight on after 0.56 s.
+        go(left, 1);
+        CHECK(go(both, 0.2) < 0 && go(both, 0.2) < 0);
+        go(both, 0.2);
+        CHECK_NEAR(go(both, 1), 0, 1e-4);
+        // Then he lets left go: right at full speed at once.
+        CHECK_NEAR(go(right, 1), 67.5, 0.01);
+        CHECK_NEAR(go(left, 0.5), -15, 0.01); // Let go, and then the other one: from 0.
     }
     HorseTurn once;
-    CHECK_LIKE(Degrees(once.Go(right, {}, 2, GAME)), 77.3438); // In one picture.
+    CHECK_LIKE(turns(once, right, 2), 116.0156); // In one picture.
     HorseTurn horse;
-    CHECK_LIKE(Degrees(horse.Go(left, {}, 0.5, GAME)), -10);
-    CHECK_LIKE(horse.speed, 40);
-    CHECK(horse.Go(both, {}, 0.1, GAME) == 0 && horse.speed == 0); // At once.
-    horse.Go(right, {}, 5, GAME);
-    CHECK_LIKE(Degrees(horse.Go(left, {}, 0.5, GAME)), -10); // The other way it begins anew.
-    horse.Go(stick, {100, 0}, 5, GAME);
-    CHECK_LIKE(Degrees(horse.Go(stick, {25, 0}, 1, GAME)), 22.5);
-    CHECK_LIKE(Degrees(horse.Go(stick, {-100, 0}, 1, GAME)), 67.5); // 1.5 at most.
+    CHECK(turns(horse, both, 0.1) == 0 && turns(horse, both, 3) == 0); // Both in the same picture.
+    turns(horse, stick, 5, {100, 0});
+    CHECK_LIKE(turns(horse, stick, 1, {25, 0}), 22.5);
+    CHECK_LIKE(turns(horse, stick, 1, {50, 0}), 45);
+    CHECK_LIKE(turns(horse, stick, 1, {75, 0}), 67.5);
+    CHECK_LIKE(turns(horse, stick, 1, {-100, 0}), 67.5); // 1.5 at most.
 }

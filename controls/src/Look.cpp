@@ -97,8 +97,7 @@ void Look(View& view, const Turn& mouse, const Turn& stick, Seat seat, bool stif
     const double right = stiff ? 0 : static_cast<double>(mouse.right) + stick.right;
     if (seat == Seat::Feet)
     {
-        // What the head was turned to the side the body takes over, so that nothing jumps when he gets up.
-        view.heading = Short(Round(view.heading + (static_cast<double>(view.head) + right), 360 * DEGREE));
+        view.heading = Short(Round(view.heading + right, 360 * DEGREE));
         if (!(view.heading < Short(360 * DEGREE)))
             view.heading = 0;
         view.head = 0;
@@ -131,6 +130,8 @@ void Wheel(Camera& camera, float wheel, bool dead, const Settings& settings) noe
         camera.third = true;
         camera.distance = Short(Held(camera.distance + farther, leastDead, most));
     }
+    else if (camera.byItself) // Only nearer or farther.
+        camera.distance = Short(Held(camera.distance + farther, least, most));
     else if (camera.third)
     {
         const double distance = Held(camera.distance + farther, -1, most);
@@ -140,9 +141,15 @@ void Wheel(Camera& camera, float wheel, bool dead, const Settings& settings) noe
     }
     else if (farther > 0)
     {
+        // Where it was last. The way of this turn of the wheel does not count.
         camera.third = true;
-        camera.distance = Short(Held(least + farther, std::min(Held(settings.thirdFrom, 0, 1e6), most), most));
+        camera.distance = Short(Held(camera.distance, std::min(Held(settings.thirdFrom, 0, 1e6), most), most));
     }
+}
+void SeatChanges(Camera& camera, const Settings& settings) noexcept
+{
+    const double least = Held(settings.seatDistance, 0, 1e6);
+    camera.distance = Short(Held(camera.distance, least, std::max(least, 1e6)));
 }
 
 void Around(Camera& camera, bool held, const Devices& devices, const Turn& stick, const Settings& settings) noexcept
@@ -164,34 +171,22 @@ void Around(Camera& camera, bool held, const Devices& devices, const Turn& stick
     camera.down = Short(std::isnan(down) ? 0 : Held(down, -Border(settings.up), Border(settings.down)));
 }
 
-bool Touched(const Controls& controls, const Devices& devices, const Settings& settings) noexcept
+bool Touched(const Controls& controls, const Devices& devices, const Camera& camera, const Now& now, const Able& able,
+             const Settings& settings) noexcept
 {
-    if (devices.inFront && (devices.right != 0 || devices.below != 0 || devices.wheel != 0))
+    if (LooksNow(now) &&
+        ((devices.inFront && (devices.right != 0 || devices.below != 0)) || !LookTilt(devices, settings).Rests()))
         return true;
-    if (!LookTilt(devices, settings).Rests())
+    if (WheelWorksNow(now) && devices.inFront && devices.wheel != 0 && !camera.byItself)
         return true;
-    for (std::size_t i = 0; i < ACTIONS; ++i)
-        switch (const auto action = static_cast<Action>(i))
-        {
-        case ALWAYS_RUN:
-        case MENUS:
-        case WAIT:
-        case QUICK_MENU:
-        case QUICK_SAVE:
-        case QUICK_LOAD:
-        case PAUSE:
-        case CONSOLE:
-        case PICTURE:
-            break;
-        case RUN: // The game presses it itself when he always runs.
-            if (controls.AskPlayer(action).down)
-                return true;
-            break;
-        default:
-            if (controls.Down(action))
-                return true;
-        }
-    return false;
+    const auto ask = [&](Action action) { return AskNow(controls, action, now); };
+    for (const Action way : {FORWARD, BACK, LEFT, RIGHT})
+        if (ask(way).down)
+            return true;
+    const Answer use = ask(USE), block = ask(BLOCK), view = ask(VIEW);
+    return use.pressed || (use.down && able.weaponOut) || block.pressed || block.letGo || block.dropped ||
+           (ask(CAST).down && able.casts) || (ask(JUMP).pressed && able.jumps) || view.down || view.letGo ||
+           ask(ACTIVATE).pressed;
 }
 void ByItself(Camera& camera, bool touched, double seconds, const Settings& settings) noexcept
 {
@@ -203,16 +198,19 @@ void ByItself(Camera& camera, bool touched, double seconds, const Settings& sett
         camera.untouched = 0;
         return;
     }
-    const double passed = Seconds(seconds), after = Held(settings.byItselfAfter, 0, 1e9), before = camera.untouched;
-    camera.untouched = std::min(before + passed, 2e9);
+    const double after = Held(settings.byItselfAfter, 0, 1e9), before = Held(camera.untouched, 0, 2e9);
+    camera.untouched = std::min(before + Seconds(seconds), 2e9);
     if (!(camera.untouched >= after))
         return;
     if (!camera.byItself)
         camera.right = camera.down = 0;
     camera.byItself = true;
-    // Only the time behind the border turns it. Up and down goes once in each round. [own]
-    const double right = camera.right + (camera.untouched - std::max(before, after)) * settings.byItselfTurns * DEGREE;
-    camera.right = Short(Round(right, 360 * DEGREE));
-    camera.down = Short(-std::sin(static_cast<double>(camera.right)) * Border(settings.byItselfHeight));
+    // Only the time behind the border turns it. To the left it begins behind him each time, up and down goes on where
+    // it was; so in the old game the first picture still showed how he looks himself, and then it jumped.
+    const double goes = camera.untouched - std::max(before, after);
+    camera.wentRound = Held(camera.wentRound + goes, 0, 2e9);
+    camera.right = Short(Round(camera.right - goes * settings.byItselfTurns * DEGREE, 360 * DEGREE));
+    const double swing = Round(camera.wentRound * settings.byItselfSwings, 360) * DEGREE;
+    camera.down = Short(std::sin(swing) * Border(settings.byItselfHeight));
 }
 } // namespace septim::controls

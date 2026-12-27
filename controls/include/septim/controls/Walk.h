@@ -11,7 +11,6 @@ struct Feet
 {
     bool alwaysRun = false;
     bool autoMove = false;
-    bool stickRested = true; // In the last picture.
 };
 
 struct Walk
@@ -31,14 +30,14 @@ struct Walk
 // ever and for walking on by itself, so that whoever asks later in the picture sees them. In a menu, and with the
 // controls switched off, he stands.
 //
-// Keys go before the stick. Always running is for the keys; a stick runs when it is pushed far enough.
+// Keys go before the stick. Always running is for the keys; a stick runs when it is pushed far enough. Walking on by
+// itself ends, and does not begin, while a key for walking is down. A stick does not end it: it adds its direction.
 Walk GoWalk(Feet& feet, Controls& controls, Tilt stick, const Now& now, const Settings& settings) noexcept;
 
-// Turning a horse with the side steps.
+// Turning a horse with the side steps. Each side has a speed of its own, which grows while its action is down.
 struct HorseTurn
 {
-    double speed = 0; // Degrees in a second.
-    int way = 0;
+    double left = 0, right = 0; // Degrees in a second, before the times of keys or stick.
     // The turn of this picture, in radian, right is more.
     float Go(const Walk& walk, Tilt stick, double seconds, const Settings& settings) noexcept;
 };

@@ -189,7 +189,7 @@ Tilt goes from −100 to 100 on each axis. The first tenth is dead; the rest is 
 
 - It stops hard at the border. What is too much is lost: the first count back moves at once. No slowing down near it.
 - Left and right goes round, 0 to 360.
-- Sitting, also on a horse: the body stays, the head turns at most 90 degrees to each side.
+- Sitting, also on a horse: the body stays, the head turns at most 90 degrees to each side. **Getting up throws that turn away**: he stands as the chair or the horse stood, not as he looked. With a chair it is 0 at the key, with a horse when he is off. The look up and down stays. Sitting down puts it at 0 too. (The jump of the picture is only seen; the camera may go there smoothly.)
 - The step of one picture is not held to a size. One very large step is taken whole.
 
 ### When turning does nothing
@@ -210,13 +210,41 @@ Tilt goes from −100 to 100 on each axis. The first tenth is dead; the rest is 
 | wheel, third person | distance − wheel x `fVanityModeWheelMult` (0.1). One notch is 120, so 12 units |
 | nearer than `fVanityModeWheelMin` (30) | he goes to first person |
 | farther than `fVanityModeWheelMax` (600) | stays there |
-| wheel back in first person | third person, at 50 or farther |
+| wheel back in first person | third person, at the distance he had last, at least 50. The way of this turn of the wheel is not added, not of one notch and not of more `[measured]` |
+| wheel forwards in first person | nothing |
+| the distance at the start of the game | 150 (`fVanityModeWheelDefault`) |
+| sitting down, getting up, getting on or off a horse | makes it 300 at least (`fVanityModeForceDefault`), and it stays so |
 | dead | not nearer than 75 (`fVanityModeWheelDeadMin`) |
 | turning around him (view key held) | per second: counts x 30 degrees left/right, x 10 up/down (`fVanityModeXMult`, `...YMult`) |
 
 All `[measured]` values. **Fault**: in the last row counts are multiplied by the time of a picture, though counts have the time in them already. So with more pictures per second the camera turns slower for the same movement of the hand. It is only seen, so repair it: take the value at 60 pictures per second, counts x 0.5 and x 0.167 degrees.
 
-**Nothing touched for 120 seconds** (`fVanityModeAutoDelay` `[measured]`): the camera goes slowly round him by itself, 7 degrees per second, up and down between 22 degrees. The next action of any kind ends it. The mouse moving, walking and striking count; always running, quick saving and opening a menu do not.
+**Nothing touched for 120 seconds** (`fVanityModeAutoDelay` `[measured]`): the camera goes slowly round him by itself. With `t` = seconds that it goes round, in degrees:
+
+    left/right = direction he looks − 7 x t          (to the left)
+    up/down    = 22 x sin(2 x T)                     (more than 0 looks down)
+
+- 7, 2 and 22 are `fVanityModeAutoXSpeed`, `fVanityModeAutoYSpeed` and `fVanityModeAutoYDegrees`. The 2 is **not** a speed of the camera but of the angle in the sine: a whole swing takes 180 s, the highest point comes after 45 s. A round takes 51.4 s.
+- `T` counts all seconds of going round since the game was started. It does not begin at 0 again the next time; left/right does.
+- The very first picture shows his own look up/down, and the next one jumps to the sine. **Fault**, only seen: leave that first picture out.
+- The distance is the one he had. The wheel still changes it, and does not end the going round.
+
+What counts as touching. It puts the 120 seconds back to 0 and ends the going round:
+
+| Counts | Only when |
+|---|---|
+| the mouse or the stick that looks | it moved in this picture |
+| walking in any of the four directions | also by the stick, and by `Auto Move` |
+| wheel | he is **not** going round |
+| `Use` | pressed, or held with the weapon out. It strikes in that same picture; with a bow it only ends the going round |
+| `Block` | when he begins to block and when he stops. Holding it does not count |
+| `Cast` | pressed or held, with a spell chosen and the arms free. Also when the spell then fails |
+| `Jump` | pressed and allowed (weight, not in a strong strike) |
+| `Toggle POV` | pressed, held and let go |
+| `Activate` | pressed and allowed, also with nothing to activate |
+
+- Does not count: ready item, sneaking, `Run` alone, `Always Run`, `Grab`, quick keys, waiting, all menus, saving, loading, Escape, console, picture.
+- The 120 seconds count only while he plays: not in a menu that stops the world, not when the game moves him (sitting down, getting up), not when he is dead. Sitting: strike, block, spell and jump are not looked at, so they do not count then.
 
 ### Turning and the body
 
@@ -231,7 +259,7 @@ How strongly the legs show the turn is a share: |turn| / (24 x `fMouseSensitivit
 | `Always Run` | turns round. Kept in the save | |
 | — with it on | | held `Run` makes him **walk** |
 | `Auto Move` | turns round | |
-| — with it on | | forward, back or a side step ends it. On a horse a side step does not, as that steers |
+| — with it on | | forward, back or a side step that is **down** ends it, see below |
 | `Crouch/Sneak` | turns round. Not on a horse, not paralysed, not held by a script | |
 | `Ready Item` | turns round, only when he can move and does nothing else with his arms | |
 | `Use` | a strike; weapon away: takes it out | see below |
@@ -245,19 +273,40 @@ How strongly the legs show the turn is a share: |turn| / (24 x `fMouseSensitivit
 | `Rest`, `Menu Mode`, saving, loading | once | nothing |
 | quick keys | done **when let go** | shows what is on it |
 
+**`Auto Move`.** In each picture, in this order `[code]`, tried `[measured]`:
+
+1. `Auto Move` just pressed: turn it round.
+2. Is it on, and is forward, back or (not on a horse, as that steers) a side step **down**? Then it is off.
+3. Is it still on? Then forward is pressed for him.
+
+So a press while he holds forward turns it on and off again in one picture, and when he lets forward go, he stands. This counts in play. A **stick** that walks is looked at later in the picture, so it does not end `Auto Move`: he walks on, and the stick adds its direction.
+
 **Striking.**
 
-- Weapon away: a press takes it out. This press does not strike. If he keeps holding, the clock below runs once it is out, so a strong strike can follow.
-- A press starts a strike at once. As long as he holds, a clock runs. At **more than 0.3 s** (`fPowerAttackDelay` `[measured]`) it becomes a **strong strike**, in the direction he walks. If he let go before, it stays an ordinary one.
-- In the game of 2006 the ordinary strike **waits in its first picture** while the button is down. Ours (`iGFAttackOnPress`, 0 at the start) can let it run on.
-- A press during a strike is kept: the next strike follows without a gap. One is kept, never two. Not when he sneaks.
+- Weapon away: a press takes it out. This press does not strike. As long as the arms take the weapon out or put it away, `Use` is not looked at. If he holds when that is over, also by a later press, the clock below runs from 0, and after more than 0.3 s a strong strike comes at once, without an ordinary one. A tap in that time is lost. A bow that is held is drawn at once. `[measured]`
+- A press starts an ordinary strike at once. As long as he holds, a clock runs. At **more than 0.3 s** (`fPowerAttackDelay` `[measured]`; the border too) a **strong strike** is chosen, in the direction he walks. If he let go before, it stays an ordinary one.
+- **Held long, the ordinary strike hits first, and the strong one follows and hits too** `[measured]`: the ordinary one hits 0.5 to 0.6 s after the press, the strong one begins 0.6 to 0.7 s after the press, at the point where the next strike may follow, and hits 0.33 s later. In the old game the ordinary strike waits in its first picture while he holds, but that ends by itself after 0.1 to 0.3 s. Once in 14 times it was still waiting at 0.3 s; then the strong one took its place and only that one hit. That was chance. **Decided on 27 December: the first way, always.**
+- Ours (`iGFAttackOnPress`, a whole number, 0 at the start, in the player's `Oblivion.ini`, part `[GameFeel]`): when it is 1, the strike runs on while he holds. Held past 0.3 s before the hit, the strong strike takes its place at once; past the hit, it is kept and comes after it. It works only while `iGFEnabled` and `iGFMelee` are not 0 and `iGFMeleeStrength` is more than 0, and it can change while playing. The part gets one yes or no from the game, with these conditions in it.
+- A press during a strike is kept: the next strike follows without a gap. One is kept, never two; pressing once more changes nothing. Not when he sneaks. While it is kept the clock does not run, however long he holds. The kept one begins as an ordinary strike, and from there the clock runs if he still holds.
+- During a strong strike a press is kept too. That next strike comes when the strong one is over, not at its point of following.
+- **He keeps holding after a strong strike:** the clock stands still during it. When it is over the clock starts from 0, and after more than 0.3 s the next strong strike comes, without an ordinary one before it. So it goes on until he lets go or something forbids it. `[measured]`
 - Swimming, or in the air with Acrobatics below 50: a long hold gives an ordinary strike. Carrying too much: no strong strike. Staff: neither.
-- Bow: held is drawn, let go is shot.
+- Bow: held is drawn, let go is shot. From letting go until the arrow leaves the bow, `Use` does nothing: a tap is lost, no press is kept for a bow. From the moment that the arrow leaves, he draws again at once if the button is down, whenever he pressed it; the rest of the movement is cut off. Without an arrow nothing happens.
+- When the game itself made him let go of the bow (somebody speaks to him), nothing counts until he has let go of the button and his arms do nothing.
 - A strike ends blocking.
 
 **Bow and `Block`.** With an arrow on the string a *new* press of `Block` zooms, until let go.
 
-**Horse.** Left and right turn it: the speed grows by 80 degrees per second each second, to at most 45 per second (`iHorseTurnDegreesRampUpPerSecond`, `iHorseTurnDegreesPerSecond` `[measured]`). So full after 0.56 s; letting go puts it at 0 at once. With a stick: times |tilt| x 0.02, at most 1.5. Jumping only when going forward and nothing else.
+**Horse.** Left and right turn it: the speed grows by 80 degrees per second each second, to at most 45 per second (`iHorseTurnDegreesRampUpPerSecond`, `iHorseTurnDegreesPerSecond` `[measured]`), and all that **times 1.5 with keys**, so 67.5 per second `[measured]`. Full after 0.56 s. With a stick: times |tilt| x 0.02 in place of 1.5, at most 1.5; so 45 at half tilt and 67.5 from three quarters on. Jumping only when going forward and nothing else.
+
+Each side has a speed of its own. Per picture, for each side: down? Then its speed grows, to its border, and the horse turns by it. Not down? Then its speed is 0 at once.
+
+| What he does | The horse |
+|---|---|
+| both keys in the same picture | does not turn |
+| left at full speed, then right too | turns left ever slower, and straight on after 0.56 s |
+| and then lets left go | turns right at full speed at once, as the right side has grown already |
+| lets left go and presses right after it | from 0 |
 
 ### Walking with a stick
 

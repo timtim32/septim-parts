@@ -160,6 +160,10 @@ TEST_CASE("strange: numbers that are none")
                                  "fVanityModeWheelMin",
                                  "fVanityModeWheelMax",
                                  "fVanityModeWheelDeadMin",
+                                 "fVanityModeForceDefault",
+                                 "fVanityModeAutoXSpeed",
+                                 "fVanityModeAutoYSpeed",
+                                 "fVanityModeAutoYDegrees",
                                  "fMountedMaxLookingDown",
                                  "iHorseTurnDegreesPerSecond",
                                  "iHorseTurnDegreesRampUpPerSecond"})
@@ -194,12 +198,16 @@ TEST_CASE("strange: numbers that are none")
         wrong += !(view.heading >= 0 && view.heading < 6.2832f);
         Camera camera;
         camera.distance = dice.Any();
+        camera.untouched = dice.Any();
+        camera.wentRound = dice.Any();
         for (int k = 0; k < 3; ++k)
         {
             Wheel(camera, devices.wheel, k == 1, settings);
             Around(camera, k == 2, devices, turn, settings);
             ByItself(camera, k == 0, seconds, settings);
+            wrong += !std::isfinite(camera.untouched) || (camera.byItself && !std::isfinite(camera.wentRound));
         }
+        SeatChanges(camera, settings);
         wrong += !Fine(camera.right) || !Fine(camera.down) ||
                  (devices.wheel == 1 && settings.wheel == 0.1f && !Fine(camera.distance));
         Feet feet;
@@ -207,7 +215,8 @@ TEST_CASE("strange: numbers that are none")
         GoWalk(feet, controls, {dice.Any(), dice.Any()}, {}, settings);
         HorseTurn horse;
         horse.Go(walk, walkTilt, seconds, settings);
-        wrong += !Fine(horse.Go(walk, {dice.Any(), 0}, seconds, settings)) || !std::isfinite(horse.speed);
+        wrong += !Fine(horse.Go(walk, {dice.Any(), 0}, seconds, settings)) || !std::isfinite(horse.left) ||
+                 !std::isfinite(horse.right);
         wrong +=
             !Fine(walk.speed) || !Fine(walk.toRight) || !Fine(walk.ahead) || !Fine(mouse.right) || !Fine(turn.down);
         wrong += !Fine(LegsOfTurn(dice.Any(), seconds, settings)) || !Fine(LegsOfTilt(dice.Any()));
