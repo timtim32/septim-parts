@@ -192,6 +192,12 @@ One row per source file. "Contact" is any earlier contact of the author with the
 | `animation/src/Movers.cpp` | timtim32, with Claude, session `animation-things-and-movers` | `animation/BEHAVIOUR.md` chapter 13, own | None |
 | `animation/src/Shapes.cpp` | timtim32, with Claude, session `animation-things-and-movers` | `animation/BEHAVIOUR.md` chapter 13 | None |
 | `animation/tests/TestMovers.cpp` | timtim32, with Claude, session `animation-things-and-movers` | `animation/BEHAVIOUR.md` chapter 13, own | None |
+| `moving-models/include/septim/moving-models/Moving.h` | timtim32, with Claude, session `animation-things-and-movers` | `models/FORMAT.md`, `animation/BEHAVIOUR.md`; measured on the game's files. A first try at the same task by another building session (`Moving.cpp` of its room, not in this repository) was read | None |
+| `moving-models/src/Moving.cpp` | timtim32, with Claude, session `animation-things-and-movers` | `models/FORMAT.md`, `animation/BEHAVIOUR.md`; measured on the game's files; as above | None |
+| `moving-models/src/Tracks.h` | timtim32, with Claude, session `animation-things-and-movers` | Own | None |
+| `moving-models/src/Tracks.cpp` | timtim32, with Claude, session `animation-things-and-movers` | `models/FORMAT.md`, `animation/BEHAVIOUR.md`; measured on the game's files | None |
+| `moving-models/tests/Made.h` | timtim32, with Claude, session `animation-things-and-movers` | Own | None |
+| `moving-models/tests/TestMoving.cpp` | timtim32, with Claude, session `animation-things-and-movers` | Own | None |
 | `core/include/septim/core/Numbers.h` | timtim32, with Claude, session in `~/Projects/septim-parts` | `core/BEHAVIOUR.md`; the order of the sums was found by trying against measured answers | None |
 | `core/include/septim/core/Points.h` | timtim32, with Claude, session in `~/Projects/septim-parts` | `core/BEHAVIOUR.md`; the order of the sums was found by trying against measured answers | None |
 | `core/include/septim/core/Matrix.h` | timtim32, with Claude, session in `~/Projects/septim-parts` | `core/BEHAVIOUR.md`; the order of the sums was found by trying against measured answers | None |
