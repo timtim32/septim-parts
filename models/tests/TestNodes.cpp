@@ -67,7 +67,7 @@ Hand Skinned(bool pieces, const Wrong& w = {})
     Square(hand);
     hand.I(6).I(pieces ? 7 : -1).I(0).I(2).I(1).I(2);
     hand.F({1, 0, 0, 0, 1, 0, 0, 0, 1}).F({0, 0, 0}).F(1).I(2).B(1);
-    BoneWith(hand, 3, {{0, 1}, {1, 1}, {2, 1}, {3, 0.75f}});
+    BoneWith(hand, 3, {{0, 1.0f}, {1, 1.0f}, {2, 1.0f}, {3, 0.75f}});
     BoneWith(hand, 4, {{3, 0.25f}});
     // One piece of one strip, with two weights for each corner.
     hand.I(1).W(4).W(2).W(2).W(1).W(2).W(0).W(w.bone);
