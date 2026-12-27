@@ -168,6 +168,42 @@ struct LikingSettings
     float horseValue = 250; // For the liking.
 };
 
+struct BlowSettings
+{
+    float weapon = 0.5f, condition = 0.5f, conditionMore = 0.5f;
+    float skill = 0.2f, skillMore = 1.5f;
+    float strength = 0.75f, strengthMore = 0.5f;
+    float power = 2.5f, powerStanding = 3, powerSideways = 2.5f, powerBack = 2.5f, powerForward = 2.5f;
+
+    float handStrength = 0, handStrengthMore = 0.75f;
+    float handSkill = 0, handSkillMore = 1;
+    float handLeast = 1, handMost = 15;
+    float handFatigue = 1, handFatigueMore = 0.5f;
+
+    float armour = 0.35f, armourMost = 1;
+    float armourCondition = 0, armourConditionMore = 1;
+    float ratingMost = 85;
+    float lightMaster = 1.5f, lightMasterFrom = 5;
+
+    float block = 0, blockSkill = 1, blockWeapon = 0.5f, blockHands = 0.25f, blockMost = 0.75f;
+    float blockCostSkill = 20, blockCostSkillMore = 0, blockCost = 0, blockCostShare = 1;
+
+    float sneakNovice = 4, sneakApprentice = 6, sneakBowNovice = 2, sneakBowApprentice = 3;
+    float weaponWear = 0.06f, armourWear = 9;
+    float difficulty = 5;
+    std::array<float, 6> pieces{{10, 25, 15, 10, 10, 30}}; // Of 100, in the order of Piece.
+    float wearNovice = 1.5f, wearJourneyman = 0.5f;
+
+    float stagger = 0, staggerDamage = 0.3f, staggerAgility = 0, staggerAgilityMore = 1, staggerMost = 0.3f;
+    float thrownDown = 5, stiff = 5;
+    float push = 50, pushDamage = 10, pushAgility = 1, pushAgilityMore = -0.008f, pushMost = 512, pushTime = 1;
+
+    float reach = 128, reachHands = 0.6f;
+    float effort = 7, effortWeight = 0.1f, effortPower = 5, effortShot = 5;
+    float arrowSpeed = 1500, arrowWeak = 0.01f;
+    float arrowFalls = 0.3f, arrowFallsSkill = 0.002f, arrowFallsWeak = 1.75f;
+};
+
 struct Settings
 {
     WalkSettings walk;
@@ -177,6 +213,7 @@ struct Settings
     PriceSettings prices;
     StealthSettings stealth;
     LikingSettings liking;
+    BlowSettings blows;
 };
 
 // One setting with a name in the game.

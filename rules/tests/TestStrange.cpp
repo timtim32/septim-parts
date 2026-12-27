@@ -1,6 +1,7 @@
 // Whatever goes in, no crash and a finite number out.
 #include "Page.h"
 
+#include "septim/rules/Blows.h"
 #include "septim/rules/Liking.h"
 #include "septim/rules/Prices.h"
 #include "septim/rules/Skills.h"
@@ -161,6 +162,39 @@ void AskAll(Odd& o, const Settings& s)
     Fine(LikingOfWitness(o.F(), o.I()));
     Fine(LikingBackWhenPaid(o.F(), o.I(), o.B()));
     WishToFight(o.I(), o.I(), o.F(), o.I(), s);
+    // Blows.
+    Fine(PowerOf(o.Of<BlowKind>(6), o.S(), o.B(), s));
+    WeaponUse u;
+    u.damage = o.I(), u.skill = o.F(), u.strength = o.I(), u.condition = o.F(), u.tired = o.F(), u.power = o.F();
+    Fine(WeaponDamage(u, s));
+    Fine(BowDamage(u, u, o.F(), s));
+    const HandDamage h = HandsDamage(o.F(), o.I(), o.F(), o.F(), o.B(), s);
+    Fine(h.health);
+    Fine(h.fatigue);
+    CreatureDamage(o.I(), o.F());
+    ArmourOf(o.I(), o.F(), o.F(), s);
+    Fine(ArmourRating(o.F(), o.F(), o.B(), o.B(), s));
+    Fine(BlockShare(o.F(), o.F(), o.Of<BlockWith>(3), s));
+    Fine(BlockCost(o.I(), o.S(), o.F(), s));
+    Strike strike;
+    strike.damage = o.F(), strike.fatigue = o.F(), strike.with = o.Of<With>(5), strike.weaponDamage = o.I();
+    strike.passesResistance = o.B(), strike.unseen = o.B(), strike.step = o.S();
+    const BlowOutcome out = Hit(strike, {o.F(), o.F(), o.F(), o.F(), o.S()}, s);
+    for (const float x :
+         {out.damage, out.fatigue, out.beforeArmour, out.reflected, out.weaponWear, out.armourWear, out.blockWear})
+        Fine(x);
+    Fine(DifficultyFactor(o.F(), s));
+    Fine(WithDifficulty(o.F(), o.Of<Hurt>(3), o.F(), s));
+    HitPiece({{o.B(), o.B(), o.B(), o.B(), o.B(), o.B()}}, o.I(), s);
+    Fine(WearOfArmour(o.S(), s));
+    Fine(StaggerChance(o.F(), o.F(), o.F(), s));
+    Staggers(o.F(), o.I());
+    SpecialOf(o.B(), o.Of<BlowKind>(6), o.S(), o.I(), s);
+    Fine(Push(o.F(), o.F(), o.F(), s));
+    Fine(Reach(o.Of<With>(5), o.F(), o.F(), s));
+    Fine(Effort(o.Of<With>(5), o.F(), o.B(), o.B(), s));
+    Fine(ArrowSpeed(o.F(), o.F(), s));
+    Fine(ArrowGravity(o.F(), o.F(), s));
 }
 } // namespace
 
@@ -212,6 +246,21 @@ TEST_CASE("rules: settings that do nothing in the game do something when they ch
     s.liking.group = 0.5f;
     of.groups = {{10, 1}};
     CHECK_EQ(LikingOf(of, s), 72);
+    s.blows.handStrength = 0.25f;
+    s.blows.handSkill = 0.5f;
+    CHECK_LIKE(HandsDamage(50, 100, 0.5f, 1, false, s).health, 8);
+    s.blows.armourCondition = 0.5f;
+    CHECK_EQ(ArmourOf(1000, 50, 1, s), 9);
+    s.blows.armourMost = 1.65f;
+    CHECK_EQ(ArmourOf(1000, 50, 0.5f, s), 10);
+    s.blows.block = 0.1f;
+    CHECK_LIKE(BlockShare(20, 1, BlockWith::Shield, s), 0.3);
+    s.blows.blockCostSkillMore = 0.5f;
+    s.blows.blockCost = 3;
+    CHECK_LIKE(BlockCost(20, Step::Novice, 0.2f, s), 33.2);
+    s.blows.stagger = 1;
+    s.blows.staggerAgility = 10;
+    CHECK_LIKE(StaggerChance(10, 40, 1, s), 0.08);
 }
 
 TEST_CASE("rules: strange numbers and strange settings give finite numbers")

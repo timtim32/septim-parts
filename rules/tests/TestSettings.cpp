@@ -12,7 +12,7 @@ TEST_CASE("rules settings: a list with a name, a kind and the value of the page"
 {
     std::size_t count = 0;
     const Setting* const all = AllSettings(count);
-    CHECK_EQ(count, 193u);
+    CHECK_EQ(count, 268u);
     std::set<std::string> names;
     std::set<const float*> places;
     Settings settings;

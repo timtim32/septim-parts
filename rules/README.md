@@ -32,7 +32,7 @@ person.Go(SpeedInSight(asked, forward, sideways, settings)); // With the own spe
 
 | Header | |
 |---|---|
-| [Settings.h](include/septim/rules/Settings.h) | All 193 settings, by name, with their kind and the value of the game |
+| [Settings.h](include/septim/rules/Settings.h) | All 268 settings, by name, with their kind and the value of the game |
 | [Steps.h](include/septim/rules/Steps.h) | Novice to master, and luck |
 | [Walking.h](include/septim/rules/Walking.h) | Weight, speed, jumping, falling, breath |
 | [Values.h](include/septim/rules/Values.h) | The layers of a value, the pools, getting them back, being tired |
@@ -40,6 +40,7 @@ person.Go(SpeedInSight(asked, forward, sideways, settings)); // With the own spe
 | [Prices.h](include/septim/rules/Prices.h) | Buying, selling, haggling, things with magic, repairing |
 | [Stealth.h](include/septim/rules/Stealth.h) | Locks, pockets, being seen |
 | [Liking.h](include/septim/rules/Liking.h) | Liking, talking, bribes, crimes, starting a fight |
+| [Blows.h](include/septim/rules/Blows.h) | Damage, armour, block, the order in which they count, staggering, arrows |
 
 ## Design
 

@@ -199,6 +199,7 @@ One row per source file. "Contact" is any earlier contact of the author with the
 | `moving-models/tests/Made.h` | timtim32, with Claude, session `animation-things-and-movers` | Own | None |
 | `moving-models/tests/TestMoving.cpp` | timtim32, with Claude, session `animation-things-and-movers` | Own | None |
 | `tools/files/MovingFiles.cpp` | timtim32, with Claude, session `animation-things-and-movers` | Own | None |
+| `rules/include/septim/rules/Blows.h` | timtim32, with Claude, session `animation-things-and-movers` | `rules/BEHAVIOUR.md` | None |
 | `rules/include/septim/rules/Liking.h` | timtim32, with Claude, session `animation-things-and-movers` | `rules/BEHAVIOUR.md` | None |
 | `rules/include/septim/rules/Prices.h` | timtim32, with Claude, session `animation-things-and-movers` | `rules/BEHAVIOUR.md` | None |
 | `rules/include/septim/rules/Settings.h` | timtim32, with Claude, session `animation-things-and-movers` | `rules/BEHAVIOUR.md` | None |
@@ -207,6 +208,7 @@ One row per source file. "Contact" is any earlier contact of the author with the
 | `rules/include/septim/rules/Steps.h` | timtim32, with Claude, session `animation-things-and-movers` | `rules/BEHAVIOUR.md` | None |
 | `rules/include/septim/rules/Values.h` | timtim32, with Claude, session `animation-things-and-movers` | `rules/BEHAVIOUR.md` | None |
 | `rules/include/septim/rules/Walking.h` | timtim32, with Claude, session `animation-things-and-movers` | `rules/BEHAVIOUR.md` | None |
+| `rules/src/Blows.cpp` | timtim32, with Claude, session `animation-things-and-movers` | `rules/BEHAVIOUR.md` | None |
 | `rules/src/Liking.cpp` | timtim32, with Claude, session `animation-things-and-movers` | `rules/BEHAVIOUR.md` | None |
 | `rules/src/Prices.cpp` | timtim32, with Claude, session `animation-things-and-movers` | `rules/BEHAVIOUR.md` | None |
 | `rules/src/Settings.cpp` | timtim32, with Claude, session `animation-things-and-movers` | `rules/BEHAVIOUR.md` | None |
@@ -217,6 +219,7 @@ One row per source file. "Contact" is any earlier contact of the author with the
 | `rules/src/Values.cpp` | timtim32, with Claude, session `animation-things-and-movers` | `rules/BEHAVIOUR.md` | None |
 | `rules/src/Walking.cpp` | timtim32, with Claude, session `animation-things-and-movers` | `rules/BEHAVIOUR.md` | None |
 | `rules/tests/Page.h` | timtim32, with Claude, session `animation-things-and-movers` | Own | None |
+| `rules/tests/TestBlows.cpp` | timtim32, with Claude, session `animation-things-and-movers` | `rules/BEHAVIOUR.md`, own | None |
 | `rules/tests/TestLiking.cpp` | timtim32, with Claude, session `animation-things-and-movers` | `rules/BEHAVIOUR.md`, own | None |
 | `rules/tests/TestPrices.cpp` | timtim32, with Claude, session `animation-things-and-movers` | `rules/BEHAVIOUR.md`, own | None |
 | `rules/tests/TestSettings.cpp` | timtim32, with Claude, session `animation-things-and-movers` | `rules/BEHAVIOUR.md`, own | None |
