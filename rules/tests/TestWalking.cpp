@@ -179,6 +179,37 @@ TEST_CASE("rules walking: a fall")
     CHECK_LIKE(FallDamageOfRider(80, GAME), 0);
     CHECK_LIKE(FallDamage(1, 20000, GAME), 0); // Never below 0.
 }
+// From rest, 60 pictures a second. The game counts the picture in which he lands at some heights and not at others, and
+// it shows health without the fraction: the damage lies between the two outcomes, or up to 1 above. [measured]
+TEST_CASE("rules walking: falls that were measured")
+{
+    Settings tenTimes;
+    tenTimes.walk.fallDamageTime = 800;
+    const struct
+    {
+        int units, pictures, acrobatics;
+        const Settings* settings;
+        double without, with, measured;
+    } falls[] = {
+        {460, 10, 0, &GAME, 0, 0, 0},
+        {470, 12, 0, &GAME, 20, 21.667, 20},
+        {480, 12, 0, &GAME, 20, 21.667, 22},
+        {500, 14, 0, &GAME, 23.333, 25, 25},
+        {700, 29, 0, &GAME, 48.333, 50, 50},
+        {700, 29, 0, &tenTimes, 483.333, 500, 501},
+        {700, 29, 50, &tenTimes, 481.4, 498, 499},
+        {700, 29, 100, &tenTimes, 479.467, 496, 497},
+        {1000, 49, 100, &tenTimes, 810.133, 826.667, 811},
+    };
+    for (const auto& fall : falls)
+    {
+        const float seconds = static_cast<float>(fall.pictures) / 60;
+        CHECK_LIKE(FallDamage(seconds, fall.acrobatics, *fall.settings), fall.without);
+        CHECK_LIKE(FallDamage(seconds + 1.0f / 60, fall.acrobatics, *fall.settings), fall.with);
+        CHECK(fall.measured >= fall.without - 0.001 && fall.measured <= fall.with + 1);
+        CHECK(std::abs(FallSeconds(static_cast<float>(fall.units), 515, GAME) - seconds) < 1.0f / 60);
+    }
+}
 TEST_CASE("rules walking: breath")
 {
     CHECK_LIKE(BreathSeconds(0, GAME), 4);

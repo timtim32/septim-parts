@@ -4,7 +4,7 @@ From the page of the describing side of 27 December 2026, its chapters 1 to 6. M
 
 - `[file]`: seen in the game's own files.
 - `[measured]`: the running game gave it. All **values of settings** on this page are `[measured]`: the game wrote its whole list.
-- `[code]`: only read, not tried. **All formulas and all examples here are `[code]`** until the game has said the same. That is not repeated at each line.
+- `[code]`: only read, not tried. **All formulas and all examples here are `[code]`**, but for those that say `[measured]` beside them. That is not repeated at each line.
 
 **How to read it.** *Cut* means: throw away what stands behind the point (−2.7 becomes −2). *Down* and *up* mean to the next whole number below or above. *Held* at 0 to 100 means: below 0 it is 0, above 100 it is 100.
 *Now* is the value with all that magic, scripts and wounds do to it; *base* is the value without. A name like `fJumpHeightMax` is a setting with its name in the game; a mod can change each of them, so read it, do not
@@ -89,7 +89,7 @@ The speed asked is reached by playing the animation faster or slower: `speed ask
 
 ### Swimming
 
-There are two answers, and the difference is worth a measurement before anything is built:
+There are two answers. Both are right, each for its own use:
 
 - **In sight** the game picks the swimming animations, and plays them at the rate for the **walking or running speed on land**, as told above. The next formula is not asked for it.
 - **For sums** (how long a way takes, how long somebody can stay under water, the time that waiting costs) it is:
@@ -103,7 +103,14 @@ There are two answers, and the difference is worth a measurement before anything
 | 50 | 0 | no | 50 | 0 | yes | **232.925** |
 | 50 | 0 | no | 50 | 50 | yes | **349.388** |
 
-If the measurement says the same, a spell for swimming faster does nothing for the player that can be seen. That would be a fault in numbers, so it stays.
+**What one sees** `[measured]`, twice, on 27 December, in deep water at City Isle; the speed was the same over the whole stretch:
+
+| | athletics 0 | athletics 100 | athletics 0, swim bonus 100 |
+|---|---|---|---|
+| slowly | 107.9 | 107.9 | 107.9 |
+| fast | 323 | 430 | 322 |
+
+So athletics makes fast swimming 1.33 times as fast, exactly as on land, and slow swimming not at all. **A bonus for swimming changes nothing that one sees.** That is a fault in numbers, so it stays.
 
 ### Flying
 
@@ -165,8 +172,8 @@ Speed at the start: `√(2 × gravity × height)`. (`walking` measured that a ju
 
 ### Falling
 
-1. Time counts only while he falls at `fJumpFallVelocityMin` 600 or faster with nothing under him. From rest that begins after 1.165 s, about 350 units (5 m) down.
-2. Less than `fJumpFallTimeMin` 0.2 s of it does nothing. That is about 480 units (7 m) in all.
+1. Time counts only while he falls at `fJumpFallVelocityMin` 600 or faster with nothing under him. From rest that begins after 1.165 s, about 350 units (5 m) down. The frame in which he lands counts at some heights and not at others `[measured]`: from 480, 500 and 700 it did, from 470 and 1000 it did not. That is 1.7 points at 60 frames a second, and nobody has to copy it.
+2. Less than `fJumpFallTimeMin` 0.2 s of it does nothing. That is about 470 units (7 m) in all, at 60 frames a second.
 3. Otherwise `damage = (80 × seconds + 0) × (1.25 − 0.01 × acrobatics / 100)`: `fJumpFallTimeMult` 80, `fJumpFallTimeBase` 0, `fJumpFallSkillBase` 1.25, `fJumpFallSkillMult` -0.01. Not rounded.
 
 `walking` already hands over these seconds, so only step 3 is left to do.
@@ -179,7 +186,23 @@ Speed at the start: `√(2 × gravity × height)`. (`walking` measured that a ju
 | 0.5 | 100 | **49.6** |
 | 1 | 50 | **99.6** |
 
-**From a height**, from rest, with gravity 515 and acrobatics 0:
+**In the game** `[measured]`, on 27 December, from rest, 60 frames a second. Health is read as a whole number, cut off, so the damage can look up to 1 too large; the last four were done with `fJumpFallTimeMult` 800, to see more:
+
+| Units | acrobatics | damage | the rule, without and with the frame of landing |
+|---|---|---|---|
+| 450, 460 | 0 | 0 | 0 |
+| 470 | 0 | 20 | 20, 21.7 |
+| 480 | 0 | 22 | 20, 21.7 |
+| 500 | 0 | 25 | 23.3, 25 |
+| 700 | 0 | 50 | 48.3, 50 |
+| 700, ten times | 0 | 501 | 483.3, 500 |
+| 700, ten times | 50 | 499 | 481.4, 498 |
+| 700, ten times | 100 | 497 | 479.5, 496 |
+| 1000, ten times | 100 | 811 | 810.1, 826.7 |
+
+The falls of 470, 500 and 700 with acrobatics 0 were done twice, the others once.
+
+**From a height**, on paper: from rest, with gravity 515 and acrobatics 0, without the frame of landing. In the game it can be 1.7 more at 60 frames a second:
 
 | Units | metres | seconds that count | damage |
 |---|---|---|---|
@@ -189,7 +212,7 @@ Speed at the start: `√(2 × gravity × height)`. (`walking` measured that a ju
 | 1207 | 17.2 | 1 | 99.999 |
 | 2100 | 30 | 1.691 | 169.071 |
 
-- **Fault, stays:** acrobatics is divided by 100 twice, so 100 points take off less than 1 % and not 80 %. This is the first thing to measure, because every player would notice if we "repaired" it.
+- **Fault, stays:** acrobatics is divided by 100 twice, so 100 points take off less than 1 % and not 80 %. `[measured]`: 100 points take off 0.8 %.
 - **On a horse** the horse is hurt, with the *rider's* acrobatics. The rider gets times `fJumpFallRiderMult` 0. A horse at a gallop falls with nearly three times the gravity (measured by `walking`), so it is hurt from less height.
 - **No damage** for creatures that fly, for who sits or lies, and in water.
 - Nobody did this damage, so the difficulty does not change it. It does practise acrobatics (part 3).

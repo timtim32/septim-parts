@@ -27,7 +27,7 @@ Clock At(float days, float hour)
 }
 } // namespace
 
-// Dawn and dusk are being measured. When they come out otherwise, this table and SharesOf change.
+// The last five are hours that were measured in the game. [measured]
 TEST_CASE("look: the shares of the four times")
 {
     const struct
@@ -39,6 +39,8 @@ TEST_CASE("look: the shares of the four times")
         {6.5, 0.6f, 0, 0, 0.4f}, {7.5, 1, 0, 0, 0},      {8, 0.8f, 0.2f, 0, 0}, {9.5, 0.2f, 0.8f, 0, 0},
         {10, 0, 1, 0, 0},        {13, 0, 1, 0, 0},       {16, 0, 1, 0, 0},      {18, 0, 0.2f, 0.8f, 0},
         {18.5, 0, 0, 1, 0},      {19, 0, 0, 0.8f, 0.2f}, {21, 0, 0, 0, 1},      {24, 0, 0, 0, 1},
+        {6, 0.4f, 0, 0, 0.6f},   {7, 0.8f, 0, 0, 0.2f},  {9, 0.4f, 0.6f, 0, 0}, {17, 0, 0.6f, 0.4f, 0},
+        {20, 0, 0, 0.4f, 0.6f},
     };
     for (const auto& row : table)
     {

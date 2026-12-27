@@ -6,8 +6,9 @@ gives for colours, fog, sun, moons, stars, clouds, rain, thunder and sounds.
 Plain numbers in, plain numbers out. It draws nothing, plays nothing, reads no files and starts no threads. Chance comes
 from outside: the same dice give the same weather.
 
-- [BEHAVIOUR.md](BEHAVIOUR.md): what the part must do. **Most of it was read by the describing side and not yet tried on
-  the running game**; each line says which.
+- [BEHAVIOUR.md](BEHAVIOUR.md): what the part must do. Clear weather over a whole day, the change from clear to rain and back,
+  and both moons were measured in the running game, and 6,778 of 6,780 numbers are as the page says. **The rest was only
+  read**; each line says which.
 - [QUESTIONS.md](QUESTIONS.md): what is open, and what the part does meanwhile.
 
 ## Use
@@ -57,7 +58,7 @@ Update(sky, clock.Hour(), almanac, dice, settings, true);
 - **Anybody may write `clock.values`** at any moment. The clock goes on from there. The global numbers of the game are
   the same six: copy them in and out.
 - **How an hour becomes a share** of sunrise, day, sunset and night stands in one function, `SharesOf`, with one table
-  in the tests. Dawn and dusk are being measured.
+  in the tests. Dawn and dusk were measured, and are right.
 - **The light at night** runs back from west to east, as in the old look. `SunNow::light` is the one place for another
   choice.
 - **To the part [sky](../sky)** go `look.colours[NEAR_HORIZON]`, `[LOW]` and `[HIGH]`, the tints of clouds, sun and

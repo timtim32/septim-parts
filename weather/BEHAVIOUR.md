@@ -4,7 +4,17 @@ The page of the describing side of 27 December 2026. The part [sky](../sky) draw
 
 - `[file]`: seen in the game's own files, or in 303 different saves of our own test runs.
 - `[measured]`: the running game gave it. The values of settings come from there.
-- `[code]`: only read, not tried. **Where a line or a table has no mark, it is `[code]`.**
+- `[code]`: only read, not tried. **Where a line or a table has no mark, it is `[code]`**, but for the box here.
+
+**Measured on 27 December `[measured]`, once, in Tamriel.** The game wrote the numbers it hands to the sky, and they were compared with the rules of this page, worked out from the game's files. 6,778 of 6,780 numbers agree:
+
+- **Clear weather, 158 times of a day** (each hour, and dawn and dusk in steps of 5 minutes): the ten colours, both distances of the fog, the place of the sun, the direction of its light, how much sun and stars are seen, the wind. So **dawn and dusk are right**.
+- **From clear to rain and back**, 27 times on each way: share of the change, fog, wind, drops.
+- **Both moons** on six days: angle, how much they are seen, phase; and the fault after a jump of two days.
+
+The two that differ: how much the sun is seen, at 5.75 and 20.25 to the last digit. There the game says 1 where the page says 0. It is one single picture, and only if the clock stands on exactly that number. Do not copy it.
+
+Not measured: other weathers, other worlds, rooms, thunder, and how a weather is drawn.
 
 **Faults of the old game.** What counts in numbers, order or saves **stays**; what is only seen or heard is **repaired** (decided by the user). They are marked **Fault** and listed in part 8.
 
@@ -304,7 +314,7 @@ Rise = *sunrise begins*, set = *sunset ends*; `fSunAlphaTransTime` 0.5 `[measure
 - Glare = byte share 5 x how much the sun is seen. When something stands before the sun, it gets smaller by 6 per second (`fSunReduceGlareSpeed`) down to 0.175 (`fSunMinimumGlareScale`) `[measured]`.
 - In an ordinary room the direction of the light comes from the two angles in `XCLL`.
 
-**Tried against numbers of the running game.** An earlier measurement gave, for clear weather at 8 hours, which part of the light on the ground was the sun, for red, green and blue. That gives a test without the slope of the ground: the three colours must agree on one number. At 3, 9, 12, 15 and 23 hours they do, to 1 to 3 %. **At 6, 18 and 20 hours they do not: 12, 26 and 21 % apart.** An hour that is 9 to 13 minutes off would explain most of it, as colours go fast then; so would a fault in the rule for dawn and dusk. So day and night of these rules are well supported, **dawn and dusk are not proved.** A measurement will decide it.
+**Tried against numbers of the running game.** An earlier measurement gave, for clear weather at 8 hours, which part of the light on the ground was the sun, for red, green and blue. That gives a test without the slope of the ground: the three colours must agree on one number. At 3, 9, 12, 15 and 23 hours they do, to 1 to 3 %. **At 6, 18 and 20 hours they do not: 12, 26 and 21 % apart.** An hour that is 9 to 13 minutes off would explain most of it, as colours go fast then; so would a fault in the rule for dawn and dusk. **Decided on 27 December: the hour of that old measurement was off.** The new measurement gave the numbers themselves, and the rule for dawn and dusk is right.
 
 ### The moons
 
@@ -327,7 +337,7 @@ Place on the way = an angle; 90 is the highest.
 - **Phase** = (days passed mod (8 x days per phase)) / days per phase, without its fraction. In Cyrodiil a phase lasts 3 days, the round 24. Both moons have the same one.
 - 0 full, 1 three quarters and shrinking, 2 half, 3 one quarter, 4 new, 5 one quarter and growing, 6 half, 7 three quarters.
 - The picture changes only while the moon is not seen; at a load at once.
-- **Fault:** after a jump of more than 24 hours without the sky (a journey) whole days are lost for the small moon, so it stands in the wrong place until the next load. **Repair**: work the angle out from the clock, always.
+- **Fault:** after a jump of more than 24 hours without the sky (a journey) whole days are lost for the small moon, so it stands in the wrong place until the next load. `[measured]`: a jump of two days turned it by 0 degrees, where it should be 144. Putting the clock back does the same. **Repair**: work the angle out from the clock, always.
 
 ### Stars, clouds, wind
 

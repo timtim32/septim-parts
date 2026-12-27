@@ -13,7 +13,7 @@ namespace septim::weather
 // ---- The hour ----
 
 // Which share each of the four times has at an hour; together 1. Everything that has a colour goes by this one
-// function. Dawn and dusk are not proved yet: when a measurement says otherwise, this is the place.
+// function. Held against the game at 158 times of a day. [measured]
 std::array<float, TIMES> SharesOf(double hour, const Climate& climate, const Settings& settings) noexcept;
 // 0 at night, 1 by day. The fog goes straight from the one to the other, over the whole morning and the whole evening.
 // So does water that is another one at night. [own]

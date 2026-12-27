@@ -7,8 +7,8 @@ does.
 Plain numbers in, plain numbers out. No records, no world, no clock and no chance: who calls it hands in the values of a
 person, the settings, and the dice. The same numbers always give the same outcome, on any thread.
 
-- [BEHAVIOUR.md](BEHAVIOUR.md): what the part must do. **Its formulas and examples were read by the describing side and
-  not yet tried on the running game.** The values of the settings were measured.
+- [BEHAVIOUR.md](BEHAVIOUR.md): what the part must do. The values of the settings were measured in the running game, and so
+  were falling and swimming. **The other formulas and examples were only read by the describing side.**
 - [QUESTIONS.md](QUESTIONS.md): what is open, and what the part does meanwhile.
 
 ## Use
@@ -47,8 +47,9 @@ person.Go(SpeedInSight(asked, forward, sideways, settings)); // With the own spe
 - **Every number is a setting.** `AllSettings` lists those that have a name in the game. A few numbers of the page have
   none: they stand at the end of each group in `Settings.h`, and can be changed there.
 - **Faults of the old game that stay** are named at their place in the headers and in the code.
-- **Falling and swimming** will be measured soon. Each is one function with one table in the tests: `FallDamage` and
-  `SwimmingSpeed`.
+- **Falling and swimming** were measured. A fall from rest hurts from about 470 units at 60 pictures a second.
+  `FallSeconds` works out the time without pictures and gives 480; `walking` counts it by the picture. What one sees of
+  swimming goes at the speed on land, so a bonus for swimming is not seen; `SwimmingSpeed` is for sums only.
 - **Numbers of 7 digits,** as in the game. Where an outcome is cut or rounded to a whole number, the last digit can
   decide. Held against exact arithmetic that happens with 2 of 100 pockets, which then differ by one percent, with 1 of
   1,000 offers and repairs, and with less than 1 of 10,000 prices. `[own]`

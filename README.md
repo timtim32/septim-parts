@@ -32,8 +32,8 @@ Everything here can be used under the [MIT licence](LICENSE), in Septim or anywh
 | [after-effects](after-effects) | The steps that the game lays over the finished picture, such as getting used to the light and the blur after a hit | Built, not yet used by the game |
 | [walking](walking) | Moves persons through the world, on Jolt Physics | Built, not yet used by the game |
 | [bodies](bodies) | Loose things that fall, slide and roll, on Jolt Physics | Started: loose bodies of every shape; not yet used by the game |
-| [rules](rules) | The rules of a person: speed, values, skills, prices, hiding, liking and blows | Built from a page that is not yet held against the running game; not yet used by the game |
-| [weather](weather) | The clock, which weather it is, and the numbers it gives for sky, light, fog, rain and thunder | Built from a page that is only partly held against the running game; not yet used by the game |
+| [rules](rules) | The rules of a person: speed, values, skills, prices, hiding, liking and blows | Built from a page of which only falling and swimming are held against the running game; not yet used by the game |
+| [weather](weather) | The clock, which weather it is, and the numbers it gives for sky, light, fog, rain and thunder | Built; a clear day, the change to rain and the moons are held against the running game, the rest is not; not yet used by the game |
 | [faces](faces) | Reads the files of faces and works out the shape, the colour picture and the movements of a head | Built, not yet used by the game |
 | common | What more than one part needs, such as shaders for light and bones, unpacking, and the test helper | Started |
 
