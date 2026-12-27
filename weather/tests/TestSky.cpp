@@ -163,8 +163,26 @@ TEST_CASE("sky: what scripts order")
     CHECK(sky.now == SNOWY && !sky.Changing() && sky.share == 1 && sky.region == 0 && sky.forced == 0);
     Update(sky, 12.1, all, Even(), GAME);
     CHECK(sky.now == SNOWY && !sky.Changing());
+    // With the 1 the usual one is emptied. What is drawn at the next picture comes later, with an ordinary change.
     ForceWeather(sky, STORM, true);
-    CHECK_EQ(sky.forced, STORM);
+    CHECK(sky.now == STORM && sky.forced == STORM && sky.usual == 0);
+    Update(sky, 12.2, all, Even(), GAME);
+    CHECK(sky.now == STORM && !sky.Changing() && sky.usual == CLEAR && sky.regions.size() == 2);
+    Release(sky);
+    Update(sky, 12.3, all, Even(), GAME);
+    CHECK(sky.now == CLEAR && sky.before == STORM && sky.share == 0 && sky.lastChange == 12.3);
+    // Without the 1 what was forced is let go.
+    ForceWeather(sky, STORM, true);
+    ForceWeather(sky, SNOWY, false);
+    CHECK(sky.now == SNOWY && sky.forced == 0 && sky.usual == SNOWY);
+    // One draw, also in a climate without a list.
+    int draws = 0;
+    const Dice counted = [&] { return static_cast<std::uint32_t>(++draws); };
+    GoTo(sky, Where::Outside, 0x999, 0, GAME);
+    ForceWeather(sky, STORM, true);
+    Update(sky, 12.3, all, counted, GAME);
+    Update(sky, 12.4, all, counted, GAME);
+    CHECK(draws == 2 && sky.usual == GAME.usualWeather); // One for each of the two regions.
     // Before there is any weather, SetWeather does the same.
     Sky none;
     SetWeather(none, SNOWY, true);

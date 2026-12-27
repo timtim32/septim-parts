@@ -31,6 +31,7 @@ TEST_CASE("rules stealth: pockets")
     CHECK_EQ(PocketChance(20, 10, 11, GAME), 44); // 44.9
     CHECK_EQ(PocketChance(20, 10, 19, GAME), 44); // 44.1
     CHECK_EQ(PocketChance(20, 10, 21, GAME), 43);
+    CHECK_EQ(PocketChance(0, 2, 168, GAME), 21); // 22 with exact numbers. [measured]
     CHECK(PocketPicked(45, 44));
     CHECK(!PocketPicked(45, 45));
 }
@@ -88,9 +89,10 @@ TEST_CASE("rules stealth: what else changes it")
     CHECK_EQ(with([](Look& l) { l.watcherSleeps = true; }), -28); // Light -10
     CHECK_EQ(with([](Look& l) { l.watcherBlind = 100; }), -18);
     CHECK_EQ(with([](Look& l) { l.chameleon = 50; }), 2); // Light 21
-    CHECK_EQ(with([](Look& l) { l.chameleon = 100; }), -118);
-    CHECK_EQ(with([](Look& l) { l.invisible = true; }), -76);
-    CHECK_EQ(with([](Look& l) { l.watcherHasNightEye = true; }), 69); // Light 100: 88.67
+    CHECK_EQ(with([](Look& l) { l.chameleon = 100; }), -100);
+    CHECK_EQ(with([](Look& l) { l.invisible = true; }), -100);
+    CHECK_EQ(with([](Look& l) { l.invisible = l.attacks = true; }), -100); // Not even then.
+    CHECK_EQ(with([](Look& l) { l.watcherHasNightEye = true; }), 69);      // Light 100: 88.67
     CHECK_EQ(with([](Look& l) { l.light = 5; }), -18);
     CHECK_EQ(with([](Look& l) { l.light = 2; }), -18);                 // Not below 0.
     CHECK_EQ(with([](Look& l) { l.watcherInDeepWater = true; }), -22); // No sound, and light 21.
@@ -107,6 +109,22 @@ TEST_CASE("rules stealth: at the edges")
     CHECK_EQ(Seen(look, GAME), 0);
     look.attacks = true;
     CHECK_EQ(Seen(look, GAME), 75);
+    // At twice the reach the skill counts against the watcher, and there is neither sound nor light.
+    look = Case(60, 0, 3000, 100, 20);
+    CHECK_EQ(Seen(look, GAME), 0);
+    look.attacks = true;
+    CHECK_EQ(Seen(look, GAME), 45);
+    look.light = 0;
+    CHECK_EQ(Seen(look, GAME), 45);
+    // A theft just now, near by.
+    look = Case(0, 0, 900, 0, 0);
+    look.invisible = true;
+    look.stole = 100.5f;
+    CHECK_EQ(Seen(look, GAME), 1);
+    look.stole = 110;
+    CHECK_EQ(Seen(look, GAME), 10);
+    look.distance = 901;
+    CHECK_EQ(Seen(look, GAME), -100);
     look = Case(0, 0, 0, 0, 0);
     Settings settings;
     settings.stealth.seen = -22; // Sound 22.4

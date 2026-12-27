@@ -62,7 +62,7 @@ void GoOn(Sky& sky, const Almanac& almanac, const Settings& settings)
         Finish(sky);
 }
 
-void DrawAll(Sky& sky, const Almanac& almanac, const Dice& dice)
+void DrawAll(Sky& sky, const Almanac& almanac, const Dice& dice, const Settings& settings)
 {
     const auto draw = [&](const std::vector<Chance>& chances)
     {
@@ -71,6 +71,8 @@ void DrawAll(Sky& sky, const Almanac& almanac, const Dice& dice)
     };
     const Climate* const climate = almanac.FindClimate(sky.climate);
     sky.usual = climate != nullptr ? draw(climate->weathers) : 0;
+    if (sky.usual == 0) // Or it would draw again and again.
+        sky.usual = settings.usualWeather;
     sky.regions.clear();
     for (const Region& region : almanac.regions)
         if (!region.weathers.empty())
@@ -162,8 +164,8 @@ void Update(Sky& sky, double hour, const Almanac& almanac, const Dice& dice, con
     const float wait = HoursToWait(climate != nullptr ? climate->changeable : 0, settings);
     // Fault, stays: when the same weather comes out nothing changes, so there is a new draw at the next picture, until
     // it is another one. So a weather with a great chance is there less often than the file says.
-    if (sky.now == 0 || HoursSinceChange(sky) >= wait)
-        DrawAll(sky, almanac, dice);
+    if (sky.now == 0 || sky.usual == 0 || HoursSinceChange(sky) >= wait)
+        DrawAll(sky, almanac, dice, settings);
     const Id wanted = Wanted(sky, almanac, settings);
     if (wanted == sky.now)
         return;
@@ -221,7 +223,8 @@ void ForceWeather(Sky& sky, Id weather, bool forced) noexcept
 {
     if (weather == 0)
         return;
-    sky.now = sky.usual = weather;
+    sky.now = weather;
+    sky.usual = forced ? 0 : weather;
     sky.forced = forced ? weather : 0;
     sky.region = 0;
     sky.lastChange = sky.hour;

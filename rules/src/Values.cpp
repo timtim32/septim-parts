@@ -4,6 +4,14 @@
 
 namespace septim::rules
 {
+namespace
+{
+// Somebody of level 1 has nothing from his level.
+float LevelsMore(int level) { return AtLeast(static_cast<float>(level) - 1, 0); }
+// 6.5 becomes 6, and 7.5 becomes 8.
+int ToNearest(float x) { return Whole(x - std::remainder(x, 1.0f)); }
+} // namespace
+
 float Now(const Layers& value) { return Out(value.base + value.magic + value.scripts + value.wounds); }
 int WholeNow(const Layers& value, bool player)
 {
@@ -44,7 +52,7 @@ int HealthByLevel(int strength, int endurance, int level, bool enduranceIsMain, 
                   const Settings& settings)
 {
     const ValueSettings& s = settings.values;
-    const float has = static_cast<float>(level);
+    const float has = LevelsMore(level);
     const float perLevel = s.healthPerLevel + (enduranceIsMain ? 1.0f : 0.0f) +
                            (kind == ClassKind::Combat  ? 1.0f
                             : kind == ClassKind::Magic ? -1.0f
@@ -59,23 +67,23 @@ int MagickaByLevel(int intelligence, const Settings& settings)
 {
     return Whole(static_cast<float>(intelligence) * (1 + settings.values.othersMagicka));
 }
-float AttributeByLevel(const AttributeCase& of, const Settings& settings)
+int AttributeByLevel(const AttributeCase& of, const Settings& settings)
 {
     const ValueSettings& s = settings.values;
-    const float level = static_cast<float>(of.level);
-    return Held(static_cast<float>(of.ofRace) + (of.first ? s.firstAttribute : 0) +
-                    (of.second ? s.secondAttribute : 0) + level * static_cast<float>(of.mainSkills) +
-                    s.attributeOfOtherSkill * level * static_cast<float>(of.otherSkills),
-                0, 100);
+    const float level = LevelsMore(of.level);
+    return ToNearest(Held(static_cast<float>(of.ofRace) + (of.first ? s.firstAttribute : 0) +
+                              (of.second ? s.secondAttribute : 0) + level * static_cast<float>(of.mainSkills) +
+                              s.attributeOfOtherSkill * level * static_cast<float>(of.otherSkills),
+                          0, 100));
 }
-float SkillByLevel(int level, bool mainSkill, bool ownSpecialization, int ofRace, const Settings& settings)
+int SkillByLevel(int level, bool mainSkill, bool ownSpecialization, int ofRace, const Settings& settings)
 {
     const ValueSettings& s = settings.values;
-    const float has = static_cast<float>(level);
+    const float has = LevelsMore(level);
     float skill = mainSkill ? has + s.mainSkill : s.otherSkillOfLevel * has + s.otherSkill;
     if (ownSpecialization)
         skill += s.ownSkill + s.ownSkillOfLevel * has;
-    return Held(skill + static_cast<float>(ofRace), 0, 100);
+    return ToNearest(Held(skill + static_cast<float>(ofRace), 0, 100));
 }
 
 float FatigueBack(int endurance, const Settings& settings)

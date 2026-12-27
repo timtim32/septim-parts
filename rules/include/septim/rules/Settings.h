@@ -128,9 +128,11 @@ struct StealthSettings
     float lightLess = -5, light = 1.4f, nightEye = 3, lightOfSleep = -10, lightInWater = 0.5f;
     float skill = 0.5f;
     float seen = -25, seenAttack = 100;
+    float theft = 1, theftLasts = 1.2f; // The weight of what he has just stolen, and for how many seconds.
 
-    // The page gives no name of the game for this.
+    // The page gives no name of the game for these.
     float seenInvisible = -100;
+    float theftNear = 900;
 };
 
 struct LikingSettings
@@ -148,7 +150,7 @@ struct LikingSettings
     float loves = 100, likes = 50, dislikes = -50, hates = -150, hatesExpert = -100;
 
     float bribeLevel = 0.1f, bribeSpeechcraft = 0.03f, bribeCostCurve = 1.5f, bribeMost = 10000;
-    float bribe = 1, bribeCurve = 0.75f;
+    float bribeScale = 1, bribeCurve = 0.75f;
 
     float alarm = 2;
     float stealGold = 0.5f, stealLiking = -0.5f;
@@ -165,7 +167,6 @@ struct LikingSettings
 
     // The page gives no name of the game for these.
     float bribeOfMaster = 0.5f;
-    float horseValue = 250; // For the liking.
 };
 
 struct BlowSettings
@@ -192,7 +193,8 @@ struct BlowSettings
     float weaponWear = 0.06f, armourWear = 9;
     float difficulty = 5;
     std::array<float, 6> pieces{{10, 25, 15, 10, 10, 30}}; // Of 100, in the order of Piece.
-    float wearNovice = 1.5f, wearJourneyman = 0.5f;
+    float wearNovice = 1.5f, wearJourneyman = 0.5f;        // Of light armour.
+    float heavyWearNovice = 1.5f, heavyWearJourneyman = 0.5f;
 
     float stagger = 0, staggerDamage = 0.3f, staggerAgility = 0, staggerAgilityMore = 1, staggerMost = 0.3f;
     float thrownDown = 5, stiff = 5;

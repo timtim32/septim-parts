@@ -31,10 +31,10 @@ struct Sky
         Id region, weather;
     };
 
-    Id now = 0;                      // From the first moment of a change on this is the new one. 0: there is none yet.
-    Id before = 0;                   // While a change is under way. 0: none is.
-    Id usual = 0;                    // What the climate drew, or a script made the usual one.
-    Id forced = 0;                   // By a script.
+    Id now = 0;    // From the first moment of a change on this is the new one. 0: there is none yet.
+    Id before = 0; // While a change is under way. 0: none is.
+    Id usual = 0;  // What the climate drew, or a script made the usual one. 0: draw at the next picture.
+    Id forced = 0; // By a script.
     double hour = 0, lastChange = 0; // Of the clock: when the last change began.
     float share = 1;                 // Of the new one.
     bool hurried = false;
@@ -77,7 +77,9 @@ Id Draw(const std::vector<Chance>& chances, std::uint32_t dice);
 
 // SetWeather: it becomes the usual one, or with `forced` the one that counts until it is let go.
 void SetWeather(Sky& sky, Id weather, bool forced) noexcept;
-// ForceWeather: it is there at once.
+// ForceWeather: it is there at once, and any change ends. Without `forced` it is the usual one, and what a script
+// forced is let go. With it the usual one is emptied: there is a new draw at the next picture, also for all regions,
+// and that is what comes after Release.
 void ForceWeather(Sky& sky, Id weather, bool forced) noexcept;
 // ReleaseWeatherOverride.
 void Release(Sky& sky) noexcept;

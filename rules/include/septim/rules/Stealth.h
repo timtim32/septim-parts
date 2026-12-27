@@ -44,13 +44,17 @@ struct Look
     bool invisible = false;
     bool moves = false, runs = false, sneaks = false, fights = false;
     bool attacks = false; // Just now.
+    // The weight of what he has stolen in the last StealthSettings::theftLasts seconds. It can give away an invisible
+    // one.
+    float stole = 0;
 
     float distance = 0;
     bool freeSight = true; // Nothing stands between them.
     bool outside = false;
     bool fightEachOther = false;
 };
-// Above 0 he is seen, and the higher the clearer.
+// Above 0 he is seen, and the higher the clearer. From beyond the reach only who attacks is seen, and there the skill
+// of the watcher counts against the watcher.
 int Seen(const Look& look, const Settings& settings);
 
 } // namespace septim::rules

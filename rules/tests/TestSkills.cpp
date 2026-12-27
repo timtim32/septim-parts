@@ -77,3 +77,22 @@ TEST_CASE("rules skills: what a level gives")
     CHECK_LIKE(HealthOfLevel(4, 45, GAME), 8);
     CHECK_LIKE(HealthOfLevel(4, 50, GAME), 9);
 }
+TEST_CASE("rules skills: the counts of the three specializations")
+{
+    const auto after = [](WayCounts counts)
+    {
+        TakeLevel(counts, GAME);
+        return counts;
+    };
+    CHECK((after({10, 0, 0}) == WayCounts{7, 0, 0}));
+    CHECK((after({4, 3, 3}) == WayCounts{1, 0, 1}));
+    CHECK((after({0, 0, 10}) == WayCounts{0, 0, 8}));
+    WayCounts counts{};
+    CountWay(counts, ClassKind::Stealth);
+    CountWay(counts, ClassKind::Stealth);
+    CountWay(counts, ClassKind::Magic);
+    CHECK((counts == WayCounts{0, 1, 2}));
+    counts[0] = 255;
+    CountWay(counts, ClassKind::Combat);
+    CHECK_EQ(int(counts[0]), 255);
+}

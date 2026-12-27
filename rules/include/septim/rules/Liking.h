@@ -64,8 +64,8 @@ enum class Crime : unsigned char
 };
 struct CrimeCosts
 {
-    float gold = 0;
-    float liking = 0; // Of the victim, below 0. Not rounded, as the page does not say.
+    float gold = 0;   // Not cut: half a coin goes to the bounty as it is.
+    float liking = 0; // Of the victim, a whole number, not above 0.
 };
 CrimeCosts CostsOf(Crime crime, float value, const Settings& settings);
 // Whether a witness raises the alarm.

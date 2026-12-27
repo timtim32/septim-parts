@@ -74,6 +74,14 @@ float DayShare(double hour, const Climate& climate, const Settings& settings) no
     return Short(1 - Ramp(h, hours.evening, hours.night));
 }
 
+float WaterOfDay(double hour, const Climate& climate) noexcept
+{
+    const double h = HourOfDay(hour);
+    if (h < climate.sunriseEnds)
+        return Short(Ramp(h, climate.sunriseBegins, climate.sunriseEnds));
+    return Short(1 - Ramp(h, climate.sunsetBegins, climate.sunsetEnds));
+}
+
 Look LookOf(const Weather& weather, double hour, const Climate& climate, const Eye& ini,
             const Settings& settings) noexcept
 {
@@ -96,7 +104,12 @@ Look LookOf(const Weather& weather, double hour, const Climate& climate, const E
     look.glare = OfByte(weather.glare);
     look.sunHarm = OfByte(weather.sunHarm);
     for (std::size_t i = 0; i < look.eye.size(); ++i)
-        look.eye[i] = Short(weather.eye[i] == 0 || !std::isfinite(weather.eye[i]) ? ini[i] : weather.eye[i]);
+    {
+        const bool own = weather.eye[i] != 0 && std::isfinite(weather.eye[i]);
+        look.eye[i] = Short(own ? weather.eye[i] : i == SKY_BRIGHTNESS ? settings.skyBrightness : ini[i]);
+    }
+    look.eye[GLOW_ROUNDS] = std::trunc(look.eye[GLOW_ROUNDS]);
+    look.brightness = settings.brightLight ? look.eye[SKY_BRIGHTNESS] : 1;
     return look;
 }
 
@@ -108,10 +121,11 @@ Look Mixed(const Look& from, const Look& to, float share) noexcept
         for (std::size_t c = 0; c < 3; ++c)
             look.colours[i][c] = Between(from.colours[i][c], to.colours[i][c], s);
     for (float Look::*const one : {&Look::fogNear, &Look::fogFar, &Look::wind, &Look::lowerCloudSpeed,
-                                   &Look::upperCloudSpeed, &Look::glare, &Look::sunHarm})
+                                   &Look::upperCloudSpeed, &Look::glare, &Look::sunHarm, &Look::brightness})
         look.*one = Between(from.*one, to.*one, s);
     for (std::size_t i = 0; i < look.eye.size(); ++i)
         look.eye[i] = Between(from.eye[i], to.eye[i], s);
+    look.eye[GLOW_ROUNDS] = std::trunc(look.eye[GLOW_ROUNDS]);
     return look;
 }
 
@@ -139,12 +153,13 @@ Fog FogOfRoom(float fogNear, float fogFar, const Settings& settings) noexcept
     return {Short(good ? fogNear : settings.roomFogBegins * static_cast<double>(far)), Short(far)};
 }
 
-Fog FogDrawnIn(const Fog& fog, float sight) noexcept
+Fog FogDrawnIn(const Fog& fog, float sight, const Settings& settings) noexcept
 {
     if (!(sight > 0) || !(fog.fogFar > sight))
         return fog;
-    // The beginning comes nearer as much, so that there is fog still. [own]
-    return {fog.fogNear > 0 ? Short(static_cast<double>(fog.fogNear) * sight / fog.fogFar) : fog.fogNear, sight};
+    const double near = Held(settings.nearestDrawn, 0, sight);
+    const double share = Share((static_cast<double>(fog.fogFar) - sight) / (fog.fogFar - near));
+    return {Between(fog.fogNear, near, share), sight};
 }
 
 UnderWater FogUnderWater(const float (&shallow)[3], const float (&deep)[3], float depth, const float (*sunlight)[3],
@@ -182,9 +197,9 @@ SunNow SunAt(double hour, const Climate& climate, const Settings& settings) noex
 
 float GlareScale(float scale, bool hidden, float seconds, const Settings& settings) noexcept
 {
-    const double least = Share(settings.glareLeast);
     const double step = Held(static_cast<double>(settings.glareChanges) * seconds, 0, 1);
-    return Short(Held(scale + (hidden ? -step : step), least, 1));
+    const double after = Share(scale + (hidden ? -step : step));
+    return hidden && after < settings.glareLeast ? 0 : Short(after);
 }
 
 MoonNow MoonAt(const Clock& clock, const Climate& climate, bool large, const Settings& settings) noexcept
@@ -201,9 +216,7 @@ MoonNow MoonAt(const Clock& clock, const Climate& climate, bool large, const Set
     moon.size = Short(own.size);
     moon.solid = Short(MoonSeen(angle, own));
     const double disc = MoonSeen(angle + Held(settings.discFadesEarlier, 0, 360), own);
-    // Never weaker than the stars, as long as the moon is there at all.
-    if (disc > 0 || moon.solid > 0)
-        moon.disc = std::max(Short(disc), StarsAt(clock.Hour(), climate, settings));
+    moon.disc = std::min(Short(disc), StarsAt(clock.Hour(), climate, settings));
     if (climate.daysPerPhase > 0)
         moon.phase = static_cast<int>(Round(days, 8.0 * climate.daysPerPhase) / climate.daysPerPhase);
     return moon;

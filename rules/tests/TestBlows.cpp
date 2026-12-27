@@ -91,8 +91,31 @@ TEST_CASE("rules blows: armour")
     CHECK_LIKE(ArmourRating(60, 30, false, false, GAME), 85);
     CHECK_LIKE(ArmourRating(60, 30, true, false, GAME), 30);
     CHECK_LIKE(ArmourRating(40, 0, false, true, GAME), 60);
-    CHECK_LIKE(ArmourRating(5, 0, false, true, GAME), 7.5);
-    CHECK_LIKE(ArmourRating(4, 0, false, true, GAME), 4);
+}
+// Tried in the game, with leather. [measured]
+TEST_CASE("rules blows: a master of light armour")
+{
+    using Worn = std::array<bool, PIECES>;
+    const Worn boots{0, 0, 0, 0, 1, 0}, more{0, 1, 0, 0, 1, 0}, none{}, helmet{1, 0, 0, 0, 0, 0},
+        shield{0, 0, 0, 0, 0, 1};
+    const auto rating =
+        [&](Step step, const Worn& light, const Worn& heavy, float pieces, float magic, const Settings& s)
+    { return ArmourRating(pieces, magic, false, IsLightMaster(step, light, heavy, s), s); };
+    CHECK_LIKE(rating(Step::Expert, boots, none, 1, 0, GAME), 1);
+    CHECK_LIKE(rating(Step::Master, boots, none, 2, 0, GAME), 3);
+    CHECK_LIKE(rating(Step::Master, boots, none, 2, -10, GAME), -7);
+    CHECK_LIKE(rating(Step::Expert, more, none, 6, 0, GAME), 6);
+    CHECK_LIKE(rating(Step::Master, more, none, 8, 0, GAME), 12);
+    CHECK_LIKE(rating(Step::Expert, more, helmet, 8, 0, GAME), 8);
+    CHECK_LIKE(rating(Step::Master, more, helmet, 10, 0, GAME), 10);
+    CHECK_LIKE(rating(Step::Master, more, shield, 10, 0, GAME), 10);
+    CHECK_LIKE(rating(Step::Master, none, none, 0, 20, GAME), 20);
+    Settings s;
+    s.blows.lightMasterFrom = 10;
+    CHECK_LIKE(rating(Step::Master, boots, none, 2, 0, s), 3);
+    s.blows.lightMasterFrom = 11;
+    CHECK_LIKE(rating(Step::Master, boots, none, 2, 0, s), 2);
+    CHECK_LIKE(rating(Step::Master, more, none, 8, 0, s), 12);
 }
 TEST_CASE("rules blows: a block")
 {
@@ -265,9 +288,16 @@ TEST_CASE("rules blows: which piece wears")
     CHECK(!HitPiece({}, 5, GAME));
     worn = {{false, true, false, true, false, false}};
     CHECK(HitPiece(worn, 40, GAME) == Piece::Hands); // From the legs to the next, not back.
-    CHECK_LIKE(WearOfArmour(Step::Novice, GAME), 1.5);
-    CHECK_LIKE(WearOfArmour(Step::Apprentice, GAME), 1);
-    CHECK_LIKE(WearOfArmour(Step::Journeyman, GAME), 0.5);
+    CHECK_LIKE(WearOfArmour(Step::Novice, false, GAME), 1.5);
+    CHECK_LIKE(WearOfArmour(Step::Apprentice, false, GAME), 1);
+    CHECK_LIKE(WearOfArmour(Step::Journeyman, false, GAME), 0.5);
+    Settings s;
+    s.blows.heavyWearNovice = 3;
+    s.blows.heavyWearJourneyman = 0.25f;
+    CHECK_LIKE(WearOfArmour(Step::Novice, true, s), 3);
+    CHECK_LIKE(WearOfArmour(Step::Apprentice, true, s), 1);
+    CHECK_LIKE(WearOfArmour(Step::Master, true, s), 0.25);
+    CHECK_LIKE(WearOfArmour(Step::Novice, false, s), 1.5);
     CHECK(ShieldWearsAsPiece(true, Step::Apprentice));
     CHECK(!ShieldWearsAsPiece(true, Step::Journeyman));
     CHECK(!ShieldWearsAsPiece(false, Step::Novice));
@@ -298,6 +328,13 @@ TEST_CASE("rules blows: staggering")
     CHECK(SpecialOf(true, BlowKind::Normal, Step::Master, 4, GAME) == Special::Stiff);
     CHECK(SpecialOf(true, BlowKind::Normal, Step::Master, 5, GAME) == Special::None);
     CHECK(SpecialOf(false, BlowKind::Normal, Step::Master, 0, GAME) == Special::None);
+    // One number for both: it shows when a mod makes them differ.
+    Settings mod;
+    mod.blows.thrownDown = 10;
+    CHECK(SpecialOf(true, BlowKind::Normal, Step::Master, 4, mod) == Special::Stiff);
+    CHECK(SpecialOf(true, BlowKind::Normal, Step::Master, 5, mod) == Special::ThrownDown);
+    CHECK(SpecialOf(true, BlowKind::Normal, Step::Master, 9, mod) == Special::ThrownDown);
+    CHECK(SpecialOf(true, BlowKind::Normal, Step::Master, 10, mod) == Special::None);
 }
 TEST_CASE("rules blows: a push")
 {

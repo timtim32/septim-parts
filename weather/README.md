@@ -9,7 +9,7 @@ from outside: the same dice give the same weather.
 - [BEHAVIOUR.md](BEHAVIOUR.md): what the part must do. Clear weather over a whole day, the change from clear to rain and back,
   and both moons were measured in the running game, and 6,778 of 6,780 numbers are as the page says. **The rest was only
   read**; each line says which.
-- [QUESTIONS.md](QUESTIONS.md): what is open, and what the part does meanwhile.
+- [QUESTIONS.md](QUESTIONS.md): nothing is open; our own choices.
 
 ## Use
 
@@ -53,7 +53,7 @@ Update(sky, clock.Hour(), almanac, dice, settings, true);
 | [Sky.h](include/septim/weather/Sky.h) | Which weather, the draw, the change, what scripts order, what a save keeps |
 | [Look.h](include/septim/weather/Look.h) | Colours, fog, sun, moons, stars, clouds |
 | [Falling.h](include/septim/weather/Falling.h) | Rain, snow, thunder, sounds, and the answers for whoever asks |
-| [Settings.h](include/septim/weather/Settings.h) | The numbers, 18 of them by their name in the game |
+| [Settings.h](include/septim/weather/Settings.h) | The numbers, 19 of them by their name in the game |
 
 - **Anybody may write `clock.values`** at any moment. The clock goes on from there. The global numbers of the game are
   the same six: copy them in and out.
@@ -62,8 +62,10 @@ Update(sky, clock.Hour(), almanac, dice, settings, true);
 - **The light at night** runs back from west to east, as in the old look. `SunNow::light` is the one place for another
   choice.
 - **To the part [sky](../sky)** go `look.colours[NEAR_HORIZON]`, `[LOW]` and `[HIGH]`, the tints of clouds, sun and
-  stars, `sky.share` as the share of the second picture, and `CloudsMoved` as what is added to the picture place. The
-  brightness that it asks for has no name in BEHAVIOUR.md: question 1.
+  stars, `sky.share` as the share of the second picture, and `CloudsMoved` as what is added to the picture place.
+  `look.brightness` is the brightness that it asks for, for all but the stars. It is 1 without bright light:
+  `Settings::brightLight`.
+- **Water** that is another one at night goes by `WaterOfDay`, which has other hours than the colours and the fog.
 - **Rooms:** light and fog of an ordinary room are its own: `FogOfRoom`. The weather goes on meanwhile.
 - **Not here:** whether time passes at all, which the caller knows; the light through windows; where the light of a room
   comes from.
@@ -77,7 +79,7 @@ Update(sky, clock.Hour(), almanac, dice, settings, true);
 | The weathers of other regions are not in a save: `SavedSky` | A flash also while the weather changes: `Go` |
 | The part of an hour of a long journey is lost: `Clock::Travel` | As much thunder with few pictures: `Go` |
 | Shade does not help a vampire: `SunHarm` | Rarity 0 is never, and an hour at speed 0 is an hour |
-| At night the light runs back: `SunAt` | |
+| At night the light runs back: `SunAt` | The brightness of the sky goes evenly in a change: `Mixed` |
 
 ## Checked
 

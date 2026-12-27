@@ -94,8 +94,8 @@ void AskAll(Odd& o, const Settings& s)
     MagickaByLevel(o.I(), s);
     AttributeCase a;
     a.ofRace = o.I(), a.level = o.I(), a.mainSkills = o.I(), a.otherSkills = o.I(), a.first = o.B();
-    Fine(AttributeByLevel(a, s));
-    Fine(SkillByLevel(o.I(), o.B(), o.B(), o.I(), s));
+    AttributeByLevel(a, s);
+    SkillByLevel(o.I(), o.B(), o.B(), o.I(), s);
     Fine(FatigueBack(o.I(), s));
     Fine(MagickaBack(o.I(), o.F(), false, false, s));
     Fine(AfterHours(o.Of<Passing>(2), o.F(), s).seconds);
@@ -112,6 +112,9 @@ void AskAll(Odd& o, const Settings& s)
     for (int i = 0; i < 3; ++i)
         Count(r, o.Next() % 10, o.B(), s);
     TakeLevel(r);
+    WayCounts ways{1, 2, 3};
+    CountWay(ways, o.Of<ClassKind>(3));
+    TakeLevel(ways, s);
     MoreFor(o.Next(), s);
     AfterRise(o.I(), o.Next(), s);
     Fine(HealthOfLevel(o.F(), o.I(), s));
@@ -144,6 +147,7 @@ void AskAll(Odd& o, const Settings& s)
     k.watcherSneak = o.F(), k.watcherBlind = o.F(), k.sneak = o.F(), k.light = o.F(), k.boots = o.F();
     k.chameleon = o.F(), k.distance = o.F(), k.watcherHasNightEye = o.B(), k.moves = o.B(), k.runs = o.B();
     k.sneaks = o.B(), k.attacks = o.B(), k.freeSight = o.B(), k.outside = o.B(), k.watcherSleeps = o.B();
+    k.stole = o.F();
     Seen(k, s);
     // Liking.
     Acquaintance q;
@@ -186,7 +190,8 @@ void AskAll(Odd& o, const Settings& s)
     Fine(DifficultyFactor(o.F(), s));
     Fine(WithDifficulty(o.F(), o.Of<Hurt>(3), o.F(), s));
     HitPiece({{o.B(), o.B(), o.B(), o.B(), o.B(), o.B()}}, o.I(), s);
-    Fine(WearOfArmour(o.S(), s));
+    Fine(WearOfArmour(o.S(), o.B(), s));
+    IsLightMaster(o.S(), {o.B(), o.B()}, {}, s);
     Fine(StaggerChance(o.F(), o.F(), o.F(), s));
     Staggers(o.F(), o.I());
     SpecialOf(o.B(), o.Of<BlowKind>(6), o.S(), o.I(), s);
@@ -234,8 +239,11 @@ TEST_CASE("rules: settings that do nothing in the game do something when they ch
     CHECK_EQ(WishToFight(20, 20, 0, {}, s), 15);
     s.liking.fightFriend = 2;
     CHECK_EQ(WishToFight(20, 20, 0, 30, s), 50);
-    s.liking.bribe = 2;
-    CHECK_EQ(BribeGives(50, 50, 40, 40, s), 32);
+    s.liking.bribeScale = 2; // What it costs, and not what it gives.
+    CHECK_EQ(BribeCost(1, 1, 5, 20, false, s), 19);
+    CHECK_EQ(BribeGives(50, 50, 40, 40, s), 13);
+    s.liking.horseGold = 300;
+    CHECK(CostsOf(Crime::StealHorse, 0, s).liking == -150);
     Acquaintance of;
     s.liking.personalityBase = 10;
     s.liking.othersPersonalityBase = 4;

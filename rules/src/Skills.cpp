@@ -57,6 +57,20 @@ Rises::Counts TakeLevel(Rises& rises)
     return oldest;
 }
 
+void CountWay(WayCounts& counts, ClassKind way)
+{
+    std::uint8_t& one = counts[static_cast<std::size_t>(way)];
+    one = one < 255 ? static_cast<std::uint8_t>(one + 1) : one;
+}
+void TakeLevel(WayCounts& counts, const Settings& settings)
+{
+    constexpr int TURNS = 4;
+    const int times = Whole(Held(settings.skills.stepsForLevel, 0, 255 * TURNS)); // Then nothing is left.
+    for (int i = 0; i < times; ++i)
+        if (const auto turn = static_cast<std::size_t>(i % TURNS); turn < counts.size() && counts[turn] > 0)
+            --counts[turn];
+}
+
 int MoreFor(std::uint32_t steps, const Settings& settings)
 {
     const auto& more = settings.skills.moreForSteps;

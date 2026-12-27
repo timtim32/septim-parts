@@ -28,3 +28,8 @@ the opposite order. It takes some minutes, nearly all of it for holding things a
     weather_files lands "<game>/Data"
     weather_files look "<game>/Data" 15F 38EEE 18
     weather_files days "<game>/Data" CA588 1000
+
+`person_files` works out the numbers of the persons in a main file by their level, with [rules](../../rules), and holds them against the numbers that
+the file has for them. With `--names` it says which ones are other ones.
+
+    person_files "<game>/Data/Oblivion.esm"

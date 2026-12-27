@@ -68,32 +68,46 @@ TEST_CASE("rules values: the pools of the player")
 }
 TEST_CASE("rules values: others, by their level")
 {
-    CHECK_EQ(HealthByLevel(50, 40, 1, false, ClassKind::Magic, GAME), 26);
-    CHECK_EQ(HealthByLevel(50, 40, 3, true, ClassKind::Combat, GAME), 53);
-    CHECK_EQ(HealthByLevel(50, 50, 4, false, ClassKind::Stealth, GAME), 66);
-    CHECK_EQ(HealthByLevel(75, 80, 20, true, ClassKind::Combat, GAME), 197);
-    CHECK_EQ(HealthByLevel(76, 80, 20, true, ClassKind::Combat, GAME), 198);
-    CHECK_EQ(HealthByLevel(50, 50, 3, false, ClassKind::Stealth, GAME), 52); // 62 × 0.85 is 52.7.
-    CHECK_EQ(HealthByLevel(51, 50, 3, false, ClassKind::Stealth, GAME), 52); // 50.5 is cut first.
+    CHECK_EQ(HealthByLevel(50, 40, 2, false, ClassKind::Magic, GAME), 26); // The page has one level less.
+    CHECK_EQ(HealthByLevel(50, 40, 1, false, ClassKind::Magic, GAME), 18);
+    CHECK_EQ(HealthByLevel(50, 40, -9, false, ClassKind::Magic, GAME), 18);
+    CHECK_EQ(HealthByLevel(50, 40, 4, true, ClassKind::Combat, GAME), 53);
+    CHECK_EQ(HealthByLevel(50, 50, 5, false, ClassKind::Stealth, GAME), 66);
+    CHECK_EQ(HealthByLevel(75, 80, 21, true, ClassKind::Combat, GAME), 197);
+    CHECK_EQ(HealthByLevel(76, 80, 21, true, ClassKind::Combat, GAME), 198);
+    CHECK_EQ(HealthByLevel(50, 50, 4, false, ClassKind::Stealth, GAME), 52); // 62 × 0.85 is 52.7.
+    CHECK_EQ(HealthByLevel(51, 50, 4, false, ClassKind::Stealth, GAME), 52); // 50.5 is cut first.
     CHECK_EQ(MagickaByLevel(41, GAME), 102);
     CHECK_EQ(MagickaByLevel(42, GAME), 105);
 
     AttributeCase attribute;
-    attribute.level = 10;
-    CHECK_LIKE(AttributeByLevel(attribute, GAME), 40);
+    attribute.level = 11;
+    CHECK_EQ(AttributeByLevel(attribute, GAME), 40);
     attribute.first = true;
-    CHECK_LIKE(AttributeByLevel(attribute, GAME), 45);
+    CHECK_EQ(AttributeByLevel(attribute, GAME), 45);
     attribute.mainSkills = 2;
     attribute.otherSkills = 1;
-    CHECK_LIKE(AttributeByLevel(attribute, GAME), 67);
+    CHECK_EQ(AttributeByLevel(attribute, GAME), 67);
     attribute.second = true;
-    CHECK_LIKE(AttributeByLevel(attribute, GAME), 72);
-    attribute.level = 23;
-    CHECK_LIKE(AttributeByLevel(attribute, GAME), 100);
-    CHECK_LIKE(SkillByLevel(10, true, false, 0, GAME), 35);
-    CHECK_LIKE(SkillByLevel(10, false, false, 5, GAME), 11);
-    CHECK_LIKE(SkillByLevel(10, true, true, 10, GAME), 55);
-    CHECK_LIKE(SkillByLevel(60, true, true, 10, GAME), 100);
+    CHECK_EQ(AttributeByLevel(attribute, GAME), 72);
+    attribute.level = 24;
+    CHECK_EQ(AttributeByLevel(attribute, GAME), 100);
+    CHECK_EQ(SkillByLevel(11, true, false, 0, GAME), 35);
+    CHECK_EQ(SkillByLevel(11, false, false, 5, GAME), 11);
+    CHECK_EQ(SkillByLevel(11, true, true, 10, GAME), 55);
+    CHECK_EQ(SkillByLevel(60, true, true, 10, GAME), 100);
+    CHECK_EQ(SkillByLevel(1, true, false, 0, GAME), 25); // Nothing from the first level.
+    // To the nearest, and a half to the even number.
+    CHECK_EQ(SkillByLevel(6, false, false, 0, GAME), 6);  // 5.5
+    CHECK_EQ(SkillByLevel(16, false, false, 0, GAME), 6); // 6.5
+    CHECK_EQ(SkillByLevel(26, false, false, 0, GAME), 8); // 7.5
+    CHECK_EQ(SkillByLevel(15, false, false, 0, GAME), 6); // 6.4
+    AttributeCase other;
+    other.otherSkills = 1;
+    other.level = 4;
+    CHECK_EQ(AttributeByLevel(other, GAME), 41); // 40.6
+    other.level = 3;
+    CHECK_EQ(AttributeByLevel(other, GAME), 40); // 40.4
 }
 TEST_CASE("rules values: getting it back")
 {
