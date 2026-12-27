@@ -228,6 +228,25 @@ One row per source file. "Contact" is any earlier contact of the author with the
 | `rules/tests/TestStrange.cpp` | timtim32, with Claude, session `animation-things-and-movers` | Own | None |
 | `rules/tests/TestValues.cpp` | timtim32, with Claude, session `animation-things-and-movers` | `rules/BEHAVIOUR.md`, own | None |
 | `rules/tests/TestWalking.cpp` | timtim32, with Claude, session `animation-things-and-movers` | `rules/BEHAVIOUR.md`, own | None |
+| `weather/include/septim/weather/Clock.h` | timtim32, with Claude, session `animation-things-and-movers` | `weather/BEHAVIOUR.md` | None |
+| `weather/include/septim/weather/Falling.h` | timtim32, with Claude, session `animation-things-and-movers` | `weather/BEHAVIOUR.md` | None |
+| `weather/include/septim/weather/Look.h` | timtim32, with Claude, session `animation-things-and-movers` | `weather/BEHAVIOUR.md` | None |
+| `weather/include/septim/weather/Settings.h` | timtim32, with Claude, session `animation-things-and-movers` | `weather/BEHAVIOUR.md` | None |
+| `weather/include/septim/weather/Sky.h` | timtim32, with Claude, session `animation-things-and-movers` | `weather/BEHAVIOUR.md` | None |
+| `weather/include/septim/weather/Weather.h` | timtim32, with Claude, session `animation-things-and-movers` | `weather/BEHAVIOUR.md` | None |
+| `weather/src/Clock.cpp` | timtim32, with Claude, session `animation-things-and-movers` | `weather/BEHAVIOUR.md` | None |
+| `weather/src/Falling.cpp` | timtim32, with Claude, session `animation-things-and-movers` | `weather/BEHAVIOUR.md` | None |
+| `weather/src/Look.cpp` | timtim32, with Claude, session `animation-things-and-movers` | `weather/BEHAVIOUR.md` | None |
+| `weather/src/Settings.cpp` | timtim32, with Claude, session `animation-things-and-movers` | `weather/BEHAVIOUR.md` | None |
+| `weather/src/Sky.cpp` | timtim32, with Claude, session `animation-things-and-movers` | `weather/BEHAVIOUR.md` | None |
+| `weather/src/Sums.h` | timtim32, with Claude, session `animation-things-and-movers` | Own | None |
+| `weather/src/Weather.cpp` | timtim32, with Claude, session `animation-things-and-movers` | `weather/BEHAVIOUR.md` | None |
+| `weather/tests/Made.h` | timtim32, with Claude, session `animation-things-and-movers` | Own | None |
+| `weather/tests/TestClock.cpp` | timtim32, with Claude, session `animation-things-and-movers` | `weather/BEHAVIOUR.md`, own | None |
+| `weather/tests/TestFalling.cpp` | timtim32, with Claude, session `animation-things-and-movers` | `weather/BEHAVIOUR.md`, own | None |
+| `weather/tests/TestLook.cpp` | timtim32, with Claude, session `animation-things-and-movers` | `weather/BEHAVIOUR.md`, own | None |
+| `weather/tests/TestSky.cpp` | timtim32, with Claude, session `animation-things-and-movers` | `weather/BEHAVIOUR.md`, own | None |
+| `weather/tests/TestStrange.cpp` | timtim32, with Claude, session `animation-things-and-movers` | Own | None |
 | `core/include/septim/core/Numbers.h` | timtim32, with Claude, session in `~/Projects/septim-parts` | `core/BEHAVIOUR.md`; the order of the sums was found by trying against measured answers | None |
 | `core/include/septim/core/Points.h` | timtim32, with Claude, session in `~/Projects/septim-parts` | `core/BEHAVIOUR.md`; the order of the sums was found by trying against measured answers | None |
 | `core/include/septim/core/Matrix.h` | timtim32, with Claude, session in `~/Projects/septim-parts` | `core/BEHAVIOUR.md`; the order of the sums was found by trying against measured answers | None |
