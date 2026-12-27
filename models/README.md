@@ -76,6 +76,8 @@ The bytes are not needed after reading. Any number of threads can read files at 
   green of the bump pictures counts that way too. See [FORMAT.md](FORMAT.md#pictures-and-the-way-they-lie).
 - **Ways that are not in the file** are worked out from the corners: 3,666 of 35,330 shapes. Held against the lists of the
   other shapes, 88 of 100 corners come within 26 degrees in both ways. How the game works them out is not known here.
+- **`PlacesOf` and not `FindPlaced`** for what a model can have several of: a bowl with three candles has three nodes `FlameNode0`. `[file]`
+  `MarksOf` says whether the game hangs flames on them.
 - Tried on the 8,026 files of the game's main archive that are read: every shape gives its triangles, and all but 382 their
   ways. Those have no normals or no places in a picture. `[file]`
 

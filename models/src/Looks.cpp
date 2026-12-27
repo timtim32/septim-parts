@@ -11,7 +11,6 @@ namespace septim::models
 namespace
 {
 constexpr std::uint16_t HIDDEN = 1;
-constexpr std::uint32_t HAS_EDITOR_MARKER = 1 << 5; // Of the number BSX.
 constexpr Text TANGENTS = "Tangent space (binormal & tangent vectors)";
 
 template <class T> void Take(const Model& model, Link link, const T*& to)
@@ -48,16 +47,6 @@ template <class F> void Walk(const Model& model, F f)
                        TakeLooks(model, placed, look);
                        return f(placed, place, look);
                    });
-}
-
-bool HasEditorMarker(const Model& model)
-{
-    for (const Link root : model.roots)
-        if (const Named* named = model.Get<Named>(root))
-            for (const LinkTo<ExtraData> link : named->extraData)
-                if (const auto* number = model.Get<NumberExtra>(link); number && number->name == "BSX")
-                    return (number->value & HAS_EDITOR_MARKER) != 0;
-    return false;
 }
 
 std::size_t PointsOf(const ShapeData& data)
@@ -142,7 +131,7 @@ Mixing MixingOf(const AlphaProperty* alpha)
 
 std::vector<PlacedShape> ShapesOf(const Model& model, const ShapesWanted& wanted)
 {
-    const bool leaveMarker = !wanted.forEditor && HasEditorMarker(model);
+    const bool leaveMarker = !wanted.forEditor && (MarksOf(model) & MARK_EDITOR_MARKER) != 0;
     std::vector<PlacedShape> shapes;
     Walk(model,
          [&](const Placed& placed, const Transform& place, const Look& look)
@@ -172,6 +161,29 @@ const Placed* FindPlaced(const Model& model, Text name, Transform& place)
              return !found;
          });
     return found;
+}
+
+std::vector<Transform> PlacesOf(const Model& model, Text name)
+{
+    std::vector<Transform> places;
+    Walk(model,
+         [&](const Placed& placed, const Transform& there, const Look&)
+         {
+             if (placed.name == name)
+                 places.push_back(there);
+             return true;
+         });
+    return places;
+}
+
+std::uint32_t MarksOf(const Model& model)
+{
+    for (const Link root : model.roots)
+        if (const Named* named = model.Get<Named>(root))
+            for (const LinkTo<ExtraData> link : named->extraData)
+                if (const auto* number = model.Get<NumberExtra>(link); number && number->name == "BSX")
+                    return number->value;
+    return 0;
 }
 
 bool WaysOf(const Model& model, const PlacedShape& shape, Directions& ways)

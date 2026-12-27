@@ -91,6 +91,23 @@ TEST_CASE("models looks: places and properties come from the nodes above")
     CHECK(FindPlaced(*model, "Second", place) == nullptr);
 }
 
+TEST_CASE("models looks: all places with one name, and the marks of a model")
+{
+    Hand hand;
+    hand.Start({"NiNode", "BSXFlags"}, {0, 1, 0, 0, 0});
+    hand.S("root").I(1).I(1).I(-1).W(14).Unmoved().I(0).I(-1).I(2).I(2).I(3).I(0);
+    hand.S("BSX").I(0x13);
+    hand.SmallNode("FlameNode0", {4}).SmallNode("FlameNode1", {}).SmallNode("FlameNode0", {});
+    hand.I(1).I(0);
+    const auto model = Read(hand);
+    REQUIRE(model != nullptr);
+    CHECK_EQ(PlacesOf(*model, "FlameNode0").size(), 2u); // Also the one that hangs under another one.
+    CHECK_EQ(PlacesOf(*model, "FlameNode1").size(), 1u);
+    CHECK(PlacesOf(*model, "FlameNode").empty());
+    CHECK_EQ(MarksOf(*model), 0x13u);
+    CHECK((MarksOf(*model) & MARK_FLAMES) != 0 && (MarksOf(*model) & MARK_EDITOR_MARKER) == 0);
+}
+
 TEST_CASE("models looks: what is not to be seen")
 {
     const auto count = [](int bsx, const ShapesWanted& wanted)

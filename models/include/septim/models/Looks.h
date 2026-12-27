@@ -106,6 +106,20 @@ std::vector<PlacedShape> ShapesOf(const Model& model, const ShapesWanted& wanted
 
 // The first node or shape with exactly this name, and where it stands in the model. Null without one.
 const Placed* FindPlaced(const Model& model, Text name, Transform& place);
+// Where all of them stand, in the order of the file. A bowl with three candles has three nodes for a flame, with one
+// name.
+std::vector<Transform> PlacesOf(const Model& model, Text name);
+
+// ---- What a model says of itself ----
+
+// The number BSX of its root, bits put together; 0 without one. Those that are known here:
+enum ModelMark : std::uint32_t
+{
+    MARK_MOVES = 0x1,         // Something in it moves by itself. Without it a flame stands still.
+    MARK_FLAMES = 0x10,       // The game hangs flames on its nodes FlameNode0 and so on.
+    MARK_EDITOR_MARKER = 0x20 // What stands under a node EditorMarker is for the editor.
+};
+std::uint32_t MarksOf(const Model& model);
 
 // ---- What the graphics card wants ----
 
