@@ -569,6 +569,35 @@ One row per source file. "Contact" is any earlier contact of the author with the
 | `faces/tests/TestDamage.cpp` | timtim32, with Claude, session `tree-part` | Own | None |
 | `faces/tests/TestFaces.cpp` | timtim32, with Claude, session `tree-part` | Own; what it expects follows from `faces/BEHAVIOUR.md` | None |
 | `faces/tools/FacesCompare.cpp` | timtim32, with Claude, session `tree-part` | Own; SHA-256 after FIPS 180-4; the layout of the measurements of the describing side | None |
+| `controls/include/septim/controls/Actions.h` | timtim32, with Claude, session `animation-things-and-movers` | `controls/BEHAVIOUR.md` | None |
+| `controls/include/septim/controls/Choose.h` | timtim32, with Claude, session `animation-things-and-movers` | `controls/BEHAVIOUR.md` | None |
+| `controls/include/septim/controls/Controls.h` | timtim32, with Claude, session `animation-things-and-movers` | `controls/BEHAVIOUR.md` | None |
+| `controls/include/septim/controls/Holds.h` | timtim32, with Claude, session `animation-things-and-movers` | `controls/BEHAVIOUR.md` | None |
+| `controls/include/septim/controls/Look.h` | timtim32, with Claude, session `animation-things-and-movers` | `controls/BEHAVIOUR.md` | None |
+| `controls/include/septim/controls/Pads.h` | timtim32, with Claude, session `animation-things-and-movers` | `controls/BEHAVIOUR.md` | None |
+| `controls/include/septim/controls/Settings.h` | timtim32, with Claude, session `animation-things-and-movers` | `controls/BEHAVIOUR.md` | None |
+| `controls/include/septim/controls/Strokes.h` | timtim32, with Claude, session `animation-things-and-movers` | `controls/BEHAVIOUR.md` | None |
+| `controls/include/septim/controls/Walk.h` | timtim32, with Claude, session `animation-things-and-movers` | `controls/BEHAVIOUR.md` | None |
+| `controls/include/septim/controls/When.h` | timtim32, with Claude, session `animation-things-and-movers` | `controls/BEHAVIOUR.md` | None |
+| `controls/src/Actions.cpp` | timtim32, with Claude, session `animation-things-and-movers` | `controls/BEHAVIOUR.md` | None |
+| `controls/src/Choose.cpp` | timtim32, with Claude, session `animation-things-and-movers` | `controls/BEHAVIOUR.md` | None |
+| `controls/src/Controls.cpp` | timtim32, with Claude, session `animation-things-and-movers` | `controls/BEHAVIOUR.md` | None |
+| `controls/src/Holds.cpp` | timtim32, with Claude, session `animation-things-and-movers` | `controls/BEHAVIOUR.md` | None |
+| `controls/src/Look.cpp` | timtim32, with Claude, session `animation-things-and-movers` | `controls/BEHAVIOUR.md` | None |
+| `controls/src/Pads.cpp` | timtim32, with Claude, session `animation-things-and-movers` | `controls/BEHAVIOUR.md` | None |
+| `controls/src/Settings.cpp` | timtim32, with Claude, session `animation-things-and-movers` | `controls/BEHAVIOUR.md` | None |
+| `controls/src/Strokes.cpp` | timtim32, with Claude, session `animation-things-and-movers` | `controls/BEHAVIOUR.md` | None |
+| `controls/src/Sums.h` | timtim32, with Claude, session `animation-things-and-movers` | Own | None |
+| `controls/src/Walk.cpp` | timtim32, with Claude, session `animation-things-and-movers` | `controls/BEHAVIOUR.md` | None |
+| `controls/src/When.cpp` | timtim32, with Claude, session `animation-things-and-movers` | `controls/BEHAVIOUR.md` | None |
+| `controls/tests/Made.h` | timtim32, with Claude, session `animation-things-and-movers` | Own | None |
+| `controls/tests/TestControls.cpp` | timtim32, with Claude, session `animation-things-and-movers` | `controls/BEHAVIOUR.md`, own | None |
+| `controls/tests/TestHolds.cpp` | timtim32, with Claude, session `animation-things-and-movers` | `controls/BEHAVIOUR.md`, own | None |
+| `controls/tests/TestLayout.cpp` | timtim32, with Claude, session `animation-things-and-movers` | `controls/BEHAVIOUR.md`, own | None |
+| `controls/tests/TestLook.cpp` | timtim32, with Claude, session `animation-things-and-movers` | `controls/BEHAVIOUR.md`, own | None |
+| `controls/tests/TestStrange.cpp` | timtim32, with Claude, session `animation-things-and-movers` | Own | None |
+| `controls/tests/TestStrokes.cpp` | timtim32, with Claude, session `animation-things-and-movers` | `controls/BEHAVIOUR.md`, own | None |
+| `controls/tests/TestWalk.cpp` | timtim32, with Claude, session `animation-things-and-movers` | `controls/BEHAVIOUR.md`, own | None |
 
 **ByroRedux and the tree files.** `trees/` rests on the notes and the tag table in `crates/spt` of
 [ByroRedux](https://github.com/matiaszanolli/ByroRedux), as they were on 2026-11-18, commit

@@ -33,6 +33,7 @@ Everything here can be used under the [MIT licence](LICENSE), in Septim or anywh
 | [walking](walking) | Moves persons through the world, on Jolt Physics | Built, not yet used by the game |
 | [bodies](bodies) | Loose things that fall, slide and roll, on Jolt Physics | Started: loose bodies of every shape; not yet used by the game |
 | [faces](faces) | Reads the files of faces and works out the shape, the colour picture and the movements of a head | Built, not yet used by the game |
+| [controls](controls) | From keys, mouse and pad to actions, turning and walking, and the lines of the `ini` for them | Built from a page of which only the settings are held against the running game; not yet used by the game |
 | common | What more than one part needs, such as shaders for light and bones, unpacking, and the test helper | Started |
 
 ## How a part is made
