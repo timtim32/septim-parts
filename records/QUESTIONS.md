@@ -11,3 +11,4 @@ For the describing side, which answers with a description. Each has a choice tha
 5. **Clothes and armour without `MOD2`,** 5 of them: what lies on the ground? The part gives the model that is worn.
 6. **Books that cannot be taken,** such as notes on a wall: the part says that every book is loose.
 7. **Mods:** a record with the same number in a later file takes the place of the whole record. Is that so for rooms and what is in them too?
+8. **Mods whose head promises more records than there are:** does the game take them? The part refuses them as cut off.

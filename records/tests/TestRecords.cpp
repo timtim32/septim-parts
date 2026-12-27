@@ -195,28 +195,25 @@ TEST_CASE("records: what things are")
     CHECK_EQ(error, "no record 2457");
 }
 
-TEST_CASE("records: a file cut off is refused, or ends between two groups")
+TEST_CASE("records: a file cut off anywhere is refused")
 {
     const Bytes bytes = maderecords::Small();
-    int whole = 0;
     // The long field takes most of the file: past it in larger steps.
     for (std::size_t n = 0; n < bytes.size(); n += n > 2000 && n + 3000 < bytes.size() ? 97 : 1)
     {
         const Bytes less(bytes.begin(), bytes.begin() + static_cast<std::ptrdiff_t>(n));
         std::string error;
-        const auto records = Open(less, error);
-        if ((records == nullptr) == error.empty())
+        if (Open(less, error) != nullptr || error.empty())
             CHECK_EQ(n, bytes.size());
-        if (records == nullptr)
-            continue;
-        // Then fewer were found than the head promised.
-        ++whole;
-        std::uint32_t seen = records->Groups();
-        for (const Counted& one : records->Kinds())
-            seen += one.count;
-        CHECK(seen - 1 < records->Promised());
     }
-    CHECK(whole <= 9);
+    // Between two groups only the count in the head tells.
+    using namespace maderecords;
+    std::string error;
+    const Bytes group = Group(0, 0, {Record("STAT", 1, {})});
+    CHECK(Open(Join({HeadOf(4), group, group}), error) != nullptr);
+    CHECK(Open(Join({HeadOf(4), group}), error) == nullptr);
+    CHECK(error.find("the file ends before all records that its head promises") != std::string::npos);
+    CHECK(Open(Join({HeadOf(1), group}), error) != nullptr); // More than promised does no harm.
 }
 
 TEST_CASE("records: any byte changed gives an answer")

@@ -183,7 +183,7 @@ public:
     // them.
     const std::vector<Counted>& Kinds() const noexcept { return kinds; }
     std::uint32_t Groups() const noexcept { return groups; }
-    // How many records and groups the file says it has, without the head. A walk that saw everything found as many.
+    // How many records and groups the file says it has, without the head. Open refuses a file with fewer.
     std::uint32_t Promised() const noexcept { return promised; }
 
     const std::vector<RoomPlace>& Rooms() const noexcept { return rooms; }

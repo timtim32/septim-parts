@@ -32,8 +32,7 @@ for (const Thing& thing : room.things)
 
 - **`Open` walks the whole file once** and keeps where everything is. Rooms and bases are read from the source when you ask, by any number of
   threads.
-- **Was everything seen?** The sum of `Kinds`, less one for the head, and `Groups` is `Promised`. A file that was cut off exactly between two groups
-  shows only there. Mods may have it wrong, so the part does not refuse for it.
+- **A file with fewer records and groups than its head says** was cut off, and is refused. More of them does no harm.
 - **The turn** is around z first, then y, then x, and each the other way round.
 - **Outside,** things that are always there hang in one room of the whole world, and the rest in squares. `RoomOf` gives the one in which the
   file has the thing, so for most doors to outside that is the room of the world and not the square.
