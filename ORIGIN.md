@@ -199,6 +199,8 @@ One row per source file. "Contact" is any earlier contact of the author with the
 | `moving-models/tests/Made.h` | timtim32, with Claude, session `animation-things-and-movers` | Own | None |
 | `moving-models/tests/TestMoving.cpp` | timtim32, with Claude, session `animation-things-and-movers` | Own | None |
 | `tools/files/MovingFiles.cpp` | timtim32, with Claude, session `animation-things-and-movers` | Own | None |
+| `tools/files/WeatherFiles.cpp` | timtim32, with Claude, session `animation-things-and-movers` | Own | None |
+| `tools/files/WeatherOf.h` | timtim32, with Claude, session `animation-things-and-movers` | Own | None |
 | `rules/include/septim/rules/Blows.h` | timtim32, with Claude, session `animation-things-and-movers` | `rules/BEHAVIOUR.md` | None |
 | `rules/include/septim/rules/Liking.h` | timtim32, with Claude, session `animation-things-and-movers` | `rules/BEHAVIOUR.md` | None |
 | `rules/include/septim/rules/Prices.h` | timtim32, with Claude, session `animation-things-and-movers` | `rules/BEHAVIOUR.md` | None |

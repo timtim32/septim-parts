@@ -7,3 +7,7 @@ target_link_libraries(game_files PRIVATE septim_archives septim_core septim_reco
 # moving_files: tries moving-models on every model and animation in such archives.
 add_executable(moving_files MovingFiles.cpp)
 target_link_libraries(moving_files PRIVATE septim_archives septim_core septim_moving_models Threads::Threads)
+
+# weather_files: tries weather, and the weathers of records, on such a game.
+add_executable(weather_files WeatherFiles.cpp)
+target_link_libraries(weather_files PRIVATE septim_core septim_records septim_weather Threads::Threads)
