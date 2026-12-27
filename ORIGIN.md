@@ -198,6 +198,7 @@ One row per source file. "Contact" is any earlier contact of the author with the
 | `moving-models/src/Tracks.cpp` | timtim32, with Claude, session `animation-things-and-movers` | `models/FORMAT.md`, `animation/BEHAVIOUR.md`; measured on the game's files | None |
 | `moving-models/tests/Made.h` | timtim32, with Claude, session `animation-things-and-movers` | Own | None |
 | `moving-models/tests/TestMoving.cpp` | timtim32, with Claude, session `animation-things-and-movers` | Own | None |
+| `tools/files/MovingFiles.cpp` | timtim32, with Claude, session `animation-things-and-movers` | Own | None |
 | `core/include/septim/core/Numbers.h` | timtim32, with Claude, session in `~/Projects/septim-parts` | `core/BEHAVIOUR.md`; the order of the sums was found by trying against measured answers | None |
 | `core/include/septim/core/Points.h` | timtim32, with Claude, session in `~/Projects/septim-parts` | `core/BEHAVIOUR.md`; the order of the sums was found by trying against measured answers | None |
 | `core/include/septim/core/Matrix.h` | timtim32, with Claude, session in `~/Projects/septim-parts` | `core/BEHAVIOUR.md`; the order of the sums was found by trying against measured answers | None |

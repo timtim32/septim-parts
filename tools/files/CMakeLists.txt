@@ -3,3 +3,7 @@
 find_package(Threads REQUIRED)
 add_executable(game_files GameFiles.cpp)
 target_link_libraries(game_files PRIVATE septim_archives septim_core septim_records Threads::Threads)
+
+# moving_files: tries moving-models on every model and animation in such archives.
+add_executable(moving_files MovingFiles.cpp)
+target_link_libraries(moving_files PRIVATE septim_archives septim_core septim_moving_models Threads::Threads)
