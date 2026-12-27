@@ -363,3 +363,192 @@ TEST_CASE("a flat floor of triangles has no edges, and from the back a face stop
             CHECK(std::abs(way.back().z - ON) < 0.01f);
         }
 }
+
+namespace
+{
+// What is a front in a place of `bodies`, for the walking part.
+class FrontsOf final : public walking::Fronts
+{
+public:
+    explicit FrontsOf(const bodies::World& its) : world(its) {}
+    walking::Vec FrontOf(const JPH::Body& body, const JPH::SubShapeID& triangle) const override
+    {
+        const bodies::Vec front = world.FrontOf(body, triangle);
+        return {front.x, front.y, front.z};
+    }
+
+private:
+    const bodies::World& world;
+};
+
+// What is told of the fronts of the triangles: nothing at all, that both sides are one, the side that the order of the
+// corners gives, or just up, as for the ground.
+enum class Told
+{
+    Nothing,
+    Both,
+    Side,
+    Up,
+};
+
+struct Skin
+{
+    std::vector<Triangle> triangles;
+    Told told = Told::Side;
+};
+
+// A world of `bodies` in which each skin is a body, and the way of who is set down there and asks nothing.
+struct Skins
+{
+    explicit Skins(const std::vector<Skin>& skins) : fronts(world)
+    {
+        for (const Skin& skin : skins)
+        {
+            bodies::Piece mesh;
+            mesh.kind = bodies::Piece::Kind::Mesh;
+            for (const Triangle& t : skin.triangles)
+            {
+                for (const walking::Vec& at : t)
+                {
+                    mesh.corners.push_back(static_cast<std::uint32_t>(mesh.points.size()));
+                    mesh.points.push_back({at.x, at.y, at.z});
+                }
+                const walking::Vec a{t[1].x - t[0].x, t[1].y - t[0].y, t[1].z - t[0].z};
+                const walking::Vec b{t[2].x - t[0].x, t[2].y - t[0].y, t[2].z - t[0].z};
+                if (skin.told == Told::Side)
+                    mesh.fronts.push_back({a.y * b.z - a.z * b.y, a.z * b.x - a.x * b.z, a.x * b.y - a.y * b.x});
+                else if (skin.told != Told::Nothing)
+                    mesh.fronts.push_back({0, 0, skin.told == Told::Up ? 1.0f : 0.0f});
+            }
+            bodies::Body body;
+            body.shape = bodies::Shape::Make({mesh}, bodies::Shape::For::Still);
+            CHECK(static_cast<bool>(world.Add(body)));
+        }
+        around.query = &world.Physics().GetNarrowPhaseQuery();
+        around.bodies = &world.Physics().GetBodyLockInterface();
+        around.fronts = &fronts;
+    }
+    walking::Vec After(walking::Person& person, float seconds, walking::Vec speed = {}) const
+    {
+        for (float time = 0; time < seconds; time += FRAME)
+            person.Step(around, Goes(speed), FRAME);
+        return person.Now().place;
+    }
+
+    bodies::World world;
+    FrontsOf fronts;
+    walking::World around;
+};
+
+// A bare skin, open below, with its front outside.
+std::vector<Triangle> Rock(float radius, float height)
+{
+    const float out[] = {0.9f * radius, radius, 0.6f * radius}, up[] = {0, height / 2, height};
+    const auto corner = [&](int ring, int i)
+    {
+        const float turn = (static_cast<float>(i) + 0.3f * static_cast<float>(ring)) * 0.7853982f;
+        return walking::Vec{out[ring] * std::cos(turn), out[ring] * std::sin(turn), up[ring]};
+    };
+    std::vector<Triangle> all;
+    for (int i = 0; i < 8; ++i)
+    {
+        for (int ring = 0; ring < 2; ++ring)
+            Flat(all, corner(ring, i), corner(ring, i + 1), corner(ring + 1, i + 1), corner(ring + 1, i));
+        if (i > 0 && i < 7)
+            all.push_back({corner(2, 0), corner(2, i), corner(2, i + 1)});
+    }
+    return all;
+}
+
+// The skin of a room, with its front within: 400 long and wide and 180 high, with its floor at 0.
+std::vector<Triangle> Room()
+{
+    const float s = 200, h = 180;
+    std::vector<Triangle> all;
+    Flat(all, {-s, -s, 0}, {s, -s, 0}, {s, s, 0}, {-s, s, 0});
+    Flat(all, {-s, -s, h}, {-s, s, h}, {s, s, h}, {s, -s, h});
+    Flat(all, {-s, -s, 0}, {-s, s, 0}, {-s, s, h}, {-s, -s, h});
+    Flat(all, {s, s, 0}, {s, -s, 0}, {s, -s, h}, {s, s, h});
+    Flat(all, {-s, s, 0}, {s, s, 0}, {s, s, h}, {-s, s, h});
+    Flat(all, {s, -s, 0}, {-s, -s, 0}, {-s, -s, h}, {s, -s, h});
+    return all;
+}
+} // namespace
+
+TEST_CASE("in a world of bodies he is let out of a rock that is a skin, when the fronts are told")
+{
+    for (const walking::Vec size : {walking::Vec{60, 0, 90}, walking::Vec{90, 0, 200}, walking::Vec{200, 0, 300}})
+    {
+        const Skins place({{Ground(), Told::Up}, {Rock(size.x, size.z), Told::Side}});
+        for (const float in : {-10.0f, 0.0f, 15.0f, 30.0f, 0.5f * size.x, 0.9f * size.x})
+            for (int side = 0; side < 5; ++side)
+            {
+                const float turn = static_cast<float>(side) * 1.3f, x = std::sin(turn), y = std::cos(turn);
+                walking::Person person;
+                person.SetDown({x * (size.x - in), y * (size.x - in), side == 4 ? 30 : ON});
+                const walking::Vec now = place.After(person, 1);
+                CHECK(std::hypot(now.x, now.y) > 0.85f * size.x || now.z > size.z - 20);
+                CHECK(person.HasRoom(place.around, now));
+                const walking::Vec then = place.After(person, 2.5f, {330 * x, 330 * y, 0});
+                CHECK(std::hypot(then.x, then.y) > size.x + 60);
+            }
+    }
+}
+
+TEST_CASE("in a world of bodies he comes back from behind the skin of a room and from under the ground")
+{
+    const Skins room({{Room(), Told::Side}});
+    for (const walking::Vec from : {walking::Vec{205, 0, ON}, walking::Vec{210, 50, 10}, walking::Vec{0, -215, ON},
+                                    walking::Vec{0, 0, -90}, walking::Vec{100, 20, 110}})
+    {
+        walking::Person person;
+        person.SetDown(from);
+        const walking::Vec now = room.After(person, 1);
+        CHECK(std::abs(now.x) < 177 && std::abs(now.y) < 177 && std::abs(now.z - ON) < 0.1f);
+        CHECK(std::hypot(now.x - from.x, now.y - from.y) < 45);
+    }
+    // Hills of which only is told that their front is up. Under them nearly every line is steeper than their slopes.
+    std::vector<Triangle> hills;
+    const auto at = [](int x, int y)
+    {
+        const float a = 100 * static_cast<float>(x), b = 100 * static_cast<float>(y);
+        return walking::Vec{a, b, 60 * std::sin(a / 170) * std::cos(b / 210)};
+    };
+    for (int x = -8; x < 8; ++x)
+        for (int y = -8; y < 8; ++y)
+            Flat(hills, at(x, y), at(x + 1, y), at(x + 1, y + 1), at(x, y + 1));
+    const Skins land({{hills, Told::Up}});
+    for (int x = -3; x <= 3; ++x)
+        for (int y = -3; y <= 3; ++y)
+        {
+            const walking::Vec ground = at(x, y);
+            walking::Person person;
+            person.SetDown({ground.x, ground.y, ground.z - 110});
+            const walking::Vec now = land.After(person, 1);
+            CHECK(std::hypot(now.x - ground.x, now.y - ground.y) < 60);
+            CHECK(now.z > ground.z - 45);
+        }
+}
+
+TEST_CASE("who stands in an open room stays there, whatever is told of the fronts")
+{
+    const std::vector<Triangle> rock = Rock(50, 80);
+    for (const Told told : {Told::Nothing, Told::Both, Told::Side})
+        for (const bool full : {false, true})
+        {
+            std::vector<Skin> skins{{Room(), told}};
+            if (full)
+                skins.push_back({rock, told});
+            const Skins place(skins);
+            for (float x = -170; x <= 170; x += 34)
+                for (float y = -170; y <= 170; y += 34)
+                {
+                    walking::Person person;
+                    if (full && std::hypot(x, y) < 80)
+                        continue;
+                    person.SetDown({x, y, ON});
+                    const walking::Vec now = place.After(person, 0.5f);
+                    CHECK(now.x == x && now.y == y && std::abs(now.z - ON) < 0.1f);
+                }
+        }
+}

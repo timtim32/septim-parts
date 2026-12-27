@@ -13,6 +13,7 @@
 #include <Jolt/Physics/Body/BodyLockInterface.h>
 #include <Jolt/Physics/Collision/NarrowPhaseQuery.h>
 #include <Jolt/Physics/Collision/ObjectLayer.h>
+#include <Jolt/Physics/Collision/Shape/SubShapeID.h>
 
 #include <vector>
 
@@ -41,6 +42,18 @@ public:
     What(const JPH::BodyID& body) const = 0; // From several threads, when the game walks people in several.
 };
 
+// Which way the front of a triangle looks. Without it the order of its corners says that. In a world in which each
+// triangle is there twice, once for each side, the two contradict each other, and then nothing has an inside.
+class Fronts
+{
+public:
+    virtual ~Fronts() = default;
+    // In the world, and only roughly: it chooses one of the two sides. So for the ground it may just be up. It is 0
+    // when it is not known, or when both sides are a front. Called with the body locked, from several threads like
+    // `What`.
+    virtual Vec FrontOf(const JPH::Body& body, const JPH::SubShapeID& triangle) const = 0;
+};
+
 // What surrounds him. The game says who stops whom with the filters of Jolt: what a filter lets through is not there
 // for him, so he must be left out himself. Without a filter everything stops him. Nothing in it is changed.
 struct World
@@ -51,6 +64,7 @@ struct World
     const JPH::ObjectLayerFilter* layers = nullptr;
     const JPH::BodyFilter* filter = nullptr;
     const Others* others = nullptr; // Without it everything is a thing. Nobody can stand on somebody else.
+    const Fronts* fronts = nullptr; // What is a front and what a back, for who is set down inside or behind something.
     float unit = 1.0f / 70.0f;      // One game unit in Jolt.
 };
 

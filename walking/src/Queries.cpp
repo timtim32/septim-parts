@@ -69,6 +69,21 @@ private:
     const Who who;
 };
 
+// Whether a line that goes this way comes on a surface from behind. The front that the game tells only chooses a side:
+// for the ground it is up, and on a slope a line can go up and still come from outside.
+bool FromBehind(const World& world, const JPH::Body& body, JPH::SubShapeID where, JPH::Vec3Arg normal, JPH::Vec3Arg way)
+{
+    constexpr float SAYS = 1e-3f; // As a cosine. When it lies in the surface, it says nothing about its sides.
+    if (world.fronts != nullptr)
+    {
+        const Vec front = world.fronts->FrontOf(body, where);
+        const float like = JPH::Vec3(front.x, front.y, front.z).NormalizedOr(JPH::Vec3::sZero()).Dot(normal);
+        if (std::abs(like) > SAYS)
+            return normal.Dot(way) * like > 0;
+    }
+    return normal.Dot(way) > 0;
+}
+
 constexpr float SAME = 0.9998f; // The cosine of a degree. Two directions that are this near to each other are one.
 
 // The triangles about a point, and which of two directions out of them can be. Where a triangle goes up from the point
@@ -318,8 +333,8 @@ Hit Queries::Ray(const Vec& from, const Vec& way) const
     {
         const JPH::Vec3 normal = lock.GetBody().GetWorldSpaceSurfaceNormal(hit.id, ray.GetPointOnRay(hit.part));
         hit.normal = {normal.GetX(), normal.GetY(), normal.GetZ()};
-        hit.behind = Dot(hit.normal, way) > 0;
-        if (hit.behind)
+        hit.behind = FromBehind(world, lock.GetBody(), hit.id, normal, ray.mDirection);
+        if (Dot(hit.normal, way) > 0)
             hit.normal = hit.normal * -1;
     }
     return hit;
@@ -344,8 +359,9 @@ void Queries::Through(const Vec& from, const Vec& way, std::vector<Crossing>& al
             continue;
         const JPH::Vec3 normal =
             lock.GetBody().GetWorldSpaceSurfaceNormal(hit.mSubShapeID2, ray.GetPointOnRay(hit.mFraction));
-        const Crossing now{hit.mFraction, hit.mBodyID, normal.Dot(ray.mDirection) > 0};
-        // On the edge between two triangles it meets both.
+        const Crossing now{hit.mFraction, hit.mBodyID,
+                           FromBehind(world, lock.GetBody(), hit.mSubShapeID2, normal, ray.mDirection)};
+        // On the edge between two triangles it meets both, and in some worlds each triangle is there twice.
         bool twice = false;
         for (std::size_t i = all.size(); i > 0 && now.part - all[i - 1].part < same; --i)
             twice = twice || (all[i - 1].body == now.body && all[i - 1].leaves == now.leaves);
