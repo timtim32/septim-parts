@@ -101,3 +101,18 @@ below. `DATA` is 100 bytes of values, which `ReadWaterData` has in their order, 
 
 **`WRLD`** (84). `WNAM` the world around it, `CNAM` climate, `NAM2` water, `SNAM` music, `ICON` and `MNAM` the map: its size in points, and the lands at its north-west and south-east corner. `DATA` flags: 0x1 small, 0x2 nobody
 travels away by the map, 0x4 a world of Oblivion, 0x10 no water far away. `NAM0`, `NAM9` the south-west and the north-east corner. `OFST`: where each land stands in the file; this part makes its own list.
+
+## Weathers, climates and regions
+
+What the fields are comes from a page of the describing side, which saw them in the main file `[file]`. Each was held against the eleven files: 40 weathers, 19 climates, 212 regions. What a value does
+stands in [weather/BEHAVIOUR.md](../weather/BEHAVIOUR.md).
+
+**`WTHR`.** `CNAM`, `DNAM` pictures of the lower and the upper clouds; `MODL` the model of what falls; `NAM0` 160 bytes, 10 colours × 4 times × red, green, blue and a byte that is always 0; `FNAM` four numbers of the
+fog: begin and end by day, begin and end by night; `HNAM` 14 numbers for the eye, the ninth is 1.1 when it is missing `[code]`; `SNAM` a sound and its sort, one field for each. `DATA`, 15 bytes: wind, speed of the lower and of the upper
+clouds, length of the change, glare, harm of the sun, begin and end of the rain, begin and end of the thunder, how rare it is, kind, and the colour of the lightning. An older one has 12, and its lightning is white `[code]`.
+
+**`CLMT`.** `WLST` pairs of a weather and its chance, one of the 19 has none; `FNAM`, `GNAM` pictures of the sun and its glare; `MODL` the stars; `TNAM` 6 bytes: four hours in steps of 10 minutes, how changeable it is, and the moons: 0x80 the large
+one, 0x40 the small one, the other bits are the days of a phase.
+
+**`REGN`.** `WNAM` its world; `RPLD` one outline, pairs of x and y, and 380 of them in 212 regions. An `RDAT` of 8 bytes stands before each part: what it is about (3 is weather), the mark "goes before others", the priority,
+and 2 bytes that are 0. `RDWT` behind it has pairs like `WLST`. Of the 58 regions with such a list 31 have the mark. The parts about other things are counted and not read.

@@ -90,3 +90,8 @@ Time on a Windows PC that did other work too, MSVC, with the files already in th
 
 With six threads at once each answer from memory takes as long as with one, and each that reads from the disk 2 to 9 times as long: they wait for each
 other at the one open file. A program that wants more can give a source with a handle for each thread.
+
+## Weathers, climates and regions
+
+`Weather.h` has them, for the part [weather](../weather): `Read` into a `Weather`, a `Climate` or a `Region`, as with the kinds above. Of a region it is its outlines and what it says about weather. `skippedFields` counts what else
+stands there. All of the eleven files are read: 40 weathers, 19 climates and 212 regions, 14 of them laid over by a plug-in.

@@ -320,6 +320,9 @@ One row per source file. "Contact" is any earlier contact of the author with the
 | `records/tests/TestKinds.cpp` | timtim32, with Claude, session `room-files` | Own; the cases in `records/BEHAVIOUR.md` | None |
 | `records/tests/TestMods.cpp` | timtim32, with Claude, session `room-files` | Own; the cases in `records/BEHAVIOUR.md` | None |
 | `records/tests/TestRecords.cpp` | timtim32, with Claude, session `room-files` | Own | None |
+| `records/include/septim/records/Weather.h` | timtim32, with Claude, session `animation-things-and-movers` | `weather/BEHAVIOUR.md`, from a page of the describing side; the game's data files; see `records/FORMAT.md` | None |
+| `records/src/Weather.cpp` | timtim32, with Claude, session `animation-things-and-movers` | `weather/BEHAVIOUR.md`, from a page of the describing side; the game's data files; see `records/FORMAT.md` | None |
+| `records/tests/TestWeather.cpp` | timtim32, with Claude, session `animation-things-and-movers` | Own | None |
 | `pictures/include/septim/pictures/Format.h` | timtim32, with Claude, session in `~/Projects/septim-parts` | `pictures/BEHAVIOUR.md`; the public names of Vulkan | None |
 | `pictures/include/septim/pictures/Picture.h` | timtim32, with Claude, session in `~/Projects/septim-parts` | `pictures/BEHAVIOUR.md` | None |
 | `pictures/src/Format.cpp` | timtim32, with Claude, session in `~/Projects/septim-parts` | `pictures/BEHAVIOUR.md` | None |
@@ -636,6 +639,7 @@ What could only be learned from the source of a replaced library is not passed o
 | `animation/BEHAVIOUR.md` chapter 11 | The describing side, 2026-12-24 | New behaviour, thought up there; its numbers are measured on the present program from outside |
 | `animation/BEHAVIOUR.md` chapters 12 and 13 | timtim32, with Claude, 2026-12-26: the builder, after two pages of the describing side | Those pages, which rest on the behaviour of the present program, recordings of it, and the model files of the game |
 | `rules/BEHAVIOUR.md` | The describing side, 2026-12-27; the builder took over its chapters 1 to 6 | The present program, read and not yet tried; the values of the settings as it wrote them out; the game's own files. Each line there says which |
+| `weather/BEHAVIOUR.md` | The describing side, 2026-12-27; the builder took over its parts 1 to 8, without the tables made from the game's weathers | The present program, read and mostly not yet tried; the values of the settings as it wrote them out; the game's own files; saves. Each line there says which |
 | `particles/BEHAVIOUR.md`, `particles/measured/` | timtim32, with Claude, 2026-12-23 | Project Septim's program, the files of the game, and the present particles measured as a closed box |
 | `geometry/BEHAVIOUR.md`, `geometry/tests/cases.json`, `geometry/tests/layouts.csv` | timtim32, with Claude, 2026-12-23 | Project Septim's program and its behaviour, and the model files of the game; the cases are made up |
 | `core/BEHAVIOUR.md` | timtim32, with Claude, 2026-12-24: the builder, after a description by the describing side | That description, which rests on Project Septim's program and on answers of its functions |

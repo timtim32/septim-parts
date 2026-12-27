@@ -9,3 +9,9 @@ if(SEPTIM_PARTS_TESTS)
     target_link_libraries(records_tests PRIVATE septim_records septim_test Threads::Threads)
     add_test(NAME records COMMAND records_tests)
 endif()
+
+# Weathers, climates and regions.
+target_sources(septim_records PRIVATE src/Weather.cpp)
+if(SEPTIM_PARTS_TESTS)
+    target_sources(records_tests PRIVATE tests/TestWeather.cpp)
+endif()
