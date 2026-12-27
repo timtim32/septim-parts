@@ -252,6 +252,16 @@ public:
     // As `Read` or `Moved` told it, from a save: its place, and its speed and spin when it was awake. Asleep it stays
     // exactly there. It wakes nobody. Give all bodies of a thing before the next step.
     bool Load(const State& state);
+
+    // The whole world as bytes: all that a step, `Put`, `SetSpeed`, `Drive`, `Hold`, `Enter` and their like change.
+    // Given back, it goes on as if nobody had saved, to the last bit, in the same build of a program. Between steps.
+    void Save(std::vector<std::uint8_t>& bytes) const;
+    // Into a world with the same bodies and joints, made in the same order, so that they have the same numbers; then
+    // it does not matter whether it is the same world. What a body is does not come from the bytes: its shape, size,
+    // weight, motion, what it sticks in, whether it was taken out. All that must be as it was, and so must be what
+    // Meetings says. When something is not, or the bytes are damaged, cut off or of another version, `wrong` says what
+    // and nothing changes. For a world that is no longer the same there is `Load`, which is nearly exact.
+    bool Restore(const std::uint8_t* bytes, std::size_t size, std::string* wrong = nullptr);
     bool SetSpeed(BodyId body, const Vec& speed, const Vec& spin); // Wakes it, unless both are 0.
     bool Wake(BodyId body);
     bool Sleep(BodyId body);
@@ -334,6 +344,8 @@ public:
     Vec FrontOf(const JPH::Body& body, const JPH::SubShapeID& piece) const;
 
 private:
+    bool Fill(const std::uint8_t* bytes, std::size_t size);
+
     std::unique_ptr<Inside> inside;
     std::vector<State> moved;
     std::vector<Touch> touches;

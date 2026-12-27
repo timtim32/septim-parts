@@ -472,6 +472,8 @@ One row per source file. "Contact" is any earlier contact of the author with the
 | `bodies/src/Seams.cpp` | timtim32, with Claude (session `bodies-roll-over-seam`) | The describing side's page on a roll that trips over a seam; the rule is own; calls Jolt Physics (MIT), nothing copied from it | None |
 | `bodies/src/Looking.cpp` | timtim32, with Claude (session `bodies-part`) | Own; calls Jolt Physics (MIT), nothing copied from it | None |
 | `bodies/src/Pulls.cpp` | timtim32, with Claude (session `bodies-part`) | The describing side's page on loose things: how hard a hand pulls; the soft spring is worked out by hand, calls Jolt Physics (MIT), nothing copied from it | None |
+| `bodies/src/Saving.h` | timtim32, with Claude, session `room-files` | Own; calls Jolt Physics (MIT), nothing copied from it | None |
+| `bodies/src/Saving.cpp` | timtim32, with Claude, session `room-files` | Own; calls Jolt Physics (MIT), nothing copied from it | None |
 | `bodies/src/Blows.cpp` | timtim32, with Claude (session `bodies-roll-over-seam`) | The describing side's page on a roll that is pushed, and its measurements; the rule is own; calls Jolt Physics (MIT), nothing copied from it | None |
 | `bodies/src/Bounces.cpp` | timtim32, with Claude (session `bodies-roll-over-seam`) | The describing side's page on two bounces that meet; the sums are own; calls Jolt Physics (MIT), nothing copied from it | None |
 | `bodies/src/Joining.cpp` | timtim32, with Claude (session `bodies-part`) | The describing side's page on loose things; calls Jolt Physics (MIT), nothing copied from it | None |
@@ -502,6 +504,7 @@ One row per source file. "Contact" is any earlier contact of the author with the
 | `bodies/tests/TestTraps.cpp` | timtim32, with Claude (session `bodies-part`) | `bodies/BEHAVIOUR.md`; the places are made up | None |
 | `bodies/tests/TestPulls.cpp` | timtim32, with Claude (session `bodies-part`) | `bodies/BEHAVIOUR.md`; the places are made up | None |
 | `bodies/tests/TestSaves.cpp` | timtim32, with Claude (session `bodies-part`) | `bodies/BEHAVIOUR.md`; the places are made up | None |
+| `bodies/tests/TestExact.cpp` | timtim32, with Claude, session `room-files` | Own; the places are made up | None |
 | `bodies/tests/TestJoints.cpp` | timtim32, with Claude (session `bodies-part`) | `bodies/BEHAVIOUR.md`; the man and the chains are made up | None |
 | `bodies/tests/TestTouches.cpp` | timtim32, with Claude (session `bodies-part`) | `bodies/BEHAVIOUR.md`; the places are made up | None |
 | `water/include/septim/water/Water.h` | timtim32, with Claude, session `bodies-part`, then `render-part` | `water/BEHAVIOUR.md` | None |

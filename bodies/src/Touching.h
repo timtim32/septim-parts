@@ -19,6 +19,9 @@ namespace septim
 {
 namespace bodies
 {
+struct Writes;
+struct Reads;
+
 class Touching final : public JPH::ContactListener
 {
 public:
@@ -50,6 +53,10 @@ public:
     void Tell(std::vector<Touch>& touches);
     // And how often the solver goes round for each body in the next step: more for what lies high in a pile.
     void CountUnder();
+
+    // See Saving.cpp.
+    void Save(const Writes& put) const;
+    void Load(const Reads& take);
 
 private:
     struct Pair

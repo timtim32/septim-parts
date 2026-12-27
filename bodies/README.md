@@ -69,6 +69,9 @@ world.AddJoint(knee);
 
 - **A save** keeps what `Read` tells of each body, and `Load` takes it back. How hard joints and touches pulled is not kept, so what was falling goes on nearly, but not to the last bit, as it
   would have.
+- **The same to the last bit**: `Save` writes the whole world as bytes, with how hard joints and touches pulled, who touches whom, and what is held; `Restore` gives it back.
+  The world must have the same bodies and joints then, made in the same order. So it serves to go back in a trial, or for a save of the same place in the same build of the
+  program. What differs is refused before anything changes; then `Load` is there for each body.
 - **Somebody dies**: his limbs are `Driven` along the animation, and `SetMotion(limb, Motion::Loose)` lets each go with the speed it had. Give the limbs of the dead
   `rounds = 4`, `rest.seconds = 0.5` and `rest.way = 3`: they stir a little for long. In the hand every limb is pulled equally hard,
   whatever it weighs: `Grip::most = 225000 / weight`.
