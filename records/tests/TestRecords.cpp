@@ -284,3 +284,24 @@ TEST_CASE("records: several threads at once")
         thread.join();
     CHECK_EQ(wrong.load(), 0);
 }
+
+TEST_CASE("records: the turn of a thing as a matrix")
+{
+    constexpr float QUARTER = 1.57079633f;
+    const auto is = [](const std::array<float, 3>& turn, const std::array<std::array<int, 3>, 3>& rows)
+    {
+        const auto matrix = MatrixOf(turn);
+        for (std::size_t i = 0; i < 3; ++i)
+            for (std::size_t j = 0; j < 3; ++j)
+                if (std::fabs(matrix[i][j] - static_cast<float>(rows[i][j])) > 1e-6f)
+                    return false;
+        return true;
+    };
+    CHECK(is({0, 0, 0}, {{{1, 0, 0}, {0, 1, 0}, {0, 0, 1}}}));
+    // Seen from above a quarter to the right: what pointed to the north, y, points to the east, x.
+    CHECK(is({0, 0, QUARTER}, {{{0, 1, 0}, {-1, 0, 0}, {0, 0, 1}}}));
+    // First about z: north goes to the east and then stays there about x. Up goes to the north about x.
+    CHECK(is({QUARTER, 0, QUARTER}, {{{0, 1, 0}, {0, 0, 1}, {1, 0, 0}}}));
+    // First about z, then about y: north goes to the east and then up.
+    CHECK(is({0, QUARTER, QUARTER}, {{{0, 0, -1}, {-1, 0, 0}, {0, 1, 0}}}));
+}

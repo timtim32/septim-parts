@@ -216,6 +216,10 @@ private:
     std::vector<RoomPlace> rooms;
     std::vector<Row> rows; // By number.
 };
+// What the three angles of a thing, or of an exit, mean: a matrix, row after row, to be multiplied with a column. Its
+// first column is where the x of the thing points in the room, and so on. Who arrives by an exit looks along the
+// second.
+std::array<std::array<float, 3>, 3> MatrixOf(const std::array<float, 3>& turn) noexcept;
 } // namespace septim::records
 
 #endif

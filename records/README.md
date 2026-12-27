@@ -33,7 +33,10 @@ for (const Thing& thing : room.things)
 - **`Open` walks the whole file once** and keeps where everything is. Rooms and bases are read from the source when you ask, by any number of
   threads.
 - **A file with fewer records and groups than its head says** was cut off, and is refused. More of them does no harm.
-- **The turn** is around z first, then y, then x, and each the other way round.
+- **The turn** is around z first, then y, then x, and each the other way round. `MatrixOf` makes a matrix of it, the same as `FromAnglesXYZ` of
+  [core](../core). In no other order the three stones and the fallen candlestick of Shetcombe Farm lie flat on the floor `[measured]`.
+- **Where one comes in** is not with the door in the room but with the one that leads to it: go to `exit->door`, find that thing in its room,
+  and its own `exit` has the place and the turn.
 - **Outside,** things that are always there hang in one room of the whole world, and the rest in squares. `RoomOf` gives the one in which the
   file has the thing, so for most doors to outside that is the room of the world and not the square.
 - **`skippedFields` and `skippedRecords`** count what a room has that is not read yet.

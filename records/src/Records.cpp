@@ -382,4 +382,15 @@ bool Records::ReadBase(Id id, Base& base, std::string& error) const noexcept
     };
     return Guarded(error, work);
 }
+
+std::array<std::array<float, 3>, 3> MatrixOf(const std::array<float, 3>& turn) noexcept
+{
+    const float sx = std::sin(turn[0]), cx = std::cos(turn[0]);
+    const float sy = std::sin(turn[1]), cy = std::cos(turn[1]);
+    const float sz = std::sin(turn[2]), cz = std::cos(turn[2]);
+    // About x, times about y, times about z: so z is done first.
+    return {{{cy * cz, cy * sz, -sy},
+             {sx * sy * cz - cx * sz, sx * sy * sz + cx * cz, sx * cy},
+             {cx * sy * cz + sx * sz, cx * sy * sz - sx * cz, cx * cy}}};
+}
 } // namespace septim::records
