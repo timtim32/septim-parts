@@ -60,7 +60,7 @@ Ask Asks(Vec speed, float jump = 0)
 
 // Rate 0 stands for uneven frames, from a 240th to a tenth of a second.
 Track Walk(const std::string& place, Vec from, float seconds, int rate, const Wish& wish,
-           Settings settings = Settings())
+           Settings settings = Settings(), const std::function<void(const Outcome&)>& look = {})
 {
     septim::jolt::Start();
     scene::Scene world;
@@ -78,6 +78,8 @@ Track Walk(const std::string& place, Vec from, float seconds, int rate, const Wi
         const float frame = rate ? 1.0f / static_cast<float>(rate) : uneven(random);
         const Outcome& now = person.Step(world.World(), wish(time), frame);
         time += frame;
+        if (look)
+            look(now);
         track.last = now.place;
         if (now.place.z > track.highest.z)
             track.highest = now.place;
@@ -263,6 +265,37 @@ TEST_CASE("How high a ledge he reaches with a jump")
                 CHECK(std::fabs(reaches.last.z - ON - limit.y) < 0.1f && reaches.last.y > 100);
             CHECK(std::fabs(up(limit.z).last.z - ON) < 0.1f);
         }
+}
+
+// As behind a barrel under the roof of a house. Between the two there is less room than he is high, and a wall behind him
+// keeps him from giving way.
+TEST_CASE("A roof that slants does not press him into what stands under it")
+{
+    const std::string block = Box({0, 140, 50}, {300, 100, 50});
+    for (const float degrees : {27.0f, 38.0f, 47.0f})
+        for (const float room : {95.0f, 105.0f, 115.0f, 128.0f})
+            for (const float behind : {-6.0f, 0.0f, 4.0f, 7.0f})
+            {
+                // Its underside is so much over the front of the block, and comes lower behind it.
+                const float slant = degrees * 3.14159265f / 180, thick = 20;
+                const std::string roof =
+                    Box({0, 40 + thick * std::sin(slant), 100 + room + thick * std::cos(slant)}, {600, 600, thick},
+                        -degrees);
+                const std::string wall = Box({0, behind - 10, 300}, {600, 10, 300});
+                for (int rate : RATES)
+                {
+                    float deepest = 0;
+                    const Wish jumps = [](float time)
+                    { return Asks({0, WALK, 0}, std::fmod(time, 0.5f) < 0.02f ? 69.0f : 0.0f); };
+                    const auto look = [&](const Outcome& now)
+                    {
+                        if (now.place.y > 42 && std::fabs(now.place.x) < 298) // Over the block, not beside it.
+                            deepest = std::max(deepest, 100 + ON - now.place.z);
+                    };
+                    Walk(block + roof + wall, {0, behind + 24.2f, 60}, 3, rate, jumps, Settings(), look);
+                    CHECK(deepest < 3);
+                }
+            }
 }
 
 TEST_CASE("Half on an edge he rests, and further out he falls")

@@ -891,6 +891,27 @@ public:
                 Land();
                 return;
             }
+            // Between that and what is over him there is no room for him. He does not get in there, unless he was as
+            // deep in it already.
+            const Vec there = person.feet;
+            const Vec had = v;
+            person.feet = before;
+            v = {0, 0, std::min(v.z, 0.0f)};
+            const float least = before.z + std::min(rise, 0.0f);
+            const Hit old = FindGround(least, wall, before.z - least);
+            const bool stands = old.found && Length(wall) == 0 && HeightOf(old) >= least;
+            if (stands && HeightOf(old) - before.z >= up)
+            {
+                person.feet = there;
+                v = had;
+            }
+            else if (stands && rise <= 0)
+            {
+                person.feet.z = std::min(before.z, HeightOf(old));
+                Stand(old);
+                Land();
+                return;
+            }
         }
         if (rise > 0)
             return;

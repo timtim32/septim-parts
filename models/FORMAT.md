@@ -130,7 +130,7 @@ that is within a tenth of the size of the box around what is seen in 5,219 of 5,
 - **The order of the corners** in strips says which side is the front: it agrees with the normals of 1,642,186 triangles and not with 2,316. The
   others have no normals to compare. `[file]`
 - **`motion`** is 7 for what never moves, also for 40 parts of buildings and broken chests with a weight. It is 6 for 520 without a weight,
-  nearly all of layer 2, that an animation moves; and 2, 4 or 6 for the 2,828 with a weight. `[file]`
+  most of layer 2, that an animation moves; and 2, 4 or 6 for the 2,828 with a weight. `[file]`
 - Shapes stand up to four deep in each other. `[file]`
 
 ## Which kinds
