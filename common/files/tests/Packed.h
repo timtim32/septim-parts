@@ -4,8 +4,7 @@
 
 namespace packed
 {
-constexpr char FIXED[] =
-    "78014b54c849cc2dd0514844a11512f35280cc94fcfc2200b2400ac2";
+constexpr char FIXED[] = "78014b54c849cc2dd0514844a11512f35280cc94fcfc2200b2400ac2";
 constexpr char WORDS[] =
     "78da6d565b6ec34008fcef297c35a749954a695d459172fdee829907b6d4b8f62ecb638061dfdb76fd587fafcbeb7e5b1eebcf5f3e5eebe5"
     "718bb5cbf67ee4e3ba6dcfe5f3be7e3f97ed4b96c607c5e72f56e323969bc2d8a5d6713a04c67f287ac3a9f82c91b9d2748f2dea2b3d2993"
