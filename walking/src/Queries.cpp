@@ -86,18 +86,17 @@ public:
         const JPH::Vec3 face = (b - a).Cross(c - a).NormalizedOr(JPH::Vec3::sZero());
         if (face.IsNearZero())
             return;
-        overFirst = overFirst || Rises(hit.mShape2Face, face, first) > FLAT;
-        overSecond = overSecond || Rises(hit.mShape2Face, face, second) > FLAT;
-        const float like = face.Dot(first);
-        if (std::abs(like) > nearest)
-        {
-            nearest = std::abs(like);
-            exact = like < 0 ? -face : face;
-        }
+        first.Meets(face, Rises(hit.mShape2Face, face, first.way) > FLAT);
+        second.Meets(face, Rises(hit.mShape2Face, face, second.way) > FLAT);
     }
-    // The first one, or that of a triangle that is nearly the same.
-    JPH::Vec3 First() const { return nearest > SAME ? exact : first; }
-    bool overFirst = false, overSecond = false;
+    // The first when it can be, and otherwise the second. When neither can be, he meets the triangle that is nearest to
+    // the second: not just the one that the hit names, for at an edge that differs with their order.
+    JPH::Vec3 Best() const
+    {
+        if (!first.over)
+            return first.Exact();
+        return second.over ? second.face : second.Exact();
+    }
 
 private:
     // How steeply the triangle goes up from the point towards a direction, where it goes up most: the sine of it. Only
@@ -130,9 +129,26 @@ private:
         return most;
     }
 
-    JPH::Vec3 first, second, exact = JPH::Vec3::sZero();
+    struct Direction
+    {
+        explicit Direction(JPH::Vec3Arg to) : way(to), face(to) {}
+        void Meets(JPH::Vec3Arg triangle, bool rises)
+        {
+            over = over || rises;
+            const float like = triangle.Dot(way);
+            if (std::abs(like) <= nearest)
+                return;
+            nearest = std::abs(like);
+            face = like < 0 ? -triangle : triangle;
+        }
+        // That of a triangle that is nearly the same, if there is one.
+        JPH::Vec3 Exact() const { return nearest > SAME ? face : way; }
+        JPH::Vec3 way, face; // The triangle that is nearest to it.
+        float nearest = 0;
+        bool over = false; // A triangle rises above it.
+    };
+    Direction first, second;
     float point; // So near to a side of a triangle it lies on that side.
-    float nearest = 0;
 };
 
 // The nearest hit that is in the way: what he only touches and leaves is not. With the normal towards him, also from
@@ -211,9 +227,7 @@ private:
         settings.mCollectFacesMode = JPH::ECollectFacesMode::CollectFaces;
         About about(side, towards, point.GetRadius());
         other.CollideShape(&point, JPH::Vec3::sReplicate(1), JPH::RMat44::sTranslation(at), settings, at, about);
-        if (!about.overFirst)
-            return about.First();
-        return about.overSecond || std::abs(face.Dot(towards)) > SAME ? face : towards;
+        return about.Best();
     }
 
     static constexpr float POINT = 0.05f; // In game units: what is this near to a point lies at it.
