@@ -51,4 +51,5 @@ add_subdirectory(faces)
 # After the parts, because it uses several of them.
 if(SEPTIM_PARTS_TESTS AND PROJECT_IS_TOP_LEVEL)
     add_subdirectory(tools/damage)
+    add_subdirectory(tools/files)
 endif()

@@ -43,6 +43,8 @@ One row per source file. "Contact" is any earlier contact of the author with the
 | `tools/damage/TryMovie.cpp` | timtim32, with Claude, session in `~/Projects/septim-parts` | Own | None |
 | `tools/damage/TryArchives.cpp` | timtim32, with Claude, session `room-files` | Own | None |
 | `tools/damage/TryRecords.cpp` | timtim32, with Claude, session `room-files` | Own | None |
+| `tools/files/GameFiles.cpp` | timtim32, with Claude, session `room-files` | Own; the public documentation of Windows and Linux for the memory of a program | Not a replacement |
+| `tools/files/compare.py` | timtim32, with Claude, session `room-files` | Own; the game's main data file, and facts of the UESP wiki as a web search gave them; see `records/FORMAT.md` | Not a replacement |
 | `movie/include/septim/movie/Place.h` | timtim32, with Claude, session in `~/Projects/septim-parts` | `movie/BEHAVIOUR.md` | None |
 | `movie/src/Place.cpp` | timtim32, with Claude, session in `~/Projects/septim-parts` | `movie/BEHAVIOUR.md` | None |
 | `movie/tests/TestPlace.cpp` | timtim32, with Claude, session in `~/Projects/septim-parts` | `movie/BEHAVIOUR.md` | None |
