@@ -216,6 +216,7 @@ private:
     bool stairs = false;   // A step further up holds him by his body, higher than his foot does:
     Vec stair, stairAhead; // a point of its edge, and which way it goes up.
     Vec stood;             // Where he last could walk on, on ground that is not steep.
+    Vec wentOn[2];         // Two more such places. From the second he went on for at least his radius, to the first.
     float held = 0;        // Seconds that he stands and wants to go, but does not move,
     bool returns = false;  // and so now he goes back there.
     float toGo = 0;        // So near he should be by the next step,

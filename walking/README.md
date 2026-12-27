@@ -75,6 +75,7 @@ he can reach, and the stair is no steeper than 24 high and 12 deep, he is lifted
 
 On ground that is too steep he slides down and may not jump. Off the edge of something with such a top he slides faster, unless he pushes on towards it. Where something holds him there he may, but no higher than from the place where he last stood
 well; and where that does not help, he goes back to that place, through what holds him. So nobody stays in a crevice, and nobody climbs a cliff from notch to notch.
+When that place is in the crevice itself, because he slid in, it is one before it from which he went on for at least his radius.
 
 Who goes after his body looks for ground, steps and walls after each 12 of his way, until something stops him; the rest of that frame he only leans against it. He does not go
 back to where he last stood well: that goes through what holds him, and he does not go there by himself.

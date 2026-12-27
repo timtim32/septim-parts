@@ -267,8 +267,8 @@ TEST_CASE("How high a ledge he reaches with a jump")
         }
 }
 
-// As behind a barrel under the roof of a house. Between the two there is less room than he is high, and a wall behind him
-// keeps him from giving way.
+// As behind a barrel under the roof of a house. Between the two there is less room than he is high, and a wall behind
+// him keeps him from giving way.
 TEST_CASE("A roof that slants does not press him into what stands under it")
 {
     const std::string block = Box({0, 140, 50}, {300, 100, 50});
@@ -1225,6 +1225,52 @@ TEST_CASE("Out of a gap behind a leaning side he goes back, also slowly and at m
             CHECK(person.Now().place.y < from.y + 6);
         }
     CHECK(fell > 5);
+}
+
+// A box of which the middle of the underside is at a place, and looks that way.
+std::string Leans(Vec at, Vec out)
+{
+    const float length = std::hypot(out.x, out.y, out.z), flat = std::hypot(out.x, out.y);
+    const float turn = std::acos(-out.z / length);
+    const float sine = std::sin(turn / 2) / flat, thick = 20 / length;
+    return "box 1 " + Number(at.x - out.x * thick) + Number(at.y - out.y * thick) + Number(at.z - out.z * thick) +
+           "300 300 20 " + Number(out.y * sine) + Number(-out.x * sine) + "0 " + Number(std::cos(turn / 2)) + "\n";
+}
+// Between the corner of a table and two beams that lean over it. While he slides in there he still stands well.
+TEST_CASE("Out of a crevice into which he slid he goes back too")
+{
+    std::mt19937 random(5);
+    const auto any = [&](float from, float to)
+    { return from + (to - from) * static_cast<float>(random() % 65536) / 65536.0f; };
+    for (int n = 0; n < 600; ++n)
+    {
+        const Vec one{any(0.4f, 0.7f), -any(0.7f, 0.9f), -any(0, 0.2f)};
+        const Vec two{any(0.7f, 0.9f), -any(0.3f, 0.6f), -any(0.2f, 0.5f)};
+        const Vec first{any(-32, -24), any(33.5f, 41.5f), 150}, second{any(-40, -32), any(24, 32), 150};
+        Stage stage(Box({100, -100, 29}, {100, 100, 29}) + Leans(first, one) + Leans(second, two), 60);
+        Person person;
+        Vec last{any(10, 60), any(-60, -10), 58 + ON}, wish;
+        person.SetDown(last);
+        float held = 0, longest = 0;
+        for (int k = 0; k < 1200; ++k)
+        {
+            if (k % 40 == 0) // To the crevice, and then every way in turn: he goes back when he wants to go that way.
+            {
+                const float to = k < 80 ? 5.5f : static_cast<float>(k / 40) * 0.7853982f;
+                const float speed = random() % 2 ? RUN : WALK;
+                wish = {std::sin(to) * speed, std::cos(to) * speed, 0};
+            }
+            const Vec now = person.Step(stage.scene.World(), Asks(wish), stage.Frame()).place;
+            held += 1 / 60.0f;
+            if (std::hypot(now.x - last.x, now.y - last.y, now.z - last.z) > 8)
+            {
+                held = 0;
+                last = now;
+            }
+            longest = std::max(longest, held);
+        }
+        CHECK(longest < 6);
+    }
 }
 
 TEST_CASE("Stairs whose steps are less deep than he is wide")

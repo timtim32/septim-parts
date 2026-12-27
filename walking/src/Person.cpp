@@ -783,15 +783,20 @@ public:
     // it opens no way.
     bool Returns(float seconds)
     {
-        const Vec way = person.stood - person.feet;
-        const float length = Length(way);
         const bool begins = !person.returns;
+        // He may have stood well in the crevice itself, for as long as it took him to slide into it.
+        Vec to = person.stood;
+        for (int i = 0; begins && i < 2 && Length(to - person.feet) < shape.radius; ++i)
+            to = person.wentOn[i];
+        const Vec way = to - person.feet;
+        const float length = Length(way);
         if (begins)
             person.returns = person.onGround && person.held > HELD && length < FAR_BACK && way.z < JUMPS_BACK &&
-                             Dot(way, wanted) > 0 && Fits(person.stood, Who::Nobody) &&
+                             Dot(way, wanted) > 0 && Fits(to, Who::Nobody) &&
                              (person.support.steep || Enclosed());
         if (!person.returns)
             return false;
+        person.stood = to;
         const float go = std::max(Length(wanted), SLOW) * seconds;
         // What he meets pushes him aside, and so he often comes round it. Where he comes hardly nearer that way, it
         // stops.
@@ -1250,7 +1255,7 @@ private:
     // He is where his feet are now, and begins anew.
     void Settle()
     {
-        person.carriedAt = person.stood = person.feet;
+        person.carriedAt = person.stood = person.wentOn[0] = person.wentOn[1] = person.feet;
         person.speed = {};
         person.support = {};
         person.held = 0;
@@ -1949,7 +1954,7 @@ void Person::SetDown(const Vec& place, bool swims, float to, const Vec& his)
     heading = to;
     feet = {place.x, place.y, place.z + settings.shape.sink - (swims ? settings.shape.swims : 0)};
     carriedAt = feet;
-    stood = feet;
+    stood = wentOn[0] = wentOn[1] = feet;
     held = 0;
     returns = false;
     const bool falls = !swims && Length(his) > 0;
@@ -2104,7 +2109,14 @@ const Outcome& Person::Step(const World& world, const Ask& ask, float seconds)
         const float asked = Length(move.wanted) * seconds, came = Length(feet - before);
         // He stood well where he could go on.
         if (wet || (onGround && !support.steep && support.touches && asked > 0 && came > asked / 2))
+        {
             stood = feet;
+            if (Length(feet - wentOn[0]) > settings.shape.radius)
+            {
+                wentOn[1] = wentOn[0];
+                wentOn[0] = feet;
+            }
+        }
         held = !slide.now && !ask.afterBody && (onGround || wet) && asked > 0 && came < asked / 10 ? held + seconds : 0;
     }
     outcome.mayJump = (onGround && (!support.steep || wedged)) || move.NearSurface(ask);
