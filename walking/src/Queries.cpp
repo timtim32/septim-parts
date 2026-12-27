@@ -80,15 +80,14 @@ public:
     void AddHit(const JPH::CollideShapeResult& hit) override
     {
         constexpr float FLAT = 0.05f; // As the sine of an angle: nearly level counts as level.
-        for (const JPH::Vec3 corner : hit.mShape2Face) // From the point.
-        {
-            const float level = point + FLAT * corner.Length();
-            overFirst = overFirst || corner.Dot(first) > level;
-            overSecond = overSecond || corner.Dot(second) > level;
-        }
-        const JPH::Vec3 face = (hit.mShape2Face[1] - hit.mShape2Face[0])
-                                   .Cross(hit.mShape2Face[2] - hit.mShape2Face[0])
-                                   .NormalizedOr(JPH::Vec3::sZero());
+        if (hit.mShape2Face.size() != 3)
+            return;
+        const JPH::Vec3 a = hit.mShape2Face[0], b = hit.mShape2Face[1], c = hit.mShape2Face[2]; // From the point.
+        const JPH::Vec3 face = (b - a).Cross(c - a).NormalizedOr(JPH::Vec3::sZero());
+        if (face.IsNearZero())
+            return;
+        overFirst = overFirst || Rises(hit.mShape2Face, face, first) > FLAT;
+        overSecond = overSecond || Rises(hit.mShape2Face, face, second) > FLAT;
         const float like = face.Dot(first);
         if (std::abs(like) > nearest)
         {
@@ -101,8 +100,38 @@ public:
     bool overFirst = false, overSecond = false;
 
 private:
+    // How steeply the triangle goes up from the point towards a direction, where it goes up most: the sine of it. Only
+    // the sides that the point lies on end the triangle there. How far away its corners are does not count.
+    float Rises(const JPH::CollideShapeResult::Face& corners, JPH::Vec3Arg face, JPH::Vec3Arg up) const
+    {
+        JPH::Vec3 along[3], in[3];
+        int ends = 0;
+        for (int i = 0; i < 3; ++i)
+        {
+            const JPH::Vec3 side = (corners[(i + 1) % 3] - corners[i]).NormalizedOr(JPH::Vec3::sZero());
+            const JPH::Vec3 inwards = face.Cross(side);
+            if (-inwards.Dot(corners[i]) > point)
+                continue;
+            along[ends] = side;
+            in[ends++] = inwards;
+        }
+        const auto has = [&](JPH::Vec3Arg way)
+        { return std::all_of(in, in + ends, [&](JPH::Vec3Arg inwards) { return way.Dot(inwards) > -1e-4f; }); };
+        const JPH::Vec3 steepest = up - face * up.Dot(face);
+        if (has(steepest))
+            return steepest.Length();
+        float most = 0;
+        for (int i = 0; i < ends; ++i)
+        {
+            const JPH::Vec3 way = up.Dot(along[i]) < 0 ? -along[i] : along[i];
+            if (has(way))
+                most = std::max(most, up.Dot(way));
+        }
+        return most;
+    }
+
     JPH::Vec3 first, second, exact = JPH::Vec3::sZero();
-    float point; // So near to it the direction to a corner says nothing.
+    float point; // So near to a side of a triangle it lies on that side.
     float nearest = 0;
 };
 
