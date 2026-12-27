@@ -1457,7 +1457,8 @@ private:
             }
             Vec wall = Flat(Straight(hit, person.feet + way * ((length + GAP) / length * hit.part)));
             const float flat = Length(wall);
-            if (!person.onGround && !InTheWater() && hit.normal.z < -0.2f && hit.part > 0 && ducked < 2)
+            const bool above = hit.point.z > BodyAt(person.feet).z; // Not an edge that his underside just passes.
+            if (!person.onGround && !InTheWater() && hit.normal.z < -0.2f && above && hit.part > 0 && ducked < 2)
             {
                 // In the air a ceiling that comes lower takes him down with it, and hardly any speed.
                 const float go = std::max(0.0f, hit.part * (length + GAP) - GAP);
