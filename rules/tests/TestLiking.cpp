@@ -120,6 +120,8 @@ TEST_CASE("rules liking: crimes")
     };
     costs(Crime::Steal, 100, 50, -50);
     costs(Crime::Steal, 0, 0.5, 0);
+    costs(Crime::Steal, 1, 0.5, 0); // The gold is not cut, and the liking is, towards 0.
+    costs(Crime::Steal, 7, 3.5, -3);
     costs(Crime::PickPocket, 100, 25, -25);
     costs(Crime::Trespass, 0, 5, -20);
     costs(Crime::Attack, 0, 40, -10);

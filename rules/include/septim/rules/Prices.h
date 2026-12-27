@@ -42,7 +42,7 @@ float LikingAfterDeal(int price, const Settings& settings);
 float LikingAfterRefusal(const Settings& settings);
 
 // ---- The value of a thing with magic in it ----
-// They are not rounded: the page does not say. A thing of value 0 stays 0.
+// They are not cut: only the price is, at the end. A thing of value 0 stays 0.
 
 float ValueCharged(float value, float charge, float costOfEnchantment, const Settings& settings);
 struct WornEffect

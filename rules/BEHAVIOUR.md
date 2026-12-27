@@ -1,6 +1,6 @@
 # The rules of a person: what this part must do
 
-From the page of the describing side of 27 December 2026, its chapters 1 to 6. Magic is not part of this.
+From the page of the describing side of 27 December 2026, its chapters 1 to 6, with its answers of the same day. Magic is not part of this.
 
 - `[file]`: seen in the game's own files.
 - `[measured]`: the running game gave it. All **values of settings** on this page are `[measured]`: the game wrote its whole list.
@@ -127,7 +127,7 @@ wear nothing, so nobody sees it. Like the formula for swimming, it is for sums a
 ### Following
 
 Somebody who follows another person (not the player) goes **no faster than the one in front**. Within 150 units of him, he goes 50 slower than that. This only takes speed away: a slow follower does not get faster.
-When 50 less would be nothing or less, he keeps his own speed.
+At exactly 150 the 50 is not taken off. When what is left is nothing or less, also because the one in front cannot move, he keeps his own speed, even when it is the higher one.
 
 ### Far away
 
@@ -271,14 +271,17 @@ There are 8 attributes, 3 pools (health, magicka, fatigue), the load, 21 skills,
 
 **The others**: the base is a stored number. For 2,008 of the 2,482 persons a flag says that it is worked out from their level (`ACBS`, 0x10) `[file]`; for the rest it stands in the file. When worked out:
 
-- **Health**: `(strength + endurance) × 0.5, cut, + level × (4 + a + b)`; `a` is 1 when endurance is a main attribute of the class; `b` is +1 for a fighting class, −1 for a magic class, 0 for a stealth class.
-  Below level 4 the sum is times `0.4 + 0.6 × level / 4`. Then cut. (`fNPCAttributeHealthMult` 0.5, `iNPCBasePerLevelHealthMult` 4, `iLowLevelNPCMaxLevel` 4, `fLowLevelNPCBaseHealthMult` 0.4)
-- **Magicka** `= intelligence × (1 + 1.5)`, cut: `fNPCBaseMagickaMult` 1.5. **Fatigue** as above.
-- **Attributes** (all but personality): that of the race and sex, + `fAttributeClassPrimaryBonus` 5 and + `fAttributeClassSecondaryBonus` 5 for the two of the class, and for each skill under that attribute: + level when it is a main skill, + 0.2 × level when
-  not. Held at 100.
-- **Skills**: a main skill is level + 25, another one 0.1 × level + 5. In the class's specialization + 5 + 0.5 × level more. Plus what the race gives. Held at 100.
+**`n` = his level − 1** in all of this. Somebody of level 1 has `n` = 0. *Rounded* means here: to the nearest, and a half to the **even** number (6.5 becomes 6, 7.5 becomes 8).
+`[file]`: the game's file holds the numbers that were worked out before. For the 440 persons with a level of their own, 337 have all of their 31 numbers exactly so; the others were not worked out again after a change of their class, and the game does that when it starts. Of these, 15 differ in health only, and that comes out with 0.5 and 3 instead of the 0.4 and 4 below: older settings.
 
-| strength | endurance | level | endurance is a main attribute | kind of class | **comes out** |
+- **Health**: `(strength + endurance) × 0.5, cut, + n × (4 + a + b)`; `a` is 1 when endurance is a main attribute of the class; `b` is +1 for a fighting class, −1 for a magic class, 0 for a stealth class.
+  When `n` is below 4 the sum is times `0.4 + 0.6 × n / 4`. Then cut. (`fNPCAttributeHealthMult` 0.5, `iNPCBasePerLevelHealthMult` 4, `iLowLevelNPCMaxLevel` 4, `fLowLevelNPCBaseHealthMult` 0.4)
+- **Magicka** `= intelligence × (1 + 1.5)`, cut: `fNPCBaseMagickaMult` 1.5. **Fatigue** as above.
+- **Attributes** (all but personality): that of the race and sex, + `fAttributeClassPrimaryBonus` 5 and + `fAttributeClassSecondaryBonus` 5 for the two of the class, and for each skill under that attribute: + n when it is a main skill, + 0.2 × n when
+  not. Held at 100, then rounded.
+- **Skills**: a main skill is n + 25, another one 0.1 × n + 5. In the class's specialization + 5 + 0.5 × n more. Plus what the race gives. Held at 100, then rounded.
+
+| strength | endurance | n (level − 1) | endurance is a main attribute | kind of class | **comes out** |
 |---|---|---|---|---|---|
 | 50 | 40 | 1 | no | magic | **26** |
 | 50 | 40 | 3 | yes | combat | **53** |
@@ -382,7 +385,9 @@ A book that teaches gives a step and leaves the practice as it is. A trainer too
 - He chooses three attributes. Each gets +1, or more when steps counted for it: 1–4: +2, 5–7: +3, 8–9: +4, 10 and more: +5 (`iLevelUp01Mult` to `iLevelUp10Mult`: 2 2 2 2 3 3 3 4 4 5). Held at 100.
 - **Health**: the stored part gets + 0.1 × base endurance, the whole cut (`fStatsHealthLevelMult` 0.1). Endurance is that **after** the rise. Later endurance does not make up for earlier levels.
 - The trainer counts from 0 again. Persons whose numbers go by the player's level are worked out again.
-- **Fault, stays:** the counts of the three specializations, which the levels take off again, are gone through as if there were four. So they are taken off unevenly. Nothing that a player notices was found to use them; they are kept in a save.
+- **Fault, stays:** the counts of the three specializations, which the levels take off again, are gone through as if there were four. So they are taken off unevenly. Nothing that a player notices was found to use them; they are kept in a save, as three bytes: fighting, magic, stealth. How they go:
+  - All three are 0 when the race or the class is chosen. Each rise of a skill, main or not, adds 1 to that of its specialization.
+  - At a new level, `iLevelUpSkillCount` 10 times: the next in the row *fighting, magic, stealth, nobody*, and again from the front; it loses 1 when it is above 0. With 10 that is up to 3 off fighting, up to 3 off magic, up to 2 off stealth, and 2 turns are lost.
 
 | rises that count for it | **more for the attribute** |
 |---|---|
@@ -486,6 +491,8 @@ The game with the tumblers by hand has speeds of its own, which hang on security
 
 (`fPickPocketActorSkillBase` 40, `fPickPocketActorSkillMult` 0.6, `fPickPocketTargetSkillMult` -0.6, `fPickPocketTargetSkillBase` 0, `fPickPocketAmountMult` -0.1, `fPickPocketAmountBase` 0, `fPickPocketMinChance` 5, `fPickPocketMaxChance` 85.) It goes well when a whole number from 0 to 99 is below it.
 
+The game counts with 7 digits at every step, in this order: thief, victim, value. So a sum that is just a whole number may come out 1 lower: thief 0, victim 2, value 168 gives 21, not 22. `[measured]`: 2,340 cases, all so; 59 of them are 1 lower than with exact numbers.
+
 | sneak of the thief | of the victim | value | **chance %** |
 |---|---|---|---|
 | 20 | 10 | 10 | **45** |
@@ -533,8 +540,8 @@ hates is fixed for each person: it follows from his number, so it is the same in
 | 90 | 100 | 10 | **2** |
 | 0 | 5 | 50 | **16** |
 
-**A bribe** costs `(0.1 × his level + own level − 0.03 × (own speechcraft − his − 100)) ^ 1.5`, cut, at most `iBribeAmountMax` 10000, half for a master. It gives `(100 − D) ^ 0.75 − responsibility / 10 + (own speechcraft − his) / 10`, cut, not below 0.
-(`fBribeNPCLevelMult` 0.1, `fBribeSpeechcraftMult` 0.03, `fBribeCostCurve` 1.5, `fBribeScale` 1, `fBribeCurve` 0.75)
+**A bribe** costs `(0.1 × his level + own level − 0.03 × (own speechcraft − his − 100)) ^ 1.5`, times `fBribeScale` 1, cut, at most `iBribeAmountMax` 10000; for a master half of that, cut again. It gives `(100 − D) ^ 0.75 − responsibility / 10 + (own speechcraft − his) / 10`, cut, not below 0.
+(`fBribeNPCLevelMult` 0.1, `fBribeSpeechcraftMult` 0.03, `fBribeCostCurve` 1.5, `fBribeCurve` 0.75)
 
 | own level | his level | own speechcraft | his | **comes out** |
 |---|---|---|---|---|
@@ -556,7 +563,7 @@ hates is fixed for each person: it follows from his number, so it is the same in
 | Picking a pocket | `iCrimeGoldPickpocket` 25 | `fCrimeDispPickpocket` -25 |
 | Being where one may not be | `iCrimeGoldTresspass` 5 | `fCrimeDispTresspass` -20 |
 | Attack | `iCrimeGoldAttack` 40 | `fCrimeDispAttack` -10 |
-| A horse | `iCrimeGoldStealHorse` 250 | `fCrimeDispSteal` × 250 |
+| A horse | `iCrimeGoldStealHorse` 250 | `fCrimeDispSteal` -0.5 × `iCrimeGoldStealHorse` 250 |
 | Murder | `iCrimeGoldMurder` 1000 | `fCrimeDispMurder` -50 |
 
 Another witness loses his responsibility / 100 of it. When the crime is paid off, everybody who knew of it, guards not counted, gets that back, the victim twice that share. So with a responsibility below 50 the victim keeps a grudge, and above 50 he likes the doer more than before (**fault, stays**).
@@ -580,7 +587,9 @@ Special cases:
 
 - A watcher who **sleeps**: light is `fSneakSleepBonus` -10 instead.
 - A sneaking **journeyman**: his boots weigh nothing. A sneaking **expert**: moving and running make no sound.
-- **Invisible**, or chameleon 100 and more: −100.
+- **Invisible**, or chameleon 100 and more: the outcome **is** −100. Nothing else is worked out, so also an attack is not seen.
+- **From beyond the reach**: 0, not seen. But when he attacks, the sum is made, with a `d` **below 0**: sound and light are then 0, the 100 stays, and the skill of the watcher counts against him. At twice the reach `d` is −1.
+- At the very end, also for these: within 900 units the outcome gets more when the other has just **stolen** something: `fObjectWeightPickupDetectionMult` 1 × the weight of the thing, for `fDetectionActionTimer` 1.2 s. Then it is cut. So a heavy theft can give away an invisible thief only with a weight that makes up for the 100.
 - When the two are fighting each other, his sneaking does not count.
 - **Fault, stays:** in deep water there is no sound and only `fSneakSwimmingLightMult` 0.5 of the light, but the game looks where the **watcher** is, not the one who hides. So diving does not help, and a watcher under water is nearly blind.
 
@@ -613,7 +622,7 @@ Special cases:
 | 10 | 50 | 50 | 50 | 1 | 0.5 | 2.5 | **8.906** |
 
 **Power**: 1 for a normal blow. A power blow is `fDamagePowerAttackBonus` 2.5 for a novice. From apprentice, standing `fDamagePowerAttackStandBonus` 3; sideways from journeyman `fDamagePowerAttackSideBonus` 2.5; back from expert `fDamagePowerAttackBackBonus` 2.5; forward for a master `fDamagePowerAttackForwardBonus` 2.5. These steps go by
-the skill **now**. While sneaking a power blow has no power.
+the skill **now**. While sneaking a power blow has no power. With bare hands both health and fatigue are times the power; the fatigue is worked out from the health **without** it.
 
 ### Bare hands
 
@@ -634,7 +643,7 @@ A **creature** without a weapon does its own damage (`CREA`) × tired factor, cu
 
 For each worn piece: `number in the file / 100, cut, × (0.35 + 0.65 × lucky skill / 100)`, down, at least 1; `× condition`, up. (`fArmorRatingBase` 0.35, `fArmorRatingMax` 1, `fArmorRatingConditionBase` 0, `fArmorRatingConditionMult` 1)
 
-The pieces are added, with what magic gives; at most `fMaxArmorRating` 85. A master who wears only light armour has `fPerkLightArmorMasterRatingMult` 1.5 times as much, when it is `iPerkLightArmorMasterMinSum` 5 or more. A creature has only what magic gives it.
+The pieces are added; then what magic gives is added; at most `fMaxArmorRating` 85. A **master of light armour** has `fPerkLightArmorMasterRatingMult` 1.5 times the sum of the **pieces**, not of what magic gives, when he wears no heavy piece and his light pieces cover `iPerkLightArmorMasterMinSum` 5 or more **of 100**. How much a piece covers is its number in *which piece wears*, below; the least is 10, so one light piece is enough. `[measured]`: leather boots alone (2) become 3, still 3 with the setting at 10, and stay 2 at 11; with magic of −10 it is −7; with an iron helmet on top there is no 1.5. A creature has only what magic gives it.
 
 | number in the file | skill | luck | condition | **comes out** |
 |---|---|---|---|---|
@@ -687,7 +696,7 @@ round. Blows between others stay as they are.
 | -1 | **0.167** |
 
 **Which piece wears.** One piece, by chance of 100: head `iArmorDamageHelmChance` 10, chest `iArmorDamageCuirassChance` 25, legs `iArmorDamageGreavesChance` 15, hands `iArmorDamageGauntletsChance` 10, feet `iArmorDamageBootsChance` 10, shield `iArmorDamageShieldChance` 30. When nothing is worn there, it goes on to the next in this row, and after seven
-tries nothing wears. That piece practises its skill. A novice's armour wears `fPerkLightArmorNoviceDamageMult` 1.5 times as fast, from journeyman `fPerkLightArmorJourneymanDamageMult` 0.5 times. Below 1 it is broken.
+tries nothing wears. That piece practises its skill. A novice's armour wears `fPerkLightArmorNoviceDamageMult` 1.5 times as fast, from journeyman `fPerkLightArmorJourneymanDamageMult` 0.5 times. For heavy armour by the skill in that: `fPerkHeavyArmorNoviceDamageMult` 1.5 and `fPerkHeavyArmorJourneymanDamageMult` 0.5. Below 1 it is broken.
 
 - **Fault, stays:** after a block, the wear of the armour is times the share that was *blocked*, not the share that got through. So the better the block, the more the armour wears.
 - **Fault, stays:** when the shield is the piece, it wears only when the **attacker** is blocking and is below journeyman. That is nearly never. (It still wears by step 7.)
@@ -704,7 +713,7 @@ to 0, always. (`fKnockdownDamageMult` 0.3, `fKnockdownDamageBase` 0, `fKnockdown
 | 0 | 50 | 50 | 1 | **0** |
 | 20 | 100 | 50 | 0.5 | **0.08** |
 
-For an expert, an arrow or a power blow backwards throws the other down in `iPerkMarksmanKnockdownChance` 5 of 100. For a master, an arrow or a power blow forwards makes him stiff in `iPerkMarksmanParalyzeChance` 5 of 100.
+From expert on, an arrow or a power blow backwards throws the other down in `iPerkMarksmanKnockdownChance` 5 of 100. For a master, an arrow or a power blow forwards makes him stiff in `iPerkMarksmanParalyzeChance` 5 of 100. These steps go by the **base** skill. There is **one** number of 0 to 99 for both, and stiff goes before thrown down: with 5 and 5 a master's arrow makes stiff and never throws.
 
 **Push**, when he did not stagger and did not block: `(50 + 10 × damage of step 3 (cut)) × (1 − 0.008 × lucky agility / tired factor)`, at most `fKnockbackForceMax` 512; units a second, away from the attacker, for `fKnockbackTime` 1 s. (`fKnockbackDamageBase` 50, `fKnockbackDamageMult` 10, `fKnockbackAgilBase` 1, `fKnockbackAgilMult` -0.008)
 

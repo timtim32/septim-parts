@@ -67,22 +67,24 @@ int BribeCost(int level, int hisLevel, int speechcraft, int his, bool byMaster, 
     const float skills = static_cast<float>(speechcraft) - static_cast<float>(his) - 100;
     const float cost = std::min(
         Cut(Power(s.bribeLevel * static_cast<float>(hisLevel) + static_cast<float>(level) - s.bribeSpeechcraft * skills,
-                  s.bribeCostCurve)),
+                  s.bribeCostCurve) *
+            s.bribeScale),
         s.bribeMost);
     return Whole(byMaster ? cost * s.bribeOfMaster : cost);
 }
 int BribeGives(int liking, int responsibility, int speechcraft, int his, const Settings& settings)
 {
     const LikingSettings& s = settings.liking;
-    return Whole(AtLeast(s.bribe * Power(100 - static_cast<float>(liking), s.bribeCurve) -
+    return Whole(AtLeast(Power(100 - static_cast<float>(liking), s.bribeCurve) -
                              static_cast<float>(responsibility) / 10 +
                              (static_cast<float>(speechcraft) - static_cast<float>(his)) / 10,
                          0));
 }
 
-CrimeCosts CostsOf(Crime crime, float value, const Settings& settings)
+namespace
 {
-    const LikingSettings& s = settings.liking;
+CrimeCosts Uncut(Crime crime, float value, const LikingSettings& s)
+{
     switch (crime)
     {
     case Crime::Steal:
@@ -94,11 +96,18 @@ CrimeCosts CostsOf(Crime crime, float value, const Settings& settings)
     case Crime::Attack:
         return {Out(s.attackGold), Out(s.attackLiking)};
     case Crime::StealHorse:
-        return {Out(s.horseGold), Out(s.stealLiking * s.horseValue)};
+        return {Out(s.horseGold), Out(s.stealLiking * s.horseGold)};
     case Crime::Murder:
         return {Out(s.murderGold), Out(s.murderLiking)};
     }
     return {};
+}
+} // namespace
+
+CrimeCosts CostsOf(Crime crime, float value, const Settings& settings)
+{
+    const CrimeCosts costs = Uncut(crime, value, settings.liking);
+    return {costs.gold, Cut(costs.liking)};
 }
 bool RaisesAlarm(int liking, int responsibility, const Settings& settings)
 {

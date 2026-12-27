@@ -42,6 +42,7 @@ float PlayerMagicka(float intelligence, float multiplier, const Settings& settin
 float MostFatigue(float strength, float willpower, float agility, float endurance);
 
 // ---- Others, when their numbers go by their level ----
+// `level` is his own, from 1. The sums go by one less.
 
 enum class ClassKind : unsigned char
 {
@@ -60,9 +61,9 @@ struct AttributeCase
     bool first = false, second = false;  // Whether it is one of the two of the class.
     int mainSkills = 0, otherSkills = 0; // How many of the skills under it are main skills of the class, or not.
 };
-// All but personality. Not rounded: the page does not say.
-float AttributeByLevel(const AttributeCase& of, const Settings& settings);
-float SkillByLevel(int level, bool mainSkill, bool ownSpecialization, int ofRace, const Settings& settings);
+// All but personality. Rounded to the nearest, and a half to the even number. So are the skills.
+int AttributeByLevel(const AttributeCase& of, const Settings& settings);
+int SkillByLevel(int level, bool mainSkill, bool ownSpecialization, int ofRace, const Settings& settings);
 
 // ---- Getting it back, a second ----
 

@@ -9,7 +9,7 @@ person, the settings, and the dice. The same numbers always give the same outcom
 
 - [BEHAVIOUR.md](BEHAVIOUR.md): what the part must do. The values of the settings were measured in the running game, and so
   were falling and swimming. **The other formulas and examples were only read by the describing side.**
-- [QUESTIONS.md](QUESTIONS.md): what is open, and what the part does meanwhile.
+- [QUESTIONS.md](QUESTIONS.md): nothing is open; our own choices.
 
 ## Use
 
@@ -32,7 +32,7 @@ person.Go(SpeedInSight(asked, forward, sideways, settings)); // With the own spe
 
 | Header | |
 |---|---|
-| [Settings.h](include/septim/rules/Settings.h) | All 268 settings, by name, with their kind and the value of the game |
+| [Settings.h](include/septim/rules/Settings.h) | All 272 settings, by name, with their kind and the value of the game |
 | [Steps.h](include/septim/rules/Steps.h) | Novice to master, and luck |
 | [Walking.h](include/septim/rules/Walking.h) | Weight, speed, jumping, falling, breath |
 | [Values.h](include/septim/rules/Values.h) | The layers of a value, the pools, getting them back, being tired |
@@ -52,12 +52,15 @@ person.Go(SpeedInSight(asked, forward, sideways, settings)); // With the own spe
   swimming goes at the speed on land, so a bonus for swimming is not seen; `SwimmingSpeed` is for sums only.
 - **Numbers of 7 digits,** as in the game. Where an outcome is cut or rounded to a whole number, the last digit can
   decide. Held against exact arithmetic that happens with 2 of 100 pockets, which then differ by one percent, with 1 of
-  1,000 offers and repairs, and with less than 1 of 10,000 prices. `[own]`
+  1,000 offers and repairs, and with less than 1 of 10,000 prices. `[own]` For pockets the game does the same in
+  all of 2,340 cases. `[measured]`
 - **Strange numbers do no harm.** A setting or a value that is 0, below 0, endless or no number gives a finite number
   all the same. The tests ask every rule 20,000 times with such numbers and such settings.
+- **The persons of a game** come out: `person_files` in [tools/files](../tools/files) works out the 440 of the main file
+  that go by a level of their own. 337 have all of their 31 numbers so, to the last one. The others have old numbers in
+  the file: 15 of them differ in health only, and that one fits older settings. `[file]`
 
 ## Not here
 
-- Which steps of the levels are taken off the counts of the three specializations: see QUESTIONS.md.
 - The tumblers of a lock by hand, and how somebody who fights chooses his moves: they are not in BEHAVIOUR.md.
 - Magic. Where a rule needs a number of it, such as armour from a spell, it is handed in.

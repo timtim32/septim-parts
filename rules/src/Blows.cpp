@@ -52,14 +52,14 @@ int ArmourOf(int number, float lucky, float condition, const Settings& settings)
     const float skilled = std::floor(Out(counts * (s.armour + (s.armourMost - s.armour) * lucky / 100)));
     return WholeUp(AtLeast(skilled, 1) * (s.armourCondition + s.armourConditionMore * condition));
 }
-float ArmourRating(float pieces, float magic, bool creature, bool masterInLightOnly, const Settings& settings)
+float ArmourRating(float pieces, float magic, bool creature, bool lightMaster, const Settings& settings)
 {
     const BlowSettings& s = settings.blows;
     if (creature)
         pieces = 0;
-    else if (masterInLightOnly && pieces >= s.lightMasterFrom)
+    else if (lightMaster)
         pieces *= s.lightMaster;
-    return Held(pieces + magic, 0, s.ratingMost);
+    return Out(std::min(Out(pieces + magic), s.ratingMost));
 }
 
 float BlockShare(float lucky, float tired, BlockWith with, const Settings& settings)
@@ -157,11 +157,24 @@ std::optional<Piece> HitPiece(const std::array<bool, PIECES>& worn, int dice, co
             return static_cast<Piece>(next);
     return std::nullopt;
 }
-float WearOfArmour(Step step, const Settings& settings)
+bool IsLightMaster(Step lightArmour, const std::array<bool, PIECES>& light, const std::array<bool, PIECES>& heavy,
+                   const Settings& settings)
 {
-    return step == Step::Novice       ? Out(settings.blows.wearNovice)
-           : step == Step::Apprentice ? 1
-                                      : Out(settings.blows.wearJourneyman);
+    float covers = 0;
+    for (std::size_t i = 0; i < PIECES; ++i)
+    {
+        if (heavy[i])
+            return false;
+        covers += light[i] ? settings.blows.pieces[i] : 0;
+    }
+    return lightArmour == Step::Master && covers >= settings.blows.lightMasterFrom;
+}
+float WearOfArmour(Step step, bool heavy, const Settings& settings)
+{
+    const BlowSettings& s = settings.blows;
+    if (step == Step::Novice)
+        return Out(heavy ? s.heavyWearNovice : s.wearNovice);
+    return step == Step::Apprentice ? 1 : Out(heavy ? s.heavyWearJourneyman : s.wearJourneyman);
 }
 bool ShieldWearsAsPiece(bool attackerBlocks, Step attackerBlock)
 {

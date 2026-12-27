@@ -60,8 +60,9 @@ int CreatureDamage(int damage, float tired);
 
 // `number`: as the file has it, a hundred times what counts.
 int ArmourOf(int number, float lucky, float condition, const Settings& settings);
-// `pieces`: the sum of those. A creature has only what magic gives it.
-float ArmourRating(float pieces, float magic, bool creature, bool masterInLightOnly, const Settings& settings);
+// `pieces`: the sum of those. A creature has only what magic gives it. `lightMaster`: see IsLightMaster. Magic can take
+// it below 0.
+float ArmourRating(float pieces, float magic, bool creature, bool lightMaster, const Settings& settings);
 
 enum class BlockWith : unsigned char
 {
@@ -132,8 +133,13 @@ enum class Piece : unsigned char
 constexpr std::size_t PIECES = 6;
 // Which piece wears. `worn`: what there is, in the order of Piece. `dice`: 0 to 99. Nothing when nothing is worn.
 std::optional<Piece> HitPiece(const std::array<bool, PIECES>& worn, int dice, const Settings& settings);
-// How fast armour wears for him who wears it.
-float WearOfArmour(Step step, const Settings& settings);
+// Whether his armour counts for more: a master in light armour, nothing heavy on him, the shield included, and enough
+// of his body covered. That is by the numbers of HitPiece, and not by what the pieces are worth: any one piece is
+// enough.
+bool IsLightMaster(Step lightArmour, const std::array<bool, PIECES>& light, const std::array<bool, PIECES>& heavy,
+                   const Settings& settings);
+// How fast armour wears for him who wears it, by his skill in that kind.
+float WearOfArmour(Step step, bool heavy, const Settings& settings);
 // A fault of the old game that stays: when the shield is the piece, it goes by the one who strikes. It wears only when
 // he is blocking and below journeyman, which is nearly never. What BlowOutcome::blockWear takes is not touched by this.
 bool ShieldWearsAsPiece(bool attackerBlocks, Step attackerBlock);
@@ -151,7 +157,9 @@ enum class Special : unsigned char
     ThrownDown,
     Stiff,
 };
-// What an arrow or a power blow of an expert or a master can do. `dice`: 0 to 99.
+// What an arrow or a power blow of an expert or a master can do. `step` is that of his base skill. `dice`: 0 to 99, one
+// for both: stiff goes first, so with the numbers of the game a master's arrow never throws anybody down. It does
+// nothing to who has a base speed of 0.
 Special SpecialOf(bool arrow, BlowKind kind, Step step, int dice, const Settings& settings);
 
 // Units a second, away from the attacker, for Settings::blows.pushTime. Not when he staggered or blocked. A fault of

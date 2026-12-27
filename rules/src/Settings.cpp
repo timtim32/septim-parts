@@ -169,6 +169,8 @@ const Setting ALL[] = {
     SETTING("fSneakSkillMult", NUMBER, stealth.skill),
     SETTING("fSneakBaseValue", NUMBER, stealth.seen),
     SETTING("fSneakTargetAttackBonus", NUMBER, stealth.seenAttack),
+    SETTING("fObjectWeightPickupDetectionMult", NUMBER, stealth.theft),
+    SETTING("fDetectionActionTimer", NUMBER, stealth.theftLasts),
 
     // Liking.
     SETTING("fDispActorPerMult", NUMBER, liking.personality),
@@ -200,7 +202,7 @@ const Setting ALL[] = {
     SETTING("fBribeSpeechcraftMult", NUMBER, liking.bribeSpeechcraft),
     SETTING("fBribeCostCurve", NUMBER, liking.bribeCostCurve),
     SETTING("iBribeAmountMax", WHOLE, liking.bribeMost),
-    SETTING("fBribeScale", NUMBER, liking.bribe),
+    SETTING("fBribeScale", NUMBER, liking.bribeScale),
     SETTING("fBribeCurve", NUMBER, liking.bribeCurve),
     SETTING("fCrimeAlarmRespMult", NUMBER, liking.alarm),
     SETTING("fCrimeGoldSteal", NUMBER, liking.stealGold),
@@ -275,6 +277,8 @@ const Setting ALL[] = {
     SETTING("iArmorDamageShieldChance", WHOLE, blows.pieces[5]),
     SETTING("fPerkLightArmorNoviceDamageMult", NUMBER, blows.wearNovice),
     SETTING("fPerkLightArmorJourneymanDamageMult", NUMBER, blows.wearJourneyman),
+    SETTING("fPerkHeavyArmorNoviceDamageMult", NUMBER, blows.heavyWearNovice),
+    SETTING("fPerkHeavyArmorJourneymanDamageMult", NUMBER, blows.heavyWearJourneyman),
     SETTING("fKnockdownDamageBase", NUMBER, blows.stagger),
     SETTING("fKnockdownDamageMult", NUMBER, blows.staggerDamage),
     SETTING("fKnockdownAgilBase", NUMBER, blows.staggerAgility),

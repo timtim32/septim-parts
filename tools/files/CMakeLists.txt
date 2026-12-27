@@ -11,3 +11,7 @@ target_link_libraries(moving_files PRIVATE septim_archives septim_core septim_mo
 # weather_files: tries weather, and the weathers of records, on such a game.
 add_executable(weather_files WeatherFiles.cpp)
 target_link_libraries(weather_files PRIVATE septim_core septim_records septim_weather Threads::Threads)
+
+# person_files: works out the persons of such a game by their level, with rules.
+add_executable(person_files PersonFiles.cpp)
+target_link_libraries(person_files PRIVATE septim_core septim_records septim_rules Threads::Threads)

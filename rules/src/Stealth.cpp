@@ -30,13 +30,19 @@ int PocketChance(float sneakOfThief, float sneakOfVictim, float value, const Set
 }
 bool PocketPicked(int chance, int dice) { return dice < chance; }
 
-int Seen(const Look& look, const Settings& settings)
+namespace
 {
-    const StealthSettings& s = settings.stealth;
+// Before it is cut, and without a theft.
+float Sum(const Look& look, const StealthSettings& s)
+{
+    if (look.invisible || look.chameleon >= 100)
+        return s.seenInvisible;
     const float reach = look.outside ? s.reach * s.reachOutside : s.reach;
     if (!(look.distance <= reach) && !look.attacks)
         return 0;
-    const float near = Held(Part(reach - look.distance, reach), 0, 1);
+    // Below 0 from beyond the reach. Then there is neither sound nor light.
+    const float share = Out(std::min(Part(reach - look.distance, reach), 1.0f));
+    const float near = AtLeast(share, 0);
     const bool sneaks = look.sneaks && !look.fightEachOther;
 
     float steps = 0;
@@ -65,9 +71,17 @@ int Seen(const Look& look, const Settings& settings)
             light *= s.lightInWater;
     }
 
-    const float skill = (near * Cut(look.watcherSneak) - (sneaks ? Cut(look.sneak) : 0)) * s.skill;
-    const float seen = s.seen + sound + light + skill + (look.attacks ? s.seenAttack : 0) +
-                       (look.invisible || look.chameleon >= 100 ? s.seenInvisible : 0);
+    const float skill = (share * Cut(look.watcherSneak) - (sneaks ? Cut(look.sneak) : 0)) * s.skill;
+    return s.seen + sound + light + skill + (look.attacks ? s.seenAttack : 0);
+}
+} // namespace
+
+int Seen(const Look& look, const Settings& settings)
+{
+    const StealthSettings& s = settings.stealth;
+    float seen = Sum(look, s);
+    if (look.stole > 0 && look.distance <= s.theftNear)
+        seen += s.theft * look.stole;
     return seen > 0 && seen < 1 ? 1 : Whole(seen);
 }
 } // namespace septim::rules

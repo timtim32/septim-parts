@@ -199,6 +199,7 @@ One row per source file. "Contact" is any earlier contact of the author with the
 | `moving-models/tests/Made.h` | timtim32, with Claude, session `animation-things-and-movers` | Own | None |
 | `moving-models/tests/TestMoving.cpp` | timtim32, with Claude, session `animation-things-and-movers` | Own | None |
 | `tools/files/MovingFiles.cpp` | timtim32, with Claude, session `animation-things-and-movers` | Own | None |
+| `tools/files/PersonFiles.cpp` | timtim32, with Claude, session `animation-things-and-movers` | Own; the game's main data file | None |
 | `tools/files/WeatherFiles.cpp` | timtim32, with Claude, session `animation-things-and-movers` | Own | None |
 | `tools/files/WeatherOf.h` | timtim32, with Claude, session `animation-things-and-movers` | Own | None |
 | `rules/include/septim/rules/Blows.h` | timtim32, with Claude, session `animation-things-and-movers` | `rules/BEHAVIOUR.md` | None |
@@ -659,7 +660,7 @@ What could only be learned from the source of a replaced library is not passed o
 | `animation/BEHAVIOUR.md`, `animation/tests/cases/` | The describing side, 2026-12-23 | The present program from outside, made-up tracks, and the animation and model files of the game; each line there says which |
 | `animation/BEHAVIOUR.md` chapter 11 | The describing side, 2026-12-24 | New behaviour, thought up there; its numbers are measured on the present program from outside |
 | `animation/BEHAVIOUR.md` chapters 12 and 13 | timtim32, with Claude, 2026-12-26: the builder, after two pages of the describing side | Those pages, which rest on the behaviour of the present program, recordings of it, and the model files of the game |
-| `rules/BEHAVIOUR.md` | The describing side, 2026-12-27; the builder took over its chapters 1 to 6 | The present program, read, and measured for falling and swimming; the values of the settings as it wrote them out; the game's own files. Each line there says which |
+| `rules/BEHAVIOUR.md` | The describing side, 2026-12-27; the builder took over its chapters 1 to 6, and its answers of the same day | The present program, read, and measured for falling and swimming; the values of the settings as it wrote them out; the game's own files. Each line there says which |
 | `weather/BEHAVIOUR.md` | The describing side, 2026-12-27; the builder took over its parts 1 to 8, without the tables made from the game's weathers | The present program, read, and measured for a clear day, the change to rain and the moons; the values of the settings as it wrote them out; the game's own files; saves. Each line there says which |
 | `particles/BEHAVIOUR.md`, `particles/measured/` | timtim32, with Claude, 2026-12-23 | Project Septim's program, the files of the game, and the present particles measured as a closed box |
 | `geometry/BEHAVIOUR.md`, `geometry/tests/cases.json`, `geometry/tests/layouts.csv` | timtim32, with Claude, 2026-12-23 | Project Septim's program and its behaviour, and the model files of the game; the cases are made up |
