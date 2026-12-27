@@ -18,3 +18,7 @@ For the describing side, which answers by making its description clearer.
 14. How low a ceiling does each animal pass? Until that is known all have the height of a person, 135.7: a rat does not come under a table.
 15. How does a long animal turn round in a way that is narrower than it is long? No track shows it. Here it draws itself in, so that it always gets round
     and out again, and part of it goes through the wall for a moment. If today's game lets it stand there, that need not be copied.
+16. What does today's game do for somebody who squeezed into a narrow place that he cannot leave, but where he can still go to and fro a little? In Aleswell
+    Inn, at 2037 2333 5996 between a table, the wall and a low beam, he comes in and never out: his head is 2 too high at the only way back. He goes back
+    where he last stood well only when his body can go nowhere at all, and there he has 12 units. To make that wider is a risk: a door that shuts behind
+    somebody in a small place would let him through too.
