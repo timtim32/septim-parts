@@ -5,6 +5,7 @@
 
 #include <Jolt/Physics/Body/BodyCreationSettings.h>
 #include <Jolt/Physics/Body/BodyFilter.h>
+#include <Jolt/Physics/Body/BodyLock.h>
 #include <Jolt/Physics/Collision/CastResult.h>
 #include <Jolt/Physics/Collision/CollisionCollectorImpl.h>
 #include <Jolt/Physics/Collision/RayCast.h>
@@ -301,6 +302,11 @@ TEST_CASE("who searches in the world himself can ask whom he met")
     CHECK_EQ(world.WhoIs(JPH::BodyID(zone.value)).who.user, 5u);
     CHECK(!world.WhoIs(foreign));
     CHECK(!world.WhoIs(JPH::BodyID()));
+    {
+        const JPH::BodyLockRead lock(physics.GetBodyLockInterface(), foreign);
+        const Vec front = world.FrontOf(lock.GetBody(), JPH::SubShapeID());
+        CHECK(front.x == 0 && front.y == 0 && front.z == 0);
+    }
 
     // From several threads at once.
     std::atomic<int> wrong{0};
@@ -319,4 +325,55 @@ TEST_CASE("who searches in the world himself can ask whom he met")
     CHECK_EQ(wrong.load(), 0);
     physics.GetBodyInterface().RemoveBody(foreign);
     physics.GetBodyInterface().DestroyBody(foreign);
+}
+
+TEST_CASE("who searches the world himself may ask for the front of a triangle, and both its sides say the same")
+{
+    // Three level triangles in a row, in a piece and a body that are both turned: fronts of up, down and none.
+    Piece mesh;
+    mesh.kind = Piece::Kind::Mesh;
+    for (int i = 0; i < 3; ++i)
+    {
+        const float x = 100 * static_cast<float>(i);
+        for (const Vec at : {Vec{x, -30, 0}, Vec{x + 60, -30, 0}, Vec{x + 30, 30, 0}})
+        {
+            mesh.corners.push_back(static_cast<std::uint32_t>(mesh.points.size()));
+            mesh.points.push_back(at);
+        }
+    }
+    mesh.fronts = {{0, 0, 5}, {0, 0, -1}, {}};
+    mesh.place.turn = About({1, 0, 0}, 180);
+    Piece ball;
+    ball.kind = Piece::Kind::Sphere;
+    ball.radius = 10;
+    ball.place.at = {330, 0, 0};
+    for (const bool known : {true, false})
+    {
+        World world;
+        Body body;
+        if (!known)
+            mesh.fronts.clear();
+        body.shape = Shape::Make({mesh, ball}, Shape::For::Still);
+        body.place.turn = About({0, 1, 0}, 90); // Along x becomes down, and up becomes along x.
+        REQUIRE(static_cast<bool>(world.Add(body)));
+        const float unit = 1.0f / 70, signs[] = {-1, 1, 0, 0};
+        for (int i = 0; i < 4; ++i)
+            for (const float side : {-1.0f, 1.0f})
+            {
+                const JPH::RRayCast ray(JPH::Vec3(50 * side, 0, -30 - 100 * static_cast<float>(i)) * unit,
+                                        JPH::Vec3(-100 * side, 0, 0) * unit);
+                JPH::RayCastSettings settings;
+                settings.SetBackFaceMode(JPH::EBackFaceMode::CollideWithBackFaces);
+                JPH::AllHitCollisionCollector<JPH::CastRayCollector> hits;
+                world.Physics().GetNarrowPhaseQuery().CastRay(ray, settings, hits);
+                CHECK_EQ(hits.mHits.size(), size_t{2}); // Into the ball, and out of it.
+                for (const JPH::RayCastResult& hit : hits.mHits)
+                {
+                    const JPH::BodyLockRead lock(world.Physics().GetBodyLockInterface(), hit.mBodyID);
+                    const Vec front = world.FrontOf(lock.GetBody(), hit.mSubShapeID2);
+                    CHECK(std::abs(front.x - (known ? signs[i] : 0)) < 0.001f);
+                    CHECK(std::abs(front.y) < 0.001f && std::abs(front.z) < 0.001f);
+                }
+            }
+    }
 }

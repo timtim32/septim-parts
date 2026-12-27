@@ -82,7 +82,8 @@ world.AddJoint(knee);
   after minutes of standing still. His limbs follow the animation with `Drive`. `Meetings` says that he and loose things do not meet; then he wakes none either.
 - **Somebody sits down or gets up**: `SetShape` gives the same body another shape. No zone or trap is left as long as he still reaches it.
 - **The walking part searches for itself** in `World::Physics()`. In its filter it asks `WhoIs(body)` for who that is and whether it is a zone, and at a hit `WhoIs(body, piece)` for
-  the piece and its material too. That takes no lock.
+  the piece and its material too. For its `World::fronts` it asks `FrontOf(body, piece)`, which gives the direction in `Piece::fronts` as the body stands now, and 0 where there is none.
+  None of these takes a lock.
 - **A zone** tells of everybody that `Meetings` lets it meet and that can move: awake, asleep or standing still, from its first step on. Who is in it is looked for after
   each step, so what passes right through within one step is not told. Who is in stays in until he is 0.1 unit away from it. A zone of triangles sees only who touches the triangles;
   make its shape `For::Loose` to have what is between them too. It does not see other shapes of triangles.

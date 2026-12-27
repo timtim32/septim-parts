@@ -328,6 +328,10 @@ public:
     // too.
     Met WhoIs(const JPH::BodyID& body) const;
     Met WhoIs(const JPH::Body& body, const JPH::SubShapeID& piece) const;
+    // The front of a triangle that such a search came upon, as `Piece::fronts` says it, in the world as the body stands
+    // now, of length 1. Each triangle is there twice, and both say the same. It is 0 for a triangle with a front of 0,
+    // in a mesh that was given none, for a solid piece, and for a body of another part. As quick and as free as WhoIs.
+    Vec FrontOf(const JPH::Body& body, const JPH::SubShapeID& piece) const;
 
 private:
     std::unique_ptr<Inside> inside;

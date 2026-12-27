@@ -67,15 +67,21 @@ private:
     const Counts& counts;
 };
 
-// The triangles of a mesh may have a front: see Shape.cpp.
-bool FromFront(const JPH::TransformedShape& shape, JPH::SubShapeID where, JPH::Vec3 way)
+// The triangles of a mesh may have a front: see Shape.cpp. In its body, and 0 when there is none.
+JPH::Vec3 Front(const JPH::Shape& shape, JPH::SubShapeID where)
 {
     JPH::SubShapeID rest;
-    const JPH::Shape* piece = shape.mShape->GetLeafShape(where, rest);
+    const JPH::Shape* piece = shape.GetLeafShape(where, rest);
     if (piece == nullptr || piece->GetSubType() != JPH::EShapeSubType::Mesh)
-        return true;
+        return JPH::Vec3::sZero();
     const std::uint32_t front = static_cast<const JPH::MeshShape*>(piece)->GetTriangleUserData(rest);
-    return front == 0 || (shape.mShapeRotation * Unpack(front)).Dot(way) < 0;
+    return front == 0 ? JPH::Vec3::sZero() : Unpack(front);
+}
+
+bool FromFront(const JPH::TransformedShape& shape, JPH::SubShapeID where, JPH::Vec3 way)
+{
+    const JPH::Vec3 front = Front(*shape.mShape, where);
+    return front == JPH::Vec3::sZero() || (shape.mShapeRotation * front).Dot(way) < 0;
 }
 
 // Whether a shape that seems to slide along a solid piece, or to leave it, goes further in after all. Jolt stops a
@@ -203,6 +209,11 @@ void LookSweep(const World::Inside& inside, const Shape& shape, const Place& fro
                              away(hit), hit.mFraction));
 }
 } // namespace
+
+Vec World::FrontOf(const JPH::Body& body, const JPH::SubShapeID& piece) const
+{
+    return inside->Mine(body) ? From(body.GetRotation() * Front(*body.GetShape(), piece)) : Vec();
+}
 
 Found World::Ray(const Vec& from, const Vec& to, const Choice* choice) const
 {
