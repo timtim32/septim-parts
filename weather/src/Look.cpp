@@ -14,7 +14,7 @@ struct Hours
 };
 Hours HoursOf(const Climate& climate, const Settings& settings)
 {
-    constexpr double LAST = 23.99;
+    static constexpr double LAST = 23.99; // Static, or MSVC without /permissive- does not see it in the lambda.
     const auto held = [](double hour) { return Held(hour, 0, LAST); };
     const double longer = settings.longerDay;
     return {held(climate.sunriseBegins - longer), held(climate.sunriseEnds), held(climate.sunsetBegins),
