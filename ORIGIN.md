@@ -41,6 +41,8 @@ One row per source file. "Contact" is any earlier contact of the author with the
 | `tools/damage/TryAnimation.cpp` | timtim32, with Claude, session in `~/Projects/septim-parts` | Own | None |
 | `tools/damage/TryTrees.cpp` | timtim32, with Claude, session in `~/Projects/septim-parts` | Own | None |
 | `tools/damage/TryMovie.cpp` | timtim32, with Claude, session in `~/Projects/septim-parts` | Own | None |
+| `tools/damage/TryArchives.cpp` | timtim32, with Claude, session `room-files` | Own | None |
+| `tools/damage/TryRecords.cpp` | timtim32, with Claude, session `room-files` | Own | None |
 | `movie/include/septim/movie/Place.h` | timtim32, with Claude, session in `~/Projects/septim-parts` | `movie/BEHAVIOUR.md` | None |
 | `movie/src/Place.cpp` | timtim32, with Claude, session in `~/Projects/septim-parts` | `movie/BEHAVIOUR.md` | None |
 | `movie/tests/TestPlace.cpp` | timtim32, with Claude, session in `~/Projects/septim-parts` | `movie/BEHAVIOUR.md` | None |

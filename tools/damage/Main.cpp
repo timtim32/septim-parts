@@ -32,7 +32,7 @@ namespace
 using Clock = std::chrono::steady_clock;
 
 const Reader* const READERS[] = {
-    &MODELS, &PICTURES, &FACES, &ANIMATION, &TREES,
+    &MODELS, &PICTURES, &FACES, &ANIMATION, &ARCHIVES, &RECORDS, &TREES,
 #ifdef SEPTIM_DAMAGE_MOVIE
     &MOVIE,
 #endif

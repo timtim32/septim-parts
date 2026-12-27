@@ -34,7 +34,7 @@ struct Reader
     void (*read)(const std::string& name, const std::uint8_t* bytes, std::size_t size, Chance& chance, Answer& answer);
 };
 
-extern const Reader MODELS, PICTURES, FACES, ANIMATION, TREES;
+extern const Reader MODELS, PICTURES, FACES, ANIMATION, ARCHIVES, RECORDS, TREES;
 #ifdef SEPTIM_DAMAGE_MOVIE
 extern const Reader MOVIE;
 #endif

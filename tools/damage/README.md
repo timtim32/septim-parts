@@ -27,6 +27,8 @@ program, so for that reader run the tests `movie_make` first.
 | `pictures` | `.dds` in every format, `.bmp`, `.tga` |
 | `faces` | `.egm`, `.egt`, `.tri`, `.ctl` |
 | `animation` | No file: the part gets plain data. The tool has a form in bytes of its own for it, and damages that |
+| `archives` | `.bsa`, and every file in it |
+| `records` | `.esm`, with every room and what each thing in it is |
 | `trees` | `.spt`, and the tree that grows from it |
 | `movie` | `.avi`, because the program cannot make a `.bik`. The way through the part is the same; FFmpeg's own reader of `.bik` is only tried with `--file` |
 
