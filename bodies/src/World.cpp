@@ -314,6 +314,11 @@ bool World::Step(JPH::JobSystem* workers)
         in.TurnBack(*body);
         tell(*body); // It fell asleep.
     }
+    // By their numbers. Several that wake in one step do so in the order in which Jolt comes upon them, and that is
+    // another one in a world that was restored.
+    std::sort(in.movedLast.begin(), in.movedLast.end());
+    std::sort(moved.begin(), moved.end(),
+              [](const State& a, const State& b) { return a.body.value < b.body.value; });
     in.touching.Watch();
     in.touching.Tell(touches);
     in.touching.CountUnder();

@@ -160,6 +160,66 @@ TEST_CASE("a world that is given back goes on to the last bit, in itself and in 
     }
 }
 
+TEST_CASE("what wakes at once goes the same way whatever was there before")
+{
+    // A wide plate falls on stacks that sleep, and wakes them all in one step. In which order it comes upon them is
+    // another one after the bodies have been elsewhere.
+    struct Stacks
+    {
+        Stacks()
+        {
+            AddStill(world, Floor(600, 12));
+            for (int i = 0; i < 36; ++i)
+                stacks.push_back(world.Add(Thing({Box({5, 5, 5})}, {static_cast<float>(i % 9) * 14 - 56,
+                                                                    static_cast<float>(i / 18) * 20,
+                                                                    5.0f + 10 * static_cast<float>(i / 9 % 2)})));
+            plate = world.Add(Thing({Box({70, 30, 2})}, {0, 10, 40}, 20));
+        }
+        World world;
+        std::vector<BodyId> stacks;
+        BodyId plate;
+    };
+    Stacks one;
+    for (const BodyId box : one.stacks)
+        one.world.Wake(box);
+    for (int i = 0; i < 200; ++i)
+        one.world.Step();
+    CHECK(one.world.Moved().empty());
+    one.world.Put(one.plate, {{0, 10, 60}, {}});
+    one.world.Wake(one.plate);
+    const Bytes bytes = Saved(one.world);
+    std::vector<Bytes> way;
+    size_t most = 0;
+    for (int i = 0; i < 150; ++i)
+    {
+        const size_t before = one.world.Moved().size();
+        one.world.Step();
+        most = std::max(most, one.world.Moved().size() - std::min(before, one.world.Moved().size()));
+        way.push_back(Saved(one.world));
+    }
+    CHECK(most > 5);
+    for (int trial = 0; trial < 6; ++trial)
+    {
+        Stacks other;
+        for (int i = 0; i < 40; ++i)
+        {
+            const size_t which = static_cast<size_t>(i * 7 + trial * 5) % other.stacks.size();
+            const float far = static_cast<float>((i * 37 + trial * 11) % 400) - 200;
+            other.world.Put(other.stacks[which], {{far, 100 - far, 300}, {}});
+            other.world.Wake(other.stacks[which]);
+            other.world.Step();
+        }
+        CHECK(other.world.Restore(bytes.data(), bytes.size()));
+        bool same = true;
+        for (const Bytes& each : way)
+        {
+            other.world.Step();
+            same = same && Saved(other.world) == each;
+        }
+        CHECK(same);
+    }
+}
+
 TEST_CASE("a hundred times saved and given back changes nothing")
 {
     Busy one, other;

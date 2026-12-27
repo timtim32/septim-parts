@@ -3,6 +3,8 @@
 #include "Inside.h"
 #include "septim/common/Bytes.h"
 
+#include <algorithm>
+
 namespace septim
 {
 namespace bodies
@@ -186,6 +188,7 @@ void World::Save(std::vector<std::uint8_t>& bytes) const
 
     JPH::BodyIDVector awake;
     in.system.GetActiveBodies(JPH::EBodyType::RigidBody, awake);
+    std::sort(awake.begin(), awake.end()); // Their order comes from chance, see World::Step, and no step depends on it.
     put(static_cast<std::uint32_t>(awake.size()));
     for (const JPH::BodyID& id : awake)
         put(id);
@@ -295,7 +298,6 @@ bool World::Fill(const std::uint8_t* bytes, std::size_t size)
         in.system.RemoveStepListener(&nothing);
     }
 
-    // In the order in which they were awake, for the next step takes them so.
     JPH::BodyIDVector awake;
     in.system.GetActiveBodies(JPH::EBodyType::RigidBody, awake);
     in.Bodies().DeactivateBodies(awake.data(), static_cast<int>(awake.size()));
