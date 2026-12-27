@@ -11,7 +11,7 @@ Everything here can be used under the [MIT licence](LICENSE), in Septim or anywh
 | [trees](trees) | Reads tree files and grows the trees | Built, not yet used by the game |
 | [models](models) | Reads model and animation files | Built: reads every file that the game accepts; not yet used by the game |
 | [archives](archives) | Finds a file in the game's archives and gives its bytes | Built: gives every file of five archives of the game; not yet used by the game |
-| [records](records) | Reads the game's main data file: rooms, what is in them, lamps and doors | Started: what a room needs; not yet used by the game |
+| [records](records) | Reads the game's data files, lays plug-ins over the main one, and tells what every form says: rooms, lands, things, races, water and more | Started: every kind as bytes, the first kinds read; not yet used by the game |
 | [animation](animation) | Says where every bone is at a moment, with several animations at once | Built, not yet used by the game |
 | [particles](particles) | Runs fire, smoke, sparks and other effects made of many small pictures | Built: every source and rule that the game has; not yet used by the game |
 | [geometry](geometry) | Turns meshes into rows for the graphics card, and shares out buffers | Built, not yet used by the game |

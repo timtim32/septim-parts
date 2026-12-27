@@ -16,7 +16,7 @@ namespace
 {
 std::unique_ptr<const Records> Open(const Bytes& bytes, std::string& error)
 {
-    return Records::Open(files::InMemory(bytes.data(), bytes.size()), error);
+    return Records::Open({{"G.esm", 0, files::InMemory(bytes.data(), bytes.size())}}, {}, error);
 }
 
 std::string Said(const std::vector<Counted>& all)
@@ -34,7 +34,7 @@ std::string Everything(const Records& records)
     for (const RoomPlace& place : records.Rooms())
     {
         Room room;
-        if (!records.ReadRoom(place, room, error))
+        if (!records.ReadRoom(place.id, room, error))
         {
             all += error;
             continue;
@@ -67,10 +67,13 @@ TEST_CASE("records: the whole file is walked")
     std::uint32_t seen = 0;
     for (const Counted& one : records->Kinds())
         seen += one.count;
-    CHECK_EQ(seen - 1 + records->Groups(), 38u);
-    CHECK_EQ(records->Promised(), 38u);
-    REQUIRE(records->Masters().size() == 1);
-    CHECK_EQ(records->Masters()[0], "First.esm");
+    REQUIRE(records->Files().size() == 1);
+    const FileOn& file = records->Files()[0];
+    CHECK(file.name == "G.esm" && file.master && file.buildsOn.empty());
+    CHECK_EQ(seen - 1, file.records);
+    CHECK_EQ(file.records + file.groups, 38u);
+    CHECK_EQ(file.promised, 38u);
+    CHECK_EQ(records->Refused(), 0u);
     CHECK_EQ(records->Rooms().size(), 3u);
 }
 
@@ -87,12 +90,13 @@ TEST_CASE("records: a room and what is in it")
     CHECK(records->FindRoom("SmallHous") == nullptr);
     CHECK(records->FindRoom("") == nullptr);
     Room room;
-    REQUIRE(records->ReadRoom(*found, room, error));
+    REQUIRE(records->ReadRoom(found->id, room, error));
     CHECK_EQ(room.id, 0x20u);
     CHECK_EQ(room.editorName, "SmallHouse");
     CHECK_EQ(room.name, "A Small House");
     CHECK(room.inside);
     CHECK_EQ(int{room.flags}, 0x21);
+    CHECK_EQ(int{room.music}, 1);
     REQUIRE(room.light.has_value());
     CHECK(room.light->ambient == (Colour{1, 2, 3}));
     CHECK(room.light->sun == (Colour{4, 5, 6}));
@@ -103,7 +107,7 @@ TEST_CASE("records: a room and what is in it")
     CHECK_EQ(room.light->turnUp, -10);
     CHECK_EQ(room.light->sunFade, 0.5f);
     CHECK_EQ(room.light->fogEnd, 3000.0f);
-    CHECK_EQ(Said(room.skippedFields), "XCMT 1, XOWN 1, ");
+    CHECK_EQ(Said(room.skippedFields), "XOWN 1, ");
     CHECK_EQ(Said(room.skippedRecords), "PGRD 1, ");
     CHECK_EQ(room.broken, 1u);
     REQUIRE(room.things.size() == 6);
@@ -133,6 +137,7 @@ TEST_CASE("records: a room and what is in it")
     CHECK(!room.things[2].exit && !room.things[2].lock);
     CHECK_EQ(room.things[4].follows, 0x25u);
     CHECK(room.things[4].against);
+    CHECK(room.things[4].off); // The lamp is there.
     CHECK(room.things[5].what == What::Creature);
 }
 
@@ -144,17 +149,10 @@ TEST_CASE("records: a room without things")
     REQUIRE(records != nullptr);
     Room room;
     REQUIRE(records->FindRoom("EmptyHouse") != nullptr);
-    CHECK(records->ReadRoom(*records->FindRoom("EmptyHouse"), room, error));
+    CHECK(records->ReadRoom(records->FindRoom("EmptyHouse")->id, room, error));
     CHECK(room.things.empty() && !room.light && room.inside);
-    // A place that is not of this file.
-    RoomPlace wrong;
-    wrong.record = 0xFFFFFFF0;
-    CHECK(!records->ReadRoom(wrong, room, error));
-    CHECK_EQ(error, "byte 4294967280: there is no room here");
-    wrong = *records->FindRoom("EmptyHouse");
-    wrong.things = 0xFFFFFFF0;
-    wrong.thingsLength = 0xFF;
-    CHECK(!records->ReadRoom(wrong, room, error));
+    CHECK(!records->ReadRoom(0x21, room, error));
+    CHECK_EQ(error, "no room 00000021");
 }
 
 TEST_CASE("records: what things are")
@@ -193,7 +191,7 @@ TEST_CASE("records: what things are")
     CHECK(base(0x17).kind == Letters("CREA"));  // With a field of 70,000 bytes.
     Base none;
     CHECK(!records->ReadBase(0x999, none, error));
-    CHECK_EQ(error, "no record 2457");
+    CHECK_EQ(error, "no form 00000999");
 }
 
 TEST_CASE("records: a file cut off anywhere is refused")
@@ -227,9 +225,10 @@ TEST_CASE("records: the number of records in the head does not count")
     for (const std::uint32_t promised : {0u, 1u, 2u, 1000000u, 0xFFFFFFFFu})
     {
         std::string error;
-        const auto records = Open(Join({HeadOf(promised), group}), error);
+        const Bytes bytes = Join({HeadOf(promised), group}); // Stays as long as the records.
+        const auto records = Open(bytes, error);
         REQUIRE(records != nullptr);
-        CHECK_EQ(records->Promised(), promised);
+        CHECK_EQ(records->Files()[0].promised, promised);
         Base base;
         CHECK(records->ReadBase(1, base, error));
     }
@@ -272,10 +271,11 @@ TEST_CASE("records: says what is wrong")
         return text;
     };
     const Bytes head = HeadOf(0);
-    const std::string end = "byte " + std::to_string(head.size());
-    CHECK_EQ(error({}), "byte 0: the file is empty");
-    CHECK_EQ(error(Record("STAT", 1, {})), "byte 0: the file does not begin with its head, or has more than one");
-    CHECK_EQ(error(Group(0, 0, {})), "byte 0: the file does not begin with its head");
+    const std::string end = "G.esm, byte " + std::to_string(head.size());
+    CHECK_EQ(error({}), "G.esm, byte 0: the file is empty");
+    CHECK_EQ(error(Record("STAT", 1, {})), "G.esm, byte 0: the file does not begin with its head");
+    CHECK_EQ(error(Group(0, 0, {})), "G.esm, byte 0: the file does not begin with its head");
+    CHECK_EQ(error(Join({head, head})), end + ": the file has more than one head");
     CHECK_EQ(error(Join({head, Group(5, 6, {})})), end + ": things without the room that they are in");
     CHECK_EQ(error(Join({head, Bytes(7)})), end + ": too few bytes for a record");
     Bytes inside = Group(0, 0, {});

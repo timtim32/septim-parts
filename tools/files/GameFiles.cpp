@@ -2,21 +2,33 @@
 //
 //     game_files archive FILE [THREADS]        opens it, reads every file in it, and says how long that took
 //     game_files files FILE                    a line for each file in it: checksum, size, name
-//     game_files records FILE [ROOM [ARCHIVE...]]   walks the file; with a room: what is in it, and whether its models
-//     are there game_files things FILE                   a line for each thing in each room, and for each base that one
-//     of them has
+//     game_files records GAME [ROOM [ARCHIVE...]]   walks the files; with a room: what is in it, and whether its
+//                                              models are there
+//     game_files things GAME                   a line for each room, for each thing in it, and for each base that one
+//                                              of them has
+//     game_files forms GAME [all]              a line for each form that is there at the start, or for all of them: its
+//                                              number, kind and flags, and the files that have it
+//     game_files kinds GAME                    reads every form of every kind, and says how many and how long
+//     game_files ask GAME [THREADS]            asks from several threads at once, and says how long an answer takes
 //
-// compare.py reads the lines of `files` and `things`.
+// GAME is a data file, for that one and the files that it builds on, or a folder, for all its files. With
+// `--plugins Plugins.txt` before the command only the files count that this one names. compare.py reads the lines of
+// `files`, `things` and `forms`.
 #include "septim/archives/Archive.h"
 #include "septim/core/Files.h"
+#include "septim/records/Kinds.h"
 #include "septim/records/Records.h"
 
+#include <algorithm>
 #include <atomic>
 #include <chrono>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#include <filesystem>
+#include <fstream>
 #include <map>
+#include <random>
 #include <set>
 #include <thread>
 
@@ -159,6 +171,86 @@ std::uint32_t Bits(float value)
     return bits;
 }
 
+// The files of a game, and what is in them.
+struct Game
+{
+    std::vector<std::unique_ptr<core::DiskFile>> disk;
+    std::unique_ptr<const records::Records> records;
+
+    // `plugins` is a Plugins.txt, or null.
+    bool Open(const std::filesystem::path& path, const char* plugins)
+    {
+        namespace fs = std::filesystem;
+        const bool one = !fs::is_directory(path);
+        std::vector<records::DataFile> folder;
+        std::vector<std::string> wanted;
+        for (const fs::directory_entry& entry : fs::directory_iterator(one ? path.parent_path() : path))
+        {
+            const std::string name = entry.path().filename().string();
+            const std::string ending = entry.path().extension().string();
+            if (!entry.is_regular_file() || (ending != ".esm" && ending != ".esp"))
+                continue;
+            disk.push_back(std::make_unique<core::DiskFile>(entry.path().string().c_str()));
+            using Tenths = std::chrono::duration<std::int64_t, std::ratio<1, 10000000>>;
+            const auto written = std::chrono::duration_cast<Tenths>(entry.last_write_time().time_since_epoch());
+            folder.push_back({name, written.count(), SourceOf(*disk.back())});
+            if (!one)
+                wanted.push_back(name);
+        }
+        if (one)
+            wanted.push_back(path.filename().string());
+        if (plugins != nullptr)
+        {
+            std::ifstream file(plugins, std::ios::binary);
+            wanted = records::NamesIn(std::string(std::istreambuf_iterator<char>(file), {}));
+        }
+        records::Order order;
+        std::string error;
+        if (!records::FindOrder(folder, wanted, order, error))
+            return Wrong(error) == 0;
+        for (const std::string& message : order.messages)
+            std::fprintf(stderr, "%s\n", message.c_str());
+        records = records::Records::Open(order.files, {}, error);
+        return records != nullptr || Wrong(error) == 0;
+    }
+};
+
+// Of everything that is there at the start, or of all, by number.
+std::vector<records::Id> AllForms(const records::Records& game, bool all)
+{
+    using namespace records;
+    std::vector<Id> ids;
+    for (const Counted& kind : game.Kinds())
+        for (const Id id : game.OfKind(kind.kind))
+            ids.push_back(id);
+    std::vector<Id> in;
+    std::string error;
+    if (all)
+        for (const RoomPlace& room : game.Rooms())
+        {
+            ids.push_back(room.id);
+            if (!game.FormsIn(room.id, in, error))
+                Wrong(error);
+            ids.insert(ids.end(), in.begin(), in.end());
+        }
+    std::sort(ids.begin(), ids.end());
+    ids.erase(std::unique(ids.begin(), ids.end()), ids.end());
+    return ids;
+}
+
+int ListForms(const records::Records& game, bool all)
+{
+    for (const records::Id id : AllForms(game, all))
+    {
+        const auto form = game.Find(id);
+        std::printf("%08X\t%s\t%X", id, records::Text(form->kind).c_str(), form->flags);
+        for (const std::uint8_t file : game.FilesOf(id))
+            std::printf("\t%s", game.Files()[file].name.c_str());
+        std::printf("\n");
+    }
+    return 0;
+}
+
 int ListThings(const records::Records& game)
 {
     using namespace records;
@@ -167,10 +259,10 @@ int ListThings(const records::Records& game)
     for (const RoomPlace& place : game.Rooms())
     {
         Room room;
-        if (!game.ReadRoom(place, room, error))
+        if (!game.ReadRoom(place.id, room, error))
             return Wrong(error);
         if (room.broken != 0)
-            return Wrong(room.editorName + " has broken things");
+            return Wrong(std::to_string(room.id) + " " + room.editorName + " has broken things");
         std::printf("room %x %d %s|%s", room.id, room.flags, room.editorName.c_str(), room.name.c_str());
         if (const auto& light = room.light)
         {
@@ -235,7 +327,7 @@ int ShowRoom(const records::Records& game, const char* name, const std::vector<c
     std::string error;
     Room room;
     const Clock::time_point begin = Clock::now();
-    if (!game.ReadRoom(*place, room, error))
+    if (!game.ReadRoom(place->id, room, error))
         return Wrong(error);
     std::map<Id, Base> bases;
     for (const Thing& thing : room.things)
@@ -283,38 +375,179 @@ int ShowRoom(const records::Records& game, const char* name, const std::vector<c
     return missing == 0 ? 0 : 1;
 }
 
-int TryRecords(int argc, char** argv, bool list)
+int TryRecords(int argc, char** argv, const char* plugins)
 {
     const Clock::time_point begin = Clock::now();
-    const core::DiskFile file(argv[2]);
-    std::string error;
-    const auto game = records::Records::Open(SourceOf(file), error);
-    if (game == nullptr)
-        return Wrong(error);
-    if (list)
-        return ListThings(*game);
-    std::uint32_t seen = 0;
-    for (const records::Counted& one : game->Kinds())
-    {
+    Game game;
+    if (!game.Open(argv[2], plugins))
+        return 1;
+    const double took = Since(begin);
+    for (const records::Counted& one : game.records->Kinds())
         std::printf("%s %u  ", records::Text(one.kind).c_str(), one.count);
-        seen += one.count;
+    std::printf("\n");
+    for (const records::FileOn& file : game.records->Files())
+        std::printf("%-28s %s %7u records and %5u groups, the head says %7u together\n", file.name.c_str(),
+                    file.master ? "master " : "plug-in", file.records, file.groups, file.promised);
+    std::printf("walked in %.0f ms, most memory %.1f MB: %zu rooms, %zu settings, %u records passed over\n", took,
+                MostMemory(), game.records->Rooms().size(), game.records->Settings().size(), game.records->Refused());
+    return argc > 3 ? ShowRoom(*game.records, argv[3], {argv + 4, argv + argc}) : 0;
+}
+
+template <class Form> bool ReadsAs(const records::Records& game, records::Id id)
+{
+    Form form;
+    std::string error;
+    return records::Read(game, id, form, error) || Wrong(error) == 0;
+}
+
+int ReadKinds(const records::Records& game)
+{
+    using namespace records;
+    const std::pair<Kind, bool (*)(const Records&, Id)> readers[] = {
+        {Letters("GLOB"), ReadsAs<Global>},         {Letters("RACE"), ReadsAs<Race>},
+        {Letters("CLAS"), ReadsAs<Class>},          {Letters("SKIL"), ReadsAs<Skill>},
+        {Letters("BSGN"), ReadsAs<BirthSign>},      {Letters("LTEX"), ReadsAs<GroundKind>},
+        {Letters("LAND"), ReadsAs<Land>},           {Letters("WATR"), ReadsAs<Water>},
+        {Letters("WRLD"), ReadsAs<records::World>},
+    };
+    struct Read
+    {
+        std::uint32_t forms = 0, bad = 0;
+        std::uint64_t fields = 0;
+        double took = 0, meant = 0;
+    };
+    std::map<std::string, Read> kinds;
+    FormFields fields;
+    std::string error;
+    int bad = 0;
+    for (const Id id : AllForms(game, true))
+    {
+        const Kind kind = game.Find(id)->kind;
+        Read& one = kinds[Text(kind)];
+        ++one.forms;
+        const Clock::time_point begin = Clock::now();
+        if (!game.ReadFields(id, fields, error))
+            bad += Wrong(error);
+        const double fieldsTook = Since(begin);
+        const Clock::time_point middle = Clock::now();
+        one.fields += fields.all.size();
+        for (const auto& reader : readers)
+            if (reader.first == kind && !reader.second(game, id))
+                ++bad;
+        one.took += fieldsTook;
+        one.meant += Since(middle);
     }
-    std::printf(
-        "\nwalked in %.0f ms, most memory %.1f MB: %u records and %u groups, the head says %u together; %zu rooms\n",
-        Since(begin), MostMemory(), seen - 1, game->Groups(), game->Promised(), game->Rooms().size());
-    return argc > 3 ? ShowRoom(*game, argv[3], {argv + 4, argv + argc}) : 0;
+    for (const auto& [kind, one] : kinds)
+        std::printf("%s %7u forms, %8llu fields, %6.1f us each, and %6.1f us for what they mean\n", kind.c_str(),
+                    one.forms, static_cast<unsigned long long>(one.fields), 1000 * one.took / one.forms,
+                    1000 * one.meant / one.forms);
+    std::printf("%d bad\n", bad);
+    return bad == 0 ? 0 : 1;
+}
+
+int Ask(const records::Records& game, int threads)
+{
+    using namespace records;
+    const std::vector<Id> ids = AllForms(game, true);
+    struct Question
+    {
+        const char* name;
+        int times;
+        std::uint64_t (*ask)(const Records&, const std::vector<Id>&, std::uint32_t);
+    };
+    const Question questions[] = {
+        {"a form by its number", 1000000,
+         [](const Records& g, const std::vector<Id>& all, std::uint32_t n) -> std::uint64_t
+         { return g.Find(all[n % all.size()])->flags; }},
+        {"its fields", 100000,
+         [](const Records& g, const std::vector<Id>& all, std::uint32_t n) -> std::uint64_t
+         {
+             FormFields fields;
+             std::string error;
+             g.ReadFields(all[n % all.size()], fields, error);
+             return fields.bytes.size();
+         }},
+        {"the land at a place", 1000000,
+         [](const Records& g, const std::vector<Id>&, std::uint32_t n) -> std::uint64_t
+         {
+             const RoomPlace* const at =
+                 g.RoomAt(TAMRIEL, static_cast<int>(n % 128) - 64, static_cast<int>(n / 128 % 128) - 64);
+             return at != nullptr ? at->id : 0;
+         }},
+        {"a room with all its things", 5000,
+         [](const Records& g, const std::vector<Id>&, std::uint32_t n) -> std::uint64_t
+         {
+             Room room;
+             std::string error;
+             g.ReadRoom(g.Rooms()[n % g.Rooms().size()].id, room, error);
+             return room.things.size();
+         }},
+        {"the ground at a place", 5000,
+         [](const Records& g, const std::vector<Id>&, std::uint32_t n) -> std::uint64_t
+         {
+             Id number = 0;
+             Land land;
+             std::string error;
+             g.FindLand(TAMRIEL, static_cast<int>(n % 64) - 32, static_cast<int>(n / 64 % 64) - 32, number, error);
+             Read(g, number, land, error);
+             return land.heights.size();
+         }},
+    };
+    for (const Question& question : questions)
+    {
+        // Each thread asks the same, and all have to add up to the same.
+        std::vector<std::uint64_t> sums(static_cast<std::size_t>(threads));
+        const Clock::time_point begin = Clock::now();
+        std::vector<std::thread> asking;
+        for (std::uint64_t& sum : sums)
+            asking.emplace_back(
+                [&]
+                {
+                    std::mt19937 chance(7);
+                    std::uint64_t all = 0;
+                    for (int i = 0; i < question.times; ++i)
+                        all += question.ask(game, ids, chance());
+                    sum = all;
+                });
+        for (std::thread& thread : asking)
+            thread.join();
+        const double took = Since(begin);
+        for (const std::uint64_t sum : sums)
+            if (sum != sums[0])
+                return Wrong("threads got different answers");
+        std::printf("%-28s %8.2f us, with %d threads at once\n", question.name, 1000 * took / question.times, threads);
+    }
+    return 0;
 }
 } // namespace
 
 int main(int argc, char** argv)
 {
+    const char* plugins = nullptr;
+    if (argc > 3 && std::strcmp(argv[1], "--plugins") == 0)
+    {
+        plugins = argv[2];
+        argc -= 2;
+        argv += 2;
+    }
     const std::string what = argc > 2 ? argv[1] : "";
     if (what == "archive")
         return TryArchive(argv[2], argc > 3 ? std::atoi(argv[3]) : 1);
     if (what == "files")
         return ListFiles(argv[2]);
-    if (what == "records" || what == "things")
-        return TryRecords(argc, argv, what == "things");
-    std::printf("game_files archive FILE [THREADS] | files FILE | records FILE [ROOM [ARCHIVE...]] | things FILE\n");
+    if (what == "records")
+        return TryRecords(argc, argv, plugins);
+    if (what == "things" || what == "forms" || what == "kinds" || what == "ask")
+    {
+        Game game;
+        if (!game.Open(argv[2], plugins))
+            return 1;
+        return what == "things"  ? ListThings(*game.records)
+               : what == "forms" ? ListForms(*game.records, argc > 3)
+               : what == "kinds" ? ReadKinds(*game.records)
+                                 : Ask(*game.records, argc > 3 ? std::max(1, std::atoi(argv[3])) : 1);
+    }
+    std::printf("game_files archive FILE [THREADS] | files FILE | records GAME [ROOM [ARCHIVE...]] | things GAME | "
+                "forms GAME [all] | kinds GAME | ask GAME [THREADS]\n");
     return 2;
 }

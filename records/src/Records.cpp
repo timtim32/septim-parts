@@ -1,9 +1,9 @@
 #include "septim/records/Records.h"
 
-#include "Walk.h"
+#include "Table.h"
 
 #include <cmath>
-#include <new>
+#include <tuple>
 
 namespace septim::records
 {
@@ -11,11 +11,6 @@ namespace
 {
 using files::F32;
 using files::U32;
-
-constexpr std::uint32_t NOWHERE = 0xFFFFFFFF;
-constexpr std::uint32_t THINGS_OF_ROOM = 6; // Type of a group.
-constexpr std::uint32_t OFF = 0x800;        // Flag of a thing.
-constexpr std::uint8_t INSIDE = 1;          // Flag of a room.
 
 bool Finite(const float* values, std::size_t n)
 {
@@ -45,7 +40,7 @@ std::optional<RoomLight> LightOf(const std::uint8_t* p)
 }
 
 // Of 32 bytes, or of 24 without the falloff and the view.
-Lamp LampOf(const Field& field)
+Lamp LampOf(const FormReader::One& field)
 {
     const std::uint8_t* const p = field.bytes;
     Lamp lamp;
@@ -66,21 +61,21 @@ Lamp LampOf(const Field& field)
 }
 
 // Gives whether the thing is whole.
-bool ReadThing(Fields& fields, const Head& head, Thing& thing, Room& room)
+bool ReadThing(const FormReader& reader, const Row& row, Thing& thing, Room& room)
 {
-    thing.id = head.id;
-    thing.flags = head.flags;
-    thing.off = (head.flags & OFF) != 0;
-    thing.what = head.kind == Letters("REFR")   ? What::Object
-                 : head.kind == Letters("ACHR") ? What::Person
-                                                : What::Creature;
+    thing = Thing();
+    thing.id = row.id;
+    thing.flags = row.flags;
+    thing.off = (row.flags & FORM_STARTS_OFF) != 0;
+    thing.what = row.kind == Letters("REFR")   ? What::Object
+                 : row.kind == Letters("ACHR") ? What::Person
+                                               : What::Creature;
     bool placed = false;
-    Field field;
-    while (fields.Next(field))
+    for (const FormReader::One& field : reader.fields)
     {
         const std::uint8_t* const p = field.bytes;
         if (field.kind == Letters("NAME") && field.size == 4)
-            thing.base = U32(p);
+            thing.base = reader.Number(field);
         else if (field.kind == Letters("DATA") && field.size == 24)
             placed = Triple(p, thing.place) & Triple(p + 12, thing.turn);
         else if (field.kind == Letters("XSCL") && field.size == 4)
@@ -90,22 +85,51 @@ bool ReadThing(Fields& fields, const Head& head, Thing& thing, Room& room)
         }
         else if (field.kind == Letters("XESP") && field.size == 8)
         {
-            thing.follows = U32(p);
+            thing.follows = reader.Number(field);
             thing.against = (p[4] & 1) != 0;
         }
         else if (field.kind == Letters("XTEL") && field.size == 28)
         {
             Exit exit;
-            exit.door = U32(p);
+            exit.door = reader.Number(field);
             if (Triple(p + 4, exit.place) & Triple(p + 16, exit.turn))
                 thing.exit = exit;
         }
         else if (field.kind == Letters("XLOC") && (field.size == 12 || field.size == 16))
-            thing.lock = Lock{p[0], U32(p + 4), (p[field.size - 4] & 4) != 0};
+            thing.lock = Lock{p[0], reader.Number(field, 4), (p[field.size - 4] & 4) != 0};
         else
             Count(room.skippedFields, field.kind);
     }
-    return placed && thing.base != 0;
+    return placed;
+}
+
+// Whether a thing that follows another one starts off. In a row of them each looks at the one before it, as that one
+// came out; the one that follows nothing says it with its flag. So does one that comes back to itself, and one that
+// follows what is not there.
+bool StartsOff(const Records::Table& table, FormReader& reader, const Thing& thing, bool& off, std::string& error)
+{
+    std::vector<Id> before{thing.id};
+    Id next = thing.follows;
+    bool against = thing.against;
+    off = (thing.flags & FORM_STARTS_OFF) != 0;
+    while (next != 0 && std::find(before.begin(), before.end(), next) == before.end())
+    {
+        const Row* const row = table.Find(next);
+        if (row == nullptr)
+            break;
+        if (!reader.Read(*row, error))
+            return false;
+        before.push_back(next);
+        off = ((row->flags & FORM_STARTS_OFF) != 0) != against;
+        next = 0;
+        for (const FormReader::One& field : reader.fields)
+            if (field.kind == Letters("XESP") && field.size == 8)
+            {
+                next = reader.Number(field);
+                against = against != ((field.bytes[4] & 1) != 0);
+            }
+    }
+    return true;
 }
 
 // What the player can pick up. A lamp says so itself.
@@ -117,23 +141,42 @@ bool IsLoose(Kind kind)
     return std::find(std::begin(LOOSE), std::end(LOOSE), kind) != std::end(LOOSE);
 }
 
-char Small(char c) { return c >= 'A' && c <= 'Z' ? static_cast<char>(c - 'A' + 'a') : c; }
-
-constexpr const char* FIELDS_DAMAGED = "the fields of this record are damaged";
-
-// Runs what may ask for memory.
-template <class Work> bool Guarded(std::string& error, const Work& work) noexcept
+bool NoForm(std::string& error, const char* what, Id id)
 {
-    try
+    error = std::string("no ") + what + " " + Hex(id);
+    return false;
+}
+
+// What is in a room, those of the first file first and each file in its own order. `see` gets a row.
+bool InRoomOf(const Records::Table& table, const RoomPlace& room, FormReader& reader, std::vector<const Row*>& all,
+              std::string& error)
+{
+    all.clear();
+    for (const InRoom& one : table.In(room.id))
+        all.push_back(table.Find(one.form));
+    if (!room.keeper && room.hasPlace)
+        for (const Spot& one : EqualIn(table.always, std::make_tuple(room.world, room.x, room.y),
+                                       [](const Spot& spot) { return std::make_tuple(spot.world, spot.x, spot.y); }))
+            all.push_back(table.Find(one.what));
+    for (const Group& group : EqualIn(table.groups, room.id, [](const Group& one) { return one.room; }))
     {
-        error.clear();
-        return work();
+        const auto see = [&](const Head& head, const auto&)
+        {
+            if (head.kind == Letters("GRUP"))
+                return true;
+            // Not when another record of the same number counts.
+            const Row* const row = table.Find(table.NumberOfRecord(group.file, head.id));
+            if (row != nullptr && row->file == group.file && row->place == head.place)
+                all.push_back(row);
+            return true;
+        };
+        if (!GoPast(reader.Of(group.file), group.place, group.place + group.length, error, see))
+            return FailIn(table.files[group.file], error);
     }
-    catch (const std::bad_alloc&)
-    {
-        error = "no memory";
-        return false;
-    }
+    std::sort(all.begin(), all.end(),
+              [](const Row* a, const Row* b) { return std::tie(a->file, a->place) < std::tie(b->file, b->place); });
+    all.erase(std::unique(all.begin(), all.end()), all.end());
+    return true;
 }
 } // namespace
 
@@ -145,176 +188,381 @@ std::string Text(Kind kind)
     return text;
 }
 
-std::unique_ptr<const Records> Records::Open(const files::Source& source, std::string& error) noexcept
+std::string Hex(Id id)
 {
-    std::unique_ptr<Records> records;
-    const bool good = Guarded(error,
-                              [&]
-                              {
-                                  records.reset(new Records);
-                                  records->source = source;
-                                  return records->Walk(error);
-                              });
-    if (!good)
-        return nullptr;
+    std::string text(8, '0');
+    for (std::size_t i = 0; i < 8; ++i)
+        text[i] = "0123456789ABCDEF"[id >> (28 - 4 * i) & 0xF];
+    return text;
+}
+
+Records::Records(std::unique_ptr<const Table> all) noexcept : table(std::move(all)) {}
+Records::~Records() = default;
+
+std::unique_ptr<const Records> Records::Open(const std::vector<DataFile>& order, const std::vector<Setting>& known,
+                                             std::string& error) noexcept
+{
+    std::unique_ptr<const Records> records;
+    const auto work = [&]
+    {
+        auto table = std::make_unique<Table>();
+        if (!Fill(*table, order, known, error))
+            return false;
+        records.reset(new Records(std::move(table)));
+        return true;
+    };
+    Guarded(error, work);
     return records;
 }
 
-bool Records::Walk(std::string& error)
+namespace
 {
-    if (source.size > 0xFFFFFFFF)
-        return Fail(error, 0, "larger than 4 GB, which no place in such a file can say");
-    Window window(source, 1 << 18);
-    Fields fields;
-    Field field;
-    const auto see = [&](const Head& head, const auto& around)
-    {
-        if (head.kind == Letters("GRUP"))
-        {
-            if (head.place == 0)
-                return Fail(error, 0, "the file does not begin with its head");
-            ++groups;
-            if (head.type != THINGS_OF_ROOM)
-                return true;
-            if (rooms.empty() || rooms.back().id != head.label || rooms.back().things != 0)
-                return Fail(error, head.place, "things without the room that they are in");
-            rooms.back().things = head.place;
-            rooms.back().thingsLength = head.size;
-            return true;
-        }
-        Count(kinds, head.kind);
-        if ((head.place == 0) != (head.kind == Letters("TES4")))
-            return Fail(error, head.place, "the file does not begin with its head, or has more than one");
-        if (head.place == 0)
-        {
-            if (!fields.Open(window, head, error))
-                return false;
-            while (fields.Next(field))
-                if (field.kind == Letters("HEDR") && field.size == 12)
-                    promised = U32(field.bytes + 4);
-                else if (field.kind == Letters("MAST"))
-                    masters.push_back(TextOf(field));
-            // Twenty bytes is the least that a record takes.
-            rows.reserve(std::min<std::size_t>(promised, static_cast<std::size_t>(source.size / HEAD)));
-            return fields.Good() || Fail(error, 0, FIELDS_DAMAGED);
-        }
-        Row row{head.id, head.place, NOWHERE};
-        if (head.kind == Letters("CELL"))
-        {
-            RoomPlace room;
-            room.id = head.id;
-            room.record = head.place;
-            if (!fields.Open(window, head, error))
-                return false;
-            while (fields.Next(field))
-                if (field.kind == Letters("EDID"))
-                    room.editorName = TextOf(field);
-                else if (field.kind == Letters("DATA") && field.size == 1)
-                    room.inside = (field.bytes[0] & INSIDE) != 0;
-            if (!fields.Good())
-                return Fail(error, head.place, FIELDS_DAMAGED);
-            row.room = static_cast<std::uint32_t>(rooms.size());
-            rooms.push_back(std::move(room));
-        }
-        else if (std::any_of(around.begin(), around.end(), [](const auto& g) { return g.head.type == THINGS_OF_ROOM; }))
-            row.room = static_cast<std::uint32_t>(rooms.size() - 1);
-        rows.push_back(row);
-        return true;
-    };
-    if (!GoPast(window, 0, static_cast<std::uint32_t>(source.size), error, see))
-        return false;
-    if (kinds.empty())
-        return Fail(error, 0, "the file is empty");
-    std::sort(rows.begin(), rows.end(),
-              [](const Row& a, const Row& b) { return a.id != b.id ? a.id < b.id : a.place < b.place; });
-    return true;
-}
-
-const Records::Row* Records::Find(Id id) const noexcept
+const Row* FindIn(const std::vector<Row>& rows, Id id) noexcept
 {
     const auto found = std::partition_point(rows.begin(), rows.end(), [id](const Row& row) { return row.id < id; });
     return found != rows.end() && found->id == id ? &*found : nullptr;
 }
 
-const RoomPlace* Records::FindRoom(std::string_view editorName) const noexcept
+bool Same(std::string_view a, std::string_view b) noexcept
 {
-    const auto same = [](char a, char b) { return Small(a) == Small(b); };
-    for (const RoomPlace& room : rooms)
-        if (!editorName.empty() &&
-            std::equal(room.editorName.begin(), room.editorName.end(), editorName.begin(), editorName.end(), same))
-            return &room;
-    return nullptr;
+    return std::equal(a.begin(), a.end(), b.begin(), b.end(),
+                      [](char x, char y) { return SmallLetter(x) == SmallLetter(y); });
+}
+// Whether a, which is in small letters, comes before b.
+bool Before(std::string_view a, std::string_view b) noexcept
+{
+    return std::lexicographical_compare(a.begin(), a.end(), b.begin(), b.end(),
+                                        [](char x, char y) { return SmallLetter(x) < SmallLetter(y); });
 }
 
-const RoomPlace* Records::FindRoom(Id id) const noexcept
+// The last one with this name, of one kind or of any (0).
+const Named* FindName(const std::vector<Named>& names, std::string_view name, Kind kind) noexcept
 {
-    const RoomPlace* const room = RoomOf(id);
-    return room != nullptr && room->id == id ? room : nullptr;
+    auto at =
+        std::partition_point(names.begin(), names.end(), [name](const Named& one) { return Before(one.name, name); });
+    const Named* found = nullptr;
+    for (; at != names.end() && Same(at->name, name); ++at)
+        if (kind == 0 || at->kind == kind)
+            found = &*at;
+    return found;
+}
+} // namespace
+
+const Row* Records::Table::Find(Id id) const noexcept
+{
+    const Row* const row = FindIn(start, id);
+    return row != nullptr ? row : FindIn(later, id);
+}
+
+const RoomPlace* Records::Table::FindRoom(Id id) const noexcept
+{
+    const auto found =
+        std::partition_point(rooms.begin(), rooms.end(), [id](const RoomPlace& one) { return one.id < id; });
+    return found != rooms.end() && found->id == id ? &*found : nullptr;
+}
+
+Some<InRoom> Records::Table::In(Id room) const noexcept
+{
+    return EqualIn(inRooms, room, [](const InRoom& one) { return one.room; });
+}
+
+Id Records::Table::NumberOfRecord(std::uint8_t file, std::uint32_t number) const noexcept
+{
+    const std::uint32_t first = number >> 24, rest = number & 0xFFFFFF;
+    const std::vector<std::uint8_t>& row = files[file].buildsOn;
+    if (first < row.size())
+        return std::uint32_t{row[first]} << 24 | rest;
+    // Below 800 the game has its own.
+    return rest < 0x800 && first != 0xFF ? rest : std::uint32_t{file} << 24 | rest;
+}
+
+const std::vector<FileOn>& Records::Files() const noexcept { return table->files; }
+const std::vector<Counted>& Records::Kinds() const noexcept { return table->kinds; }
+std::uint32_t Records::Refused() const noexcept { return table->refused; }
+const std::vector<Setting>& Records::Settings() const noexcept { return table->settings; }
+const std::vector<RoomPlace>& Records::Rooms() const noexcept { return table->rooms; }
+
+std::optional<Form> Records::Find(Id id) const noexcept
+{
+    const Row* const early = FindIn(table->start, id);
+    const Row* const row = early != nullptr ? early : FindIn(table->later, id);
+    if (row == nullptr)
+        return std::nullopt;
+    return Form{row->id, row->kind, row->flags, row->belongs, early != nullptr};
+}
+
+Id Records::FindNamed(std::string_view editorName) const noexcept
+{
+    const Named* const found = FindName(table->names, editorName, 0);
+    return found != nullptr ? found->id : 0;
+}
+
+Some<Id> Records::OfKind(Kind kind) const noexcept
+{
+    return EqualIn(table->byKind, kind, [this](Id id) { return FindIn(table->start, id)->kind; });
+}
+
+Some<std::uint8_t> Records::FilesOf(Id id) const noexcept
+{
+    const Row* const row = table->Find(id);
+    if (row == nullptr)
+        return {};
+    if (!row->more)
+        return {&row->file, 1};
+    const auto found =
+        std::partition_point(table->more.begin(), table->more.end(), [id](const More& one) { return one.id < id; });
+    return {found->files.data(), found->files.size()};
+}
+
+bool Records::ReadFields(Id id, FormFields& fields, std::string& error) const noexcept
+{
+    const auto work = [&]
+    {
+        fields.all.clear();
+        fields.bytes.clear();
+        const Row* const row = table->Find(id);
+        if (row == nullptr)
+            return NoForm(error, "form", id);
+        FormReader reader(*table, 4096);
+        if (!reader.Read(*row, error))
+            return false;
+        for (const FormReader::One& field : reader.fields)
+        {
+            fields.all.push_back({field.kind, field.file, static_cast<std::uint32_t>(fields.bytes.size()), field.size});
+            fields.bytes.insert(fields.bytes.end(), field.bytes, field.bytes + field.size);
+        }
+        return true;
+    };
+    return Guarded(error, work);
+}
+
+Id Records::NumberIn(std::uint8_t file, std::uint32_t number) const noexcept
+{
+    return file < table->files.size() ? table->NumberIn(file, number) : 0;
+}
+
+const Setting* Records::FindSetting(std::string_view name) const noexcept
+{
+    const auto& all = table->settings;
+    const auto found =
+        std::partition_point(all.begin(), all.end(), [name](const Setting& one) { return Before(one.name, name); });
+    return found != all.end() && Same(found->name, name) ? &*found : nullptr;
+}
+
+const RoomPlace* Records::FindRoom(std::string_view editorName) const noexcept
+{
+    const Named* const found = FindName(table->names, editorName, Letters("CELL"));
+    return found != nullptr ? table->FindRoom(found->id) : nullptr;
+}
+
+const RoomPlace* Records::FindRoom(Id id) const noexcept { return table->FindRoom(id); }
+
+const RoomPlace* Records::RoomAt(Id world, std::int32_t x, std::int32_t y) const noexcept
+{
+    const auto found = EqualIn(table->lands, std::make_tuple(world, x, y),
+                               [](const Spot& one) { return std::make_tuple(one.world, one.x, one.y); });
+    return found.count != 0 ? &table->rooms[found[found.count - 1].what] : nullptr;
 }
 
 const RoomPlace* Records::RoomOf(Id thing) const noexcept
 {
-    const Row* const row = Find(thing);
-    return row != nullptr && row->room != NOWHERE ? &rooms[row->room] : nullptr;
+    const Row* const row = table->Find(thing);
+    const RoomPlace* const room =
+        row != nullptr && row->kind != Letters("CELL") ? table->FindRoom(row->belongs) : nullptr;
+    if (room == nullptr || !room->keeper)
+        return room;
+    // There are some thousands of these.
+    for (const Spot& one : table->always)
+        if (one.what == thing)
+            if (const RoomPlace* const land = RoomAt(one.world, one.x, one.y))
+                return land;
+    return room;
 }
 
-bool Records::ReadRoom(const RoomPlace& place, Room& room, std::string& error) const noexcept
+bool Records::FormsIn(Id room, std::vector<Id>& forms, std::string& error) const noexcept
+{
+    const auto work = [&]
+    {
+        forms.clear();
+        const RoomPlace* const place = table->FindRoom(room);
+        if (place == nullptr)
+            return NoForm(error, "room", room);
+        FormReader reader(*table, 1 << 16);
+        std::vector<const Row*> rows;
+        if (!InRoomOf(*table, *place, reader, rows, error))
+            return false;
+        for (const Row* const row : rows)
+            forms.push_back(row->id);
+        return true;
+    };
+    return Guarded(error, work);
+}
+
+namespace
+{
+// The number in a field of a world; 0 when it has none.
+Id InWorld(const Records& records, Id world, Kind which)
+{
+    FormFields fields;
+    std::string error;
+    const std::optional<Form> form = records.Find(world);
+    if (!form || form->kind != Letters("WRLD") || !records.ReadFields(world, fields, error))
+        return 0;
+    for (const FormFields::One& field : fields.all)
+        if (field.kind == which && field.size == 4)
+            return records.NumberIn(field.file, U32(fields.bytes.data() + field.at));
+    return 0;
+}
+} // namespace
+
+Id Records::OutermostWorld(Id world) const noexcept
+{
+    // In the game's files the second one is the last. This ends also when two are in each other.
+    for (int i = 0; i < 8; ++i)
+    {
+        const Id around = InWorld(*this, world, Letters("WNAM"));
+        if (around == 0)
+            break;
+        world = around;
+    }
+    return world;
+}
+
+Id Records::WaterOfWorld(Id world) const noexcept
+{
+    const Id water = InWorld(*this, OutermostWorld(world), Letters("NAM2"));
+    return water != 0 ? water : DEFAULT_WATER;
+}
+
+bool Records::FindLand(Id world, std::int32_t x, std::int32_t y, Id& land, std::string& error) const noexcept
+{
+    const auto work = [&]
+    {
+        land = 0;
+        const RoomPlace* const place = RoomAt(OutermostWorld(world), x, y);
+        if (place == nullptr)
+            return true;
+        const Row* found = nullptr;
+        for (const InRoom& one : table->In(place->id))
+        {
+            const Row* const row = table->Find(one.form);
+            if (row->kind == Letters("LAND") && (row->flags & FORM_DELETED) == 0 &&
+                (found == nullptr || std::tie(found->file, found->place) < std::tie(row->file, row->place)))
+                found = row;
+        }
+        if (found != nullptr)
+        {
+            land = found->id;
+            return true;
+        }
+        // It is the first in its group: small bites.
+        FormReader reader(*table, 512);
+        const auto groups = EqualIn(table->groups, place->id, [](const Group& one) { return one.room; });
+        for (std::size_t i = groups.count; i-- > 0 && land == 0;)
+        {
+            const Group& group = groups[i];
+            const auto see = [&](const Head& head, const auto&)
+            {
+                if (head.kind != Letters("LAND"))
+                    return true;
+                const Row* const row = table->Find(table->NumberOfRecord(group.file, head.id));
+                if (row != nullptr && row->file == group.file && row->place == head.place &&
+                    (row->flags & FORM_DELETED) == 0)
+                    land = row->id;
+                return land == 0;
+            };
+            if (!GoPast(reader.Of(group.file), group.place, group.place + group.length, error, see) && land == 0)
+                return FailIn(table->files[group.file], error);
+        }
+        return true;
+    };
+    return Guarded(error, work);
+}
+
+bool Records::ReadRoom(Id id, Room& room, std::string& error) const noexcept
 {
     const auto work = [&]
     {
         room = Room();
-        Window window(source, std::clamp<std::size_t>(place.thingsLength, 4096, 1 << 18));
-        const std::uint8_t* const bytes = window.At(place.record, HEAD);
-        if (bytes == nullptr || U32(bytes) != Letters("CELL"))
-            return Fail(error, place.record, "there is no room here");
-        const Head cell = HeadAt(bytes, place.record);
-        room.id = cell.id;
-        Fields fields;
-        if (!fields.Open(window, cell, error))
+        const RoomPlace* const place = table->FindRoom(id);
+        if (place == nullptr)
+            return NoForm(error, "room", id);
+        // One for what stands together in its own group, and one for what lies here and there.
+        const auto groups = EqualIn(table->groups, id, [](const Group& one) { return one.room; });
+        std::size_t length = 0;
+        for (const Group& one : groups)
+            length = std::max<std::size_t>(length, one.length);
+        FormReader near(*table, std::clamp<std::size_t>(length, 4096, 1 << 18)), far(*table, 4096);
+        if (!far.Read(*table->Find(id), error))
             return false;
-        Field field;
-        while (fields.Next(field))
+        room.id = id;
+        bool hasKind = false;
+        for (const FormReader::One& field : far.fields)
         {
             if (field.kind == Letters("EDID"))
-                room.editorName = TextOf(field);
+                room.editorName = TextOf({field.kind, field.bytes, field.size});
             else if (field.kind == Letters("FULL"))
-                room.name = TextOf(field);
+                room.name = TextOf({field.kind, field.bytes, field.size});
             else if (field.kind == Letters("DATA") && field.size == 1)
                 room.flags = field.bytes[0];
             else if (field.kind == Letters("XCLL") && field.size == 36)
                 room.light = LightOf(field.bytes);
-            else
+            else if (field.kind == Letters("XCLW") && field.size == 4)
+                room.waterHeight = std::isfinite(F32(field.bytes)) ? F32(field.bytes) : 0;
+            else if (field.kind == Letters("XCWT") && field.size == 4)
+            {
+                room.waterKind = far.Number(field);
+                hasKind = room.waterKind != 0;
+            }
+            else if (field.kind == Letters("XCCM") && field.size == 4)
+                room.climate = far.Number(field);
+            else if (field.kind == Letters("XCMT") && field.size == 1)
+                room.music = field.bytes[0];
+            else if (field.kind == Letters("XCLR"))
+                for (std::size_t at = 0; at + 4 <= field.size; at += 4)
+                    room.regions.push_back(far.Number(field, at));
+            else if (field.kind == Letters("XOWN") && field.size == 4)
+                room.owner = far.Number(field);
+            else if (field.kind == Letters("XRNK") && field.size == 4)
+                room.ownerRank = static_cast<std::int32_t>(U32(field.bytes));
+            else if (field.kind == Letters("XGLB") && field.size == 4)
+                room.ownerGlobal = far.Number(field);
+            else if (field.kind != Letters("XCLC") || field.size != 8) // RoomPlace has that.
                 Count(room.skippedFields, field.kind);
         }
-        if (!fields.Good())
-            return Fail(error, cell.place, FIELDS_DAMAGED);
-        room.inside = (room.flags & INSIDE) != 0;
-        if (place.things == 0)
-            return true;
-        if (place.things > source.size || place.thingsLength > source.size - place.things)
-            return Fail(error, place.things, "there are no things here");
-        const auto see = [&](const Head& head, const auto&)
+        room.inside = place->inside;
+        room.likeOutside = room.inside && (room.flags & 0x80) != 0;
+        room.hasWater = !room.inside || (room.flags & 0x2) != 0;
+        if (!hasKind)
+            room.waterKind = room.inside ? DEFAULT_WATER : WaterOfWorld(place->world);
+
+        std::vector<const Row*> rows;
+        if (!InRoomOf(*table, *place, near, rows, error))
+            return false;
+        Thing thing;
+        for (const Row* const row : rows)
         {
-            if (head.kind == Letters("GRUP"))
-                return true;
-            if (head.kind != Letters("REFR") && head.kind != Letters("ACHR") && head.kind != Letters("ACRE"))
+            if ((row->flags & FORM_DELETED) != 0)
+                continue;
+            if (row->kind != Letters("REFR") && row->kind != Letters("ACHR") && row->kind != Letters("ACRE"))
             {
-                Count(room.skippedRecords, head.kind);
-                return true;
+                Count(room.skippedRecords, row->kind);
+                continue;
             }
-            if (!fields.Open(window, head, error))
+            const bool early = row >= table->start.data() && row < table->start.data() + table->start.size();
+            FormReader& reader = early ? far : near;
+            if (!reader.Read(*row, error))
                 return false;
-            Thing thing;
-            const bool whole = ReadThing(fields, head, thing, room);
-            if (!fields.Good())
-                return Fail(error, head.place, FIELDS_DAMAGED);
-            if (whole)
-                room.things.push_back(thing);
-            else
+            if (!ReadThing(reader, *row, thing, room) || table->Find(thing.base) == nullptr)
+            {
                 ++room.broken;
-            return true;
-        };
-        return GoPast(window, place.things, place.things + place.thingsLength, error, see);
+                continue;
+            }
+            if (thing.follows != 0 && !StartsOff(*table, far, thing, thing.off, error))
+                return false;
+            room.things.push_back(thing);
+        }
+        return true;
     };
     return Guarded(error, work);
 }
@@ -324,38 +572,30 @@ bool Records::ReadBase(Id id, Base& base, std::string& error) const noexcept
     const auto work = [&]
     {
         base = Base();
-        const Row* const row = Find(id);
+        const Row* const row = table->Find(id);
         if (row == nullptr)
-        {
-            error = "no record " + std::to_string(id);
-            return false;
-        }
-        Window window(source, 4096);
-        const std::uint8_t* const bytes = window.At(row->place, HEAD);
-        if (bytes == nullptr)
-            return Fail(error, row->place, "the file cannot be read");
-        const Head head = HeadAt(bytes, row->place);
+            return NoForm(error, "form", id);
         base.id = id;
-        base.kind = head.kind;
-        base.loose = IsLoose(head.kind);
-        const bool worn = head.kind == Letters("ARMO") || head.kind == Letters("CLOT");
-        const bool lamp = head.kind == Letters("LIGH"), door = head.kind == Letters("DOOR");
+        base.kind = row->kind;
+        base.loose = IsLoose(row->kind);
+        const bool worn = row->kind == Letters("ARMO") || row->kind == Letters("CLOT");
+        const bool lamp = row->kind == Letters("LIGH"), door = row->kind == Letters("DOOR");
         std::string onGround;
         float fade = 1;
-        Fields fields;
-        if (!fields.Open(window, head, error))
+        FormReader reader(*table, 4096);
+        if (!reader.Read(*row, error))
             return false;
-        Field field;
-        while (fields.Next(field))
+        for (const FormReader::One& field : reader.fields)
         {
+            const auto text = [&field] { return TextOf({field.kind, field.bytes, field.size}); };
             if (field.kind == Letters("EDID"))
-                base.editorName = TextOf(field);
+                base.editorName = text();
             else if (field.kind == Letters("FULL"))
-                base.name = TextOf(field);
+                base.name = text();
             else if (field.kind == Letters("MODL"))
-                base.model = TextOf(field);
+                base.model = text();
             else if (worn && field.kind == Letters("MOD2"))
-                onGround = TextOf(field);
+                onGround = text();
             else if (lamp && field.kind == Letters("DATA") && (field.size == 24 || field.size == 32))
                 base.lamp = LampOf(field);
             else if (lamp && field.kind == Letters("FNAM") && field.size == 4)
@@ -363,8 +603,6 @@ bool Records::ReadBase(Id id, Base& base, std::string& error) const noexcept
             else if (door && field.kind == Letters("FNAM") && field.size == 1)
                 base.doorFlags = field.bytes[0];
         }
-        if (!fields.Good())
-            return Fail(error, head.place, FIELDS_DAMAGED);
         if (!onGround.empty())
             base.model = onGround;
         if (base.lamp)
