@@ -27,7 +27,7 @@ if (const auto found = meshes->Find("Meshes/Clutter/Bowl.nif"))
 - **The source is yours:** the part asks for bytes at a place and does not open files. It must live as long as the archive.
 - **Several threads** may find and read at once in one open archive, if the source allows it; `ReadAt` of the core does.
 - **Give the same `bytes` again,** and it keeps its memory.
-- **Several archives with the same file:** the caller chooses the order, see QUESTIONS.md.
+- **Several archives with the same file:** the caller chooses. The game takes the first in its list, and a loose file only when it is newer than the archive `[measured]`.
 
 ## Checked
 

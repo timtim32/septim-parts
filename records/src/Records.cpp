@@ -225,12 +225,6 @@ bool Records::Walk(std::string& error)
         return false;
     if (kinds.empty())
         return Fail(error, 0, "the file is empty");
-    // Cut off between two groups, the rest is whole; only the count in the head tells.
-    std::uint64_t seen = groups;
-    for (const Counted& one : kinds)
-        seen += one.count;
-    if (seen - 1 < promised)
-        return Fail(error, source.size, "the file ends before all records that its head promises");
     std::sort(rows.begin(), rows.end(),
               [](const Row& a, const Row& b) { return a.id != b.id ? a.id < b.id : a.place < b.place; });
     return true;

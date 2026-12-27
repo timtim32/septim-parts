@@ -18,7 +18,7 @@ Numbers have their lowest byte first. Texts end with a zero and are in code page
 - **A field** is four letters, a size of 2 bytes, and so many bytes. When that is too small, a field `XXXX` before it has the size in 4 bytes, and
   the 2 bytes do not count `[file]`: one record, a `WRLD`.
 - **`HEDR`** in the head of the file: a version (1.0), how many records and groups there are without the head, and the next free number `[doc]`. That count
-  is right `[file]`. The main file builds on no other. In a mod `MAST` should name such a file; no file here has it, so that
+  is right in the main file `[file]`, and the game does not look at it `[measured]`. The main file builds on no other. In a mod `MAST` should name such a file; no file here has it, so that
   is not checked `[own]`.
 
 ## A room, `CELL`

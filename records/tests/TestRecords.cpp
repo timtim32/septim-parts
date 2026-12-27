@@ -3,6 +3,7 @@
 #include "Check.h"
 #include "Made.h"
 
+#include <algorithm>
 #include <atomic>
 #include <cmath>
 #include <thread>
@@ -198,22 +199,46 @@ TEST_CASE("records: what things are")
 TEST_CASE("records: a file cut off anywhere is refused")
 {
     const Bytes bytes = maderecords::Small();
+    // Cut off just behind the head or a group of the file, what is left is whole.
+    std::vector<std::size_t> whole;
+    for (std::size_t n = 0; n < bytes.size();)
+    {
+        const std::size_t size = bytes[n + 4] | bytes[n + 5] << 8 | bytes[n + 6] << 16;
+        n += size + (n == 0 ? 20 : 0); // Only a group counts its own head.
+        whole.push_back(n);
+    }
+    CHECK_EQ(whole.back(), bytes.size());
     // The long field takes most of the file: past it in larger steps.
     for (std::size_t n = 0; n < bytes.size(); n += n > 2000 && n + 3000 < bytes.size() ? 97 : 1)
     {
         const Bytes less(bytes.begin(), bytes.begin() + static_cast<std::ptrdiff_t>(n));
         std::string error;
-        if (Open(less, error) != nullptr || error.empty())
+        const bool opens = Open(less, error) != nullptr;
+        const bool isWhole = std::find(whole.begin(), whole.end(), n) != whole.end();
+        if (opens != isWhole || (!opens && error.empty()))
             CHECK_EQ(n, bytes.size());
     }
-    // Between two groups only the count in the head tells.
+}
+
+TEST_CASE("records: the number of records in the head does not count")
+{
     using namespace maderecords;
-    std::string error;
     const Bytes group = Group(0, 0, {Record("STAT", 1, {})});
-    CHECK(Open(Join({HeadOf(4), group, group}), error) != nullptr);
-    CHECK(Open(Join({HeadOf(4), group}), error) == nullptr);
-    CHECK(error.find("the file ends before all records that its head promises") != std::string::npos);
-    CHECK(Open(Join({HeadOf(1), group}), error) != nullptr); // More than promised does no harm.
+    for (const std::uint32_t promised : {0u, 1u, 2u, 1000000u, 0xFFFFFFFFu})
+    {
+        std::string error;
+        const auto records = Open(Join({HeadOf(promised), group}), error);
+        REQUIRE(records != nullptr);
+        CHECK_EQ(records->Promised(), promised);
+        Base base;
+        CHECK(records->ReadBase(1, base, error));
+    }
+    // What runs past the end is refused, also when the number is right.
+    Bytes cut = Join({HeadOf(2), group});
+    cut.pop_back();
+    std::string error;
+    CHECK(Open(cut, error) == nullptr);
+    CHECK(!error.empty());
 }
 
 TEST_CASE("records: any byte changed gives an answer")

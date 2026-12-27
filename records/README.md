@@ -32,7 +32,9 @@ for (const Thing& thing : room.things)
 
 - **`Open` walks the whole file once** and keeps where everything is. Rooms and bases are read from the source when you ask, by any number of
   threads.
-- **A file with fewer records and groups than its head says** was cut off, and is refused. More of them does no harm.
+- **How many records the head of the file promises** does not count, as in the game `[measured]`. A record or group that runs past the end is refused.
+  A file cut off just between two groups opens: compare `Promised` with `Groups` and `Kinds` if you want to warn.
+- **A room inside without a light** is black, but for its lamps `[measured]`.
 - **The turn** is around z first, then y, then x, and each the other way round. `MatrixOf` makes a matrix of it, the same as `FromAnglesXYZ` of
   [core](../core). In no other order the three stones and the fallen candlestick of Shetcombe Farm lie flat on the floor `[measured]`.
 - **Where one comes in** is not with the door in the room but with the one that leads to it: go to `exit->door`, find that thing in its room,
@@ -49,7 +51,7 @@ for (const Thing& thing : room.things)
 - The walk finds 1,167,016 records and 85,079 groups, together the 1,252,095 that the head of the file says.
 - All 35,494 rooms, the 1,029,280 things in them and what those are, are the same as with a separate reader in Python, number for
   number.
-- In the tests: files cut off and with bytes changed. `damaged records` made 1.6 million damaged ones, and 0.1 million with the address checker of
+- In the tests: files cut off and with bytes changed. `damaged records` made 2.8 million damaged ones, and 0.1 million with the address checker of
   MSVC: always an answer or a reason, and no place that is not finite.
 - Time on a Windows PC that did other work too, MSVC, with the file already in the memory of the system: 120 ms to open the 277.5 MB, 22.5 MB of memory
   at most for the whole program, and 0.2 ms for a room of 55 things with its 36 bases.

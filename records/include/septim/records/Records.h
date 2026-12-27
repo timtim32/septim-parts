@@ -112,7 +112,7 @@ struct Room
     std::string editorName, name;
     bool inside = false;
     std::uint8_t flags = 0;
-    std::optional<RoomLight> light; // Rooms inside have one, with few exceptions.
+    std::optional<RoomLight> light; // Without one a room inside is black, but for its lamps.
     std::vector<Thing> things;      // In the order of the file.
     std::uint32_t broken = 0;       // Things without a base or a good place. They are not in `things`.
     std::vector<Counted> skippedRecords, skippedFields; // What stands there too and is not read.
@@ -183,7 +183,9 @@ public:
     // them.
     const std::vector<Counted>& Kinds() const noexcept { return kinds; }
     std::uint32_t Groups() const noexcept { return groups; }
-    // How many records and groups the file says it has, without the head. Open refuses a file with fewer.
+    // How many records and groups the file says it has, without the head. The game does not look at it, and Open
+    // refuses no file for it. Fewer than that is a sign that the file was cut off between two groups, and nothing else
+    // tells.
     std::uint32_t Promised() const noexcept { return promised; }
 
     const std::vector<RoomPlace>& Rooms() const noexcept { return rooms; }
