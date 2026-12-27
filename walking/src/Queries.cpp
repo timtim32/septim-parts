@@ -69,29 +69,41 @@ private:
     const Who who;
 };
 
-// Which of two directions out of a surface of triangles can be. Where a triangle goes up from the point towards such a
-// direction, whoever comes from there would have met it first.
-class Rises final : public JPH::CollideShapeCollector
+constexpr float SAME = 0.9998f; // The cosine of a degree. Two directions that are this near to each other are one.
+
+// The triangles about a point, and which of two directions out of them can be. Where a triangle goes up from the point
+// towards such a direction, whoever comes from there would have met it first.
+class About final : public JPH::CollideShapeCollector
 {
 public:
-    Rises(JPH::Vec3Arg one, JPH::Vec3Arg other, float near) : first(one), second(other), point(near) {}
+    About(JPH::Vec3Arg one, JPH::Vec3Arg other, float near) : first(one), second(other), point(near) {}
     void AddHit(const JPH::CollideShapeResult& hit) override
     {
         constexpr float FLAT = 0.05f; // As the sine of an angle: nearly level counts as level.
         for (const JPH::Vec3 corner : hit.mShape2Face) // From the point.
         {
             const float level = point + FLAT * corner.Length();
-            towardsFirst = towardsFirst || corner.Dot(first) > level;
-            towardsSecond = towardsSecond || corner.Dot(second) > level;
+            overFirst = overFirst || corner.Dot(first) > level;
+            overSecond = overSecond || corner.Dot(second) > level;
         }
-        if (towardsFirst && towardsSecond)
-            ForceEarlyOut();
+        const JPH::Vec3 face = (hit.mShape2Face[1] - hit.mShape2Face[0])
+                                   .Cross(hit.mShape2Face[2] - hit.mShape2Face[0])
+                                   .NormalizedOr(JPH::Vec3::sZero());
+        const float like = face.Dot(first);
+        if (std::abs(like) > nearest)
+        {
+            nearest = std::abs(like);
+            exact = like < 0 ? -face : face;
+        }
     }
-    bool towardsFirst = false, towardsSecond = false;
+    // The first one, or that of a triangle that is nearly the same.
+    JPH::Vec3 First() const { return nearest > SAME ? exact : first; }
+    bool overFirst = false, overSecond = false;
 
 private:
-    JPH::Vec3 first, second;
+    JPH::Vec3 first, second, exact = JPH::Vec3::sZero();
     float point; // So near to it the direction to a corner says nothing.
+    float nearest = 0;
 };
 
 // The nearest hit that is in the way: what he only touches and leaves is not. With the normal towards him, also from
@@ -148,7 +160,6 @@ private:
     // side, it says of every edge that it is hollow. So what lies about the point decides, whichever way it faces.
     JPH::Vec3 OfSurface(const JPH::ShapeCastResult& result, JPH::Vec3Arg towards, JPH::Vec3Arg from) const
     {
-        constexpr float SAME = 0.9998f; // Within a degree.
         const JPH::TransformedShape& other = *GetContext();
         JPH::SubShapeID rest;
         const JPH::Shape* leaf = other.mShape->GetLeafShape(result.mSubShapeID2, rest);
@@ -169,9 +180,11 @@ private:
         settings.mActiveEdgeMode = JPH::EActiveEdgeMode::CollideWithAll;
         settings.mBackFaceMode = JPH::EBackFaceMode::CollideWithBackFaces;
         settings.mCollectFacesMode = JPH::ECollectFacesMode::CollectFaces;
-        Rises rises(side, towards, point.GetRadius());
-        other.CollideShape(&point, JPH::Vec3::sReplicate(1), JPH::RMat44::sTranslation(at), settings, at, rises);
-        return !rises.towardsFirst ? side : rises.towardsSecond || std::abs(face.Dot(towards)) > SAME ? face : towards;
+        About about(side, towards, point.GetRadius());
+        other.CollideShape(&point, JPH::Vec3::sReplicate(1), JPH::RMat44::sTranslation(at), settings, at, about);
+        if (!about.overFirst)
+            return about.First();
+        return about.overSecond || std::abs(face.Dot(towards)) > SAME ? face : towards;
     }
 
     static constexpr float POINT = 0.05f; // In game units: what is this near to a point lies at it.
