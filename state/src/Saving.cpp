@@ -12,7 +12,7 @@ namespace septim::state
 namespace
 {
 constexpr std::uint32_t MARK = 0x54415453; // "STAT"
-constexpr std::uint32_t VERSION = 1;       // Goes up with each change of what is below.
+constexpr std::uint32_t VERSION = 2;       // Goes up with each change of what is below.
 constexpr const char* NAME = "a save of the state of things";
 
 // Both ways have the same calls, so that one list of what is kept serves for both.
@@ -178,10 +178,10 @@ template <class Way, class C> void Everything(Way& way, C& c)
 {
     way(c.what);
     const auto has = Has(
-        way, std::array<bool, 18>{c.gone, c.ordered, c.otherWay, c.empty, c.broken, c.mapMark != 0, c.on.has_value(),
+        way, std::array<bool, 19>{c.gone, c.ordered, c.otherWay, c.empty, c.broken, c.mapMark != 0, c.on.has_value(),
                                   c.where.has_value(), c.size.has_value(), c.owner.has_value(), c.lock.has_value(),
                                   c.count.has_value(), c.made.has_value(), !(c.movement == Movement()),
-                                  !c.variables.empty(), !c.marks.Nothing(), c.bag.drawn, !c.bag.lines.empty()});
+                                  !c.variables.empty(), !c.marks.Nothing(), c.bag.drawn, !c.bag.lines.empty(), c.his});
     if constexpr (Way::READS)
     {
         c.gone = has[0];
@@ -190,6 +190,7 @@ template <class Way, class C> void Everything(Way& way, C& c)
         c.empty = has[3];
         c.broken = has[4];
         c.bag.drawn = has[16];
+        c.his = has[18];
     }
     const auto value = [&](auto& v) { way(v); };
     if (has[5])
@@ -255,7 +256,7 @@ bool Good(Key key, const Changed& c)
 {
     const auto count = [](std::int64_t many) { return many > 0 && many <= MOST; };
     if (c.what > What::Creature || c.Nothing() || (c.count && !count(*c.count)) || (c.size && *c.size <= 0) ||
-        IsMade(key) != c.made.has_value())
+        IsMade(key) != c.made.has_value() || (c.his && (c.made || c.gone || !c.where)))
         return false;
     if (c.made &&
         (!c.where || c.gone || c.made->base == 0 || c.made->maker == Maker::Nobody || c.made->maker >= Maker::MAKERS))

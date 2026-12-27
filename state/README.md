@@ -38,7 +38,7 @@ if (!other.Load(bytes.data(), bytes.size(), files, error))
 - **Every call gives false with a reason** when there is no such thing, room or count, and then nothing has changed.
 - **The caller says** what hour it is, what level he has (`LevelNow`), what a list by level draws, and whether something is his or stolen.
 - **Reading from several threads** is fine while nobody changes anything.
-- **By the name of the file.** Inside, a number is the name of its file and the last six digits. Another order of files needs no work, and what belongs to a file that is not on waits for it: `Waiting()`.
+- **By the name of the file.** Inside, a number is the name of its file and the last six digits. Another order of files needs no work, and what belongs to a file that is not on waits for it: `Waiting()`. `HisOwnWaiting()` says how many of those the player put down himself or has with him, so that a program can tell him.
 - **The rules that were not tried in the running game** stand in `Rules.h` and `Rules.cpp`, or alone in one function: `Joins` and `Lay` for piles, `HowMany` for counts, `SetBack` in `Days.cpp` for what comes back.
 
 ## Checked

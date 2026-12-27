@@ -123,6 +123,37 @@ TEST_CASE("saves: a mod that is off, and on again")
     CHECK_EQ(moved.HowMany(PLAYER, 0x02000800), 4);
 }
 
+TEST_CASE("saves: his own things that wait for a file")
+{
+    const Player with({MainFile(), {"Mine.esp", 1, Mod()}}), without({MainFile()});
+    State state(*with), off(*without), again(*with);
+    std::string error;
+    std::vector<Id> down;
+    constexpr Id ITS_KIND = 0x01000800, ITS_ROOM = 0x01000810;
+    const Where there{ITS_ROOM, {9, 9, 9}, {}}, here{ROOM, {8, 8, 8}, {}};
+    const auto waits = [](const State& s)
+    { return std::make_pair(s.HisOwnWaiting().putDown, s.HisOwnWaiting().inBag); };
+    const auto nothing = std::make_pair(std::size_t{0}, std::int64_t{0});
+    CHECK(state.Add(PLAYER, CUP, {3, {}}, error) && state.Add(PLAYER, ITS_KIND, {5, {}}, error));
+    CHECK(state.PickUp(A_KEEPSAKE, PLAYER, Whose::His, error));
+    CHECK(state.PutDown(PLAYER, CUP, 2, State::ANY, there, down, error)); // One heap in the room of the mod,
+    CHECK(state.PutDown(PLAYER, CUP, 1, 0, there, down, error));          // a thing that is always there too,
+    CHECK_EQ(down[0], A_KEEPSAKE);
+    CHECK(state.PutDown(PLAYER, ITS_KIND, 1, State::ANY, here, down,
+                        error));                                         // a thing of the mod in the room of the game,
+    CHECK(state.PutDown(PLAYER, CUP, 1, State::ANY, here, down, error)); // and one that needs no mod.
+    CHECK(state.MoveTo(A_CUP, there, error) && state.Push(A_LOAF, there, error)); // These are not his.
+    CHECK(waits(state) == nothing);
+    Load(off, Saved(state));
+    CHECK(waits(off) == std::make_pair(std::size_t{3}, std::int64_t{4}));
+    Load(again, Saved(off));
+    CHECK(waits(again) == nothing && Saved(again) == Saved(state));
+    // A script that takes it elsewhere, and it is not where he put it any more.
+    CHECK(again.MoveTo(A_KEEPSAKE, there, error));
+    Load(off, Saved(again));
+    CHECK_EQ(off.HisOwnWaiting().putDown, std::size_t{2});
+}
+
 TEST_CASE("saves: anything at random comes back to the last bit, also through another order of files")
 {
     const auto files = [](int one, int two) {

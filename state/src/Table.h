@@ -117,6 +117,7 @@ struct Changed
     bool ordered = false;  // `where` comes from more than pushes.
     bool otherWay = false; // A door stands other than at the start.
     bool empty = false, broken = false;
+    bool his = false; // The player put it down, and it is none that was made then: `made` says that itself.
     std::uint8_t mapMark = 0;
     std::optional<bool> on;
     std::optional<WhereK> where;
@@ -132,7 +133,7 @@ struct Changed
 
     auto All() const
     {
-        return std::tie(gone, ordered, otherWay, empty, broken, mapMark, on, where, size, owner, lock, count, made,
+        return std::tie(gone, ordered, otherWay, empty, broken, his, mapMark, on, where, size, owner, lock, count, made,
                         movement, variables, marks, bag);
     }
     bool Nothing() const { return All() == Changed().All(); }

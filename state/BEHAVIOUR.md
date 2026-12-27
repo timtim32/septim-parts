@@ -107,3 +107,8 @@ A script can order that a room is set back: then at the next coming, whatever th
 | on | a script put it off | off | off |
 
 Not here: saves of the old game, what a person remembers, magic at work, bodies that are cleared away, arrows that vanish, and scripts themselves.
+
+## Not in it yet
+
+- **Global numbers** (`GLOB`): a save of the game keeps them, and they go over those of the files. A number that a mod deletes with value 9 is 9 in a new game, and still 3 in one that was saved before `[measured]`. So the save of the
+  clean game has to hold them too.

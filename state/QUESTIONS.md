@@ -14,7 +14,7 @@ For the describing side, which answers with a description. Each has a choice tha
 10. **Food that is always there** (its own flag 0x400), and he has it in his bag: does it come back after days, and is it there twice then? Here it stays gone.
 11. **Whose is a thing without an owner** that he takes in a room that has one? That of the room, here.
 12. **A mod makes the count in a chest smaller** than what lies there in piles: do the pieces in piles stay? They do here.
-13. **A pile with a script whose variables are all 0:** does it still take nothing in? Here it does, as nothing is known of it.
+13. (Decided: a pile with a script whose variables are all 0 takes others in, as nothing is known of it.)
 14. **A person who puts something down in the room of another:** is it that person's own too, as with the player? Here yes.
 15. **A number below 0 in a line of a chest** (question 17 of [records](../records/QUESTIONS.md)): counted as `records` gives it.
-16. **A thing that is moved into a room of a file that is not on:** it is nowhere until the file is back. Is that wanted, or should it lie at its start?
+16. (Decided: a thing in a room of a file that is not on is nowhere until the file is back. A program can tell him with `HisOwnWaiting()`.)

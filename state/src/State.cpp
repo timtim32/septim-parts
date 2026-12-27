@@ -273,6 +273,27 @@ std::size_t State::Waiting() const
                                                   }));
 }
 
+HisWaiting State::HisOwnWaiting() const
+{
+    HisWaiting waiting;
+    const auto thereIs = [this](Key kind) { return table->origin->KindOf(table->names.ToId(kind)).has_value(); };
+    for (const auto& [key, one] : table->things)
+    {
+        const bool his = one.his || (one.made && one.made->maker == Maker::PutDown);
+        Thing thing;
+        std::string why;
+        if (his && !one.gone &&
+            (!table->origin->IsRoom(table->names.ToId(one.where->room)) ||
+             !table->AtStart(table->names.ToId(key), thing, why)))
+            ++waiting.putDown;
+        if (key == PLAYER_KEY)
+            for (const Line& line : one.bag.lines)
+                if (!thereIs(line.what))
+                    waiting.inBag += std::max<std::int64_t>(line.difference, 0);
+    }
+    return waiting;
+}
+
 bool State::Ask(Id thing, Now& now, std::string& error) const
 {
     now = Now();
@@ -360,6 +381,7 @@ bool State::MoveTo(Id thing, const Where& where, std::string& error)
                     {
                         changed.where = WhereK{room, where.place, where.turn};
                         changed.ordered = true;
+                        changed.his = false;
                         return true;
                     });
 }

@@ -124,6 +124,14 @@ struct Files
     std::vector<std::string> added;   // Now, and not then. Their things are as at the start.
 };
 
+// What the player has and cannot see now, as a room or a kind of thing is not there: with its file, or taken out of it.
+// Nothing of it is lost, but a program should tell him.
+struct HisWaiting
+{
+    std::size_t putDown = 0; // Things that he put down himself. A heap is one.
+    std::int64_t inBag = 0;  // Pieces that he has with him.
+};
+
 class State
 {
 public:
@@ -227,6 +235,7 @@ public:
     // Things of which something is known, and how many of those wait for a file that is not on.
     std::size_t Known() const;
     std::size_t Waiting() const;
+    HisWaiting HisOwnWaiting() const;
 
     struct Table; // In src/Table.h.
 

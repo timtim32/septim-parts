@@ -318,6 +318,7 @@ bool State::PutDown(Id who, Id what, std::int32_t count, int pile, const Where& 
             changed.count = one.count;
         if (!(owner == table->InKeys(start.owner)))
             changed.owner = owner;
+        changed.his = who == PLAYER && !changed.made;
         table->Keep(number, std::move(changed));
         things.push_back(table->names.ToId(number));
     }
