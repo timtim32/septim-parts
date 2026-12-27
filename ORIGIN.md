@@ -116,6 +116,11 @@ One row per source file. "Contact" is any earlier contact of the author with the
 | `models/tests/Hand.h` | timtim32, with Claude, session `room-files` | Own; taken out of `TestModels.cpp` | None |
 | `models/tests/TestLooks.cpp` | timtim32, with Claude, session `room-files` | Own | None |
 | `models/tests/TestSolids.cpp` | timtim32, with Claude, session `room-files` | Own | None |
+| `models/include/septim/models/Nodes.h` | timtim32, with Claude, session `animation-things-and-movers` | `models/BEHAVIOUR.md`, `models/FORMAT.md` | None |
+| `models/include/septim/models/Skins.h` | timtim32, with Claude, session `animation-things-and-movers` | `models/FORMAT.md`; measured on the game's files | None |
+| `models/src/Nodes.cpp` | timtim32, with Claude, session `animation-things-and-movers` | `models/BEHAVIOUR.md`, `models/FORMAT.md` | None |
+| `models/src/Skins.cpp` | timtim32, with Claude, session `animation-things-and-movers` | `models/FORMAT.md`; measured on the game's files | None |
+| `models/tests/TestNodes.cpp` | timtim32, with Claude, session `animation-things-and-movers` | Own; the layout of the files made by hand as in `models/FORMAT.md` | None |
 | `animation/include/septim/animation/AnimationData.h` | timtim32, with Claude (an agent for `animation`, started from the session of the movie part) | `animation/BEHAVIOUR.md` | None |
 | `animation/include/septim/animation/Animation.h` | timtim32, with Claude (an agent for `animation`, started from the session of the movie part) | `animation/BEHAVIOUR.md` | None |
 | `animation/src/Numbers.h` | timtim32, with Claude (an agent for `animation`, started from the session of the movie part) | Own | None |
@@ -189,6 +194,63 @@ One row per source file. "Contact" is any earlier contact of the author with the
 | `animation/src/Movers.cpp` | timtim32, with Claude, session `animation-things-and-movers` | `animation/BEHAVIOUR.md` chapter 13, own | None |
 | `animation/src/Shapes.cpp` | timtim32, with Claude, session `animation-things-and-movers` | `animation/BEHAVIOUR.md` chapter 13 | None |
 | `animation/tests/TestMovers.cpp` | timtim32, with Claude, session `animation-things-and-movers` | `animation/BEHAVIOUR.md` chapter 13, own | None |
+| `moving-models/include/septim/moving-models/Moving.h` | timtim32, with Claude, session `animation-things-and-movers` | `models/FORMAT.md`, `animation/BEHAVIOUR.md`; measured on the game's files. A first try at the same task by another building session (`Moving.cpp` of its room, not in this repository) was read | None |
+| `moving-models/src/Moving.cpp` | timtim32, with Claude, session `animation-things-and-movers` | `models/FORMAT.md`, `animation/BEHAVIOUR.md`; measured on the game's files; as above | None |
+| `moving-models/src/Tracks.h` | timtim32, with Claude, session `animation-things-and-movers` | Own | None |
+| `moving-models/src/Tracks.cpp` | timtim32, with Claude, session `animation-things-and-movers` | `models/FORMAT.md`, `animation/BEHAVIOUR.md`; measured on the game's files | None |
+| `moving-models/tests/Made.h` | timtim32, with Claude, session `animation-things-and-movers` | Own | None |
+| `moving-models/tests/TestMoving.cpp` | timtim32, with Claude, session `animation-things-and-movers` | Own | None |
+| `tools/files/MovingFiles.cpp` | timtim32, with Claude, session `animation-things-and-movers` | Own | None |
+| `tools/files/WeatherFiles.cpp` | timtim32, with Claude, session `animation-things-and-movers` | Own | None |
+| `tools/files/WeatherOf.h` | timtim32, with Claude, session `animation-things-and-movers` | Own | None |
+| `rules/include/septim/rules/Blows.h` | timtim32, with Claude, session `animation-things-and-movers` | `rules/BEHAVIOUR.md` | None |
+| `rules/include/septim/rules/Liking.h` | timtim32, with Claude, session `animation-things-and-movers` | `rules/BEHAVIOUR.md` | None |
+| `rules/include/septim/rules/Prices.h` | timtim32, with Claude, session `animation-things-and-movers` | `rules/BEHAVIOUR.md` | None |
+| `rules/include/septim/rules/Settings.h` | timtim32, with Claude, session `animation-things-and-movers` | `rules/BEHAVIOUR.md` | None |
+| `rules/include/septim/rules/Skills.h` | timtim32, with Claude, session `animation-things-and-movers` | `rules/BEHAVIOUR.md` | None |
+| `rules/include/septim/rules/Stealth.h` | timtim32, with Claude, session `animation-things-and-movers` | `rules/BEHAVIOUR.md` | None |
+| `rules/include/septim/rules/Steps.h` | timtim32, with Claude, session `animation-things-and-movers` | `rules/BEHAVIOUR.md` | None |
+| `rules/include/septim/rules/Values.h` | timtim32, with Claude, session `animation-things-and-movers` | `rules/BEHAVIOUR.md` | None |
+| `rules/include/septim/rules/Walking.h` | timtim32, with Claude, session `animation-things-and-movers` | `rules/BEHAVIOUR.md` | None |
+| `rules/src/Blows.cpp` | timtim32, with Claude, session `animation-things-and-movers` | `rules/BEHAVIOUR.md` | None |
+| `rules/src/Liking.cpp` | timtim32, with Claude, session `animation-things-and-movers` | `rules/BEHAVIOUR.md` | None |
+| `rules/src/Prices.cpp` | timtim32, with Claude, session `animation-things-and-movers` | `rules/BEHAVIOUR.md` | None |
+| `rules/src/Settings.cpp` | timtim32, with Claude, session `animation-things-and-movers` | `rules/BEHAVIOUR.md` | None |
+| `rules/src/Skills.cpp` | timtim32, with Claude, session `animation-things-and-movers` | `rules/BEHAVIOUR.md` | None |
+| `rules/src/Stealth.cpp` | timtim32, with Claude, session `animation-things-and-movers` | `rules/BEHAVIOUR.md` | None |
+| `rules/src/Steps.cpp` | timtim32, with Claude, session `animation-things-and-movers` | `rules/BEHAVIOUR.md` | None |
+| `rules/src/Sums.h` | timtim32, with Claude, session `animation-things-and-movers` | Own | None |
+| `rules/src/Values.cpp` | timtim32, with Claude, session `animation-things-and-movers` | `rules/BEHAVIOUR.md` | None |
+| `rules/src/Walking.cpp` | timtim32, with Claude, session `animation-things-and-movers` | `rules/BEHAVIOUR.md` | None |
+| `rules/tests/Page.h` | timtim32, with Claude, session `animation-things-and-movers` | Own | None |
+| `rules/tests/TestBlows.cpp` | timtim32, with Claude, session `animation-things-and-movers` | `rules/BEHAVIOUR.md`, own | None |
+| `rules/tests/TestLiking.cpp` | timtim32, with Claude, session `animation-things-and-movers` | `rules/BEHAVIOUR.md`, own | None |
+| `rules/tests/TestPrices.cpp` | timtim32, with Claude, session `animation-things-and-movers` | `rules/BEHAVIOUR.md`, own | None |
+| `rules/tests/TestSettings.cpp` | timtim32, with Claude, session `animation-things-and-movers` | `rules/BEHAVIOUR.md`, own | None |
+| `rules/tests/TestSkills.cpp` | timtim32, with Claude, session `animation-things-and-movers` | `rules/BEHAVIOUR.md`, own | None |
+| `rules/tests/TestStealth.cpp` | timtim32, with Claude, session `animation-things-and-movers` | `rules/BEHAVIOUR.md`, own | None |
+| `rules/tests/TestStrange.cpp` | timtim32, with Claude, session `animation-things-and-movers` | Own | None |
+| `rules/tests/TestValues.cpp` | timtim32, with Claude, session `animation-things-and-movers` | `rules/BEHAVIOUR.md`, own | None |
+| `rules/tests/TestWalking.cpp` | timtim32, with Claude, session `animation-things-and-movers` | `rules/BEHAVIOUR.md`, own | None |
+| `weather/include/septim/weather/Clock.h` | timtim32, with Claude, session `animation-things-and-movers` | `weather/BEHAVIOUR.md` | None |
+| `weather/include/septim/weather/Falling.h` | timtim32, with Claude, session `animation-things-and-movers` | `weather/BEHAVIOUR.md` | None |
+| `weather/include/septim/weather/Look.h` | timtim32, with Claude, session `animation-things-and-movers` | `weather/BEHAVIOUR.md` | None |
+| `weather/include/septim/weather/Settings.h` | timtim32, with Claude, session `animation-things-and-movers` | `weather/BEHAVIOUR.md` | None |
+| `weather/include/septim/weather/Sky.h` | timtim32, with Claude, session `animation-things-and-movers` | `weather/BEHAVIOUR.md` | None |
+| `weather/include/septim/weather/Weather.h` | timtim32, with Claude, session `animation-things-and-movers` | `weather/BEHAVIOUR.md` | None |
+| `weather/src/Clock.cpp` | timtim32, with Claude, session `animation-things-and-movers` | `weather/BEHAVIOUR.md` | None |
+| `weather/src/Falling.cpp` | timtim32, with Claude, session `animation-things-and-movers` | `weather/BEHAVIOUR.md` | None |
+| `weather/src/Look.cpp` | timtim32, with Claude, session `animation-things-and-movers` | `weather/BEHAVIOUR.md` | None |
+| `weather/src/Settings.cpp` | timtim32, with Claude, session `animation-things-and-movers` | `weather/BEHAVIOUR.md` | None |
+| `weather/src/Sky.cpp` | timtim32, with Claude, session `animation-things-and-movers` | `weather/BEHAVIOUR.md` | None |
+| `weather/src/Sums.h` | timtim32, with Claude, session `animation-things-and-movers` | Own | None |
+| `weather/src/Weather.cpp` | timtim32, with Claude, session `animation-things-and-movers` | `weather/BEHAVIOUR.md` | None |
+| `weather/tests/Made.h` | timtim32, with Claude, session `animation-things-and-movers` | Own | None |
+| `weather/tests/TestClock.cpp` | timtim32, with Claude, session `animation-things-and-movers` | `weather/BEHAVIOUR.md`, own | None |
+| `weather/tests/TestFalling.cpp` | timtim32, with Claude, session `animation-things-and-movers` | `weather/BEHAVIOUR.md`, own | None |
+| `weather/tests/TestLook.cpp` | timtim32, with Claude, session `animation-things-and-movers` | `weather/BEHAVIOUR.md`, own | None |
+| `weather/tests/TestSky.cpp` | timtim32, with Claude, session `animation-things-and-movers` | `weather/BEHAVIOUR.md`, own | None |
+| `weather/tests/TestStrange.cpp` | timtim32, with Claude, session `animation-things-and-movers` | Own | None |
 | `core/include/septim/core/Numbers.h` | timtim32, with Claude, session in `~/Projects/septim-parts` | `core/BEHAVIOUR.md`; the order of the sums was found by trying against measured answers | None |
 | `core/include/septim/core/Points.h` | timtim32, with Claude, session in `~/Projects/septim-parts` | `core/BEHAVIOUR.md`; the order of the sums was found by trying against measured answers | None |
 | `core/include/septim/core/Matrix.h` | timtim32, with Claude, session in `~/Projects/septim-parts` | `core/BEHAVIOUR.md`; the order of the sums was found by trying against measured answers | None |
@@ -281,6 +343,9 @@ One row per source file. "Contact" is any earlier contact of the author with the
 | `records/tests/TestKinds.cpp` | timtim32, with Claude, session `room-files` | Own; the cases in `records/BEHAVIOUR.md` | None |
 | `records/tests/TestMods.cpp` | timtim32, with Claude, session `room-files` | Own; the cases in `records/BEHAVIOUR.md` | None |
 | `records/tests/TestRecords.cpp` | timtim32, with Claude, session `room-files` | Own | None |
+| `records/include/septim/records/Weather.h` | timtim32, with Claude, session `animation-things-and-movers` | `weather/BEHAVIOUR.md`, from a page of the describing side; the game's data files; see `records/FORMAT.md` | None |
+| `records/src/Weather.cpp` | timtim32, with Claude, session `animation-things-and-movers` | `weather/BEHAVIOUR.md`, from a page of the describing side; the game's data files; see `records/FORMAT.md` | None |
+| `records/tests/TestWeather.cpp` | timtim32, with Claude, session `animation-things-and-movers` | Own | None |
 | `state/include/septim/state/Rules.h` | timtim32, with Claude, session `room-files` | `state/BEHAVIOUR.md`, from a page of the describing side | None |
 | `state/include/septim/state/Start.h` | timtim32, with Claude, session `room-files` | Own | None |
 | `state/include/septim/state/State.h` | timtim32, with Claude, session `room-files` | `state/BEHAVIOUR.md`, from a page of the describing side | None |
@@ -611,6 +676,8 @@ What could only be learned from the source of a replaced library is not passed o
 | `animation/BEHAVIOUR.md`, `animation/tests/cases/` | The describing side, 2026-12-23 | The present program from outside, made-up tracks, and the animation and model files of the game; each line there says which |
 | `animation/BEHAVIOUR.md` chapter 11 | The describing side, 2026-12-24 | New behaviour, thought up there; its numbers are measured on the present program from outside |
 | `animation/BEHAVIOUR.md` chapters 12 and 13 | timtim32, with Claude, 2026-12-26: the builder, after two pages of the describing side | Those pages, which rest on the behaviour of the present program, recordings of it, and the model files of the game |
+| `rules/BEHAVIOUR.md` | The describing side, 2026-12-27; the builder took over its chapters 1 to 6 | The present program, read, and measured for falling and swimming; the values of the settings as it wrote them out; the game's own files. Each line there says which |
+| `weather/BEHAVIOUR.md` | The describing side, 2026-12-27; the builder took over its parts 1 to 8, without the tables made from the game's weathers | The present program, read, and measured for a clear day, the change to rain and the moons; the values of the settings as it wrote them out; the game's own files; saves. Each line there says which |
 | `particles/BEHAVIOUR.md`, `particles/measured/` | timtim32, with Claude, 2026-12-23 | Project Septim's program, the files of the game, and the present particles measured as a closed box |
 | `geometry/BEHAVIOUR.md`, `geometry/tests/cases.json`, `geometry/tests/layouts.csv` | timtim32, with Claude, 2026-12-23 | Project Septim's program and its behaviour, and the model files of the game; the cases are made up |
 | `core/BEHAVIOUR.md` | timtim32, with Claude, 2026-12-24: the builder, after a description by the describing side | That description, which rests on Project Septim's program and on answers of its functions |

@@ -1,6 +1,10 @@
 // Damaged .nif files.
 #include "../../models/tests/Made.h"
 #include "Reader.h"
+#include "septim/models/Skins.h"
+#include "septim/moving-models/Moving.h"
+
+#include <cmath>
 
 namespace damage
 {
@@ -43,6 +47,58 @@ std::vector<Good> Files()
     return files;
 }
 
+// The tree, the skins and all that moves in a model that was accepted all the same.
+void TryMoving(const Model& model, Answer& answer)
+{
+    using namespace septim;
+    moving_models::Report report;
+    const auto moving = moving_models::MovingOf(model, report);
+    if (!moving)
+        return answer.Wrong("no tree");
+    const std::vector<TreeNode>& nodes = moving->tree.nodes;
+    if (moving->layout.bones.size() != nodes.size() || moving->layout.values.size() != moving->values.size() ||
+        (moving->movers ? moving->movers->Count() : 0) != moving->moved.size())
+        answer.Wrong("lists of another length");
+    std::string error;
+    for (std::size_t n = 0; n < nodes.size(); ++n)
+    {
+        if (nodes[n].above != NO_NODE && nodes[n].above >= n)
+            answer.Wrong("a node before the one it hangs on");
+        Skin skin;
+        const Shape* const shape = As<Shape>(nodes[n].placed);
+        if (!shape)
+            continue;
+        moving_models::SurfaceShapes(model, *shape, report);
+        if (!SkinOf(model, *shape, skin, error))
+            continue;
+        for (const Skin::Piece& piece : skin.pieces)
+            if (piece.weights.size() != piece.inMesh.size() * WEIGHTS_WIDTH ||
+                piece.boneOf.size() != piece.weights.size())
+                answer.Wrong("a skin with corners without weights");
+    }
+    if (moving->movers)
+    {
+        animation::Movers movers(moving->movers);
+        movers.StartAll();
+        for (const double clock : {0.0, 0.7})
+            movers.Step(clock);
+        if (moving_models::PlacesOf(*moving, nullptr, &movers).size() != nodes.size() ||
+            moving_models::SeenOf(*moving, nullptr, &movers).size() != nodes.size())
+            answer.Wrong("not a place for each node");
+    }
+    if (moving->named)
+    {
+        animation::Thing thing(moving->named);
+        thing.Play(moving->named->At(0).Name());
+        for (const double clock : {0.0, 0.7})
+            thing.Step(clock);
+        if (moving_models::PlacesOf(*moving, &thing).size() != nodes.size())
+            answer.Wrong("not a place for each node");
+    }
+    for (const auto& animation : moving_models::AnimationsOf(model, report))
+        moving_models::CountMissing(*animation, moving->layout, report);
+}
+
 void Try(const std::string&, const std::uint8_t* bytes, std::size_t size, Chance& chance, Answer& answer)
 {
     ReadSettings settings;
@@ -65,6 +121,7 @@ void Try(const std::string&, const std::uint8_t* bytes, std::size_t size, Chance
             if (triangles.size() > points)
                 answer.Wrong("more triangles than points");
         }
+    TryMoving(*model, answer);
 }
 } // namespace
 
