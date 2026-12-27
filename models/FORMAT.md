@@ -94,14 +94,14 @@ All `[file]`. The number is how many files show it.
 
 - **The two lists of `Tangent space (binormal & tangent vectors)`:** the second goes to where the places in the picture
   grow across, and the first to where they grow down. Measured on the 89 shapes with a picture of one room, against the
-  corners: on average within 26 degrees for all but a few very small ones, and never the other way round. `[measured]`
+  corners: the mean cosine between the two is 0.74 or more in each shape, and with the ways exchanged 0.10 at most. `[measured]`
 - **Green in a bump picture (`_n`) is the lean toward the bottom of the picture,** and red that to the right. The two must
   belong to one surface with heights, and that only fits one way: of 415 bump pictures of the game 403 say this, 4 the
   other way and 8 nothing clear. `[measured]`
 - So red goes with the second list and green with the first, as they stand in the file.
 - **`NiAlphaProperty`:** bit 0 of the flags says that it mixes, bits 1 to 4 and 5 to 8 are the factors of the new colour and
   of what is there, bit 9 the test, 10 to 12 how it compares, and bit 13 that it is not to be sorted. `[niflib]`, from memory and not looked
-  up again. The 1,310 of the game's main archive have only factors and comparisons that exist. `[file]`
+  up again. The 1,312 of the game's main archive have only factors and comparisons that exist. `[file]`
 - **`clamp` of a texture:** bit 1 repeats across and bit 0 down. `[niflib]`, in the same way.
 
 ## Which kinds

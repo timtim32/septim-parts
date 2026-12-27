@@ -50,6 +50,19 @@ const char* NameOf(Format format) noexcept;
 std::uint32_t UnitBytes(Format format) noexcept;
 bool IsDxt(Format format) noexcept;
 
+// Whether the points have an alpha that can say something. Not for DXT1, whose one bit makes holes and no steps.
+bool HasAlpha(Format format) noexcept;
+
+// What the names above are for a card: the number of the VkFormat, and for red, green, blue and alpha that of the
+// VkComponentSwizzle, so that a program need not type the list over. No header of Vulkan is needed here. A card may not
+// have the formats of 16 and 24 bits: then take ToPoints of Points.h.
+struct CardFormat
+{
+    std::uint32_t format;
+    std::uint32_t parts[4];
+};
+CardFormat ForCard(Format format) noexcept;
+
 // The bytes of one level. Rows are not padded, and a block counts whole. Good for sides up to 65536.
 std::uint64_t LevelBytes(Format format, std::uint32_t width, std::uint32_t height, std::uint32_t depth = 1) noexcept;
 } // namespace septim::pictures

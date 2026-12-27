@@ -6,6 +6,7 @@
 #include "septim/pictures/Points.h"
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <cstdlib>
 #include <string>
@@ -43,6 +44,54 @@ int Furthest(const Bytes& a, const Bytes& b, std::size_t first, std::size_t last
         if (i % 4 >= first && i % 4 <= last)
             most = std::max(most, std::abs(int{a[i]} - int{b[i]}));
     return most;
+}
+
+// What a card reads by ForCard is the same as what ToPoints gives, for a format of which every part is one byte.
+TEST_CASE("pictures the numbers for a card")
+{
+    const std::uint8_t stored[4] = {10, 20, 30, 40};
+    // By the number of the format: where red, green, blue and alpha stand in the bytes. -1 is nothing there, so 255.
+    const auto places = [](std::uint32_t format) -> std::array<int, 4>
+    {
+        switch (format)
+        {
+        case 44:
+            return {2, 1, 0, 3};
+        case 37:
+            return {0, 1, 2, 3};
+        case 30:
+            return {2, 1, 0, -1};
+        case 23:
+            return {0, 1, 2, -1};
+        case 16:
+            return {0, 1, -1, -1};
+        default:
+            return {0, -1, -1, -1};
+        }
+    };
+    int seen = 0;
+    for (std::size_t i = 0; i < FORMATS; ++i)
+    {
+        const auto format = static_cast<Format>(i);
+        const CardFormat card = ForCard(format);
+        for (const std::uint32_t part : card.parts)
+            CHECK(part <= 6);
+        if (IsDxt(format) || (card.format != 44 && card.format != 37 && card.format != 30 && card.format != 23 &&
+                              card.format != 16 && card.format != 9))
+            continue;
+        ++seen;
+        std::uint8_t points[4] = {};
+        REQUIRE(ToPoints(format, {stored, UnitBytes(format), 1, 1, 1}, Order::RedFirst, points, sizeof(points)));
+        for (std::size_t k = 0; k < 4; ++k)
+        {
+            const std::uint32_t part = card.parts[k];
+            const int place = part == 0 ? places(card.format)[k] : part >= 3 ? places(card.format)[part - 3] : -1;
+            const int value = part == 1 ? 0 : place < 0 ? 255 : stored[place];
+            CHECK_EQ(NameOf(format) + std::to_string(points[k]), NameOf(format) + std::to_string(value));
+        }
+        CHECK_EQ(HasAlpha(format), points[3] != 255);
+    }
+    CHECK_EQ(seen, 9);
 }
 } // namespace
 

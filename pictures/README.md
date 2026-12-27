@@ -33,7 +33,8 @@ for (std::uint32_t face = 0; face < picture->faces; ++face)
   the setting left levels out.
 - **`note`** says what is wrong with a file that could be used all the same, for the log.
 - **Formats:** [Format.h](include/septim/pictures/Format.h) has the name in Vulkan of each, and what red, green, blue and alpha
-  are read from.
+  are read from; `ForCard` gives both as the numbers that Vulkan wants. `HasAlpha` says whether the alpha can tell anything: a
+  bump picture without one has nothing to say about shine.
 - **Reflections** are flat pictures here. Putting one on six sides is up to the caller.
 
 [Points.h](include/septim/pictures/Points.h) is for points that do not come from a file, and for cards that lack a format:
